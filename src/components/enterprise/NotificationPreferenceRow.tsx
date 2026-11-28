@@ -20,6 +20,9 @@ export default function NotificationPreferenceRow({ row, disabled, onChange, ind
   }
 
   const showSms = row.channels.sms !== undefined
+  const showEmail = row.channels.email !== undefined
+  const cols = 2 + (showEmail ? 1 : 0) + (showSms ? 1 : 0)
+  const gridCols = cols === 4 ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_6.5rem]' : cols === 3 ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_6.5rem]'
 
   return (
     <motion.div
@@ -30,7 +33,7 @@ export default function NotificationPreferenceRow({ row, disabled, onChange, ind
     >
       {/* Desktop / tablet: fixed toggle columns */}
       <div
-        className={`hidden gap-4 px-5 py-4 sm:grid ${showSms ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_6.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem]'} sm:items-center`}
+        className={`hidden gap-4 px-5 py-4 sm:grid ${gridCols} sm:items-center`}
       >
         <div className="min-w-0 pe-2 text-right">
           <div className="flex items-center justify-end gap-2">
@@ -49,13 +52,15 @@ export default function NotificationPreferenceRow({ row, disabled, onChange, ind
           onChange={() => toggle('in_app')}
           ariaLabel={`${row.labelAr} داخل المنصة`}
         />
-        <ToggleCell
-          label="البريد الإلكتروني"
-          checked={!!row.channels.email}
-          disabled={disabled || !!row.mandatory}
-          onChange={() => toggle('email')}
-          ariaLabel={`${row.labelAr} البريد الإلكتروني`}
-        />
+        {showEmail && (
+          <ToggleCell
+            label="البريد الإلكتروني"
+            checked={!!row.channels.email}
+            disabled={disabled || !!row.mandatory}
+            onChange={() => toggle('email')}
+            ariaLabel={`${row.labelAr} البريد الإلكتروني`}
+          />
+        )}
         {showSms && (
           <ToggleCell
             label="SMS"
@@ -80,7 +85,9 @@ export default function NotificationPreferenceRow({ row, disabled, onChange, ind
         </div>
         <div className="flex flex-wrap items-center gap-6">
           <MobileToggle label="داخل المنصة" checked={!!row.channels.in_app} disabled={disabled || !!row.mandatory} onChange={() => toggle('in_app')} />
-          <MobileToggle label="البريد الإلكتروني" checked={!!row.channels.email} disabled={disabled || !!row.mandatory} onChange={() => toggle('email')} />
+          {showEmail && (
+            <MobileToggle label="البريد الإلكتروني" checked={!!row.channels.email} disabled={disabled || !!row.mandatory} onChange={() => toggle('email')} />
+          )}
           {showSms && (
             <MobileToggle label="SMS" checked={!!row.channels.sms} disabled={disabled || !!row.mandatory} onChange={() => toggle('sms' as 'in_app')} />
           )}

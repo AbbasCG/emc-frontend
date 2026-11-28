@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, UserCheck } from 'lucide-react'
 import SettingsToggle from '@/components/settings/SettingsToggle'
 import {
-  ASSIGNMENT_CHANNELS,
+  ASSIGNMENT_UI_CHANNELS,
   ASSIGNMENT_CHANNEL_LABELS,
   assignmentErrorMessage,
   fetchAdminAssignmentSettings,
@@ -16,9 +16,9 @@ import {
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string }
 
 /**
- * Admin: «إشعارات إسناد التذاكر» — one switch per assignment type and channel.
- * Email is the same switch as that key in the email list (so it is not repeated there);
- * in-app is its own switch. Turning a channel off here never changes anyone's saved
+ * Admin: «إشعارات إسناد التذاكر» — the IN-APP switch of each assignment type.
+ * The emails of these two types are ordinary email types: their central default and pause are in the
+ * email list below with every other type. Turning a channel off here never changes anyone's saved
  * preference — users see the channel as «غير متاحة حاليًا» until it is back on.
  */
 export default function AssignmentNotificationAdminPanel({ onSaved }: { onSaved?: () => void }) {
@@ -49,7 +49,7 @@ export default function AssignmentNotificationAdminPanel({ onSaved }: { onSaved?
   const changes = useMemo<AssignmentChanges>(() => {
     const out: AssignmentChanges = {}
     for (const t of types) {
-      for (const c of ASSIGNMENT_CHANNELS) {
+      for (const c of ASSIGNMENT_UI_CHANNELS) {
         const d = draft[key(t.type, c)]
         if (d !== undefined && d !== t.channels[c].enabled) {
           const type = t.type as AssignmentNotificationType
@@ -84,7 +84,7 @@ export default function AssignmentNotificationAdminPanel({ onSaved }: { onSaved?
         <div>
           <h2 id="assignment-admin-heading" className="text-sm font-black text-navy">إشعارات إسناد التذاكر</h2>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-            تحكّم في كل قناة لكل نوع على حدة. إيقاف قناة يمنع إرسالها للجميع، ويحتفظ بتفضيلات المستخدمين لتُطبَّق عند إعادة تفعيلها.
+            الإشعار داخل المنصة لكل نوع على حدة. إيقافه يمنع الإشعار للجميع ويحتفظ بتفضيلات المستخدمين لتُطبَّق عند إعادة تفعيله. رسائل البريد لهذين النوعين تُضبط في قائمة أنواع البريد أدناه.
           </p>
         </div>
       </div>
@@ -103,7 +103,7 @@ export default function AssignmentNotificationAdminPanel({ onSaved }: { onSaved?
                   <p className="mt-0.5 text-xs text-slate-500">{t.description}</p>
                 </div>
                 <div className="flex flex-wrap gap-6">
-                  {ASSIGNMENT_CHANNELS.map((c) => (
+                  {ASSIGNMENT_UI_CHANNELS.map((c) => (
                     <div key={c} className="flex w-28 flex-col items-center gap-1.5">
                       <label htmlFor={`admin-assign-${t.type}-${c}`} className="text-[11px] font-bold text-slate-500">{ASSIGNMENT_CHANNEL_LABELS[c]}</label>
                       <SettingsToggle

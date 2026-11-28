@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, RotateCcw, UserCheck } from 'lucide-react'
 import SettingsToggle from '@/components/settings/SettingsToggle'
 import {
-  ASSIGNMENT_CHANNELS,
+  ASSIGNMENT_UI_CHANNELS,
   ASSIGNMENT_CHANNEL_LABELS,
   assignmentErrorMessage,
   fetchAssignmentPreferences,
@@ -65,7 +65,7 @@ export default function AssignmentNotificationPreferences() {
   const changes = useMemo<AssignmentChanges>(() => {
     const out: AssignmentChanges = {}
     for (const t of types) {
-      for (const c of ASSIGNMENT_CHANNELS) {
+      for (const c of ASSIGNMENT_UI_CHANNELS) {
         const d = draft[draftKey(t.type, c)]
         if (d !== undefined && d !== t.channels[c].enabled) {
           out[t.type as AssignmentNotificationType] = { ...out[t.type as AssignmentNotificationType], [c]: d }
@@ -109,7 +109,7 @@ export default function AssignmentNotificationPreferences() {
           <div className="min-w-0 flex-1">
             <h2 id="assignment-notifications-heading" className="text-[15px] font-black text-navy">إشعارات إسناد التذاكر</h2>
             <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
-              اختر كيف نُبلغك عند إسناد تذكرة إليك. إيقاف الإشعارات لا يلغي الإسناد، وتبقى التذاكر المسندة إليك ظاهرة في لوحة عملك.
+              اختر هل يصلك إشعار داخل المنصة عند إسناد تذكرة إليك. رسائل البريد لهذين النوعين في قسم «رسائل البريد الإلكتروني» أدناه. إيقاف الإشعارات لا يلغي الإسناد، وتبقى التذاكر المسندة إليك ظاهرة في لوحة عملك.
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default function AssignmentNotificationPreferences() {
                   <p className="mt-1 text-[12px] leading-relaxed text-slate-500">{t.description}</p>
                 </div>
                 <div className="flex flex-wrap items-start gap-5 sm:shrink-0">
-                  {ASSIGNMENT_CHANNELS.map((c) => {
+                  {ASSIGNMENT_UI_CHANNELS.map((c) => {
                     const state = t.channels[c]
                     const id = `assign-${t.type}-${c}`
                     return (
@@ -170,7 +170,7 @@ export default function AssignmentNotificationPreferences() {
             ))}
           </ul>
 
-          {types.some((t) => ASSIGNMENT_CHANNELS.some((c) => !t.channels[c].available)) && (
+          {types.some((t) => ASSIGNMENT_UI_CHANNELS.some((c) => !t.channels[c].available)) && (
             <p className="border-t border-slate-100 bg-amber-50/40 px-5 py-2.5 text-[11px] leading-relaxed text-amber-800">
               «غير متاحة حاليًا» تعني أن الإدارة أوقفت هذه القناة للجميع. اختيارك محفوظ، وسيُطبَّق تلقائيًا إذا أُعيد تفعيلها.
             </p>

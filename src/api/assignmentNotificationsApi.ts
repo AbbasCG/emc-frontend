@@ -16,11 +16,17 @@ export type AssignmentNotificationType = typeof OPERATIONS_TICKET_ASSIGNED | typ
 export type AssignmentChannel = 'email' | 'in_app'
 
 export const ASSIGNMENT_CHANNELS: AssignmentChannel[] = ['email', 'in_app']
+/**
+ * The channels the assignment panels show. Email is no longer switched here: the two assignment emails are ordinary email types now
+ * (central default + pause on the email settings page, follow / enabled / disabled on the user's email preferences), so they are not
+ * repeated in these panels. The API still accepts the email channel for older clients.
+ */
+export const ASSIGNMENT_UI_CHANNELS: AssignmentChannel[] = ['in_app']
 export const ASSIGNMENT_CHANNEL_LABELS: Record<AssignmentChannel, string> = {
   email: 'البريد الإلكتروني',
   in_app: 'داخل المنصة',
 }
-/** Email keys the assignment panel owns; the generic email list must not show them twice. */
+/** The two assignment email keys. They are listed with every other email type (they are no longer owned by the assignment panel). */
 export const ASSIGNMENT_EMAIL_KEYS: string[] = [OPERATIONS_TICKET_ASSIGNED, SUPPORT_TICKET_ASSIGNED]
 
 export interface UserChannelState {

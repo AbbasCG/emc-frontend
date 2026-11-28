@@ -11,12 +11,32 @@ export interface EmailSettingItem {
   description: string
   category: string
   category_label: string
+  /**
+   * «التفعيل افتراضيًا»: the state of every eligible user who FOLLOWS the central setting. Independent of `paused`.
+   * (Not offered for mandatory mail.)
+   */
+  default_enabled: boolean
+  /** «إيقاف الإرسال للجميع مؤقتًا»: stops the type for everyone, even a user who chose «مفعّل». Independent of `default_enabled`. */
+  paused: boolean
+  /** The previous single switch ("allowed to leave at all" = NOT paused); kept for older clients, not used by the page. */
   enabled: boolean
+  /** Security / credentials mail: no personal choice and no central default; only the stop still applies. */
+  mandatory: boolean
+  /** False when the recipient has no account to hold a choice (visitor, fixed address) or the mail is one-time. */
+  user_configurable: boolean
+  /** Arabic line: who actually receives it. */
+  audience: string
   updated_at: string | null
 }
 
+/** The two central controls the page saves, per type; only the fields that changed are sent. */
+export interface EmailControlChange {
+  default_enabled?: boolean
+  paused?: boolean
+}
+
 export interface EmailSettingsPayload {
-  settings?: Record<string, { enabled: boolean }>
+  settings?: Record<string, EmailControlChange>
   sender_name?: string | null
   sender_email?: string | null
 }

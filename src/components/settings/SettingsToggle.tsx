@@ -6,6 +6,8 @@ type Props = {
   disabled?: boolean
   id?: string
   'aria-label'?: string
+  /** Background class when on (defaults to the brand blue). */
+  activeClass?: string
 }
 
 export default function SettingsToggle({
@@ -14,6 +16,7 @@ export default function SettingsToggle({
   disabled = false,
   id,
   'aria-label': ariaLabel,
+  activeClass = 'bg-[#0077B6]',
 }: Props) {
   return (
     <button
@@ -30,7 +33,7 @@ export default function SettingsToggle({
         'transition-[background-color,opacity] duration-200 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077B6]/40 focus-visible:ring-offset-2',
         'hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-[#0077B6]' : 'bg-[#CBD5E1]',
+        checked ? activeClass : 'bg-[#CBD5E1]',
       )}
     >
       <span
