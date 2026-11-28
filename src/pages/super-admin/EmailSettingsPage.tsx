@@ -1,102 +1,138 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import AssignmentNotificationAdminPanel from '@/components/settings/AssignmentNotificationAdminPanel'
-import { ASSIGNMENT_EMAIL_KEYS } from '@/api/assignmentNotificationsApi'
-import { Mail, Send, Save, RotateCcw, ChevronDown } from 'lucide-react'
+import { Mail, Send, Save, RotateCcw, ChevronDown, PauseCircle, Lock } from 'lucide-react'
 import {
   fetchEmailSettings,
   updateEmailSettings,
   sendTestEmail,
+  type EmailControlChange,
   type EmailSettingsResponse,
 } from '@/api/emailAdminApi'
+import { EMAIL_CATEGORY_META, groupByEmailCategory } from '@/lib/emailCategories'
+import SettingsToggle from '@/components/settings/SettingsToggle'
+import { arTypes, arUnsavedChanges } from '@/lib/arabicCount'
 import toast from '@/lib/toast'
-
-/* ── Category order + accents ────────────────────────────────────────────── */
-
-const CATEGORY_ORDER = [
-  'applications', 'support', 'courses', 'certificates',
-  'users', 'calendar', 'oral_assessment', 'payments',
-] as const
-
-const CATEGORY_META: Record<string, { label: string; accent: string }> = {
-  applications:     { label: 'الطلبات',         accent: '#8B5CF6' },
-  support:          { label: 'الدعم الفني',      accent: '#0077B6' },
-  courses:          { label: 'الدورات',          accent: '#0EA5E9' },
-  certificates:     { label: 'الشهادات',         accent: '#F28C00' },
-  users:            { label: 'المستخدمون',       accent: '#0C2A4B' },
-  calendar:         { label: 'التقويم',          accent: '#10B981' },
-  oral_assessment:  { label: 'المقابلة الشفوية', accent: '#F43F5E' },
-  payments:         { label: 'المدفوعات',        accent: '#059669' },
-}
-
-/* ── Toggle ───────────────────────────────────────────────────────────────── */
-
-function Toggle({
-  enabled, onChange, disabled, busy,
-}: { enabled: boolean; onChange: (v: boolean) => void; disabled?: boolean; busy?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      disabled={disabled || busy}
-      onClick={() => onChange(!enabled)}
-      className={[
-        'relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full',
-        'transition-colors duration-200 ease-out',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0077B6]',
-        disabled || busy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-        enabled ? 'bg-[#0077B6]' : 'bg-slate-300',
-      ].join(' ')}
-    >
-      <span
-        className={[
-          'pointer-events-none absolute h-5 w-5 rounded-full bg-white shadow-md',
-          'transition-transform duration-200 ease-out',
-          enabled ? 'translate-x-[-27px]' : 'translate-x-[-3px]',
-        ].join(' ')}
-        style={{ right: 0 }}
-      >
-        {busy && (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-[#0077B6]" />
-          </span>
-        )}
-      </span>
-    </button>
-  )
-}
 
 /* ── Row ──────────────────────────────────────────────────────────────────── */
 
 type Row = EmailSettingsResponse['settings'][string]
+type Control = keyof EmailControlChange
+
+/** One central control: its switch, its name, and what it does in plain Arabic (the sentence follows the switch's current state). */
+function ControlBox({
+  id, itemLabel, title, on, dirty, disabled, onToggle, effect, tone,
+}: {
+  id: string
+  /** The email type the switch belongs to: part of its accessible name (otherwise every row's switch reads the same). */
+  itemLabel: string
+  title: string
+  on: boolean
+  dirty: boolean
+  disabled: boolean
+  onToggle: (v: boolean) => void
+  effect: string
+  tone: 'default' | 'pause'
+}) {
+  return (
+    <div className={['flex flex-1 items-start gap-3 rounded-xl border p-3', dirty ? 'border-amber-300 bg-amber-50/60' : 'border-slate-100 bg-slate-50/60'].join(' ')}>
+      <div className="pt-0.5"><SettingsToggle checked={on} onChange={() => onToggle(!on)} disabled={disabled} aria-label={`${itemLabel} — ${title}`} id={id} activeClass={tone === 'pause' ? 'bg-amber-500' : 'bg-[#0077B6]'} /></div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={id} className="text-[12px] font-black text-[#0C2A4B]">{title}</label>
+          {tone === 'pause' && on && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+              <PauseCircle className="h-3 w-3" aria-hidden />موقوف الآن
+            </span>
+          )}
+          {dirty && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-700">لم يُحفظ</span>}
+        </div>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{effect}</p>
+      </div>
+    </div>
+  )
+}
+
+const DEFAULT_EFFECT_ON = 'يستقبلها المستخدمون المؤهلون الذين يتبعون الإعداد المركزي في الأحداث الجديدة، حتى لو كان الافتراضي السابق متوقفًا.'
+const DEFAULT_EFFECT_OFF = 'تتوقف عمّن يتبع الإعداد المركزي. من اختار «مفعّل» بنفسه يظل يستقبلها، ومن اختار «متوقف» لا يتأثر.'
+const DEFAULT_EFFECT_ALL_ON = 'تُرسل لكل مستلم، فلا يوجد تفضيل شخصي لهذا النوع.'
+const DEFAULT_EFFECT_ALL_OFF = 'لا تُرسل لأحد، فلا يوجد تفضيل شخصي لهذا النوع.'
+const PAUSE_EFFECT_ON = 'هذه الرسائل متوقفة للجميع الآن، حتى لمن اختار «مفعّل». تفضيلات المستخدمين محفوظة كما هي، ولا تُرسل الرسائل الفائتة عند رفع الإيقاف.'
+const PAUSE_EFFECT_OFF = 'غير موقوفة. عند تفعيل الإيقاف تتوقف هذه الرسائل للجميع مؤقتًا؛ وعند رفعه يعود كل مستخدم إلى حالته وفق تفضيله والافتراضي الحالي.'
 
 function SettingRow({
-  item, enabled, dirty, disabled, onToggle,
-}: { item: Row; enabled: boolean; dirty: boolean; disabled: boolean; onToggle: (v: boolean) => void }) {
+  item, getValue, isDirty, disabled, onChange,
+}: {
+  item: Row
+  getValue: (key: string, field: Control) => boolean
+  isDirty: (key: string, field: Control) => boolean
+  disabled: boolean
+  onChange: (key: string, field: Control, v: boolean) => void
+}) {
+  const paused = getValue(item.key, 'paused')
+  const defaultOn = getValue(item.key, 'default_enabled')
+  const anyDirty = isDirty(item.key, 'paused') || isDirty(item.key, 'default_enabled')
+
   return (
     <div
-      className={[
-        'flex items-center justify-between gap-4 rounded-2xl border p-4 transition-colors',
-        dirty ? 'border-amber-300 bg-amber-50/60' : enabled ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50/70',
-      ].join(' ')}
+      data-testid={`email-setting-${item.key}`}
+      className={['rounded-2xl border p-4 transition-colors', anyDirty ? 'border-amber-300 bg-amber-50/40' : paused ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200 bg-white'].join(' ')}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className={`text-[13px] font-bold ${enabled ? 'text-[#0C2A4B]' : 'text-slate-400'}`}>{item.label}</p>
-          {dirty && (
-            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-700">
-              لم يُحفظ
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[13px] font-bold text-[#0C2A4B]">{item.label}</p>
+          {item.mandatory && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-black text-rose-700 ring-1 ring-inset ring-rose-200">
+              <Lock className="h-3 w-3" aria-hidden />إلزامية
+            </span>
+          )}
+          {!item.mandatory && !item.user_configurable && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">بلا تفضيل شخصي</span>
+          )}
+          {paused && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+              <PauseCircle className="h-3 w-3" aria-hidden />موقوف مؤقتًا
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">{item.description}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{item.description}</p>
+        <p className="mt-1 text-[11px] font-semibold text-slate-400">يستقبله: <bdi>{item.audience}</bdi></p>
         {item.updated_at && (
           <p className="mt-1 text-[10px] font-semibold text-slate-300">
-            آخر تعديل: {new Date(item.updated_at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })}
+            آخر تعديل: {new Date(item.updated_at).toLocaleString('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}
           </p>
         )}
       </div>
-      <Toggle enabled={enabled} onChange={onToggle} disabled={disabled} />
+
+      <div className="mt-3 flex flex-col gap-2.5 md:flex-row">
+        {item.mandatory ? (
+          <div className="flex-1 rounded-xl border border-rose-100 bg-rose-50/50 p-3 text-[11px] leading-relaxed text-rose-900">
+            رسالة إلزامية (أمان الحساب): لا تخضع للتفعيل الافتراضي ولا لتفضيلات المستخدمين. إيقافها المؤقت يمنع المستخدمين من استلامها، فاستخدمه بحذر.
+          </div>
+        ) : (
+          <ControlBox
+            id={`default-${item.key}`}
+            itemLabel={item.label}
+            title="التفعيل افتراضيًا"
+            on={defaultOn}
+            dirty={isDirty(item.key, 'default_enabled')}
+            disabled={disabled}
+            onToggle={(v) => onChange(item.key, 'default_enabled', v)}
+            tone="default"
+            effect={item.user_configurable ? (defaultOn ? DEFAULT_EFFECT_ON : DEFAULT_EFFECT_OFF) : (defaultOn ? DEFAULT_EFFECT_ALL_ON : DEFAULT_EFFECT_ALL_OFF)}
+          />
+        )}
+        <ControlBox
+          id={`pause-${item.key}`}
+          itemLabel={item.label}
+          title="إيقاف الإرسال للجميع مؤقتًا"
+          on={paused}
+          dirty={isDirty(item.key, 'paused')}
+          disabled={disabled}
+          onToggle={(v) => onChange(item.key, 'paused', v)}
+          tone="pause"
+          effect={paused ? PAUSE_EFFECT_ON : PAUSE_EFFECT_OFF}
+        />
+      </div>
     </div>
   )
 }
@@ -104,54 +140,46 @@ function SettingRow({
 /* ── Category card ────────────────────────────────────────────────────────── */
 
 function CategoryCard({
-  categoryKey, items, getEnabled, isDirty, disabled, onToggle,
+  categoryKey, items, getValue, isDirty, disabled, onChange,
 }: {
   categoryKey: string
   items: Row[]
-  getEnabled: (key: string) => boolean
-  isDirty: (key: string) => boolean
+  getValue: (key: string, field: Control) => boolean
+  isDirty: (key: string, field: Control) => boolean
   disabled: boolean
-  onToggle: (key: string, v: boolean) => void
+  onChange: (key: string, field: Control, v: boolean) => void
 }) {
   const [open, setOpen] = useState(true)
-  const meta = CATEGORY_META[categoryKey] ?? { label: categoryKey, accent: '#64748B' }
-  const dirtyCount = items.filter((i) => isDirty(i.key)).length
-  const enabledCount = items.filter((i) => getEnabled(i.key)).length
+  const meta = EMAIL_CATEGORY_META[categoryKey] ?? { label: categoryKey, accent: 'bg-slate-400' }
+  const dirtyCount = items.filter((i) => isDirty(i.key, 'paused') || isDirty(i.key, 'default_enabled')).length
+  const pausedCount = items.filter((i) => getValue(i.key, 'paused')).length
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-right transition hover:bg-slate-50/60"
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start transition hover:bg-slate-50/60"
         aria-expanded={open}
       >
-        <div className="flex items-center gap-3">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: meta.accent }} />
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.accent}`} />
           <span className="text-[14px] font-black text-[#0C2A4B]">{meta.label}</span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">
-            {enabledCount}/{items.length} مُفعَّل
-          </span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">{arTypes(items.length)}</span>
+          {pausedCount > 0 && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800">موقوف مؤقتًا: {pausedCount}</span>
+          )}
           {dirtyCount > 0 && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-700">
-              {dirtyCount} تغيير غير محفوظ
-            </span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-700">{arUnsavedChanges(dirtyCount)}</span>
           )}
         </div>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="space-y-2.5 border-t border-slate-100 p-4">
+        <div className="space-y-2.5 border-t border-slate-100 p-3 sm:p-4">
           {items.map((item) => (
-            <SettingRow
-              key={item.key}
-              item={item}
-              enabled={getEnabled(item.key)}
-              dirty={isDirty(item.key)}
-              disabled={disabled}
-              onToggle={(v) => onToggle(item.key, v)}
-            />
+            <SettingRow key={item.key} item={item} getValue={getValue} isDirty={isDirty} disabled={disabled} onChange={onChange} />
           ))}
         </div>
       )}
@@ -163,7 +191,8 @@ function CategoryCard({
 
 export default function EmailSettingsPage() {
   const [settings, setSettings]     = useState<EmailSettingsResponse | null>(null)
-  const [overrides, setOverrides]   = useState<Record<string, boolean>>({})
+  // Only what the administrator changed, per type: { default_enabled?, paused? }. A value equal to the saved one is dropped again.
+  const [overrides, setOverrides]   = useState<Record<string, EmailControlChange>>({})
   const [senderName, setSenderName]   = useState('')
   const [senderEmail, setSenderEmail] = useState('')
   const [loading, setLoading]       = useState(true)
@@ -215,21 +244,30 @@ export default function EmailSettingsPage() {
     }
   }, [])
 
-  const getEnabled = useCallback((key: string): boolean => {
-    if (key in overrides) return overrides[key]
-    return settings?.settings[key]?.enabled ?? true
-  }, [overrides, settings])
+  const savedValue = useCallback((key: string, field: Control): boolean => {
+    const item = settings?.settings[key]
+    if (!item) return field === 'default_enabled'
+    return field === 'paused' ? item.paused : item.default_enabled
+  }, [settings])
 
-  const isDirty = useCallback((key: string): boolean => {
-    if (!(key in overrides)) return false
-    return overrides[key] !== (settings?.settings[key]?.enabled ?? true)
-  }, [overrides, settings])
+  const getValue = useCallback((key: string, field: Control): boolean => {
+    const o = overrides[key]?.[field]
+    return o !== undefined ? o : savedValue(key, field)
+  }, [overrides, savedValue])
 
-  const handleToggle = (key: string, val: boolean) => {
+  const isDirty = useCallback((key: string, field: Control): boolean => {
+    const o = overrides[key]?.[field]
+    return o !== undefined && o !== savedValue(key, field)
+  }, [overrides, savedValue])
+
+  const handleChange = (key: string, field: Control, val: boolean) => {
     setOverrides((prev) => {
-      const next = { ...prev, [key]: val }
+      const entry: EmailControlChange = { ...prev[key], [field]: val }
       // Drop the override entirely once it matches the server value again — keeps the dirty set exact.
-      if (val === (settings?.settings[key]?.enabled ?? true)) delete next[key]
+      if (val === savedValue(key, field)) delete entry[field]
+      const next = { ...prev }
+      if (Object.keys(entry).length === 0) delete next[key]
+      else next[key] = entry
       return next
     })
   }
@@ -239,34 +277,28 @@ export default function EmailSettingsPage() {
   )
 
   const dirtyKeys = useMemo(
-    () => Object.keys(overrides).filter((k) => isDirty(k)),
+    () => Object.keys(overrides).filter((k) => isDirty(k, 'paused') || isDirty(k, 'default_enabled')),
     [overrides, isDirty],
   )
   const dirtyCount = dirtyKeys.length + (senderDirty ? 1 : 0)
 
-  const grouped = useMemo(() => {
-    if (!settings) return [] as Array<{ category: string; items: Row[] }>
-    const byCategory = new Map<string, Row[]>()
-    for (const item of Object.values(settings.settings)) {
-      // The assignment emails are switched in their own panel (with their in-app channel).
-      if (ASSIGNMENT_EMAIL_KEYS.includes(item.key)) continue
-      const arr = byCategory.get(item.category) ?? []
-      arr.push(item)
-      byCategory.set(item.category, arr)
-    }
-    const known = CATEGORY_ORDER.filter((c) => byCategory.has(c))
-    const rest = [...byCategory.keys()].filter((c) => !CATEGORY_ORDER.includes(c as never))
-    return [...known, ...rest].map((category) => ({ category, items: byCategory.get(category)! }))
-  }, [settings])
+  const grouped = useMemo(
+    () => (settings ? groupByEmailCategory(Object.values(settings.settings)) : []),
+    [settings],
+  )
+  const pausedTotal = settings ? Object.keys(settings.settings).filter((k) => getValue(k, 'paused')).length : 0
 
   const handleSave = async () => {
     if (saving || dirtyCount === 0) return
     setSaving(true)
     try {
-      // Only changed values are sent — never the full settings map.
-      const settingsPayload: Record<string, { enabled: boolean }> = {}
+      // Only the controls that changed are sent — never the full settings map.
+      const settingsPayload: Record<string, EmailControlChange> = {}
       for (const key of dirtyKeys) {
-        settingsPayload[key] = { enabled: overrides[key] }
+        const change: EmailControlChange = {}
+        if (isDirty(key, 'default_enabled')) change.default_enabled = overrides[key].default_enabled
+        if (isDirty(key, 'paused')) change.paused = overrides[key].paused
+        settingsPayload[key] = change
       }
 
       const payload: Parameters<typeof updateEmailSettings>[0] = {}
@@ -304,7 +336,7 @@ export default function EmailSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] p-6 pb-28" dir="rtl">
+    <div className="min-h-screen bg-[#F1F5F9] p-4 pb-32 sm:p-6 sm:pb-28" dir="rtl">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -313,7 +345,7 @@ export default function EmailSettingsPage() {
           </div>
           <div>
             <h1 className="text-xl font-black text-[#0C2A4B]">مركز أتمتة البريد الإلكتروني</h1>
-            <p className="mt-0.5 text-xs text-slate-500">تحكم في كل رسالة تلقائية تُرسل من المنصة، مجمّعة حسب القسم</p>
+            <p className="mt-0.5 text-xs text-slate-500">لكل رسالة إعدادان مستقلان: الحالة الافتراضية لمن يتبع الإعداد المركزي، وإيقاف مؤقت للجميع. الرسائل الإلزامية لا تخضع لتفضيلات المستخدمين.</p>
           </div>
         </div>
         <button
@@ -346,6 +378,13 @@ export default function EmailSettingsPage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {pausedTotal > 0 && (
+            <p data-testid="email-paused-summary" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
+              <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              الأنواع الموقوفة مؤقتًا للجميع: {pausedTotal}. لا تصل إلى أحد حتى يُرفع الإيقاف، وعند رفعه يعود كل مستخدم إلى حالته دون إرسال الرسائل الفائتة.
+            </p>
+          )}
+
           <AssignmentNotificationAdminPanel />
 
           {grouped.map(({ category, items }) => (
@@ -353,10 +392,10 @@ export default function EmailSettingsPage() {
               key={category}
               categoryKey={category}
               items={items}
-              getEnabled={getEnabled}
+              getValue={getValue}
               isDirty={isDirty}
               disabled={saving}
-              onToggle={handleToggle}
+              onChange={handleChange}
             />
           ))}
 
@@ -394,12 +433,12 @@ export default function EmailSettingsPage() {
 
       {/* Sticky save bar only appears once something is dirty */}
       {dirtyCount > 0 && !loading && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-4">
-          <div className="flex w-full max-w-xl items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-2xl shadow-slate-900/10">
+        <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex w-full max-w-xl flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xl shadow-slate-900/10 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <p className="text-[12px] font-bold text-[#0C2A4B]">
-              {dirtyCount} {dirtyCount === 1 ? 'تغيير غير محفوظ' : 'تغييرات غير محفوظة'}
+              {arUnsavedChanges(dirtyCount)}
             </p>
-            <div className="flex gap-2">
+            <div className="flex gap-2 sm:shrink-0">
               <button
                 type="button"
                 onClick={handleDiscard}

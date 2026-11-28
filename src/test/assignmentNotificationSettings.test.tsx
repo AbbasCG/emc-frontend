@@ -6,8 +6,10 @@ import type { AdminAssignmentSetting, UserAssignmentPreference } from '@/api/ass
 
 /**
  * «إشعارات إسناد التذاكر»: the user's own section (account notification settings)
- * and the admin panel (email settings). Two independent types x two independent
- * channels; delivery itself is decided and tested on the backend.
+ * and the admin panel (email settings). Two independent types, each with its IN-APP
+ * switch here. Their emails are ordinary email types now (central default + pause on the
+ * email settings page, follow / enabled / disabled in the user's email preferences), so the
+ * panels no longer repeat an email switch. Delivery itself is decided and tested on the backend.
  */
 
 const api = vi.hoisted(() => ({
@@ -34,7 +36,7 @@ beforeEach(() => {
 })
 
 describe('AssignmentNotificationPreferences (user)', () => {
-  it('shows both types separately, each with its own email and in-app switch, defaults on', async () => {
+  it('shows both types separately, each with its own in-app switch (email lives in the email preferences), defaults on', async () => {
     api.fetchAssignmentPreferences.mockResolvedValue(prefs())
     render(<AssignmentNotificationPreferences />)
 
@@ -42,40 +44,40 @@ describe('AssignmentNotificationPreferences (user)', () => {
     const support = within(screen.getByTestId('assignment-pref-ticket_assigned'))
     expect(ops.getByText('إسناد تذكرة العمليات')).toBeInTheDocument()
     expect(support.getByText('إسناد تذكرة الدعم الفني')).toBeInTheDocument()
-    expect(ops.getAllByRole('switch')).toHaveLength(2)
-    expect(toggle(/العمليات — البريد الإلكتروني/)).toHaveAttribute('aria-checked', 'true')
+    expect(ops.getAllByRole('switch')).toHaveLength(1)
+    expect(screen.queryByRole('switch', { name: /البريد الإلكتروني/ })).toBeNull()
     expect(toggle(/العمليات — داخل المنصة/)).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('button', { name: 'حفظ تفضيلات الإسناد' })).toBeDisabled()
   })
 
   it('marks a channel the admin turned off as unavailable, keeping the saved choice visible', async () => {
-    api.fetchAssignmentPreferences.mockResolvedValue(prefs({ ticket_assigned: { email: ch(false, false, true) } }))
+    api.fetchAssignmentPreferences.mockResolvedValue(prefs({ ticket_assigned: { in_app: ch(false, false, true) } }))
     render(<AssignmentNotificationPreferences />)
 
     const support = within(await screen.findByTestId('assignment-pref-ticket_assigned'))
     expect(support.getByText('غير متاحة حاليًا')).toBeInTheDocument()
-    const email = toggle(/الدعم الفني — البريد الإلكتروني/)
-    expect(email).toBeDisabled()
-    expect(email).toHaveAttribute('aria-checked', 'false')
+    const inApp = toggle(/الدعم الفني — داخل المنصة/)
+    expect(inApp).toBeDisabled()
+    expect(inApp).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByText(/اختيارك محفوظ، وسيُطبَّق تلقائيًا/)).toBeInTheDocument()
-    // The other type and channel are untouched.
-    expect(toggle(/العمليات — البريد الإلكتروني/)).not.toBeDisabled()
+    // The other type is untouched.
+    expect(toggle(/العمليات — داخل المنصة/)).not.toBeDisabled()
     expect(within(screen.getByTestId('assignment-pref-operations_ticket_assigned')).queryByText('غير متاحة حاليًا')).toBeNull()
   })
 
   it('saves only the changed channel and shows the saved state from the server', async () => {
     api.fetchAssignmentPreferences.mockResolvedValue(prefs())
-    api.saveAssignmentPreferences.mockResolvedValue(prefs({ operations_ticket_assigned: { email: ch(false, true, true) } }))
+    api.saveAssignmentPreferences.mockResolvedValue(prefs({ operations_ticket_assigned: { in_app: ch(false, true, true) } }))
     render(<AssignmentNotificationPreferences />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /العمليات — البريد الإلكتروني/ }))
+    fireEvent.click(await screen.findByRole('switch', { name: /العمليات — داخل المنصة/ }))
     expect(screen.getByText('لديك تغييرات غير محفوظة في إشعارات الإسناد')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'حفظ تفضيلات الإسناد' }))
 
     await screen.findByText(/تم حفظ التفضيلات/)
-    expect(api.saveAssignmentPreferences).toHaveBeenCalledWith({ operations_ticket_assigned: { email: false } })
-    expect(toggle(/العمليات — البريد الإلكتروني/)).toHaveAttribute('aria-checked', 'false')
-    expect(toggle(/العمليات — داخل المنصة/)).toHaveAttribute('aria-checked', 'true')
+    expect(api.saveAssignmentPreferences).toHaveBeenCalledWith({ operations_ticket_assigned: { in_app: false } })
+    expect(toggle(/العمليات — داخل المنصة/)).toHaveAttribute('aria-checked', 'false')
+    expect(toggle(/الدعم الفني — داخل المنصة/)).toHaveAttribute('aria-checked', 'true')
   })
 
   it('shows what was saved when the page is opened again', async () => {
@@ -114,22 +116,23 @@ describe('AssignmentNotificationAdminPanel', () => {
     { type: 'ticket_assigned', label: 'إسناد تذكرة الدعم الفني', description: '', channels: { email: { enabled: false }, in_app: { enabled: true } } },
   ]
 
-  it('switches one channel of one type without touching the others', async () => {
+  it('switches the in-app channel of one type without touching the other type', async () => {
     api.fetchAdminAssignmentSettings.mockResolvedValue(admin())
     api.saveAdminAssignmentSettings.mockImplementation(async () => {
       const next = admin()
-      next[1].channels.email.enabled = true
+      next[1].channels.in_app.enabled = false
       return next
     })
     render(<AssignmentNotificationAdminPanel />)
 
-    const supportEmail = await screen.findByRole('switch', { name: /الدعم الفني — البريد الإلكتروني/ })
-    expect(supportEmail).toHaveAttribute('aria-checked', 'false')
-    fireEvent.click(supportEmail)
+    const supportInApp = await screen.findByRole('switch', { name: /الدعم الفني — داخل المنصة/ })
+    expect(supportInApp).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('switch', { name: /البريد الإلكتروني/ })).toBeNull()
+    fireEvent.click(supportInApp)
     fireEvent.click(screen.getByRole('button', { name: 'حفظ إعدادات الإسناد' }))
 
     await screen.findByText('تم حفظ إعدادات الإسناد')
-    expect(api.saveAdminAssignmentSettings).toHaveBeenCalledWith({ ticket_assigned: { email: true } })
+    expect(api.saveAdminAssignmentSettings).toHaveBeenCalledWith({ ticket_assigned: { in_app: false } })
     expect(toggle(/العمليات — داخل المنصة/)).toHaveAttribute('aria-checked', 'true')
   })
 

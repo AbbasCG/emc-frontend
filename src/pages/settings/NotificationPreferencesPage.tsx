@@ -16,11 +16,12 @@ import SecretWarningPanel from '@/components/enterprise/SecretWarningPanel'
 import { LoadingSkeletonStack } from '@/components/enterprise/LoadingSkeleton'
 import NotificationPreferenceRowComponent from '@/components/enterprise/NotificationPreferenceRow'
 import AssignmentNotificationPreferences from '@/components/settings/AssignmentNotificationPreferences'
+import EmailPreferencesSection from '@/components/settings/EmailPreferencesSection'
 import type { NotificationPreferenceRow } from '@/types/phase7'
 import {
   Shield, BookOpen, CalendarDays, ClipboardList,
   CreditCard, Award, Headphones, Megaphone,
-  Bell, Mail, RefreshCw, RotateCcw, Moon, Smartphone, Wifi, WifiOff,
+  Bell, RefreshCw, RotateCcw, Moon, Smartphone, Wifi, WifiOff,
 } from 'lucide-react'
 import { formatEnglishCount } from '@/utils/formatEnglishNumber'
 
@@ -212,7 +213,7 @@ type EventDef = {
   key: string
   labelAr: string
   descriptionAr: string
-  channels: { in_app: boolean; email: boolean; sms?: boolean }
+  channels: { in_app: boolean; email?: boolean; sms?: boolean }
   mandatory?: boolean
 }
 
@@ -231,10 +232,10 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إعدادات الإشعارات المتعلقة بأمان حسابك وتسجيل الدخول.',
     icon: Shield,
     events: [
-      { key: 'login_new_device', labelAr: 'تسجيل دخول من جهاز جديد', descriptionAr: 'تنبيه عند تسجيل الدخول من جهاز أو متصفح غير معروف.', channels: { in_app: true, email: true }, mandatory: true },
-      { key: 'password_changed', labelAr: 'تغيير كلمة المرور', descriptionAr: 'إشعار فوري عند تغيير كلمة المرور.', channels: { in_app: true, email: true }, mandatory: true },
-      { key: 'email_changed', labelAr: 'تغيير البريد الإلكتروني', descriptionAr: 'تنبيه عند تحديث عنوان البريد الإلكتروني.', channels: { in_app: true, email: true }, mandatory: true },
-      { key: 'security_alert', labelAr: 'تنبيه أمني', descriptionAr: 'تنبيهات أمنية حرجة لا يمكن تعطيلها.', channels: { in_app: true, email: true }, mandatory: true },
+      { key: 'login_new_device', labelAr: 'تسجيل دخول من جهاز جديد', descriptionAr: 'تنبيه عند تسجيل الدخول من جهاز أو متصفح غير معروف.', channels: { in_app: true }, mandatory: true },
+      { key: 'password_changed', labelAr: 'تغيير كلمة المرور', descriptionAr: 'إشعار فوري عند تغيير كلمة المرور.', channels: { in_app: true }, mandatory: true },
+      { key: 'email_changed', labelAr: 'تغيير البريد الإلكتروني', descriptionAr: 'تنبيه عند تحديث عنوان البريد الإلكتروني.', channels: { in_app: true }, mandatory: true },
+      { key: 'security_alert', labelAr: 'تنبيه أمني', descriptionAr: 'تنبيهات أمنية حرجة لا يمكن تعطيلها.', channels: { in_app: true }, mandatory: true },
     ],
   },
   {
@@ -243,12 +244,12 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إشعارات التسجيل والمحتوى والتحديثات المتعلقة بالدورات.',
     icon: BookOpen,
     events: [
-      { key: 'course_registered', labelAr: 'التسجيل في دورة', descriptionAr: 'عند إتمام التسجيل في دورة جديدة.', channels: { in_app: true, email: true } },
-      { key: 'registration_confirmed', labelAr: 'تأكيد التسجيل', descriptionAr: 'عند تأكيد قبول التسجيل من الإدارة.', channels: { in_app: true, email: true } },
-      { key: 'course_updated', labelAr: 'تحديث بيانات الدورة', descriptionAr: 'عند تعديل معلومات أو جدول الدورة.', channels: { in_app: true, email: false } },
-      { key: 'instructor_assigned', labelAr: 'تغيير المدرب', descriptionAr: 'عند تعيين أو تغيير مدرب الدورة.', channels: { in_app: true, email: true } },
-      { key: 'new_material_published', labelAr: 'نشر محتوى جديد', descriptionAr: 'عند إضافة مواد أو دروس جديدة.', channels: { in_app: true, email: false } },
-      { key: 'course_cancelled', labelAr: 'إلغاء الدورة', descriptionAr: 'عند إلغاء دورة مسجَّل فيها.', channels: { in_app: true, email: true } },
+      { key: 'course_registered', labelAr: 'التسجيل في دورة', descriptionAr: 'عند إتمام التسجيل في دورة جديدة.', channels: { in_app: true } },
+      { key: 'registration_confirmed', labelAr: 'تأكيد التسجيل', descriptionAr: 'عند تأكيد قبول التسجيل من الإدارة.', channels: { in_app: true } },
+      { key: 'course_updated', labelAr: 'تحديث بيانات الدورة', descriptionAr: 'عند تعديل معلومات أو جدول الدورة.', channels: { in_app: true } },
+      { key: 'instructor_assigned', labelAr: 'تغيير المدرب', descriptionAr: 'عند تعيين أو تغيير مدرب الدورة.', channels: { in_app: true } },
+      { key: 'new_material_published', labelAr: 'نشر محتوى جديد', descriptionAr: 'عند إضافة مواد أو دروس جديدة.', channels: { in_app: true } },
+      { key: 'course_cancelled', labelAr: 'إلغاء الدورة', descriptionAr: 'عند إلغاء دورة مسجَّل فيها.', channels: { in_app: true } },
     ],
   },
   {
@@ -257,11 +258,11 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'تذكيرات الجلسات وتغييرات المواعيد.',
     icon: CalendarDays,
     events: [
-      { key: 'new_session', labelAr: 'جلسة جديدة', descriptionAr: 'عند جدولة جلسة جديدة.', channels: { in_app: true, email: false } },
-      { key: 'session_date_updated', labelAr: 'تغيير موعد الجلسة', descriptionAr: 'عند تعديل وقت أو تاريخ الجلسة.', channels: { in_app: true, email: true } },
-      { key: 'session_reminder_24h', labelAr: 'تذكير قبل الجلسة بـ 24 ساعة', descriptionAr: 'تذكير مسبق قبل يوم من الجلسة.', channels: { in_app: true, email: true } },
-      { key: 'session_reminder_1h', labelAr: 'تذكير قبل الجلسة بساعة', descriptionAr: 'تذكير قصير قبل بدء الجلسة.', channels: { in_app: true, email: false } },
-      { key: 'session_cancelled', labelAr: 'إلغاء الجلسة', descriptionAr: 'عند إلغاء جلسة مجدولة.', channels: { in_app: true, email: true } },
+      { key: 'new_session', labelAr: 'جلسة جديدة', descriptionAr: 'عند جدولة جلسة جديدة.', channels: { in_app: true } },
+      { key: 'session_date_updated', labelAr: 'تغيير موعد الجلسة', descriptionAr: 'عند تعديل وقت أو تاريخ الجلسة.', channels: { in_app: true } },
+      { key: 'session_reminder_24h', labelAr: 'تذكير قبل الجلسة بـ 24 ساعة', descriptionAr: 'تذكير مسبق قبل يوم من الجلسة.', channels: { in_app: true } },
+      { key: 'session_reminder_1h', labelAr: 'تذكير قبل الجلسة بساعة', descriptionAr: 'تذكير قصير قبل بدء الجلسة.', channels: { in_app: true } },
+      { key: 'session_cancelled', labelAr: 'إلغاء الجلسة', descriptionAr: 'عند إلغاء جلسة مجدولة.', channels: { in_app: true } },
     ],
   },
   {
@@ -270,12 +271,12 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إشعارات الواجبات والتسليم والتقييم.',
     icon: ClipboardList,
     events: [
-      { key: 'assignment_new', labelAr: 'واجب جديد', descriptionAr: 'عند نشر واجب جديد.', channels: { in_app: true, email: false } },
-      { key: 'assignment_deadline_approaching', labelAr: 'اقتراب الموعد النهائي', descriptionAr: 'تذكير قبل انتهاء مهلة التسليم.', channels: { in_app: true, email: true } },
-      { key: 'assignment_submitted', labelAr: 'استلام التسليم', descriptionAr: 'عند استلام تسليم من طالب.', channels: { in_app: true, email: false } },
-      { key: 'assignment_graded', labelAr: 'تقييم الواجب', descriptionAr: 'عند نشر درجة أو تقييم الواجب.', channels: { in_app: true, email: true } },
-      { key: 'assignment_feedback', labelAr: 'ملاحظات المدرب', descriptionAr: 'عند إضافة ملاحظات على التسليم.', channels: { in_app: true, email: false } },
-      { key: 'assignment_resubmit_allowed', labelAr: 'السماح بإعادة التسليم', descriptionAr: 'عند السماح بإعادة تسليم الواجب.', channels: { in_app: true, email: false } },
+      { key: 'assignment_new', labelAr: 'واجب جديد', descriptionAr: 'عند نشر واجب جديد.', channels: { in_app: true } },
+      { key: 'assignment_deadline_approaching', labelAr: 'اقتراب الموعد النهائي', descriptionAr: 'تذكير قبل انتهاء مهلة التسليم.', channels: { in_app: true } },
+      { key: 'assignment_submitted', labelAr: 'استلام التسليم', descriptionAr: 'عند استلام تسليم من طالب.', channels: { in_app: true } },
+      { key: 'assignment_graded', labelAr: 'تقييم الواجب', descriptionAr: 'عند نشر درجة أو تقييم الواجب.', channels: { in_app: true } },
+      { key: 'assignment_feedback', labelAr: 'ملاحظات المدرب', descriptionAr: 'عند إضافة ملاحظات على التسليم.', channels: { in_app: true } },
+      { key: 'assignment_resubmit_allowed', labelAr: 'السماح بإعادة التسليم', descriptionAr: 'عند السماح بإعادة تسليم الواجب.', channels: { in_app: true } },
     ],
   },
   {
@@ -284,13 +285,13 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إشعارات الدفع والفواتير والاسترداد.',
     icon: CreditCard,
     events: [
-      { key: 'payment_confirmed', labelAr: 'تأكيد الدفع', descriptionAr: 'عند نجاح عملية الدفع.', channels: { in_app: true, email: true } },
-      { key: 'payment_failed', labelAr: 'فشل الدفع', descriptionAr: 'عند فشل محاولة الدفع.', channels: { in_app: true, email: true } },
-      { key: 'manual_payment_pending', labelAr: 'دفع يدوي بانتظار المراجعة', descriptionAr: 'عند إرسال إثبات دفع للمراجعة.', channels: { in_app: true, email: true } },
-      { key: 'manual_payment_confirmed', labelAr: 'تأكيد الدفع اليدوي', descriptionAr: 'عند قبول الدفع اليدوي.', channels: { in_app: true, email: true } },
-      { key: 'manual_payment_rejected', labelAr: 'رفض الدفع اليدوي', descriptionAr: 'عند رفض إثبات الدفع.', channels: { in_app: true, email: true } },
-      { key: 'invoice_issued', labelAr: 'إصدار فاتورة', descriptionAr: 'عند إصدار فاتورة جديدة.', channels: { in_app: true, email: true } },
-      { key: 'refund_issued', labelAr: 'استرداد مالي', descriptionAr: 'عند معالجة استرداد مالي.', channels: { in_app: true, email: true } },
+      { key: 'payment_confirmed', labelAr: 'تأكيد الدفع', descriptionAr: 'عند نجاح عملية الدفع.', channels: { in_app: true } },
+      { key: 'payment_failed', labelAr: 'فشل الدفع', descriptionAr: 'عند فشل محاولة الدفع.', channels: { in_app: true } },
+      { key: 'manual_payment_pending', labelAr: 'دفع يدوي بانتظار المراجعة', descriptionAr: 'عند إرسال إثبات دفع للمراجعة.', channels: { in_app: true } },
+      { key: 'manual_payment_confirmed', labelAr: 'تأكيد الدفع اليدوي', descriptionAr: 'عند قبول الدفع اليدوي.', channels: { in_app: true } },
+      { key: 'manual_payment_rejected', labelAr: 'رفض الدفع اليدوي', descriptionAr: 'عند رفض إثبات الدفع.', channels: { in_app: true } },
+      { key: 'invoice_issued', labelAr: 'إصدار فاتورة', descriptionAr: 'عند إصدار فاتورة جديدة.', channels: { in_app: true } },
+      { key: 'refund_issued', labelAr: 'استرداد مالي', descriptionAr: 'عند معالجة استرداد مالي.', channels: { in_app: true } },
     ],
   },
   {
@@ -299,9 +300,9 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إشعارات إصدار الشهادات وجاهزيتها للتنزيل.',
     icon: Award,
     events: [
-      { key: 'certificate_issued', labelAr: 'شهادة جديدة', descriptionAr: 'عند إصدار شهادة جديدة.', channels: { in_app: true, email: true } },
-      { key: 'certificate_ready', labelAr: 'الشهادة جاهزة للتنزيل', descriptionAr: 'عندما تصبح الشهادة متاحة للتنزيل.', channels: { in_app: true, email: true } },
-      { key: 'certificate_status_updated', labelAr: 'تحديث حالة الشهادة', descriptionAr: 'عند تغيير حالة الشهادة.', channels: { in_app: true, email: false } },
+      { key: 'certificate_issued', labelAr: 'شهادة جديدة', descriptionAr: 'عند إصدار شهادة جديدة.', channels: { in_app: true } },
+      { key: 'certificate_ready', labelAr: 'الشهادة جاهزة للتنزيل', descriptionAr: 'عندما تصبح الشهادة متاحة للتنزيل.', channels: { in_app: true } },
+      { key: 'certificate_status_updated', labelAr: 'تحديث حالة الشهادة', descriptionAr: 'عند تغيير حالة الشهادة.', channels: { in_app: true } },
     ],
   },
   {
@@ -310,10 +311,10 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إعدادات الإشعارات المتعلقة بالدعم الفني.',
     icon: Headphones,
     events: [
-      { key: 'support_ticket_created', labelAr: 'إنشاء تذكرة دعم', descriptionAr: 'عند إنشاء تذكرة دعم جديدة.', channels: { in_app: true, email: true } },
-      { key: 'support_ticket_reply', labelAr: 'رد جديد على التذكرة', descriptionAr: 'عند استلام رد على تذكرة الدعم.', channels: { in_app: true, email: true } },
-      { key: 'support_ticket_status_changed', labelAr: 'تغيير حالة التذكرة', descriptionAr: 'عند تحديث حالة التذكرة.', channels: { in_app: true, email: false } },
-      { key: 'support_ticket_closed', labelAr: 'إغلاق التذكرة', descriptionAr: 'عند إغلاق تذكرة الدعم.', channels: { in_app: true, email: true } },
+      { key: 'support_ticket_created', labelAr: 'إنشاء تذكرة دعم', descriptionAr: 'عند إنشاء تذكرة دعم جديدة.', channels: { in_app: true } },
+      { key: 'support_ticket_reply', labelAr: 'رد جديد على التذكرة', descriptionAr: 'عند استلام رد على تذكرة الدعم.', channels: { in_app: true } },
+      { key: 'support_ticket_status_changed', labelAr: 'تغيير حالة التذكرة', descriptionAr: 'عند تحديث حالة التذكرة.', channels: { in_app: true } },
+      { key: 'support_ticket_closed', labelAr: 'إغلاق التذكرة', descriptionAr: 'عند إغلاق تذكرة الدعم.', channels: { in_app: true } },
     ],
   },
   {
@@ -322,9 +323,8 @@ const CATEGORIES: Category[] = [
     descriptionAr: 'إعلانات النظام والأخبار والرسائل التسويقية.',
     icon: Megaphone,
     events: [
-      { key: 'system_announcement', labelAr: 'إعلانات النظام', descriptionAr: 'إعلانات مهمة من إدارة المنصة.', channels: { in_app: true, email: true } },
-      { key: 'emc_news', labelAr: 'أخبار EMC', descriptionAr: 'أخبار وتحديثات المركز.', channels: { in_app: true, email: false } },
-      { key: 'marketing_email', labelAr: 'رسائل تسويقية', descriptionAr: 'عروض ورسائل ترويجية اختيارية.', channels: { in_app: false, email: false } },
+      { key: 'system_announcement', labelAr: 'إعلانات النظام', descriptionAr: 'إعلانات مهمة من إدارة المنصة.', channels: { in_app: true } },
+      { key: 'emc_news', labelAr: 'أخبار EMC', descriptionAr: 'أخبار وتحديثات المركز.', channels: { in_app: true } },
     ],
   },
 ]
@@ -399,6 +399,9 @@ function CategorySection({
   if (rows.length === 0) return null
 
   const hasSms = rows.some((r) => r.channels.sms !== undefined)
+  const hasEmail = rows.some((r) => r.channels.email !== undefined)
+  const cols = 1 + 1 + (hasEmail ? 1 : 0) + (hasSms ? 1 : 0)
+  const gridCols = cols === 4 ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_6.5rem]' : cols === 3 ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_6.5rem]'
 
   return (
     <motion.section
@@ -426,11 +429,11 @@ function CategorySection({
 
       {/* Column headers fixed toggle columns */}
       <div
-        className={`hidden border-b border-slate-100 bg-slate-50/40 px-5 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:grid ${hasSms ? 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_6.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem]'} sm:gap-4`}
+        className={`hidden border-b border-slate-100 bg-slate-50/40 px-5 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:grid ${gridCols} sm:gap-4`}
       >
         <span className="text-right">الحدث</span>
         <span className="text-center">داخل المنصة</span>
-        <span className="text-center">البريد الإلكتروني</span>
+        {hasEmail && <span className="text-center">البريد الإلكتروني</span>}
         {hasSms && <span className="text-center">SMS</span>}
       </div>
 
@@ -521,7 +524,6 @@ export default function NotificationPreferencesPage() {
   }
 
   const enabledInApp = rows.filter((r) => r.channels.in_app).length
-  const enabledEmail = rows.filter((r) => r.channels.email).length
   const total = rows.length
 
   return (
@@ -536,7 +538,7 @@ export default function NotificationPreferencesPage() {
           <div>
             <h1 className="text-xl font-black tracking-tight text-[#0C2A4B] sm:text-[22px]">تفضيلات الإشعارات</h1>
             <p className="mt-1.5 max-w-xl text-[13px] font-medium leading-relaxed text-slate-500">
-              اختر أنواع الإشعارات التي ترغب في استلامها وطريقة وصولها إليك
+              اختر الإشعارات التي تصلك داخل المنصة، ورسائل البريد الإلكتروني التي ترغب في استلامها
             </p>
             {lastSaved && (
               <p className="mt-2 text-[11px] font-medium text-slate-400">
@@ -567,7 +569,7 @@ export default function NotificationPreferencesPage() {
         </motion.div>
 
         <div className="mb-6">
-          <SecretWarningPanel body="بعض الإشعارات الأمنية إلزامية ولا يمكن تعطيلها. يُطبَّق كل إعداد فوراً على الإشعارات المستقبلية." />
+          <SecretWarningPanel body="بعض الإشعارات الأمنية إلزامية ولا يمكن تعطيلها. يُطبَّق كل إعداد فوراً على الإشعارات المستقبلية. تفضيلات البريد الإلكتروني في قسمها الخاص أدناه." />
         </div>
 
         <div className="mb-6">
@@ -579,15 +581,19 @@ export default function NotificationPreferencesPage() {
           <AssignmentNotificationPreferences />
         </div>
 
+        {/* E-mail: only the types this account can receive; saved on its own endpoint (follow the central setting / enabled / disabled). */}
+        <div className="mb-6">
+          <EmailPreferencesSection />
+        </div>
+
         {!loading && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3"
+            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             <ChannelSummaryCard icon={Bell} label="إجمالي الأحداث" count={total} color="#0C2A4B" />
             <ChannelSummaryCard icon={Bell} label="داخل المنصة مفعّل" count={enabledInApp} color="#0077B6" />
-            <ChannelSummaryCard icon={Mail} label="البريد الإلكتروني مفعّل" count={enabledEmail} color="#10b981" />
           </motion.div>
         )}
 
