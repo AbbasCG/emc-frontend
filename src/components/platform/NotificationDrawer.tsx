@@ -17,6 +17,7 @@ import {
   UserPlus,
   Video,
   X,
+  XCircle,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import type { NotificationType, PlatformNotification } from '@/types/platform'
@@ -51,6 +52,11 @@ const icons: Record<NotificationType, typeof Bell> = {
   ticket_resolved:           ClipboardCheck,
   ticket_assigned:           UserCheck,
   operations_ticket_assigned: UserCheck,
+  task_accepted:             ClipboardCheck,
+  task_rejected:             XCircle,
+  ticket_accepted:           ClipboardCheck,
+  ticket_rejected_by_assignee: XCircle,
+  ticket_rejected_by_admin:  XCircle,
   suggestion_approved:       UserCheck,
   suggestion_implemented:    Lightbulb,
 }
