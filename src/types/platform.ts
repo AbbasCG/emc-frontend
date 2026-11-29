@@ -143,6 +143,11 @@ export type NotificationType =
   | 'ticket_resolved'
   | 'ticket_assigned'
   | 'operations_ticket_assigned'
+  | 'task_accepted'
+  | 'task_rejected'
+  | 'ticket_accepted'
+  | 'ticket_rejected_by_assignee'
+  | 'ticket_rejected_by_admin'
   | 'suggestion_approved'
   | 'suggestion_implemented'
 
