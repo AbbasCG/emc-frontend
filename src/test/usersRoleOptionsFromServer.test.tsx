@@ -99,6 +99,7 @@ const SERVER_ROLES = [
   'executive_admin',
   'department_manager',
   'department_member',
+  'ambassador',
   'hr_manager', // exists on the server but is not part of the front end's allowed set
 ]
 

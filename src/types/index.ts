@@ -32,6 +32,8 @@ export type User = {
   department_name?: string | null
   has_enrolled_courses?: boolean
   impact_points_balance?: number
+  /** True when this account is linked to an ambassador record (any role): the menu then offers «ملف السفير». Populated from /auth/me. */
+  is_ambassador?: boolean
   /** True while the account still uses the temporary password HR issued: the app allows nothing but the change-password page. */
   must_change_password?: boolean
 }

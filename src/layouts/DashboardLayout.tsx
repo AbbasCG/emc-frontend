@@ -249,6 +249,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
       departmentSlug: (user as { department_slug?: string | null })?.department_slug,
       specializedRole: (user as { specialized_role?: string | null })?.specialized_role,
       impactPointsBalance: user?.impact_points_balance,
+      isAmbassador: Boolean(user?.is_ambassador),
     })
 
     // «التشغيل والتقارير» — مجموعة مشتركة بارزة (غير مطوية) لكل أدوار الفريق:
@@ -290,7 +291,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     }
 
     return withOps(base)
-  }, [user?.role, canCreate, user?.has_english_courses])
+  }, [user?.role, canCreate, user?.has_english_courses, user?.is_ambassador])
 
   // One decision for the menu and the route guard: the backend manifest. While it is loading
   // nothing is shown (a static menu could flash pages the user may not have), and if it fails

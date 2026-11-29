@@ -4,6 +4,7 @@ import toast, { promiseToast } from '@/lib/toast'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { useAuth } from '@/contexts/AuthContext'
 import AmbassadorApplicationFiles from '@/components/admin/AmbassadorApplicationFiles'
+import AmbassadorOwnStatusCard from '@/components/admin/AmbassadorOwnStatusCard'
 import { addAmbassadorNote, deleteAmbassadorNote, fetchAmbassadorApplication, updateAmbassadorStatus, AMBASSADOR_STATUS_LABELS, type AmbassadorApplication, type AmbassadorNote, type AmbassadorStatus } from '@/api/ambassadorApplicationApi'
 import { formatDate, formatDateTime } from '@/utils/dateTime'
 import { AMBASSADOR_STATUS_CFG } from '@/components/admin/ambassadorStatusConfig'
@@ -414,6 +415,9 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
                 </div>
               </CardShell>
             : null}
+
+            {/* «حالة السفير»: shown only to a viewer the server says may change it (the ambassadors.change_status permission). */}
+            <AmbassadorOwnStatusCard key={app.id} app={app} onUpdated={onUpdated} />
 
             <CardShell title="ملاحظات داخلية" icon={MessageSquare}>
               {canManage ?
