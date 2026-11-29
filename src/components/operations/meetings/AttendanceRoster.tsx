@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import type { AttendanceCandidate, PoolComposition } from '@/api/meetingsApi'
 import { PoolCompositionNote } from '@/components/operations/meetings/PoolCompositionNote'
@@ -25,13 +25,31 @@ const FILTERS: Array<{ key: Filter; label: string }> = [
 ]
 
 /**
+ * What the search compares: Arabic letters in their plain form, so «احمد» finds «أحمد», without diacritics or tatweel, and Arabic-Indic
+ * digits as ASCII, so «٤١» finds «41». Applied to both the query and the names.
+ */
+function plain(text: string | null | undefined): string {
+  return (text ?? '')
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+}
+
+/**
  * How many rows a page holds: as many as the screen allows once the dialog's own header, tabs and footer are accounted for, so the
  * roster is a short page that fits the window rather than a long list that scrolls inside it.
  */
 function useRowsPerPage(): number {
   const [height, setHeight] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight))
   useEffect(() => {
-    const onResize = () => setHeight(window.innerHeight)
+    const onResize = () => {
+      // A phone's on-screen keyboard shrinks the window while the search box is being typed in: that must not reshuffle the pages.
+      if (document.activeElement instanceof HTMLInputElement) return
+      setHeight(window.innerHeight)
+    }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -58,18 +76,19 @@ export function AttendanceRoster({ candidates, composition, loading, error, onRe
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const perPage = useRowsPerPage()
+  const listRef = useRef<HTMLDivElement>(null)
 
   const chosen = useMemo(() => new Set(selected), [selected])
   const presentCount = candidates.filter((c) => chosen.has(c.id)).length
   const absentCount = candidates.length - presentCount
 
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = plain(query.trim())
     return candidates.filter((c) => {
       if (filter === 'present' && !chosen.has(c.id)) return false
       if (filter === 'absent' && chosen.has(c.id)) return false
       if (q === '') return true
-      return [c.name, c.department, c.role_title].some((v) => (v ?? '').toLowerCase().includes(q))
+      return [c.name, c.department, c.role_title].some((v) => plain(v).includes(q))
     })
   }, [candidates, chosen, filter, query])
 
@@ -77,16 +96,28 @@ export function AttendanceRoster({ candidates, composition, loading, error, onRe
   const current = Math.min(page, pageCount - 1)
   const rows = matches.slice(current * perPage, current * perPage + perPage)
   const rowIds = rows.map((c) => c.id)
-  const pageAllPresent = rows.length > 0 && rows.every((c) => chosen.has(c.id))
-  const pageNonePresent = rows.every((c) => !chosen.has(c.id))
-  const narrowed = query.trim() !== '' || filter !== 'all'
+  const searching = query.trim() !== ''
+  const narrowed = searching || filter !== 'all'
+
+  /** In a Present / Absent view a toggled row leaves the list; keep the keyboard where it was instead of dropping it on the page. */
+  function keepFocus() {
+    if (filter !== 'all') requestAnimationFrame(() => listRef.current?.focus())
+  }
+
+  /** Moves to another page; when the pressed pager button is about to be disabled (first / last page) focus stays in the roster. */
+  function goTo(next: number) {
+    setPage(next)
+    if (next <= 0 || next >= pageCount - 1) requestAnimationFrame(() => listRef.current?.focus())
+  }
 
   function toggle(id: number) {
     onChange(chosen.has(id) ? selected.filter((s) => s !== id) : [...selected, id])
+    keepFocus()
   }
 
   function markPage(present: boolean) {
     onChange(present ? Array.from(new Set([...selected, ...rowIds])) : selected.filter((id) => !rowIds.includes(id)))
+    keepFocus()
   }
 
   if (loading) {
@@ -163,7 +194,7 @@ export function AttendanceRoster({ candidates, composition, loading, error, onRe
                   setFilter(key)
                   setPage(0)
                 }}
-                className={`rounded-[10px] px-3 py-1.5 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${on ? 'bg-brand-500 text-white' : 'text-muted-600 hover:bg-slate-50'}`}
+                className={`rounded-[10px] px-3 py-2 text-xs font-black transition focus-visible sm:py-1.5:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${on ? 'bg-brand-500 text-white' : 'text-muted-600 hover:bg-slate-50'}`}
               >
                 {label} <span className={on ? 'text-white/80' : 'text-muted-400'}>{count}</span>
               </button>
@@ -185,22 +216,22 @@ export function AttendanceRoster({ candidates, composition, loading, error, onRe
             <button
               type="button"
               aria-label="الصفحة السابقة"
-              onClick={() => setPage(current - 1)}
+              onClick={() => goTo(current - 1)}
               disabled={current === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-2 text-[11px] sm:px-2.5 sm:py-1 font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
             >
               <ChevronRight size={13} aria-hidden="true" />
               السابق
             </button>
-            <span className="min-w-[5.5rem] text-center text-[11px] font-black text-navy" aria-live="polite">
+            <span className="min-w-[5.5rem] text-center text-[11px] font-black text-navy">
               صفحة {current + 1} من {pageCount}
             </span>
             <button
               type="button"
               aria-label="الصفحة التالية"
-              onClick={() => setPage(current + 1)}
+              onClick={() => goTo(current + 1)}
               disabled={current >= pageCount - 1}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-2 text-[11px] sm:px-2.5 sm:py-1 font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
             >
               التالي
               <ChevronLeft size={13} aria-hidden="true" />
@@ -213,62 +244,68 @@ export function AttendanceRoster({ candidates, composition, loading, error, onRe
         <button
           type="button"
           onClick={() => markPage(true)}
-          disabled={rows.length === 0 || pageAllPresent}
-          className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
+          disabled={rows.length === 0}
+          className="rounded-lg border border-line px-3 py-2 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40 sm:px-2.5 sm:py-1"
         >
           تحديد هذه الصفحة
         </button>
         <button
           type="button"
           onClick={() => markPage(false)}
-          disabled={rows.length === 0 || pageNonePresent}
-          className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40"
+          disabled={rows.length === 0}
+          className="rounded-lg border border-line px-3 py-2 text-[11px] font-black text-navy transition hover:bg-slate-50 disabled:opacity-40 sm:px-2.5 sm:py-1"
         >
           إلغاء تحديد هذه الصفحة
         </button>
       </div>
 
-      {rows.length === 0 ? (
-        <p className="rounded-2xl bg-paper px-4 py-3 text-xs font-bold text-muted-500">
-          {filter === 'present' ? 'لم يُحدَّد أي حاضر بعد.' : filter === 'absent' ? 'كل من يطابق البحث محدَّد حاضرًا.' : 'لا نتائج مطابقة للبحث.'}
-        </p>
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white" aria-label="قائمة المشاركين">
-          {rows.map((c) => {
-            const on = chosen.has(c.id)
-            const joined = c.status === 'joined' || c.status === 'attended'
-            return (
-              <li key={c.id}>
-                <label
-                  className={`flex min-h-[3rem] cursor-pointer items-center gap-3 px-3.5 py-1.5 transition hover:bg-paper focus-within:bg-paper ${on ? 'bg-emerald-50/60' : ''}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => toggle(c.id)}
-                    className="h-5 w-5 shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 break-words text-sm font-bold leading-5 text-navy">{c.name}</span>
-                    {(c.role_title || c.department) && (
-                      <span className="block truncate text-[11px] font-semibold text-muted-500">{[c.role_title, c.department].filter(Boolean).join(' · ')}</span>
-                    )}
-                  </span>
-                  {joined && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-200">
-                      <Check size={10} aria-hidden="true" />
-                      {c.status === 'attended' ? 'سُجّل حاضرًا' : 'انضم بنفسه'}
+      <div ref={listRef} tabIndex={-1} className="outline-none">
+        {rows.length === 0 ? (
+          <p className="rounded-2xl bg-paper px-4 py-3 text-xs font-bold text-muted-500">
+            {searching
+              ? 'لا نتائج مطابقة للبحث في هذا العرض.'
+              : filter === 'present'
+                ? 'لم يُحدَّد أي حاضر بعد.'
+                : 'كل المشاركين محدَّدون حاضرين.'}
+          </p>
+        ) : (
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white" aria-label="قائمة المشاركين">
+            {rows.map((c) => {
+              const on = chosen.has(c.id)
+              const joined = c.status === 'joined' || c.status === 'attended'
+              return (
+                <li key={c.id}>
+                  <label
+                    className={`flex min-h-[3rem] cursor-pointer items-center gap-3 px-3.5 py-1.5 transition hover:bg-paper focus-within:bg-paper ${on ? 'bg-emerald-50/60' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => toggle(c.id)}
+                      className="h-5 w-5 shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 break-words text-sm font-bold leading-5 text-navy">{c.name}</span>
+                      {(c.role_title || c.department) && (
+                        <span className="block truncate text-[11px] font-semibold text-muted-500">{[c.role_title, c.department].filter(Boolean).join(' · ')}</span>
+                      )}
                     </span>
-                  )}
-                  <span className={`w-12 shrink-0 text-end text-[11px] font-black ${on ? 'text-emerald-700' : 'text-rose-600'}`} aria-hidden="true">
-                    {on ? 'حاضر' : 'غائب'}
-                  </span>
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                    {joined && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 ring-1 ring-emerald-200">
+                        <Check size={10} aria-hidden="true" />
+                        {c.status === 'attended' ? 'سُجّل حاضرًا' : 'انضم بنفسه'}
+                      </span>
+                    )}
+                    <span className={`w-12 shrink-0 text-end text-[11px] font-black ${on ? 'text-emerald-700' : 'text-rose-600'}`} aria-hidden="true">
+                      {on ? 'حاضر' : 'غائب'}
+                    </span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
 
       <p className="rounded-2xl bg-paper px-3.5 py-2 text-[11px] font-bold leading-6 text-muted-600">
         عند رفع التقرير سيُسجَّل{' '}

@@ -736,7 +736,11 @@ describe('attendance roll call with fifty participants', () => {
 
     const list = within(dialog).getByRole('list', { name: 'قائمة المشاركين' })
     expect(list.className).not.toMatch(/max-h-|overflow-y-(auto|scroll)/)
-    expect(dialog.querySelector('[class*="overflow-y-auto"]')!.className).toMatch(/scrollbar-width:none/)
+    // nothing between the list and the dialog body can scroll on its own, and the body that can hides its bar
+    for (let el: HTMLElement | null = list.parentElement; el && el !== dialog; el = el.parentElement) {
+      if (el.className.includes('overflow-y-auto')) expect(el.className).toMatch(/scrollbar-width:none/)
+      else expect(el.className).not.toMatch(/max-h-/)
+    }
   })
 
   it('finds the 41st and the last participant by search even though they are not on the first page, and records them', async () => {
@@ -804,6 +808,62 @@ describe('attendance roll call with fifty participants', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'الصفحة السابقة' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'إلغاء تحديد هذه الصفحة' }))
     expect(stat(dialog, 'الحاضرون المحددون')).toBe('0')
+  })
+
+  it('matches Arabic spelling variants and Arabic-Indic digits', async () => {
+    const people = fifty()
+    setServer([row({ display_status: 'awaiting_report' })], { pool: [{ ...people[0], name: 'أحمد الشمري' }, ...people.slice(1)] })
+    const dialog = await open()
+    const search = within(dialog).getByPlaceholderText('ابحث عن مشارك…')
+
+    await userEvent.type(search, 'احمد')
+    expect(within(dialog).getByRole('checkbox', { name: /أحمد الشمري/ })).toBeInTheDocument()
+    await userEvent.clear(search)
+    await userEvent.type(search, '٤١')
+    expect(within(dialog).getByRole('checkbox', { name: /عضو 41/ })).toBeInTheDocument()
+  })
+
+  it('"select this page" under a search marks only the rows on that page of the results', async () => {
+    const dialog = await open()
+    const search = within(dialog).getByPlaceholderText('ابحث عن مشارك…')
+
+    await userEvent.type(search, 'عضو 4')
+    const visible = rosterRows(dialog).length
+    expect(Number(within(dialog).getByTestId('roster-range').textContent!.match(/(\d+) نتيجة/)![1])).toBeGreaterThan(visible)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'تحديد هذه الصفحة' }))
+    await userEvent.clear(search)
+
+    expect(stat(dialog, 'الحاضرون المحددون')).toBe(String(1 + visible)) // the one who joined by himself, plus the visible rows only
+  })
+
+  it('names the real reason for an empty view', async () => {
+    const dialog = await open()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^الحاضرون/ }))
+    await userEvent.type(within(dialog).getByPlaceholderText('ابحث عن مشارك…'), 'zzz')
+
+    expect(within(dialog).getByText('لا نتائج مطابقة للبحث في هذا العرض.')).toBeInTheDocument()
+    expect(within(dialog).queryByText('لم يُحدَّد أي حاضر بعد.')).not.toBeInTheDocument()
+  })
+
+  it('keeps the keyboard inside the roster when a toggled row leaves a Present / Absent view', async () => {
+    const dialog = await open()
+    await userEvent.click(within(dialog).getByRole('button', { name: /^الغائبون/ }))
+
+    await userEvent.click(rosterRows(dialog)[0]) // marks present: the row leaves the Absent view
+
+    await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('div[tabindex="-1"]')))
+  })
+
+  it('keeps focus in the roster when the pager button pressed reaches the first or last page', async () => {
+    const dialog = await open()
+    const next = () => within(dialog).getByRole('button', { name: 'الصفحة التالية' }) as HTMLButtonElement
+
+    while (!next().disabled) await userEvent.click(next())
+
+    await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('div[tabindex="-1"]')))
+    const [, at, of] = within(dialog).getByRole('navigation', { name: 'صفحات المشاركين' }).textContent!.match(/صفحة (\d+) من (\d+)/)!
+    expect(at).toBe(of)
   })
 
   it('states the count that will be recorded before the report is sent', async () => {
