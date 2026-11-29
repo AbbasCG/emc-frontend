@@ -331,9 +331,39 @@ export async function fetchMeeting(id: number): Promise<OpsMeetingDetail> {
  * nothing is filtered on the client.
  */
 export async function fetchMeetingCandidates(departmentId?: number): Promise<MeetingCandidate[]> {
+  return (await fetchMeetingCandidatePool(departmentId)).rows
+}
+
+/**
+ * How the list was formed, straight from the server: how many people belong to the audience, how many passed the eligibility rules,
+ * and why the others did not. It lets the screen say "40 of 50" instead of leaving the gap unexplained.
+ */
+export type PoolComposition = {
+  /** Everyone who belongs to the audience (a department's roster, the viewer's scope, or the invited list). */
+  audienceTotal: number
+  eligible: number
+  /** Belong to the audience but their account is inactive. */
+  inactive: number
+  /** Belong to the audience but hold an LMS-only student account. */
+  students: number
+}
+
+export function normalizeComposition(raw: unknown): PoolComposition | null {
+  if (!isRec(raw)) return null
+  const audienceTotal = num(raw.audience_total)
+  const eligible = num(raw.eligible)
+  if (audienceTotal === null || eligible === null) return null
+  return { audienceTotal, eligible, inactive: num(raw.inactive) ?? 0, students: num(raw.students) ?? 0 }
+}
+
+/** The same request as fetchMeetingCandidates, with the composition the server reports for it. */
+export async function fetchMeetingCandidatePool(departmentId?: number): Promise<{ rows: MeetingCandidate[]; composition: PoolComposition | null }> {
   const res = await apiClient.get<unknown>('/department/meeting-participants', { params: departmentId ? { department_id: departmentId } : undefined })
   const rows = unwrapRow(res.data)
-  return (Array.isArray(rows) ? rows : []).map(normalizeCandidate).filter((c): c is MeetingCandidate => c !== null)
+  return {
+    rows: (Array.isArray(rows) ? rows : []).map(normalizeCandidate).filter((c): c is MeetingCandidate => c !== null),
+    composition: normalizeComposition(isRec(res.data) ? res.data.meta : null),
+  }
 }
 
 export type AttendanceCandidate = MeetingCandidate & {
@@ -344,7 +374,7 @@ export type AttendanceCandidate = MeetingCandidate & {
 }
 
 /** The attendance roster for a meeting's report: who can be marked, and who already joined. */
-export async function fetchMeetingParticipantPool(meetingId: number): Promise<{ rows: AttendanceCandidate[]; audience: MeetingAudience }> {
+export async function fetchMeetingParticipantPool(meetingId: number): Promise<{ rows: AttendanceCandidate[]; audience: MeetingAudience; composition: PoolComposition | null }> {
   const res = await apiClient.get<unknown>(`/department/meetings/${meetingId}/participants`)
   const body = isRec(res.data) ? res.data : {}
   const rows = (Array.isArray(body.data) ? body.data : []).flatMap((r): AttendanceCandidate[] => {
@@ -359,7 +389,7 @@ export async function fetchMeetingParticipantPool(meetingId: number): Promise<{ 
       joined_at: str(r.joined_at),
     }]
   })
-  return { rows, audience: pick(body.audience, AUDIENCES, 'general') }
+  return { rows, audience: pick(body.audience, AUDIENCES, 'general'), composition: normalizeComposition(body.meta) }
 }
 
 async function postAttendance(meetingId: number, action: 'join' | 'confirm-attendance'): Promise<OpsMeetingDetail> {

@@ -103,6 +103,8 @@ const server = {
   access: { can_create: true, creatable_departments: [{ id: 1, name: 'إدارة البرامج' }] as unknown },
   stats: { total: 0, this_month: 0, awaiting_report: 0, with_report: 0 },
   pool: POOL as Row[],
+  poolMeta: null as Row | null,
+  candidatesMeta: null as Row | null,
   candidatesByDept: { 1: [{ id: 11, name: 'سارة', role: 'instructor', role_title: 'مدرّبة', department: 'إدارة البرامج' }, { id: 12, name: 'أحمد', role: 'volunteer', role_title: null, department: 'إدارة البرامج' }], 2: [{ id: 21, name: 'خالد', role: 'instructor', role_title: null, department: 'إدارة الجودة' }] } as Record<number, Row[]>,
   scopeCandidates: [{ id: 11, name: 'سارة', role: 'instructor', role_title: null, department: 'إدارة البرامج' }, { id: 21, name: 'خالد', role: 'instructor', role_title: null, department: 'إدارة الجودة' }] as Row[],
   failList: null as null | (() => Error),
@@ -137,6 +139,8 @@ function setServer(meetings: Row[], over: Partial<typeof server> = {}) {
   server.access = { can_create: true, creatable_departments: [{ id: 1, name: 'إدارة البرامج' }] }
   server.stats = { total: meetings.length, this_month: meetings.length, awaiting_report: 0, with_report: meetings.filter((m) => m?.has_report).length }
   server.pool = POOL
+  server.poolMeta = null
+  server.candidatesMeta = null
   server.failList = null
   server.failDetail = null
   server.failReport = null
@@ -166,12 +170,12 @@ beforeEach(() => {
     }
     if (url === '/department/meeting-participants') {
       const dept = config?.params?.department_id as number | undefined
-      return { data: { success: true, data: dept ? (server.candidatesByDept[dept] ?? []) : server.scopeCandidates } }
+      return { data: { success: true, data: dept ? (server.candidatesByDept[dept] ?? []) : server.scopeCandidates, ...(server.candidatesMeta ? { meta: server.candidatesMeta } : {}) } }
     }
     const pool = url.match(/^\/department\/meetings\/(\d+)\/participants$/)
     if (pool) {
       if (server.failPool) throw server.failPool()
-      return { data: { success: true, data: server.pool, audience: 'department' } }
+      return { data: { success: true, data: server.pool, audience: 'department', ...(server.poolMeta ? { meta: server.poolMeta } : {}) } }
     }
     const detail = url.match(/^\/department\/meetings\/(\d+)$/)
     if (detail) {
@@ -692,6 +696,145 @@ describe('meeting lounge', () => {
   })
 })
 
+// ═══ The roll call with a large department ═══════════════════════════════════
+
+/** Fifty people, «عضو 01» … «عضو 50»; ids 101–150. Nobody has joined yet unless `joined` says so. */
+const fifty = (joined: number[] = []): Row[] =>
+  Array.from({ length: 50 }, (_, i) => ({
+    id: 101 + i, name: `عضو ${String(i + 1).padStart(2, '0')}`, role: 'volunteer', role_title: null, department: 'إدارة البرامج',
+    status: joined.includes(101 + i) ? 'joined' : 'invited', joined_at: null,
+  }))
+
+const rosterRows = (dialog: HTMLElement) => within(within(dialog).getByRole('list', { name: 'قائمة المشاركين' })).getAllByRole('checkbox') as HTMLInputElement[]
+const stat = (dialog: HTMLElement, label: string) => within(dialog).getByText(label, { selector: 'dt' }).closest('div')!.querySelector('dd')!.textContent
+
+describe('attendance roll call with fifty participants', () => {
+  beforeEach(() => setServer([row({ display_status: 'awaiting_report' })], { pool: fifty([101]) }))
+
+  async function open() {
+    lounge()
+    const dialog = await openReportForm('الاجتماع الأسبوعي')
+    await within(dialog).findByRole('list', { name: 'قائمة المشاركين' })
+    return dialog
+  }
+
+  it('shows the meeting-wide totals on top and only a short page of rows, with clear page navigation', async () => {
+    const dialog = await open()
+
+    expect(stat(dialog, 'إجمالي المشاركين')).toBe('50')
+    expect(stat(dialog, 'الحاضرون المحددون')).toBe('1')
+    expect(stat(dialog, 'الغائبون')).toBe('49')
+    expect(rosterRows(dialog).length).toBeGreaterThan(0)
+    expect(rosterRows(dialog).length).toBeLessThanOrEqual(10)
+    expect(within(dialog).getByRole('navigation', { name: 'صفحات المشاركين' })).toHaveTextContent(/صفحة 1 من \d+/)
+    expect(within(dialog).getByRole('button', { name: 'الصفحة السابقة' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'الصفحة التالية' })).toBeEnabled()
+  })
+
+  it('has no inner scroll box for the roster and hides the dialog scrollbar', async () => {
+    const dialog = await open()
+
+    const list = within(dialog).getByRole('list', { name: 'قائمة المشاركين' })
+    expect(list.className).not.toMatch(/max-h-|overflow-y-(auto|scroll)/)
+    expect(dialog.querySelector('[class*="overflow-y-auto"]')!.className).toMatch(/scrollbar-width:none/)
+  })
+
+  it('finds the 41st and the last participant by search even though they are not on the first page, and records them', async () => {
+    const dialog = await open()
+    const search = within(dialog).getByPlaceholderText('ابحث عن مشارك…')
+
+    await userEvent.type(search, 'عضو 41')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /عضو 41/ }))
+    await userEvent.clear(search)
+    await userEvent.type(search, 'عضو 50')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /عضو 50/ }))
+
+    // the totals describe the meeting, the line under the search describes the search
+    expect(stat(dialog, 'إجمالي المشاركين')).toBe('50')
+    expect(stat(dialog, 'الحاضرون المحددون')).toBe('3')
+    expect(within(dialog).getByTestId('roster-range')).toHaveTextContent('1 نتيجة من أصل 50 مشاركًا')
+
+    await userEvent.clear(search)
+    await goTo(dialog, /الملخص وجدول الأعمال/)
+    await userEvent.type(within(dialog).getByLabelText(/ملخص ما تم إنجازه/), 'تم')
+    await goTo(dialog, /المراجعة والإرسال/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'رفع التقرير الرسمي' }))
+
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    const attendance = (mockPost.mock.calls[0][1] as Row).attendance as Array<{ user_id: number; attended: boolean }>
+    expect(attendance).toHaveLength(50)
+    expect(attendance.filter((a) => a.attended).map((a) => a.user_id)).toEqual([101, 141, 150])
+  })
+
+  it('keeps the marks when the page, the filter or the search changes', async () => {
+    const dialog = await open()
+    await userEvent.click(rosterRows(dialog)[1])
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'الصفحة التالية' }))
+    expect(within(dialog).getByRole('navigation', { name: 'صفحات المشاركين' })).toHaveTextContent(/صفحة 2 من/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'الصفحة السابقة' }))
+    expect(rosterRows(dialog)[1]).toBeChecked()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^الحاضرون/ }))
+    expect(rosterRows(dialog)).toHaveLength(2)
+    expect(rosterRows(dialog).every((c) => c.checked)).toBe(true)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^الغائبون/ }))
+    expect(rosterRows(dialog).some((c) => c.checked)).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: /^الكل/ }))
+    const search = within(dialog).getByPlaceholderText('ابحث عن مشارك…')
+    await userEvent.type(search, 'zzz')
+    expect(within(dialog).getByText('لا نتائج مطابقة.')).toBeInTheDocument()
+    await userEvent.clear(search)
+
+    expect(stat(dialog, 'الحاضرون المحددون')).toBe('2')
+  })
+
+  it('applies "select this page" and "clear this page" to the visible rows only', async () => {
+    const dialog = await open()
+    const onPage = rosterRows(dialog).length
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'تحديد هذه الصفحة' }))
+    expect(rosterRows(dialog).every((c) => c.checked)).toBe(true)
+    expect(Number(stat(dialog, 'الحاضرون المحددون'))).toBe(onPage) // the first row was already present
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'الصفحة التالية' }))
+    expect(rosterRows(dialog).some((c) => c.checked)).toBe(false)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'الصفحة السابقة' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'إلغاء تحديد هذه الصفحة' }))
+    expect(stat(dialog, 'الحاضرون المحددون')).toBe('0')
+  })
+
+  it('states the count that will be recorded before the report is sent', async () => {
+    const dialog = await open()
+
+    expect(within(dialog).getByTestId('attendance-count')).toHaveTextContent('الحاضرون 1 من 50 · الغائبون 49')
+    await userEvent.click(rosterRows(dialog)[1])
+    expect(within(dialog).getByTestId('attendance-count')).toHaveTextContent('الحاضرون 2 من 50 · الغائبون 48')
+    await goTo(dialog, /المراجعة والإرسال/)
+    expect(within(dialog).getByTestId('report-review')).toHaveTextContent('2 من 50')
+  })
+
+  it('explains the gap when the server left people out of the list', async () => {
+    setServer([row({ display_status: 'awaiting_report' })], { pool: fifty(), poolMeta: { audience_total: 60, eligible: 50, inactive: 3, students: 7 } })
+    const dialog = await open()
+
+    const note = within(dialog).getByTestId('pool-composition')
+    expect(note).toHaveTextContent('يضم هذا الاجتماع 60 عضوًا')
+    expect(note).toHaveTextContent('والمؤهلون لتسجيل الحضور منهم 50')
+    expect(note).toHaveTextContent('حسابات طلاب (7)')
+    expect(note).toHaveTextContent('حسابات غير نشطة (3)')
+  })
+
+  it('says nothing about exclusions when nobody was left out', async () => {
+    setServer([row({ display_status: 'awaiting_report' })], { pool: fifty(), poolMeta: { audience_total: 50, eligible: 50, inactive: 0, students: 0 } })
+    const dialog = await open()
+
+    expect(within(dialog).queryByTestId('pool-composition')).not.toBeInTheDocument()
+  })
+})
+
 describe('meeting report form — sections, not a wizard', () => {
   beforeEach(() => setServer([row({ display_status: 'awaiting_report' })]))
 
@@ -753,17 +896,6 @@ describe('meeting report form — sections, not a wizard', () => {
     expect(within(dialog).queryByRole('checkbox', { name: /سارة/ })).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('checkbox', { name: /أحمد/ })).not.toBeInTheDocument()
     expect(within(dialog).getAllByText(/إدارة البرامج/).length).toBeGreaterThan(0)
-  })
-
-  it('shows selected people as name-only chips', async () => {
-    lounge()
-    const dialog = await openReportForm('الاجتماع الأسبوعي')
-    await within(dialog).findByRole('checkbox', { name: /سارة/ })
-
-    const chips = within(dialog).getByRole('list', { name: 'المحددون' })
-
-    expect(within(chips).getByText('سارة')).toBeInTheDocument()
-    expect(chips.textContent).not.toMatch(/إدارة البرامج|مدرّبة/)
   })
 
   it('records the attendance the filer chose, plus decisions and action items from the same pool', async () => {
@@ -1048,6 +1180,28 @@ describe('scheduling with participants', () => {
     await userEvent.click(await screen.findByRole('button', { name: /اجتماع جديد/ }))
     return screen.findByRole('dialog', { name: 'جدولة اجتماع جديد' })
   }
+
+  it('lists every eligible member for search, counts them, and explains who was left out', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: 201 + i, name: `متطوع ${String(i + 1).padStart(2, '0')}`, role: 'volunteer', role_title: null, department: 'إدارة البرامج' }))
+    setServer([row()], { candidatesMeta: { audience_total: 60, eligible: 50, inactive: 3, students: 7 } })
+    const original = server.candidatesByDept[1]
+    server.candidatesByDept[1] = many
+    try {
+      admin()
+      const dialog = await openSchedule()
+      await userEvent.click(within(dialog).getByRole('radio', { name: /أشخاص بعينهم/ }))
+
+      await within(dialog).findByRole('checkbox', { name: /متطوع 01/ })
+      expect(within(dialog).getByTestId('picker-count')).toHaveTextContent('المتاحون للدعوة 50 · المحددون 0')
+      expect(within(dialog).getByTestId('pool-composition')).toHaveTextContent('يضم الإدارة 60 عضوًا')
+
+      await userEvent.type(within(dialog).getByPlaceholderText('ابحث عن عضو لدعوته…'), 'متطوع 41')
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: /متطوع 41/ }))
+      expect(within(dialog).getByTestId('picker-count')).toHaveTextContent('1 نتيجة من أصل 50 · المحددون 1')
+    } finally {
+      server.candidatesByDept[1] = original
+    }
+  })
 
   it('uses the system date and time pickers, not browser-default controls', async () => {
     setServer([row()])

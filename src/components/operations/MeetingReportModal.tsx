@@ -6,10 +6,10 @@ import {
 import toast from '@/lib/toast'
 import EmcDatePicker from '@/components/ui/EmcDatePicker'
 import {
-  describeMeetingError, fetchMeetingParticipantPool, submitMeetingReport, type AttendanceCandidate,
+  describeMeetingError, fetchMeetingParticipantPool, submitMeetingReport, type AttendanceCandidate, type PoolComposition,
 } from '@/api/meetingsApi'
 import type { OpsMeetingDetail } from '@/types/operations'
-import { ParticipantPicker } from '@/components/operations/meetings/ParticipantPicker'
+import { AttendanceRoster } from '@/components/operations/meetings/AttendanceRoster'
 
 type Props = {
   meetingId: number
@@ -43,15 +43,16 @@ type DecisionRow = { key: number; title: string }
 let rowKey = 0
 const nextKey = () => ++rowKey
 
-type PoolState = { nonce: number; rows?: AttendanceCandidate[]; error?: string }
+type PoolState = { nonce: number; rows?: AttendanceCandidate[]; composition?: PoolComposition | null; error?: string }
 
 /**
  * The meeting's ONE official report, as four visible sections (tabs) instead of a
  * step-by-step wizard: every question is reachable at any time, each tab shows
  * whether it is complete, and nothing is hidden behind a "next" button.
  *
- *  1. attendance - the people the SERVER allows at this meeting, pre-checked
- *     with whoever already joined; commitment score and notes
+ *  1. attendance - the people the SERVER allows at this meeting as a short, paged roll
+ *     call (search and filters look through everyone), pre-checked with whoever already
+ *     joined; then commitment score and notes
  *  2. summary - what was done and discussed, challenges, general notes
  *  3. decisions and action items (responsible people come from the same pool)
  *  4. review and submit
@@ -88,7 +89,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
     let alive = true
     void fetchMeetingParticipantPool(meetingId)
       .then((res) => {
-        if (alive) setPoolState({ nonce: poolNonce, rows: res.rows })
+        if (alive) setPoolState({ nonce: poolNonce, rows: res.rows, composition: res.composition })
       })
       .catch(() => {
         if (alive) setPoolState({ nonce: poolNonce, error: 'تعذّر تحميل المشاركين في الاجتماع.' })
@@ -109,6 +110,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
   const poolReady = poolState?.nonce === poolNonce
   const candidates = useMemo(() => (poolReady ? (poolState?.rows ?? []) : []), [poolReady, poolState])
   const poolError = poolReady ? (poolState?.error ?? null) : null
+  const composition = poolReady ? (poolState?.composition ?? null) : null
 
   // Whoever already joined starts checked; the person filing can change it freely.
   const present = useMemo(
@@ -200,9 +202,9 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
         aria-label="رفع تقرير الاجتماع"
         dir="rtl"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-paper shadow-2xl sm:rounded-3xl"
+        className="flex max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-paper shadow-2xl sm:max-h-[96dvh] sm:rounded-3xl"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line bg-white px-6 py-4">
+        <header className="flex items-start justify-between gap-3 border-b border-line bg-white px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <h2 className="text-lg font-black text-navy">رفع تقرير الاجتماع</h2>
             {meetingTitle && <p className="mt-0.5 truncate text-xs font-bold text-muted-500">{meetingTitle}</p>}
@@ -212,7 +214,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
           </button>
         </header>
 
-        <div role="tablist" aria-label="أقسام التقرير" className="flex gap-1 overflow-x-auto border-b border-line bg-white px-4 pt-2">
+        <div role="tablist" aria-label="أقسام التقرير" className="grid grid-cols-4 gap-1 border-b border-line bg-white px-2 pt-2 sm:px-4">
           {TABS.map(({ key, label: text, icon: Icon }) => {
             const active = tab === key
             return (
@@ -224,19 +226,21 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
                 aria-selected={active}
                 aria-controls={`report-panel-${key}`}
                 onClick={() => setTab(key)}
-                className={`relative inline-flex shrink-0 items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-black transition ${active ? 'bg-paper text-brand-700' : 'text-muted-500 hover:text-navy'}`}
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-t-xl px-1 py-2 text-center text-[11px] font-black leading-4 transition sm:flex-row sm:gap-2 sm:px-3 sm:text-xs ${active ? 'bg-paper text-brand-700' : 'text-muted-500 hover:text-navy'}`}
               >
-                <Icon size={14} aria-hidden="true" />
-                {text}
-                {key !== 'review' && (
-                  done[key] ? (
-                    <CheckCircle2 size={13} className="text-emerald-600" aria-label="مكتمل" />
-                  ) : required[key] ? (
-                    <AlertCircle size={13} className="text-accent-600" aria-label="مطلوب" />
-                  ) : (
-                    <span className="text-[10px] font-bold text-muted-400">اختياري</span>
-                  )
-                )}
+                <span className="flex items-center gap-1">
+                  <Icon size={14} aria-hidden="true" />
+                  {key !== 'review' && (
+                    done[key] ? (
+                      <CheckCircle2 size={13} className="text-emerald-600" aria-label="مكتمل" />
+                    ) : required[key] ? (
+                      <AlertCircle size={13} className="text-accent-600" aria-label="مطلوب" />
+                    ) : (
+                      <span className="text-[10px] font-bold text-muted-400">اختياري</span>
+                    )
+                  )}
+                </span>
+                <span className="min-w-0 text-balance">{text}</span>
                 {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-brand-500" aria-hidden="true" />}
               </button>
             )
@@ -244,22 +248,22 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault() }} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
-            <p className="rounded-2xl bg-brand-50 px-4 py-3 text-xs font-bold leading-6 text-brand-700">
-              لكل اجتماع تقرير رسمي واحد فقط ولا يمكن استبداله بعد رفعه، ويصبح متاحًا لإدارة الجودة فور رفعه.
-            </p>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 [-ms-overflow-style:none] [scrollbar-width:none] sm:p-6 [&::-webkit-scrollbar]:hidden">
+            {tab === 'review' && (
+              <p className="rounded-2xl bg-brand-50 px-3.5 py-2 text-[11px] font-bold leading-5 text-brand-700">
+                لكل اجتماع تقرير رسمي واحد فقط ولا يمكن استبداله بعد رفعه، ويصبح متاحًا لإدارة الجودة فور رفعه.
+              </p>
+            )}
 
             {error && <p role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">{error}</p>}
 
             {tab === 'attendance' && (
               <section id="report-panel-attendance" role="tabpanel" aria-labelledby="report-tab-attendance" className="space-y-5">
                 <div>
-                  <h3 className="mb-1 text-sm font-black text-navy">من حضر الاجتماع؟</h3>
-                  <p className="mb-3 text-[11px] font-semibold text-muted-500">
-                    القائمة من الخادم وتضم المشاركين في هذا الاجتماع فقط. من انضم بنفسه محدَّد مسبقًا، وغير المحدَّد يُسجَّل غائبًا.
-                  </p>
-                  <ParticipantPicker
+                  <h3 className="mb-2 text-sm font-black text-navy">من حضر الاجتماع؟</h3>
+                  <AttendanceRoster
                     candidates={candidates}
+                    composition={composition}
                     loading={!poolReady}
                     error={poolError}
                     onRetry={() => {
@@ -269,13 +273,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
                     selected={present}
                     onChange={setPresentOverride}
                     emptyText="لا يوجد مشاركون مرتبطون بهذا الاجتماع."
-                    searchLabel="ابحث عن مشارك"
                   />
-                  {poolReady && candidates.length > 0 && (
-                    <p className="mt-2 text-[11px] font-bold text-muted-500" data-testid="attendance-count">
-                      الحاضرون {present.length} من {candidates.length} · الغائبون {candidates.length - present.length}
-                    </p>
-                  )}
                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -294,7 +292,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
                     </select>
                   ))}
                 </div>
-                {label('ملاحظات حول الانضباط والحضور', <textarea rows={3} className={input} value={form.team_commitment_notes} onChange={(e) => setForm({ ...form, team_commitment_notes: e.target.value })} />)}
+                {label('ملاحظات حول الانضباط والحضور', <textarea rows={2} className={input} value={form.team_commitment_notes} onChange={(e) => setForm({ ...form, team_commitment_notes: e.target.value })} />)}
               </section>
             )}
 
@@ -404,6 +402,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
 
                 <dl className="grid gap-3 rounded-2xl border border-line bg-white p-4 text-sm sm:grid-cols-2">
                   <div><dt className="text-[11px] font-bold text-muted-400">الحاضرون</dt><dd className="font-black text-navy">{candidates.length === 0 ? '—' : `${present.length} من ${candidates.length}`}</dd></div>
+                  <div><dt className="text-[11px] font-bold text-muted-400">الغائبون</dt><dd className="font-black text-navy">{candidates.length === 0 ? '—' : candidates.length - present.length}</dd></div>
                   <div><dt className="text-[11px] font-bold text-muted-400">القرارات</dt><dd className="font-black text-navy">{decisions.filter((d) => d.title.trim()).length}</dd></div>
                   <div><dt className="text-[11px] font-bold text-muted-400">بنود العمل</dt><dd className="font-black text-navy">{actions.filter((a) => a.title.trim()).length}</dd></div>
                   <div><dt className="text-[11px] font-bold text-muted-400">التزام الفريق</dt><dd className="font-black text-navy">{form.team_commitment_score} / 5</dd></div>
@@ -421,7 +420,7 @@ export default function MeetingReportModal({ meetingId, meetingTitle, agenda = [
             )}
           </div>
 
-          <footer className="flex items-center justify-between gap-2 border-t border-line bg-white px-6 py-4">
+          <footer className="flex items-center justify-between gap-2 border-t border-line bg-white px-4 py-3 sm:px-6 sm:py-4">
             {duplicate ? (
               <>
                 <span />

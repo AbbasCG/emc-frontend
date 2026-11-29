@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, Search, X } from 'lucide-react'
 import type { MeetingCandidate, ParticipantStatus } from '@/types/operations'
+import type { PoolComposition } from '@/api/meetingsApi'
+import { PoolCompositionNote } from '@/components/operations/meetings/PoolCompositionNote'
 
 export type PickerCandidate = MeetingCandidate & { status?: ParticipantStatus }
 
@@ -16,6 +18,10 @@ type Props = {
   emptyText: string
   /** Aria label for the search box. */
   searchLabel?: string
+  /** How the server formed the list; when people were left out the picker says why. */
+  composition?: PoolComposition | null
+  /** Whose people these are, for that note: «الإدارة» · «نطاقك». */
+  subject?: string
 }
 
 const STATUS_BADGE: Partial<Record<ParticipantStatus, string>> = {
@@ -28,7 +34,7 @@ const STATUS_BADGE: Partial<Record<ParticipantStatus, string>> = {
  * as chips with the NAME only; each row shows name, a role/title when there is
  * one, and the department as secondary text.
  */
-export function ParticipantPicker({ candidates, loading, error, onRetry, selected, onChange, emptyText, searchLabel = 'ابحث عن عضو' }: Props) {
+export function ParticipantPicker({ candidates, loading, error, onRetry, selected, onChange, emptyText, searchLabel = 'ابحث عن عضو', composition, subject = 'الإدارة' }: Props) {
   const [query, setQuery] = useState('')
   const chosen = useMemo(() => new Set(selected), [selected])
 
@@ -77,11 +83,20 @@ export function ParticipantPicker({ candidates, loading, error, onRetry, selecte
   }
 
   if (candidates.length === 0) {
-    return <p className="rounded-2xl bg-paper px-4 py-3 text-xs font-bold text-muted-500">{emptyText}</p>
+    return (
+      <div className="space-y-2">
+        <p className="rounded-2xl bg-paper px-4 py-3 text-xs font-bold text-muted-500">{emptyText}</p>
+        <PoolCompositionNote composition={composition} subject={subject} purpose="للدعوة" />
+      </div>
+    )
   }
 
   return (
     <div className="space-y-3">
+      <PoolCompositionNote composition={composition} subject={subject} purpose="للدعوة" />
+      <p className="text-[11px] font-bold text-muted-500" data-testid="picker-count">
+        {query.trim() === '' ? `المتاحون للدعوة ${candidates.length}` : `${visible.length} نتيجة من أصل ${candidates.length}`} · المحددون {selected.length}
+      </p>
       {selectedPeople.length > 0 && (
         <ul aria-label="المحددون" className="flex flex-wrap gap-1.5">
           {selectedPeople.map((c) => (
