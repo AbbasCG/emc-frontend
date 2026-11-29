@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarPlus, Loader2, UserRoundCheck, UsersRound, X } from 'lucide-react'
 import toast from '@/lib/toast'
-import { createMeeting, describeMeetingError, fetchMeetingCandidates } from '@/api/meetingsApi'
+import { createMeeting, describeMeetingError, fetchMeetingCandidatePool, type PoolComposition } from '@/api/meetingsApi'
 import { fetchWorkspaceDepartments } from '@/api/operationsApi'
 import type { MeetingCandidate, MeetingRef, MeetingType, OpsMeeting } from '@/types/operations'
 import { MEETING_TYPE_AR } from '@/data/operationsLabels'
@@ -27,7 +27,7 @@ type Props = {
 const field =
   'w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-navy outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15'
 
-type Pool = { key: string; rows?: MeetingCandidate[]; error?: string }
+type Pool = { key: string; rows?: MeetingCandidate[]; composition?: PoolComposition | null; error?: string }
 
 /**
  * Schedule a meeting. Mounted only while open, so every opening starts clean.
@@ -96,12 +96,12 @@ export default function CreateMeetingForm({ onClose, onSaved, initialType = 'gen
 
   useEffect(() => {
     let alive = true
-    void fetchMeetingCandidates(deptId)
-      .then((rows) => {
+    void fetchMeetingCandidatePool(deptId)
+      .then(({ rows, composition }) => {
         if (alive) {
           setModeratorCandidates(rows)
           if (audience === 'chosen') {
-            setPool({ key: poolKey, rows })
+            setPool({ key: poolKey, rows, composition })
           }
         }
       })
@@ -117,6 +117,7 @@ export default function CreateMeetingForm({ onClose, onSaved, initialType = 'gen
 
   const poolReady = pool?.key === poolKey
   const candidates = useMemo(() => (poolReady ? (pool?.rows ?? []) : []), [poolReady, pool])
+  const composition = poolReady ? (pool?.composition ?? null) : null
   // A selection made for another department must never leak into this one.
   const validChosen = useMemo(() => chosen.filter((id) => candidates.some((c) => c.id === id)), [chosen, candidates])
 
@@ -368,6 +369,8 @@ export default function CreateMeetingForm({ onClose, onSaved, initialType = 'gen
                     onChange={setChosen}
                     emptyText="لا يوجد أعضاء متاحون للدعوة في هذا النطاق."
                     searchLabel="ابحث عن عضو لدعوته"
+                    composition={composition}
+                    subject={deptId ? 'الإدارة' : 'نطاقك'}
                   />
                   {err('participant_ids')}
                 </div>
