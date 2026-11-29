@@ -302,6 +302,7 @@ const SuperAdminOverviewPage      = lazy(() => import('./pages/super-admin/Super
 const ProductUpdatesPage          = lazy(() => import('./pages/super-admin/ProductUpdatesPage'))
 const VolunteerRequestsPage            = lazy(() => import('./pages/super-admin/VolunteerRequestsPage'))
 const AmbassadorApplicationsPage       = lazy(() => import('./pages/super-admin/AmbassadorApplicationsPage'))
+const AmbassadorProfilePage            = lazy(() => import('./pages/ambassador/AmbassadorProfilePage'))
 const ResourceCenterCoursesPage        = lazy(() => import('./pages/resources/ResourceCenterCoursesPage'))
 const SuperAdminAuditLogsPage          = lazy(() => import('./pages/super-admin/AuditLogsPage'))
 const UsersManagementPage         = lazy(() => import('./pages/super-admin/users/hub/UsersHubPage'))
@@ -733,6 +734,7 @@ function App() {
                   <Route element={<SectionBoundary />}>
                   <Route path="/dashboard/notifications" element={<NotificationsCenterPage />} />
                   <Route path="/dashboard/profile" element={<ProfilePage />} />
+                  <Route path="/dashboard/ambassador/profile" element={<Suspense fallback={<RouteFallback />}><AmbassadorProfilePage /></Suspense>} />
                   <Route path="/dashboard/settings" element={<Navigate to="/dashboard/settings/notifications" replace />} />
                   <Route path="/dashboard/settings/notifications" element={<NotificationPreferencesPage />} />
                   <Route path="/documents" element={<DocumentsPage />} />

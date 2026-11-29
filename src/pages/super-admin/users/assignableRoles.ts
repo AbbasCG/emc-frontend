@@ -16,6 +16,7 @@ const ROLE_LABEL_AR: Record<(typeof EMC_DASHBOARD_ROLES)[number], string> = {
   volunteer: 'متطوع',
   department_manager: 'مدير إدارة',
   department_member: 'عضو إدارة / فريق',
+  ambassador: 'سفير',
   programs_manager: 'مدير البرامج والمسارات',
   operations_manager: 'مدير العمليات والتشغيل',
   partnerships_manager: 'مدير الشراكات والعلاقات',
@@ -39,6 +40,7 @@ export const ASSIGNABLE_CANONICAL_ROLES = [
   'volunteer',
   'partner',
   'support_agent',
+  'ambassador',
 ] as const
 
 /**

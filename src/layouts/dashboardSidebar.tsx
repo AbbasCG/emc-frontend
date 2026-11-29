@@ -598,6 +598,8 @@ export interface SidebarContext {
   specializedRole?: string | null
   /** Impact points balance */
   impactPointsBalance?: number
+  /** True when the account is linked to an ambassador record, whatever its role: adds «ملف السفير» under «السفراء». */
+  isAmbassador?: boolean
 }
 
 function learnerBlock(collapsible = true): SidebarNavGroup[] {
@@ -619,6 +621,9 @@ function learnerBlock(collapsible = true): SidebarNavGroup[] {
 /** The learner's own courses and workshops: the same page for every account, whatever its role. */
 export const LEARNER_COURSES_HREF = '/dashboard/student/courses'
 
+/** The signed-in ambassador's own profile (the page is a catalog baseline; the API answers only for the linked account). */
+export const AMBASSADOR_PROFILE_HREF = '/dashboard/ambassador/profile'
+
 /**
  * Sidebar navigation for a role (Arabic RTL labels), plus «دوراتي» for EVERY role.
  *
@@ -628,7 +633,16 @@ export const LEARNER_COURSES_HREF = '/dashboard/student/courses'
  * route; whether the page opens is still decided by the access manifest, which grants it to every authenticated account.
  */
 export function getSidebarByRole(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavGroup[] {
-  const groups = roleSidebar(roleRaw, ctx)
+  let groups = roleSidebar(roleRaw, ctx)
+
+  // «ملف السفير» for an account linked to an ambassador record, whatever its role: a separate «السفراء» group that never replaces or
+  // reorders the role's own menu (an account whose role is «سفير» already has it). A trailing «الحساب» group stays last.
+  if (ctx?.isAmbassador && !groups.some((g) => g.items.some((item) => item.href === AMBASSADOR_PROFILE_HREF))) {
+    const ambassador: SidebarNavGroup = { title: 'السفراء', items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] }
+    const last = groups[groups.length - 1]
+    groups = last?.title === 'الحساب' ? [...groups.slice(0, -1), ambassador, last] : [...groups, ambassador]
+  }
+
   if (groups.some((g) => g.items.some((item) => item.href === LEARNER_COURSES_HREF))) return groups
 
   // An instructor already has a «دوراتي» that means the courses they TEACH; the learner entry is named so the two are never mixed up.
@@ -1367,6 +1381,14 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
           { label: 'الاجتماعات', href: '/dashboard/admin/meetings', icon: Calendar      },
         ],
       },
+      ...communicationsBlock(n),
+    ]
+  }
+
+  // An account whose only role is «سفير»: its profile, plus the shared notifications / account entries.
+  if (n === 'ambassador') {
+    return [
+      { title: 'السفراء', items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] },
       ...communicationsBlock(n),
     ]
   }

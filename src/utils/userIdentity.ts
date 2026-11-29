@@ -135,6 +135,9 @@ export function normalizeAuthUser(payload: unknown): User {
   const has_enrolled_courses: boolean | undefined =
     typeof rawEnrolled === 'boolean' ? rawEnrolled : undefined
 
+  const rawAmbassador = outer.is_ambassador ?? r.is_ambassador
+  const is_ambassador: boolean | undefined = typeof rawAmbassador === 'boolean' ? rawAmbassador : undefined
+
   const rawPoints = outer.impact_points_balance ?? r.impact_points_balance
   const impact_points_balance: number | undefined =
     rawPoints != null && !Number.isNaN(Number(rawPoints)) ? Number(rawPoints) : undefined
@@ -173,6 +176,7 @@ export function normalizeAuthUser(payload: unknown): User {
     has_english_courses,
     has_enrolled_courses,
     impact_points_balance,
+    is_ambassador,
     must_change_password,
   }
 }

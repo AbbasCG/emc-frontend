@@ -48,20 +48,20 @@ exports[`BASELINE DIFF REPORT > seeded scenario — deterministic counts > seede
 {
   "byRisk": {
     "CRITICAL": 0,
-    "EXPECTED": 2254,
+    "EXPECTED": 2271,
     "HIGH": 0,
     "LOW": 28,
     "MEDIUM": 115,
   },
   "counts": {
-    "MATCH_ALLOWED": 399,
+    "MATCH_ALLOWED": 416,
     "MATCH_DENIED": 1756,
     "NEWLY_ALLOWED": 16,
     "NEWLY_DENIED": 226,
     "UNMAPPED": 0,
   },
   "personas": 17,
-  "totalComparisons": 2397,
+  "totalComparisons": 2414,
 }
 `;
 
@@ -69,20 +69,20 @@ exports[`BASELINE DIFF REPORT > unseeded scenario (production today) — determi
 {
   "byRisk": {
     "CRITICAL": 0,
-    "EXPECTED": 4881,
+    "EXPECTED": 4918,
     "HIGH": 0,
     "LOW": 57,
     "MEDIUM": 279,
   },
   "counts": {
-    "MATCH_ALLOWED": 528,
+    "MATCH_ALLOWED": 565,
     "MATCH_DENIED": 4167,
     "NEWLY_ALLOWED": 34,
     "NEWLY_DENIED": 488,
     "UNMAPPED": 0,
   },
   "personas": 37,
-  "totalComparisons": 5217,
+  "totalComparisons": 5254,
 }
 `;
 

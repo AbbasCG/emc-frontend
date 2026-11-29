@@ -28,6 +28,7 @@ export const EMC_DASHBOARD_ROLES = [
   'digital_ambassadors_manager',
   'advisors_manager',
   'department_member',
+  'ambassador',
 ] as const
 
 export type EmcDashboardRole = (typeof EMC_DASHBOARD_ROLES)[number]
@@ -77,6 +78,9 @@ const ROLE_HOME: Record<string, string> = {
   strategy_planning_manager: '/dashboard/department-workspace',
   digital_ambassadors_manager: '/dashboard/department-workspace',
   advisors_manager: '/dashboard/department-workspace',
+  // An account whose ONLY role is «سفير»: its profile is its home. A multi-role account keeps its own role's home and gets the
+  // «ملف السفير» link in the menu instead (see getSidebarByRole).
+  ambassador: '/dashboard/ambassador/profile',
 }
 
 /**
@@ -347,6 +351,15 @@ export function getAllowedRolesForPath(pathname: string): string[] | 'authentica
     return ['super_admin', 'tech_admin', 'admin', 'support_agent']
   }
   if (path === '/dashboard/tickets' || path.startsWith('/dashboard/tickets/')) {
+    return 'authenticated'
+  }
+
+  /* Ambassador profile — the signed-in account's OWN profile. Any authenticated account may open the route; the API answers only
+     for the record linked to that account (404 otherwise), so opening it grants no data. */
+  if (
+    path === '/dashboard/ambassador/profile' ||
+    path.startsWith('/dashboard/ambassador/profile/')
+  ) {
     return 'authenticated'
   }
 

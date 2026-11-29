@@ -1,4 +1,5 @@
 import apiClient from './axios'
+import { parseOwnStatus, type AmbassadorOwnStatus } from '@/api/ambassadorProfileApi'
 import { unwrapData } from './unwrap'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -118,6 +119,15 @@ export type AmbassadorApplication = {
   status_updated_at?: string | null
   notes?: AmbassadorNote[]
   status_history?: AmbassadorStatusHistory[]
+
+  // «ملف السفير»: the number is plain reference data; the ambassador's OWN status and the linked account are sent only to a
+  // viewer who may change it (`can_change_ambassador_status`), so the field's presence follows the permission.
+  ambassador_number?: string | null
+  can_change_ambassador_status?: boolean
+  ambassador_status?: AmbassadorOwnStatus | null
+  ambassador_status_label?: string | null
+  /** The account this ambassador signs in with; `null` while unlinked. Present only with `can_change_ambassador_status`. */
+  linked_account?: { id: number; name: string | null; email: string | null } | null
 }
 
 export type AmbassadorNote = {
@@ -453,6 +463,24 @@ export async function updateAmbassadorStatus(
   )
 }
 
+/**
+ * Changes the ambassador's OWN status (active / paused / former): the `ambassadors.change_status` permission. Separate from the
+ * application's status above and from the account's own status.
+ */
+export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOwnStatus, reason?: string): Promise<AmbassadorApplication> {
+  const body: Record<string, unknown> = { ambassador_status: status }
+  if (reason) body.reason = reason
+
+  const res = await apiClient.patch<unknown>(
+    `/admin/ambassador-applications/${id}/ambassador-status`,
+    body,
+    { skipErrorToast: true } as Record<string, unknown>,
+  )
+  const inner = unwrapData<unknown>(res.data)
+
+  return normalizeApplication(inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : { id })
+}
+
 export async function addAmbassadorNote(
   id: number,
   content: string,
@@ -577,5 +605,16 @@ function normalizeApplication(raw: Record<string, unknown>): AmbassadorApplicati
     status_updated_at: parseStr(raw.status_updated_at),
     notes:          Array.isArray(raw.notes) ? raw.notes as AmbassadorNote[] : undefined,
     status_history: Array.isArray(raw.status_history) ? raw.status_history as AmbassadorStatusHistory[] : undefined,
+    ambassador_number: parseStr(raw.ambassador_number),
+    can_change_ambassador_status: raw.can_change_ambassador_status === true,
+    ambassador_status: raw.ambassador_status == null ? null : parseOwnStatus(raw.ambassador_status),
+    ambassador_status_label: parseStr(raw.ambassador_status_label),
+    linked_account: raw.linked_account && typeof raw.linked_account === 'object'
+      ? {
+          id: Number((raw.linked_account as Record<string, unknown>).id ?? 0),
+          name: parseStr((raw.linked_account as Record<string, unknown>).name),
+          email: parseStr((raw.linked_account as Record<string, unknown>).email),
+        }
+      : null,
   }
 }
