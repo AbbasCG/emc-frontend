@@ -3,7 +3,7 @@ import { AlertCircle, BadgeCheck, Camera, GraduationCap, Info, Loader2, RefreshC
 import toast from '@/lib/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { getApiErrorMessage } from '@/api/apiErrors'
-import { fetchAmbassadorProfile, uploadAmbassadorPhoto, type AmbassadorOwnStatus, type AmbassadorProfile } from '@/api/ambassadorProfileApi'
+import { fetchAmbassadorProfile, uploadAmbassadorPhoto, type AmbassadorProfile, type AmbassadorProfileStatus } from '@/api/ambassadorProfileApi'
 import { AmbassadorStatusBadge } from '@/components/ambassador/AmbassadorStatusBadge'
 import { AR_UNSPECIFIED, dispAr } from '@/utils/dispAr'
 
@@ -11,7 +11,11 @@ const MAX_PHOTO_BYTES = 3 * 1024 * 1024
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 /** What each status means to the ambassador, in plain words, and what stays available. */
-const STATUS_NOTE: Record<AmbassadorOwnStatus, { title: string; body: string }> = {
+const STATUS_NOTE: Record<AmbassadorProfileStatus, { title: string; body: string }> = {
+  unknown: {
+    title: 'تعذّر تحديد حالتك',
+    body: 'وصلت حالة لا يعرفها التطبيق. ملفك متاح للاطلاع فقط والإجراءات المخصصة للسفراء النشطين غير متاحة. تواصل مع إدارة السفراء.',
+  },
   active: {
     title: 'أنت سفير نشط',
     body: 'ملفك مفعّل ويمكنك تحديث صورتك الشخصية. البيانات الأكاديمية تُدار من إدارة السفراء، وتواصل معها لتصحيح أي معلومة.',
@@ -24,6 +28,11 @@ const STATUS_NOTE: Record<AmbassadorOwnStatus, { title: string; body: string }> 
     title: 'لم تعد سفيرًا',
     body: 'ملفك مفتوح لك للاطلاع على حالتك فقط، والإجراءات المخصصة للسفراء النشطين غير متاحة. حسابك ودخولك كما هما. لأي استفسار تواصل مع إدارة السفراء.',
   },
+}
+
+/** The server's own English upload failure (a file over the PHP / web-server limit) becomes a plain Arabic sentence. */
+function photoMessage(message: string): string {
+  return /failed to upload|too large|exceeds|limit/i.test(message) ? 'تعذّر رفع الصورة: حجمها أكبر مما يقبله الخادم. جرّب صورة أصغر.' : message
 }
 
 function initialsOf(name: string): string {
@@ -51,8 +60,8 @@ function Row({ label, value }: { label: string; value: string | null }) {
 
   return (
     <div className="grid grid-cols-1 gap-1 border-b border-detail-line py-3 last:border-b-0 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center sm:gap-6">
-      <dt className="text-[12px] font-semibold text-slate-400">{label}</dt>
-      <dd className={`min-w-0 text-[14px] [overflow-wrap:anywhere] ${empty ? 'font-semibold text-slate-300' : 'font-black text-deepBlue'}`}>{dispAr(value)}</dd>
+      <dt className="text-[12px] font-semibold text-slate-500">{label}</dt>
+      <dd className={`min-w-0 text-[14px] [overflow-wrap:anywhere] ${empty ? 'font-semibold text-slate-500' : 'font-black text-deepBlue'}`}>{dispAr(value)}</dd>
     </div>
   )
 }
@@ -108,7 +117,7 @@ export default function AmbassadorProfilePage() {
       toast.success('تم تحديث صورتك الشخصية')
       void refreshUser()
     } catch (e) {
-      setPhotoError(getApiErrorMessage(e))
+      setPhotoError(photoMessage(getApiErrorMessage(e)))
     } finally {
       setUploading(false)
     }
@@ -116,7 +125,8 @@ export default function AmbassadorProfilePage() {
 
   if (state === 'loading') {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-5" aria-busy="true" aria-label="جارٍ تحميل ملف السفير">
+      <div className="mx-auto w-full max-w-5xl space-y-5" role="status" aria-busy="true">
+        <span className="sr-only">جارٍ تحميل ملف السفير</span>
         <div className="h-64 animate-pulse rounded-3xl bg-slate-100" />
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="h-48 animate-pulse rounded-3xl bg-slate-100" />
@@ -190,7 +200,7 @@ export default function AmbassadorProfilePage() {
 
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <div className="inline-flex items-baseline gap-2 rounded-xl border border-dashed border-detail-line bg-paper px-3 py-1.5">
-                  <span className="text-[11px] font-bold text-slate-400">رقم السفير</span>
+                  <span className="text-[11px] font-bold text-slate-500">رقم السفير</span>
                   <span data-testid="ambassador-number" dir="ltr" className="text-[14px] font-black tracking-[0.12em] text-deepBlue tabular-nums">
                     {profile.ambassador_number ?? AR_UNSPECIFIED}
                   </span>
@@ -200,7 +210,7 @@ export default function AmbassadorProfilePage() {
             </div>
           </div>
 
-          <p className={`mt-4 text-[12px] font-semibold ${photoError ? 'text-rose-600' : 'text-slate-400'}`} role={photoError ? 'alert' : undefined}>
+          <p className={`mt-4 text-[12px] font-semibold ${photoError ? 'text-rose-700' : 'text-slate-500'}`} role={photoError ? 'alert' : undefined}>
             {photoError ??
               (canChangePhoto ?
                 'يمكنك استبدال صورتك الشخصية (JPG أو PNG أو WEBP، حتى 3 ميغابايت). تظهر الصورة الجديدة بعد الحفظ.'

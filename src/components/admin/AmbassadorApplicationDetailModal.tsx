@@ -417,7 +417,7 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
             : null}
 
             {/* «حالة السفير»: shown only to a viewer the server says may change it (the ambassadors.change_status permission). */}
-            <AmbassadorOwnStatusCard app={app} onUpdated={onUpdated} />
+            <AmbassadorOwnStatusCard key={app.id} app={app} onUpdated={onUpdated} />
 
             <CardShell title="ملاحظات داخلية" icon={MessageSquare}>
               {canManage ?

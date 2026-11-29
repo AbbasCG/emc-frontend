@@ -40,10 +40,10 @@ export default function AmbassadorOwnStatusCard({ app, onUpdated }: { app: Ambas
     setSaving(true)
     setError(null)
     try {
-      const updated = await promiseToast(updateAmbassadorOwnStatus(app.id, selected, reason.trim() || undefined), {
+      const patch = await promiseToast(updateAmbassadorOwnStatus(app.id, selected, reason.trim() || undefined), {
         loading: 'جاري الحفظ...', success: 'تم تحديث حالة السفير', error: 'تعذّر تحديث حالة السفير.',
       })
-      onUpdated(updated)
+      onUpdated({ ...app, ...patch })
       setReason('')
     } catch (e) {
       setError(getApiErrorMessage(e))
@@ -100,7 +100,7 @@ export default function AmbassadorOwnStatusCard({ app, onUpdated }: { app: Ambas
             {error ? <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-bold text-rose-700">{error}</p> : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="min-w-0 flex-1 text-[11px] font-semibold leading-5 text-slate-400">
+              <p className="min-w-0 flex-1 text-[11px] font-semibold leading-5 text-slate-500">
                 حالة السفير منفصلة عن حالة الطلب وعن حالة الحساب؛ لا تغيّر دخول الحساب ولا أدواره. يُسجَّل كل تغيير في سجل التدقيق.
               </p>
               <button

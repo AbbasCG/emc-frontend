@@ -19,11 +19,14 @@ export const AMBASSADOR_OWN_STATUS_LABELS: Record<AmbassadorOwnStatus, string> =
 
 export const AMBASSADOR_OWN_STATUSES: AmbassadorOwnStatus[] = ['active', 'paused', 'former']
 
+/** What the profile page can show: the three known statuses, or `unknown` for anything the server sends that this app does not know. */
+export type AmbassadorProfileStatus = AmbassadorOwnStatus | 'unknown'
+
 export type AmbassadorProfile = {
   name: string
   title: string
   ambassador_number: string | null
-  status: AmbassadorOwnStatus
+  status: AmbassadorProfileStatus
   status_label: string
   /** Only an ACTIVE ambassador may use the actions meant for active ambassadors (changing the photo here). */
   is_active: boolean
@@ -41,21 +44,23 @@ function str(v: unknown): string | null {
   return s === '' ? null : s
 }
 
-export function parseOwnStatus(v: unknown): AmbassadorOwnStatus {
-  return v === 'paused' || v === 'former' ? v : 'active'
+/** The known status, or `null` for anything else: an unknown value is never read as «active». */
+export function parseOwnStatus(v: unknown): AmbassadorOwnStatus | null {
+  return v === 'active' || v === 'paused' || v === 'former' ? v : null
 }
 
 export function normalizeAmbassadorProfile(raw: unknown): AmbassadorProfile | null {
   if (!isRec(raw)) return null
-  const status = parseOwnStatus(raw.status)
+  const status: AmbassadorProfileStatus = parseOwnStatus(raw.status) ?? 'unknown'
 
   return {
     name: str(raw.name) ?? '',
     title: str(raw.title) ?? 'سفير مركز EMC',
     ambassador_number: str(raw.ambassador_number),
     status,
-    status_label: str(raw.status_label) ?? AMBASSADOR_OWN_STATUS_LABELS[status],
-    is_active: raw.is_active === true || status === 'active',
+    status_label: str(raw.status_label) ?? (status === 'unknown' ? 'غير معروفة' : AMBASSADOR_OWN_STATUS_LABELS[status]),
+    // Only a status the app KNOWS to be active enables the active-only actions; the server decides again on every request.
+    is_active: status === 'active' && raw.is_active !== false,
     photo_url: str(raw.photo_url),
     university: str(raw.university),
     faculty: str(raw.faculty),

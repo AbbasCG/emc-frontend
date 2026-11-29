@@ -122,6 +122,26 @@ describe('the ambassador profile page', () => {
     }
   })
 
+  it('does not claim «active» for a status it does not know, and turns the photo action off', async () => {
+    profileApi.fetchAmbassadorProfile.mockResolvedValue(profile({ status: 'unknown', status_label: 'غير معروفة', is_active: false }))
+    const { container } = render(<AmbassadorProfilePage />)
+
+    expect(await screen.findByTestId('ambassador-status-badge')).toHaveTextContent('غير معروفة')
+    expect(screen.getByTestId('ambassador-status-note')).toHaveTextContent('تعذّر تحديد حالتك')
+    expect(container.querySelector('input[type="file"]')).toBeDisabled()
+  })
+
+  it('shows the server English upload failure (a file over its size limit) as a plain Arabic sentence', async () => {
+    profileApi.fetchAmbassadorProfile.mockResolvedValue(profile())
+    profileApi.uploadAmbassadorPhoto.mockRejectedValue(new Error('The avatar failed to upload.'))
+    const { container } = render(<AmbassadorProfilePage />)
+    await screen.findByRole('heading', { level: 1 })
+
+    await userEvent.upload(container.querySelector('input[type="file"]') as HTMLInputElement, new File(['x'], 'ok.png', { type: 'image/png' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('حجمها أكبر مما يقبله الخادم')
+  })
+
   it('says so when the account is not linked to an ambassador record, and offers a retry when loading fails', async () => {
     profileApi.fetchAmbassadorProfile.mockResolvedValueOnce(null)
     const { unmount } = render(<AmbassadorProfilePage />)
@@ -165,10 +185,13 @@ describe('the profile API', () => {
     expect([...body.keys()]).toEqual(['avatar'])
   })
 
-  it('treats an unknown status as active only for display and keeps the Arabic names', async () => {
+  it('never reads an unknown status as active, and keeps the Arabic names of the known ones', async () => {
     const real = await vi.importActual<typeof import('@/api/ambassadorProfileApi')>('@/api/ambassadorProfileApi')
 
-    expect(real.normalizeAmbassadorProfile({ name: 'ن', status: 'banned' })?.status).toBe('active')
+    const unknown = real.normalizeAmbassadorProfile({ name: 'ن', status: 'banned', is_active: true })
+    expect(unknown?.status).toBe('unknown')
+    expect(unknown?.is_active).toBe(false)
+    expect(real.parseOwnStatus('suspended')).toBeNull()
     expect(real.normalizeAmbassadorProfile({ name: 'ن', status: 'former' })?.status_label).toBe('لم يعد سفيرًا')
     expect(real.normalizeAmbassadorProfile(null)).toBeNull()
   })
@@ -190,7 +213,7 @@ describe('the ambassador status card in the details', () => {
   })
 
   it('shows the number, the linked account and the current status, and saves a change with its reason', async () => {
-    appApi.updateAmbassadorOwnStatus.mockResolvedValue(application({ ambassador_status: 'paused' }))
+    appApi.updateAmbassadorOwnStatus.mockResolvedValue({ ambassador_status: 'paused', ambassador_status_label: 'متوقف' })
     const onUpdated = vi.fn()
     render(<AmbassadorOwnStatusCard app={application()} onUpdated={onUpdated} />)
     const card = screen.getByTestId('ambassador-own-status-card')
@@ -205,7 +228,8 @@ describe('the ambassador status card in the details', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'حفظ حالة السفير' }))
 
     await waitFor(() => expect(appApi.updateAmbassadorOwnStatus).toHaveBeenCalledWith(7, 'paused', 'غياب'))
-    expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ ambassador_status: 'paused' }))
+    // the answer carries the status only; the card merges it into the application it already has
+    expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: 7, full_name: 'سفير', ambassador_status: 'paused' }))
   })
 
   it('offers exactly the three statuses, by their Arabic names', () => {

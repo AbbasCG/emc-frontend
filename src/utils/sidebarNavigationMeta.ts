@@ -48,6 +48,7 @@ export const HIDDEN_FROM_SIDEBAR: Readonly<Record<string, string>> = {
   'personal.profile': 'Reached from the account card and the top bar; not a menu destination.',
   'personal.notifications': 'Reached from the top-bar bell.',
   'personal.notification_preferences': 'Reached from the notifications page.',
+  'personal.ambassador_profile': 'A baseline page every account may open, but its menu entry is offered by getSidebarByRole only to an ambassador role or an account linked to an ambassador record (is_ambassador): never injected for everyone.',
   'personal.volunteer_hr_profile': 'Retired: the volunteer HR-profile form (Path B) is cancelled; its URL redirects to the public volunteer page.',
   'hr.volunteers': 'Retired: the HR review of volunteer HR-profiles (Path B) is cancelled; its URL redirects to the volunteer requests page.',
 }

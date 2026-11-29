@@ -463,11 +463,14 @@ export async function updateAmbassadorStatus(
   )
 }
 
+/** What the server answers when the ambassador's own status changes: the status only, never the applicant's data. */
+export type AmbassadorOwnStatusPatch = { ambassador_status: AmbassadorOwnStatus; ambassador_status_label: string | null }
+
 /**
  * Changes the ambassador's OWN status (active / paused / former): the `ambassadors.change_status` permission. Separate from the
  * application's status above and from the account's own status.
  */
-export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOwnStatus, reason?: string): Promise<AmbassadorApplication> {
+export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOwnStatus, reason?: string): Promise<AmbassadorOwnStatusPatch> {
   const body: Record<string, unknown> = { ambassador_status: status }
   if (reason) body.reason = reason
 
@@ -477,8 +480,12 @@ export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOw
     { skipErrorToast: true } as Record<string, unknown>,
   )
   const inner = unwrapData<unknown>(res.data)
+  const raw = inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}
 
-  return normalizeApplication(inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : { id })
+  return {
+    ambassador_status: parseOwnStatus(raw.ambassador_status) ?? status,
+    ambassador_status_label: parseStr(raw.ambassador_status_label),
+  }
 }
 
 export async function addAmbassadorNote(
@@ -607,7 +614,7 @@ function normalizeApplication(raw: Record<string, unknown>): AmbassadorApplicati
     status_history: Array.isArray(raw.status_history) ? raw.status_history as AmbassadorStatusHistory[] : undefined,
     ambassador_number: parseStr(raw.ambassador_number),
     can_change_ambassador_status: raw.can_change_ambassador_status === true,
-    ambassador_status: raw.ambassador_status == null ? null : parseOwnStatus(raw.ambassador_status),
+    ambassador_status: parseOwnStatus(raw.ambassador_status),
     ambassador_status_label: parseStr(raw.ambassador_status_label),
     linked_account: raw.linked_account && typeof raw.linked_account === 'object'
       ? {
