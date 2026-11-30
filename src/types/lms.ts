@@ -51,6 +51,10 @@ export type AssignmentAttachment = {
   size: number | null
   mime: string | null
   download_url: string
+  /** What the review window can show inside the page; absent from an older server, `null` = download only. */
+  preview_kind?: 'pdf' | 'image' | 'text' | null
+  /** Inline, access-checked URL for the preview (falls back to `download_url` when the server sends none). */
+  preview_url?: string | null
 }
 
 export type StudentAssignment = {
@@ -264,6 +268,9 @@ export type InstructorSubmission = {
   /** Every file of a multi-file submission; absent for legacy single-file ones (`file_url`). */
   attachments?: AssignmentAttachment[]
   resubmitted_at?: string | null
+  /** The assignment's due date, so the queue can tell a late submission without opening it. */
+  due_date?: string | null
+  reviewed_at?: string | null
 }
 
 export type SubmissionDetail = InstructorSubmission & {
