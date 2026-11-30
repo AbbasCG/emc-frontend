@@ -66,7 +66,20 @@ describe('which files can be shown inside the window', () => {
     expect(fileTypeLabel(att('x.rar', null))).toContain('.rar')
     expect(fileTypeLabel(att('x.docx', null))).toBe('مستند Word')
     expect(unsupportedNote(att('x.rar', null))).toContain('المضغوطة')
-    expect(unsupportedNote(att('x.docx', null))).toContain('Office')
+    // a .docx the server did not offer for preview (no converter installed there): honest about why, never a privacy claim
+    expect(unsupportedNote(att('x.docx', null))).toContain('Word')
+    expect(unsupportedNote(att('x.docx', null))).not.toContain('خصوصية')
+    expect(unsupportedNote(att('x.doc', null))).toContain('docx')
+    expect(unsupportedNote(att('x.xlsx', null))).toContain('Office')
+    expect(unsupportedNote(att('x.pptx', null))).toContain('Office')
+  })
+
+  it('a Word file previews only when the server says «document»; an older server (or one without the converter) keeps it download-only', () => {
+    expect(previewKindOf(att('a.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', { preview_kind: 'document' }))).toBe('document')
+    expect(previewKindOf(att('a.docx', null, { preview_kind: null }))).toBeNull()
+    expect(previewKindOf(att('a.docx', null))).toBeNull()
+    // Excel / PowerPoint / legacy .doc are never previewed, whatever the name
+    for (const n of ['a.xlsx', 'a.pptx', 'a.doc']) expect(previewKindOf(att(n, null))).toBeNull()
   })
 
   it('previews through the preview URL when the server sends one, else through the authorized download URL', () => {
@@ -83,6 +96,7 @@ describe('which files can be shown inside the window', () => {
     expect(out?.[0]).toMatchObject({ preview_kind: 'pdf', preview_url: '/pv/1' })
     expect(out?.[1]).toMatchObject({ preview_kind: null })
     expect(out?.[2]).not.toHaveProperty('preview_kind')
+    expect(normalizeAssignmentAttachments([{ id: 4, name: 'w.docx', size: 1, mime: 'x', download_url: '/dl/4', preview_kind: 'document', preview_url: '/pv/4' }])?.[0]).toMatchObject({ preview_kind: 'document', preview_url: '/pv/4' })
   })
 })
 
