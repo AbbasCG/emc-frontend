@@ -30,7 +30,7 @@ export function normalizeAssignmentAttachments(raw: unknown): AssignmentAttachme
       mime: typeof o.mime === 'string' && o.mime.trim() ? o.mime.trim() : null,
       download_url: url,
       // `preview_kind` is only carried when the server said something (an older server says nothing: the client decides from the mime)
-      ...(kind === 'pdf' || kind === 'image' || kind === 'text' ? { preview_kind: kind } : kind === null ? { preview_kind: null } : {}),
+      ...(kind === 'pdf' || kind === 'image' || kind === 'text' || kind === 'document' ? { preview_kind: kind } : kind === null ? { preview_kind: null } : {}),
       ...(previewUrl ? { preview_url: previewUrl } : {}),
     })
   }

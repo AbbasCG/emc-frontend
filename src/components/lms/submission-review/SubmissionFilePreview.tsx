@@ -5,6 +5,7 @@ import {
   AttachmentPreviewError,
   downloadAssignmentAttachment,
   fetchAttachmentBlob,
+  fetchDocumentPreviewBlob,
   type AttachmentPreviewFailure,
 } from '@/api/assignmentAttachmentsApi'
 import { formatFileSize } from '@/lib/assignmentUploadRules'
@@ -14,13 +15,16 @@ import { fileTypeLabel, previewKindOf, previewUrlOf, unsupportedNote, type Previ
 
 type PreviewState =
   | { status: 'loading' }
+  /** A Word file the server is still turning into a PDF. */
+  | { status: 'preparing' }
   | { status: 'ready'; kind: PreviewKind; objectUrl: string | null; text: string | null; truncated: boolean }
-  | { status: 'error'; failure: AttachmentPreviewFailure }
+  | { status: 'error'; failure: AttachmentPreviewFailure; detail?: { message: string; retryable: boolean } }
 
 /**
  * One attachment, shown INSIDE the review window: a PDF in the browser's own viewer, an image as an image, a text file as plain
- * text. Anything else says «المعاينة غير متاحة لهذا النوع» next to a download button. The bytes come through the authorized
- * request (never a public link), stay in memory, and are released the moment the window shows another file or closes.
+ * text, a Word file as the PDF the server prepares from it («جارٍ تجهيز المعاينة…» while that runs). Anything else says
+ * «المعاينة غير متاحة لهذا النوع» next to a download button. The bytes come through the authorized request (never a public
+ * link), stay in memory, and are released the moment the window shows another file or closes.
  *
  * `key` this component by submission + file: that is what guarantees the previous file never lingers when the instructor moves on.
  */
@@ -39,6 +43,19 @@ export default function SubmissionFilePreview({ attachment }: { attachment: Assi
 
     void (async () => {
       try {
+        if (kind === 'document') {
+          // Opens by itself when ready, but only if THIS file is still the one shown: leaving aborts the waiting (see cleanup).
+          const { blob } = await fetchDocumentPreviewBlob(url, controller.signal, {
+            onPreparing: () => {
+              if (alive) setState((s) => (s.status === 'preparing' ? s : { status: 'preparing' }))
+            },
+          })
+          if (!alive) return
+          objectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
+          setState({ status: 'ready', kind: 'pdf', objectUrl, text: null, truncated: false })
+
+          return
+        }
         const { blob, truncated } = await fetchAttachmentBlob(url, controller.signal)
         if (!alive) return
         if (kind === 'text') {
@@ -54,7 +71,7 @@ export default function SubmissionFilePreview({ attachment }: { attachment: Assi
         else URL.revokeObjectURL(objectUrl)
       } catch (e) {
         if (!alive || controller.signal.aborted) return
-        setState({ status: 'error', failure: e instanceof AttachmentPreviewError ? e.failure : 'network' })
+        setState(e instanceof AttachmentPreviewError ? { status: 'error', failure: e.failure, detail: e.detail } : { status: 'error', failure: 'network' })
       }
     })()
 
@@ -122,7 +139,17 @@ export default function SubmissionFilePreview({ attachment }: { attachment: Assi
         <p className="max-w-md text-[12px] font-semibold leading-6 text-slate-500">{unsupportedNote(attachment)}</p>
       </div>
     )
-  } else if (state.status === 'loading') {
+  } else if (kind === 'document' && (state.status === 'loading' || state.status === 'preparing')) {
+    body = (
+      <div data-testid="preview-preparing" role="status" aria-live="polite" className="flex flex-col items-center gap-3 px-5 py-14 text-customBlue">
+        <Loader2 className="h-7 w-7 animate-spin" aria-hidden />
+        <p className="text-[13px] font-black text-deepBlue">جارٍ تجهيز المعاينة…</p>
+        <p className="max-w-sm text-center text-[12px] font-semibold leading-6 text-slate-500">
+          يُحوَّل الملف إلى PDF على خادم المنصة. قد يستغرق ذلك لحظات عند أول فتح، ثم تُفتح المعاينة تلقائيًا.
+        </p>
+      </div>
+    )
+  } else if (state.status === 'loading' || state.status === 'preparing') {
     body = (
       <div data-testid="preview-loading" role="status" className="flex flex-col items-center gap-3 px-5 py-14 text-customBlue">
         <Loader2 className="h-7 w-7 animate-spin" aria-hidden />
@@ -130,23 +157,41 @@ export default function SubmissionFilePreview({ attachment }: { attachment: Assi
       </div>
     )
   } else if (state.status === 'error') {
+    // A document the server says can never be previewed (corrupt, password protected…) is not retried; every other failure may be.
+    const canRetry =
+      !(state.failure === 'unsupported' || state.failure === 'missing' || state.failure === 'forbidden') && !(state.detail && !state.detail.retryable)
+    const offersOriginal = state.failure === 'document' || state.failure === 'unavailable' || state.failure === 'timeout'
     body = (
       <div data-testid="preview-error" role="alert" className="flex flex-col items-center gap-3 px-5 py-10 text-center">
         <AlertCircle className="h-8 w-8 text-rose-500" aria-hidden />
-        <p className="text-[13px] font-black text-deepBlue">{ATTACHMENT_PREVIEW_MESSAGES[state.failure]}</p>
-        {state.failure === 'unsupported' || state.failure === 'missing' || state.failure === 'forbidden' ? null : (
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((n) => n + 1)
-            }}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-customBlue px-4 text-[12px] font-black text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/40"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden />
-            إعادة المحاولة
-          </button>
-        )}
+        <p className="max-w-md text-[13px] font-black leading-7 text-deepBlue">{state.detail?.message ?? ATTACHMENT_PREVIEW_MESSAGES[state.failure]}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {canRetry ?
+            <button
+              type="button"
+              onClick={() => {
+                setState({ status: 'loading' })
+                setAttempt((n) => n + 1)
+              }}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-customBlue px-4 text-[12px] font-black text-white transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/40"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden />
+              إعادة المحاولة
+            </button>
+          : null}
+          {offersOriginal ?
+            <button
+              type="button"
+              data-testid="download-original"
+              onClick={() => void download()}
+              disabled={downloading}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-detail-line bg-white px-4 text-[12px] font-black text-deepBlue transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/30 disabled:opacity-60"
+            >
+              {downloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+              تنزيل الأصل
+            </button>
+          : null}
+        </div>
       </div>
     )
   } else if (state.kind === 'pdf' && state.objectUrl) {

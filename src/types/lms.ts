@@ -51,8 +51,11 @@ export type AssignmentAttachment = {
   size: number | null
   mime: string | null
   download_url: string
-  /** What the review window can show inside the page; absent from an older server, `null` = download only. */
-  preview_kind?: 'pdf' | 'image' | 'text' | null
+  /**
+   * What the review window can show inside the page; absent from an older server, `null` = download only.
+   * `document` = a Word file the server turns into a PDF in the background (the first request answers «still preparing»).
+   */
+  preview_kind?: 'pdf' | 'image' | 'text' | 'document' | null
   /** Inline, access-checked URL for the preview (falls back to `download_url` when the server sends none). */
   preview_url?: string | null
 }

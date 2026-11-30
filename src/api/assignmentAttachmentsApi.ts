@@ -65,7 +65,19 @@ export async function downloadAssignmentAttachment(attachment: AssignmentAttachm
  * public link), kept in memory as a blob and released when the window moves on. Failures are told apart so the instructor sees
  * what actually happened.
  */
-export type AttachmentPreviewFailure = 'session' | 'forbidden' | 'missing' | 'unsupported' | 'throttled' | 'network'
+export type AttachmentPreviewFailure =
+  | 'session'
+  | 'forbidden'
+  | 'missing'
+  | 'unsupported'
+  | 'throttled'
+  | 'network'
+  /** A Word file the server could not turn into a PDF (corrupt, password protected, unsafe, too big…): the server's own Arabic text is in `detail`. */
+  | 'document'
+  /** The server has no converter installed. */
+  | 'unavailable'
+  /** The conversion was still running when we stopped waiting. */
+  | 'timeout'
 
 export const ATTACHMENT_PREVIEW_MESSAGES: Record<AttachmentPreviewFailure, string> = {
   session: 'انتهت صلاحية الجلسة أو الرابط. سجّل الدخول من جديد ثم أعد المحاولة.',
@@ -74,14 +86,21 @@ export const ATTACHMENT_PREVIEW_MESSAGES: Record<AttachmentPreviewFailure, strin
   unsupported: 'المعاينة غير متاحة لهذا النوع من الملفات.',
   throttled: 'محاولات كثيرة خلال وقت قصير. انتظر قليلًا ثم أعد المحاولة.',
   network: 'تعذّر تحميل الملف. تحقق من الاتصال ثم أعد المحاولة.',
+  document: 'تعذّر تجهيز معاينة هذا الملف. يمكنك تنزيل الأصل.',
+  unavailable: 'معاينة ملفات Word غير متاحة حاليًا على الخادم. يمكنك تنزيل الأصل.',
+  timeout: 'تأخّر تجهيز المعاينة أكثر من المعتاد. أعد المحاولة بعد قليل أو نزّل الأصل.',
 }
 
 export class AttachmentPreviewError extends Error {
   readonly failure: AttachmentPreviewFailure
 
-  constructor(failure: AttachmentPreviewFailure) {
-    super(ATTACHMENT_PREVIEW_MESSAGES[failure])
+  /** For `document` / `unavailable`: the server's Arabic explanation and whether trying again can help. */
+  readonly detail?: { message: string; retryable: boolean }
+
+  constructor(failure: AttachmentPreviewFailure, detail?: { message: string; retryable: boolean }) {
+    super(detail?.message || ATTACHMENT_PREVIEW_MESSAGES[failure])
     this.failure = failure
+    this.detail = detail
   }
 }
 
@@ -109,5 +128,92 @@ export async function fetchAttachmentBlob(url: string, signal?: AbortSignal): Pr
     const status = (e as { response?: { status?: number } })?.response?.status
 
     throw new AttachmentPreviewError(previewFailureOf(status))
+  }
+}
+
+/* ── Word documents ──────────────────────────────────────────────────────────────────────────────────
+ * A .docx is turned into a PDF by the server, in the background, the first time it is opened. The same preview request answers
+ *   200 + the PDF   when it is ready,
+ *   202             while it is being prepared (ask again),
+ *   422 / 503 + JSON {reason, message, retryable}   when this document cannot be previewed.
+ * Waiting is cancelable: closing the window or moving to another file aborts it, so a late PDF can never replace the file now shown.
+ */
+export interface DocumentPreviewOptions {
+  /** Called every time the server says «still preparing». */
+  onPreparing?: () => void
+  /** Stop waiting after this long (default two minutes). */
+  maxWaitMs?: number
+  /** The pause before asking again; defaults to the server's `Retry-After`, growing a little, never above 5 s. */
+  delayMs?: (attempt: number, serverHintMs: number | null) => number
+}
+
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+
+      return
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      window.clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** The JSON body of a 422 / 503 preview answer (it arrives as a blob because the request asked for one). */
+async function documentPreviewErrorOf(e: unknown): Promise<AttachmentPreviewError> {
+  if (e instanceof AttachmentPreviewError) return e
+  const response = (e as { response?: { status?: number; data?: unknown } })?.response
+  const status = response?.status
+
+  if ((status === 422 || status === 503) && response?.data instanceof Blob) {
+    try {
+      const body = JSON.parse(await response.data.text()) as { code?: unknown; message?: unknown; retryable?: unknown }
+      if (body.code === 'PREVIEW_FAILED' && typeof body.message === 'string' && body.message.trim()) {
+        return new AttachmentPreviewError(status === 503 ? 'unavailable' : 'document', { message: body.message.trim(), retryable: body.retryable === true })
+      }
+    } catch {
+      /* not our JSON: treat it like any other failure */
+    }
+  }
+
+  return new AttachmentPreviewError(previewFailureOf(status))
+}
+
+export async function fetchDocumentPreviewBlob(url: string, signal?: AbortSignal, options: DocumentPreviewOptions = {}): Promise<{ blob: Blob }> {
+  if (!isTrustedDownloadUrl(url)) throw new AttachmentPreviewError('forbidden')
+  const maxWait = options.maxWaitMs ?? 120_000
+  const startedAt = Date.now()
+
+  for (let attempt = 0; ; attempt++) {
+    let res
+    try {
+      res = await apiClient.get<Blob>(resolveDownloadRequestUrl(url, apiClient.defaults.baseURL), { responseType: 'blob', skipErrorToast: true, signal })
+    } catch (e) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      throw await documentPreviewErrorOf(e)
+    }
+
+    if (res.status !== 202) {
+      // A 200 that is not a PDF (a proxy's error page, a login page) must not be shown as one.
+      const type = String((res.headers as Record<string, unknown> | undefined)?.['content-type'] ?? '').toLowerCase()
+      if (type && !type.includes('pdf')) throw new AttachmentPreviewError('network')
+
+      return { blob: res.data instanceof Blob ? res.data : new Blob([res.data as BlobPart]) }
+    }
+
+    options.onPreparing?.()
+    if (Date.now() - startedAt >= maxWait) throw new AttachmentPreviewError('timeout')
+
+    const hint = Number((res.headers as Record<string, unknown> | undefined)?.['retry-after'])
+    const hintMs = Number.isFinite(hint) && hint > 0 ? hint * 1000 : null
+    const wait = options.delayMs ? options.delayMs(attempt, hintMs) : Math.min(5000, (hintMs ?? 2000) + attempt * 500)
+    await abortableDelay(wait, signal)
   }
 }

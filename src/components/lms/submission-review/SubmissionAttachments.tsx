@@ -70,7 +70,9 @@ export default function SubmissionAttachments({ submissionId, attachments }: { s
                     {att.size != null ? <span className="tabular-nums"> · {formatFileSize(att.size)}</span> : null}
                   </span>
                 </span>
-                {showable ? null : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">تنزيل فقط</span>}
+                {showable ?
+                  <span className="shrink-0 rounded-full bg-customBlue/10 px-2 py-0.5 text-[10px] font-black text-customBlue">معاينة</span>
+                : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">تنزيل فقط</span>}
               </button>
             </li>
           )

@@ -50,9 +50,10 @@ export function parseScoreInput(raw: string): number | null {
 
 /* ── Files ──────────────────────────────────────────────────────────────────────────────────────────
  * What can be shown inside the review window. The server decides from the VERIFIED type (preview_kind); an older server that
- * does not say falls back to the mime type the attachment already carries. Office documents and archives never preview.
+ * does not say falls back to the mime type the attachment already carries: PDF, images and text. A Word file is only ever
+ * previewed when the server says `document` (it needs the server's converter); Excel, PowerPoint and archives never preview.
  */
-export type PreviewKind = 'pdf' | 'image' | 'text'
+export type PreviewKind = 'pdf' | 'image' | 'text' | 'document'
 
 export type FileFamily = 'pdf' | 'image' | 'text' | 'word' | 'sheet' | 'slides' | 'archive' | 'other'
 
@@ -120,7 +121,12 @@ export function previewUrlOf(att: Pick<AssignmentAttachment, 'download_url' | 'p
 export function unsupportedNote(att: Pick<AssignmentAttachment, 'name' | 'mime'>): string {
   const family = fileFamily(att)
   if (family === 'archive') return 'الملفات المضغوطة لا تُفتح داخل المنصة. نزّل الملف وافتحه على جهازك.'
-  if (family === 'word' || family === 'sheet' || family === 'slides') return 'مستندات Office لا تُعرض داخل المنصة حفاظًا على خصوصية عمل الطالب. نزّل الملف لفتحه.'
+  if (family === 'word') {
+    return fileExtension(att.name) === 'docx'
+      ? 'معاينة ملفات Word غير مفعّلة على الخادم حاليًا. نزّل الملف لفتحه على جهازك.'
+      : 'صيغة Word القديمة (‎.doc) لا تُعرض داخل المنصة. نزّل الملف لفتحه، أو اطلب من الطالب رفعه بصيغة ‎.docx.'
+  }
+  if (family === 'sheet' || family === 'slides') return 'مستندات Office (Excel وPowerPoint) لا تُعرض داخل المنصة حفاظًا على خصوصية عمل الطالب. نزّل الملف لفتحه.'
 
   return 'نزّل الملف لفتحه على جهازك.'
 }
