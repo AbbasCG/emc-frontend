@@ -98,7 +98,8 @@ beforeEach(() => {
   api.fetchInstructorSubmissionsQueue.mockResolvedValue({ rows: ROWS, total: ROWS.length, truncated: false })
   api.fetchSubmissionDetail.mockImplementation(async (id: number) => detailOf(ROWS.find((r) => r.id === id)!))
   api.reviewInstructorSubmission.mockImplementation(async (id: number, p: { score?: number; status: string; feedback?: string }) => ({
-    ...detailOf(ROWS.find((r) => r.id === id)!), status: p.status === 'needs_revision' ? 'needs_revision' : 'reviewed', score: p.score ?? null, feedback: p.feedback ?? null,
+    // Mirrors the server: a score that is not sent leaves the saved one as it was (null stays null).
+    ...detailOf(ROWS.find((r) => r.id === id)!), status: p.status === 'needs_revision' ? 'needs_revision' : 'reviewed', score: p.score ?? ROWS.find((r) => r.id === id)!.score ?? null, feedback: p.feedback ?? null,
   }))
   files.fetchAttachmentBlob.mockImplementation(async (url: string) => ({ blob: new Blob([url.includes('4') ? 'محتوى نصي <b>خام</b>' : 'bytes'], { type: 'application/octet-stream' }), truncated: false }))
 })
@@ -262,6 +263,94 @@ describe('the review window', () => {
     await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
     await userEvent.click(within(dialog()).getByTestId('save-review'))
     await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(2, { feedback: undefined, status: 'needs_revision' }))
+  })
+
+  describe('the score across a save and a reopen (the server keeps what it was given)', () => {
+    /** The mock server remembers what was saved, so a reopened submission shows the stored state, not the fixture. */
+    function rememberingServer() {
+      const store = new Map(ROWS.map((r) => [r.id, { ...r }]))
+      api.fetchSubmissionDetail.mockImplementation(async (id: number) => detailOf(store.get(id)!))
+      api.reviewInstructorSubmission.mockImplementation(async (id: number, p: { score?: number; status: string; feedback?: string }) => {
+        const cur = store.get(id)!
+        const next = { ...cur, status: p.status === 'needs_revision' ? 'needs_revision' : 'reviewed', score: p.score ?? cur.score ?? null } as InstructorSubmission
+        store.set(id, next)
+
+        return detailOf(next)
+      })
+    }
+    const closeDialog = async () => {
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'إغلاق' }))
+      await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+    }
+
+    it('a request to resubmit with a blank score stays «لم يُقيَّم» after saving and after reopening', async () => {
+      rememberingServer()
+      mount()
+      await screen.findByTestId('row-1')
+      await open(1)
+
+      await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+      expect(within(dialog()).getByTestId('score-input')).toHaveValue('')
+      await userEvent.click(within(dialog()).getByTestId('save-review'))
+      await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(1, { feedback: undefined, status: 'needs_revision' }))
+      expect(within(dialog()).queryByText(/الدرجة المحفوظة/)).not.toBeInTheDocument()
+
+      await closeDialog()
+      expect(within(screen.getByTestId('row-1')).getByText('لم يُقيَّم')).toBeInTheDocument()
+      expect(within(screen.getByTestId('row-1')).queryByText(/\/ 20/)).not.toBeInTheDocument()
+
+      await open(1)
+      expect(within(dialog()).getByTestId('score-input')).toHaveValue('')
+      expect(within(dialog()).queryByText(/الدرجة المحفوظة/)).not.toBeInTheDocument()
+      expect(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' })).toBeChecked()
+    })
+
+    it('an explicit 0 shows «0 / 20» in the list, and again in the window after reopening', async () => {
+      rememberingServer()
+      mount()
+      await screen.findByTestId('row-1')
+      await open(1)
+
+      await userEvent.type(within(dialog()).getByTestId('score-input'), '0')
+      await userEvent.click(within(dialog()).getByTestId('save-review'))
+      await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(1, { score: 0, feedback: undefined, status: 'reviewed' }))
+
+      await closeDialog()
+      expect(within(screen.getByTestId('row-1')).getByText('0 / 20')).toBeInTheDocument()
+      expect(within(screen.getByTestId('row-1')).queryByText('لم يُقيَّم')).not.toBeInTheDocument()
+
+      await open(1)
+      expect(within(dialog()).getByTestId('score-input')).toHaveValue('0')
+      expect(within(dialog()).getAllByText('0 / 20').length).toBeGreaterThan(0)
+    })
+
+    it('a request to resubmit without a new score leaves a saved grade untouched, and says so', async () => {
+      rememberingServer()
+      mount()
+      await screen.findByTestId('row-4')
+      await open(4)
+
+      expect(within(dialog()).getByTestId('score-input')).toHaveValue('15')
+      await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+      await userEvent.clear(within(dialog()).getByTestId('score-input'))
+      expect(within(dialog()).getByTestId('grade-kept-note')).toHaveTextContent('تبقى هذه الدرجة كما هي حتى يعيد الطالب التسليم')
+      await userEvent.click(within(dialog()).getByTestId('save-review'))
+      await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(4, { feedback: undefined, status: 'needs_revision' }))
+
+      await closeDialog()
+      expect(within(screen.getByTestId('row-4')).getByText('15 / 100')).toBeInTheDocument()
+      await open(4)
+      expect(within(dialog()).getByTestId('score-input')).toHaveValue('15')
+    })
+
+    it('shows no «grade is kept» note when there is no saved grade', async () => {
+      mount()
+      await screen.findByTestId('row-1')
+      await open(1)
+
+      await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+      expect(within(dialog()).queryByTestId('grade-kept-note')).not.toBeInTheDocument()
+    })
   })
 
   it('«حفظ والانتقال للتالي» opens the next submission only after the save succeeded', async () => {
