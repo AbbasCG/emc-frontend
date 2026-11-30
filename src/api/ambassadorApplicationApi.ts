@@ -283,8 +283,11 @@ export type AmbassadorSubmitResult = {
 
 export async function submitAmbassadorApplication(
   form: AmbassadorApplicationFormData,
+  draftToken?: string | null,
 ): Promise<AmbassadorSubmitResult> {
   const fd = new FormData()
+  // Finalizing a saved draft needs ITS token (or the sign-in that saved it): an email in the form is never a key to a record.
+  if (draftToken) fd.append('draft_token', draftToken)
 
   const appendStr = (key: string, val: string) => { if (val.trim()) fd.append(key, val.trim()) }
   const appendBool = (key: string, val: boolean) => fd.append(key, val ? '1' : '0')
@@ -505,6 +508,10 @@ export type AmbassadorActivation = {
   email: { kind: AmbassadorEmailKind | null; status: string | null; error: string | null; queued_at: string | null }
   /** The viewer may activate it right now (holds the permission, nothing blocks it, not activated yet). */
   can_activate: boolean
+  /** An approved record nobody is linked to yet: an authorised admin may link an account after verifying its owner. */
+  can_link: boolean
+  /** The signed-in account the application was submitted from, when there is one (`verified_source`: recorded by a first-party sign-in). */
+  submitter: { id: number; name: string | null; verified_source: boolean } | null
 }
 
 /** What the server answers when the ambassador's own status changes: the status only, never the applicant's data. */
@@ -558,6 +565,12 @@ export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
     role_before: parseStr(r.role_before),
     email: { kind, status: parseStr(email.status), error: parseStr(email.error), queued_at: parseStr(email.queued_at) },
     can_activate: r.can_activate === true,
+    can_link: r.can_link === true,
+    submitter: r.submitter && typeof r.submitter === 'object' ? {
+      id: Number((r.submitter as Record<string, unknown>).id ?? 0),
+      name: parseStr((r.submitter as Record<string, unknown>).name),
+      verified_source: (r.submitter as Record<string, unknown>).verified_source === true,
+    } : null,
   }
 }
 
@@ -594,6 +607,37 @@ export async function activateAmbassadorAccount(id: number, confirmRoleReplace =
   } catch (e) {
     const data = (e as { response?: { data?: { reason?: string; message?: string } } })?.response?.data
     if (data?.reason) throw new AmbassadorActivationError(data.reason, data.message ?? 'تعذّر تفعيل الحساب')
+    throw e
+  }
+}
+
+/**
+ * «ربط الحساب»: links an approved ambassador to the account an authorised admin VERIFIED belongs to the applicant (the account's exact
+ * email, or its id). `confirmOwnership` is that admin's explicit attestation; the server refuses without it, and refuses the person who
+ * submitted the application. A link changes no role: activation is a separate step. Throws AmbassadorActivationError with the reason.
+ */
+export async function linkAmbassadorAccount(
+  id: number,
+  account: { email?: string; userId?: number },
+  confirmOwnership: boolean,
+): Promise<{ id: number; already: boolean; state: AmbassadorAccountState | null }> {
+  try {
+    const res = await apiClient.post<unknown>(
+      `/admin/ambassador-applications/${id}/link-account`,
+      {
+        ...(account.email ? { email: account.email.trim() } : {}),
+        ...(account.userId ? { user_id: account.userId } : {}),
+        ...(confirmOwnership ? { confirm_ownership: true } : {}),
+      },
+      { skipErrorToast: true } as Record<string, unknown>,
+    )
+    const inner = unwrapData<unknown>(res.data)
+    const rec = inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}
+
+    return { id: Number(rec.id ?? id), already: rec.already === true, state: parseAccountState(rec.state) }
+  } catch (e) {
+    const data = (e as { response?: { data?: { reason?: string; message?: string } } })?.response?.data
+    if (data?.reason) throw new AmbassadorActivationError(data.reason, data.message ?? 'تعذّر ربط الحساب')
     throw e
   }
 }
