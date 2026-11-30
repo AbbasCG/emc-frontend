@@ -553,6 +553,7 @@ type SubmissionStatus = InstructorSubmission['status']
 
 function normalizeSubmissionStatus(raw: unknown): SubmissionStatus {
   const s = String(raw ?? '').toLowerCase()
+  if (s.includes('resubmitted')) return 'resubmitted'
   if (s.includes('not_submitted') || s.includes('missing') || s.includes('لم يسلم')) return 'not_submitted'
   if (s.includes('needs_revision') || s.includes('revision') || s.includes('إعادة')) return 'needs_revision'
   if (s.includes('reviewed') || s.includes('graded') || s.includes('تمت')) return 'reviewed'
@@ -674,6 +675,10 @@ function normalizeInstructorSubmissionRow(raw: unknown): InstructorSubmission | 
       : o.attachment_url != null ? String(o.attachment_url)
       : null,
     ...(attachments ? { attachments } : {}),
+    due_date:
+      nonEmptyStr(assignment?.due_date) ?? nonEmptyStr(o.due_date) ?? null,
+    resubmitted_at: nonEmptyStr(o.resubmitted_at),
+    reviewed_at: nonEmptyStr(o.reviewed_at),
   }
 }
 
@@ -799,6 +804,40 @@ export async function fetchInstructorAssignmentsQueue(
   return parseSubmissionsPayload(res.data)
 }
 
+/**
+ * The whole review queue of one scope (a course, or all of the instructor's), every status, newest first. The server pages at
+ * 100 rows, so this reads the pages in turn (up to MAX_PAGES) and says when it stopped short, so the screen never shows
+ * counts that silently cover only the first page.
+ */
+const QUEUE_PAGE_SIZE = 100
+const QUEUE_MAX_PAGES = 10
+
+export type SubmissionsQueue = { rows: InstructorSubmission[]; total: number; truncated: boolean }
+
+export async function fetchInstructorSubmissionsQueue(scope?: { course_id?: number | null }, signal?: AbortSignal): Promise<SubmissionsQueue> {
+  const silent = { skipErrorToast: true } as Record<string, unknown>
+  const rows: InstructorSubmission[] = []
+  let total = 0
+  let lastPage = 1
+
+  for (let page = 1; page <= Math.min(lastPage, QUEUE_MAX_PAGES); page += 1) {
+    const params: Record<string, string | number> = { per_page: QUEUE_PAGE_SIZE, page }
+    if (scope?.course_id) params.course_id = scope.course_id
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const res = await apiClient.get<unknown>('/instructor/submissions', { ...silent, params, signal })
+    rows.push(...parseSubmissionsPayload(res.data))
+    const top = res.data != null && typeof res.data === 'object' ? (res.data as Record<string, unknown>) : {}
+    const meta = pickNested(top.meta)
+    total = Number(meta?.total ?? rows.length)
+    lastPage = Number(meta?.last_page ?? 1) || 1
+  }
+
+  const seen = new Set<number>()
+  const unique = rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+
+  return { rows: unique, total: Math.max(total, unique.length), truncated: lastPage > QUEUE_MAX_PAGES }
+}
+
 export async function fetchSubmissionDetail(submissionId: number): Promise<SubmissionDetail> {
   const res = await apiClient.get<unknown>(`/instructor/submissions/${submissionId}`, { skipErrorToast: true } as Record<string, unknown>)
   const inner = unwrapData<unknown>(res.data)
@@ -808,7 +847,8 @@ export async function fetchSubmissionDetail(submissionId: number): Promise<Submi
 }
 
 export type ReviewPayload = {
-  score: number
+  /** Omitted when the instructor asks for a new submission without grading it: the server keeps the grade as it was (none yet stays «لم يُقيَّم»). */
+  score?: number
   feedback?: string
   status: 'reviewed' | 'needs_revision'
 }

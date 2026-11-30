@@ -21,12 +21,17 @@ export function normalizeAssignmentAttachments(raw: unknown): AssignmentAttachme
     const url = typeof o.download_url === 'string' ? o.download_url.trim() : ''
     if (id == null || !url) continue
     const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim() : id === 'legacy' ? 'الملف المرفق' : `ملف ${id}`
+    const kind = o.preview_kind
+    const previewUrl = typeof o.preview_url === 'string' && o.preview_url.trim() ? o.preview_url.trim() : null
     out.push({
       id,
       name,
       size: toFiniteNumber(o.size),
       mime: typeof o.mime === 'string' && o.mime.trim() ? o.mime.trim() : null,
       download_url: url,
+      // `preview_kind` is only carried when the server said something (an older server says nothing: the client decides from the mime)
+      ...(kind === 'pdf' || kind === 'image' || kind === 'text' ? { preview_kind: kind } : kind === null ? { preview_kind: null } : {}),
+      ...(previewUrl ? { preview_url: previewUrl } : {}),
     })
   }
   return out

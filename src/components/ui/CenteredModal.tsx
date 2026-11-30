@@ -49,6 +49,10 @@ export interface CenteredModalProps {
   footer?: ReactNode | ((requestClose: () => void) => ReactNode)
   /** Test hook / analytics label for the panel. */
   testId?: string
+  /** Extra classes for the scrolling body (for example `scrollbar-hide`: one natural scroll, no visible bar). */
+  bodyClassName?: string
+  /** When this value changes (another record shown in the same window) the body scrolls back to its top. */
+  scrollResetKey?: string | number
   children: ReactNode
 }
 
@@ -66,6 +70,8 @@ export function CenteredModal({
   returnFocusTo,
   footer,
   testId,
+  bodyClassName,
+  scrollResetKey,
   children,
 }: CenteredModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -128,6 +134,10 @@ export function CenteredModal({
     const first = body.querySelector<HTMLElement>('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
     ;(first ?? panelRef.current)?.focus()
   }, [open])
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [scrollResetKey])
 
   // Escape: ignored while a nested layer owns it, otherwise a request to close.
   useEffect(() => {
@@ -232,7 +242,7 @@ export function CenteredModal({
                 </button>
               </header>
 
-              <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+              <div ref={bodyRef} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-6 sm:py-5', bodyClassName)}>{children}</div>
 
               {footer ? <footer className="flex-none border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
             </motion.div>

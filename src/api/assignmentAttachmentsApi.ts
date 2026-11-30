@@ -9,8 +9,9 @@ export function safeDownloadName(name: string, fallback: string): string {
 }
 
 /** Absolute URLs are only followed when they point at our own API / site; the bearer token must not leave it. */
-function isTrustedDownloadUrl(url: string): boolean {
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('//')) return true
+export function isTrustedDownloadUrl(url: string): boolean {
+  // Every URL is resolved the way the browser will resolve it (`/\evil.com` and `/<tab>/evil.com` are read as `//evil.com`), then
+  // its origin is compared: there is no «looks relative, so it is ours» shortcut.
   try {
     const target = new URL(url, window.location.href)
     const apiBase = apiClient.defaults.baseURL
@@ -57,4 +58,56 @@ export async function downloadAssignmentAttachment(attachment: AssignmentAttachm
   a.click()
   document.body.removeChild(a)
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000)
+}
+
+/* ── Preview ─────────────────────────────────────────────────────────────────────────────────────────
+ * Showing a file inside the review window uses the SAME authorized request as a download (the Bearer token is sent, nothing is a
+ * public link), kept in memory as a blob and released when the window moves on. Failures are told apart so the instructor sees
+ * what actually happened.
+ */
+export type AttachmentPreviewFailure = 'session' | 'forbidden' | 'missing' | 'unsupported' | 'throttled' | 'network'
+
+export const ATTACHMENT_PREVIEW_MESSAGES: Record<AttachmentPreviewFailure, string> = {
+  session: 'انتهت صلاحية الجلسة أو الرابط. سجّل الدخول من جديد ثم أعد المحاولة.',
+  forbidden: 'لا تملك صلاحية فتح هذا الملف.',
+  missing: 'الملف غير موجود أو حُذف من التخزين.',
+  unsupported: 'المعاينة غير متاحة لهذا النوع من الملفات.',
+  throttled: 'محاولات كثيرة خلال وقت قصير. انتظر قليلًا ثم أعد المحاولة.',
+  network: 'تعذّر تحميل الملف. تحقق من الاتصال ثم أعد المحاولة.',
+}
+
+export class AttachmentPreviewError extends Error {
+  readonly failure: AttachmentPreviewFailure
+
+  constructor(failure: AttachmentPreviewFailure) {
+    super(ATTACHMENT_PREVIEW_MESSAGES[failure])
+    this.failure = failure
+  }
+}
+
+export function previewFailureOf(status: number | undefined): AttachmentPreviewFailure {
+  if (status === 401 || status === 419) return 'session'
+  if (status === 403) return 'forbidden'
+  if (status === 404 || status === 410) return 'missing'
+  if (status === 415) return 'unsupported'
+  if (status === 429) return 'throttled'
+
+  return 'network'
+}
+
+/** The file's bytes through the authorized endpoint. `truncated` is true when the server cut a long text file. */
+export async function fetchAttachmentBlob(url: string, signal?: AbortSignal): Promise<{ blob: Blob; truncated: boolean }> {
+  if (!isTrustedDownloadUrl(url)) throw new AttachmentPreviewError('forbidden')
+  try {
+    const res = await apiClient.get<Blob>(resolveDownloadRequestUrl(url, apiClient.defaults.baseURL), { responseType: 'blob', skipErrorToast: true, signal })
+    const blob = res.data instanceof Blob ? res.data : new Blob([res.data as BlobPart])
+    const header = (res.headers as Record<string, unknown> | undefined)?.['x-preview-truncated']
+
+    return { blob, truncated: header === '1' || header === 1 }
+  } catch (e) {
+    if (e instanceof AttachmentPreviewError) throw e
+    const status = (e as { response?: { status?: number } })?.response?.status
+
+    throw new AttachmentPreviewError(previewFailureOf(status))
+  }
 }

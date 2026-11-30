@@ -1,17 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssignmentAttachmentList from '@/components/lms/AssignmentAttachmentList'
 import AssignmentCard from '@/components/lms/AssignmentCard'
-import SubmissionReviewPanel from '@/components/lms/SubmissionReviewPanel'
+import SubmissionAttachments from '@/components/lms/submission-review/SubmissionAttachments'
 import { fetchSubmissionDetail } from '@/api/instructorApi'
 import apiClient from '@/api/axios'
-import type { AssignmentAttachment, StudentAssignment, SubmissionDetail } from '@/types/lms'
+import type { AssignmentAttachment, StudentAssignment } from '@/types/lms'
 
 const downloadMock = vi.fn()
 const toastError = vi.fn()
 
-vi.mock('@/api/assignmentAttachmentsApi', () => ({
+vi.mock('@/api/assignmentAttachmentsApi', async (orig) => ({
+  ...(await orig<typeof import('@/api/assignmentAttachmentsApi')>()),
   downloadAssignmentAttachment: (a: AssignmentAttachment) => downloadMock(a),
 }))
 
@@ -106,39 +107,25 @@ describe('AssignmentCard — submitted files', () => {
   })
 })
 
-describe('SubmissionReviewPanel — instructor side', () => {
-  const detail: SubmissionDetail = {
-    id: 5,
-    student_id: 3,
-    student_name: 'طالب',
-    status: 'pending_review',
-    body_text: 'الإجابة',
-    assignment_title: 'واجب',
-    max_score: 100,
-    file_url: null,
-  }
+describe('SubmissionAttachments — instructor side', () => {
+  const none = (): AssignmentAttachment[] => []
 
-  function renderPanel(submission: SubmissionDetail) {
-    return render(<SubmissionReviewPanel submission={submission} onSubmit={async () => {}} onClose={() => {}} />)
-  }
-
-  it('lists every attachment with a download button', () => {
-    renderPanel({ ...detail, attachments: FILES })
-    expect(screen.getByText('تقرير المشروع النهائي.pdf')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^تنزيل / })).toHaveLength(2)
-    expect(screen.queryByText('معاينة الملف')).not.toBeInTheDocument()
+  it('lists every attachment with its type and size, and says which ones are download-only', () => {
+    render(
+      <SubmissionAttachments
+        submissionId={5}
+        attachments={[...FILES, { id: 3, name: 'work.rar', size: 1024, mime: 'application/vnd.rar', download_url: '/dl/3' }]}
+      />,
+    )
+    const list = screen.getByRole('list', { name: 'ملفات التسليم' })
+    expect(within(list).getByText('تقرير المشروع النهائي.pdf')).toBeInTheDocument()
+    expect(within(list).getByText('work.rar')).toBeInTheDocument()
+    expect(within(list).getAllByText('تنزيل فقط')).toHaveLength(1)
   })
 
-  it('keeps the legacy single file (preview + download) when there are no attachments', () => {
-    renderPanel({ ...detail, file_url: 'https://x/api/instructor/submissions/5/file' })
-    expect(screen.getByText('معاينة الملف')).toBeInTheDocument()
-    expect(screen.getByText('تنزيل الملف')).toBeInTheDocument()
-  })
-
-  it('says «غير متوفر» when the submission has no file at all', () => {
-    renderPanel(detail)
-    expect(screen.getByText('الملف المرفق')).toBeInTheDocument()
-    expect(screen.queryByText('معاينة الملف')).not.toBeInTheDocument()
+  it('says so when the student attached nothing', () => {
+    render(<SubmissionAttachments submissionId={5} attachments={none()} />)
+    expect(screen.getByTestId('no-attachments')).toHaveTextContent('لم يرفق الطالب أي ملفات')
   })
 
   it('fetchSubmissionDetail carries attachments through the normalizer', async () => {
