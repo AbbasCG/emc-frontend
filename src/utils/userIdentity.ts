@@ -243,7 +243,9 @@ export function getUserSidebarSubtitle(u: User | null | undefined): string {
 export function getUserRoleLabel(u: User | null | undefined): string | null {
   if (!u?.role) return null
   const r = trimStr(u.role)
-  return r === '' ? null : r
+  if (r === '') return null
+  // The role's own name when it has one in Arabic here; every other role keeps the label it always had.
+  return r.toLowerCase() === 'ambassador' ? 'سفير' : r
 }
 
 /** Absolute URL for profile image if present — safe for `<img src>`. */

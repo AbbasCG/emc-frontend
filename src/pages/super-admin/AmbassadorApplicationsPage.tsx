@@ -464,7 +464,8 @@ export default function AmbassadorApplicationsPage() {
   >(null)
   if (seenRoute === null || seenRoute.routeId !== routeId || seenRoute.match !== routeMatch) {
     setSeenRoute({ routeId, match: routeMatch })
-    if (routeMatch) setSelected(routeMatch)
+    // a list row never replaces the detailed record of the same ambassador (it carries no activation panel)
+    if (routeMatch) setSelected((prev) => (prev && prev.id === routeMatch.id && prev.activation ? prev : routeMatch))
     else if (Number.isFinite(numericRouteId)) setDetailLoading(true)
     // Browser Back / Forward changes the URL: no id in it means no window.
     else if (routeId === undefined) setSelected(null)

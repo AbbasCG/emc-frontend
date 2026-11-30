@@ -31,7 +31,8 @@ vi.mock('@/lib/toast', () => ({ default: toastApi, promiseToast: (p: Promise<unk
 
 const profile = (over: Partial<AmbassadorProfile> = {}): AmbassadorProfile => ({
   name: 'نورة بنت عبد الله', title: 'سفير مركز EMC', ambassador_number: 'AMB-2026-000012', status: 'active', status_label: 'نشط', is_active: true,
-  photo_url: null, university: 'جامعة صنعاء', faculty: 'كلية الحاسبات', major: 'علوم الحاسوب', ...over,
+  photo_url: null, university: 'جامعة صنعاء', faculty: 'كلية الحاسبات', major: 'علوم الحاسوب',
+  approved_at: null, study_year: null, country: null, city: null, account_email: null, account_activated: true, ...over,
 })
 
 beforeEach(() => {

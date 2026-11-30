@@ -34,6 +34,15 @@ export type AmbassadorProfile = {
   university: string | null
   faculty: string | null
   major: string | null
+  /** When the application was approved (null when the server has no date). */
+  approved_at: string | null
+  study_year: string | null
+  country: string | null
+  city: string | null
+  /** The signed-in account's own email (this is the caller's own profile). */
+  account_email: string | null
+  /** The account was activated: its role is «سفير» and the profile is on. */
+  account_activated: boolean
 }
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -65,6 +74,12 @@ export function normalizeAmbassadorProfile(raw: unknown): AmbassadorProfile | nu
     university: str(raw.university),
     faculty: str(raw.faculty),
     major: str(raw.major),
+    approved_at: str(raw.approved_at),
+    study_year: str(raw.study_year),
+    country: str(raw.country),
+    city: str(raw.city),
+    account_email: str(raw.account_email),
+    account_activated: raw.account_activated === true,
   }
 }
 

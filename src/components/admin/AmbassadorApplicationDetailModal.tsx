@@ -1,11 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Briefcase, Calendar, CheckCircle2, Clock, Copy, FileText, GraduationCap, HeartHandshake, History, Loader2, Lock, Mail, MessageSquare, Phone, Printer, RefreshCw, Sparkles, Star, Trash2, UserCheck, UserRound, Video, XCircle } from 'lucide-react'
 import toast, { promiseToast } from '@/lib/toast'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { useAuth } from '@/contexts/AuthContext'
 import AmbassadorApplicationFiles from '@/components/admin/AmbassadorApplicationFiles'
 import AmbassadorOwnStatusCard from '@/components/admin/AmbassadorOwnStatusCard'
-import { addAmbassadorNote, deleteAmbassadorNote, fetchAmbassadorApplication, updateAmbassadorStatus, AMBASSADOR_STATUS_LABELS, type AmbassadorApplication, type AmbassadorNote, type AmbassadorStatus } from '@/api/ambassadorApplicationApi'
+import AmbassadorActivationCard from '@/components/admin/AmbassadorActivationCard'
+import { addAmbassadorNote, deleteAmbassadorNote, fetchAmbassadorApplication, updateAmbassadorStatus, AMBASSADOR_STATUS_LABELS, AMBASSADOR_ACCOUNT_STATE_LABELS, type AmbassadorApplication, type AmbassadorNote, type AmbassadorStatus } from '@/api/ambassadorApplicationApi'
 import { formatDate, formatDateTime } from '@/utils/dateTime'
 import { AMBASSADOR_STATUS_CFG } from '@/components/admin/ambassadorStatusConfig'
 import { BORDER, FOOTER_LINK_CLASS } from '@/components/detailModal/detailModalTokens'
@@ -145,6 +146,15 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
   const [statusReason, setStatusReason] = useState('')
   const [interviewAt, setInterviewAt] = useState(app.interview_scheduled_at?.slice(0, 16) ?? '')
   const [saving, setSaving] = useState(false)
+
+  // A row opened from the LIST has no details view (no activation panel): an approved / ambassador record is read once by its own id
+  // so «تفعيل حساب السفير» can show. Once per record; a failure just leaves the card out.
+  const detailsRequested = useRef<number | null>(null)
+  useEffect(() => {
+    if (app.activation || (app.status !== 'approved' && !app.ambassador_status) || detailsRequested.current === app.id) return
+    detailsRequested.current = app.id
+    void fetchAmbassadorApplication(app.id).then((detail) => { if (detail.activation) onUpdated(detail) }).catch(() => undefined)
+  }, [app.id, app.activation, app.status, app.ambassador_status, onUpdated])
   const [dirty, setDirty] = useState(false)
   const [noteContent, setNoteContent] = useState('')
   const [notePrivate, setNotePrivate] = useState(true)
@@ -259,7 +269,7 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
           titleId="ambassador-detail-title"
           badge={canManage ? <EditableStatusBadge status={app.status} saving={saving} onChange={(next) => void persistStatus(next)} /> : <StatusBadge status={app.status} />}
           email={app.email}
-          subtitle={`مرجع: ${refNumber(app)}${app.created_at ? ` · تاريخ التقديم: ${formatDate(app.created_at)}` : ''}`}
+          subtitle={`مرجع: ${refNumber(app)}${app.created_at ? ` · تاريخ التقديم: ${formatDate(app.created_at)}` : ''}${app.status === 'approved' && app.ambassador_account_state ? ` · ${AMBASSADOR_ACCOUNT_STATE_LABELS[app.ambassador_account_state]}` : ''}`}
           onClose={close}
           closeDisabled={saving}
         />
@@ -419,6 +429,9 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
             {/* «حالة السفير»: shown only to a viewer the server says may change it (the ambassadors.change_status permission). */}
             <AmbassadorOwnStatusCard key={app.id} app={app} onUpdated={onUpdated} />
 
+            {/* «تفعيل حساب السفير»: the linked account, its role and email verification, the message state, and the action. */}
+            <AmbassadorActivationCard key={`activation-${app.id}`} app={app} onUpdated={onUpdated} />
+
             <CardShell title="ملاحظات داخلية" icon={MessageSquare}>
               {canManage ?
                 <form onSubmit={(e) => void handleAddNote(e)} className="mb-4 space-y-3">
@@ -493,7 +506,7 @@ export default function AmbassadorApplicationDetailModal({ app, onClose, onUpdat
       <ConfirmDialog
         open={confirmAction === 'approve'}
         title="قبول الطلب"
-        description={`هل أنت متأكد من قبول طلب ${app.full_name}؟`}
+        description={`هل أنت متأكد من قبول طلب ${app.full_name}؟ إن كان له حساب نشط وموثَّق البريد وتحققت ملكيته فسيُفعَّل ملف السفير ويصبح دور الحساب «سفير» (إن كان طالبًا)، وتُرسل رسالة قبول واحدة. حساب بدور إداري أو تشغيلي لا يُستبدل دوره إلا بتأكيد من إجراء «تفعيل حساب السفير».`}
         confirmLabel="قبول"
         cancelLabel="إلغاء"
         variant="primary"
