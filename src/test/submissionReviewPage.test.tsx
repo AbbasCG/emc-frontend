@@ -326,6 +326,97 @@ describe('the review window', () => {
   })
 })
 
+describe('a request to resubmit and the grade', () => {
+  /**
+   * A server that follows the backend's rule (InstructorSubmissionController::review): no score in the request keeps
+   * the stored score as it is; an explicit score replaces it. The list and the reopened window read from it.
+   */
+  function useServer() {
+    const store = new Map(ROWS.map((r) => [r.id, { ...r }]))
+    const detail = (id: number) => ({ ...detailOf(store.get(id)!), score: store.get(id)!.score, status: store.get(id)!.status }) as SubmissionDetail
+    api.fetchInstructorSubmissionsQueue.mockImplementation(async () => ({ rows: [...store.values()], total: store.size, truncated: false }))
+    api.fetchSubmissionDetail.mockImplementation(async (id: number) => detail(id))
+    api.reviewInstructorSubmission.mockImplementation(async (id: number, p: { score?: number; status: string; feedback?: string }) => {
+      const row = store.get(id)!
+      store.set(id, { ...row, status: p.status === 'needs_revision' ? 'needs_revision' : 'reviewed', score: 'score' in p && p.score != null ? p.score : row.score })
+
+      return detail(id)
+    })
+
+    return store
+  }
+
+  async function closeAndReopen(row: number) {
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'إغلاق' }))
+    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+    await open(row)
+  }
+
+  it('a blank grade with «إعادة التسليم» stays ungraded after saving and reopening the submission', async () => {
+    const store = useServer()
+    mount()
+    await screen.findByTestId('row-2')
+    await open(2)
+
+    expect(within(dialog()).getByTestId('score-input')).toHaveValue('')
+    await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+    expect(within(dialog()).getByText('يمكنك طلب إعادة التسليم دون درجة.')).toBeInTheDocument()
+    await userEvent.click(within(dialog()).getByTestId('save-review'))
+    await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(2, { feedback: undefined, status: 'needs_revision' }))
+    expect(store.get(2)!.score).toBeNull()
+
+    // the list still says «لم يُقيَّم», never «0 / 20»
+    await waitFor(() => expect(within(screen.getByTestId('row-2')).getByText('لم يُقيَّم')).toBeInTheDocument())
+    expect(within(screen.getByTestId('row-2')).queryByText('0 / 20')).not.toBeInTheDocument()
+
+    // reopened: the box is empty, no saved grade is announced, and the request is remembered
+    await closeAndReopen(2)
+    expect(within(dialog()).getByTestId('score-input')).toHaveValue('')
+    expect(within(dialog()).queryByText(/الدرجة المحفوظة/)).not.toBeInTheDocument()
+    expect(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' })).toBeChecked()
+  })
+
+  it('an explicit 0 with «إعادة التسليم» is a real grade: «0 / 20» in the list and 0 when reopened', async () => {
+    const store = useServer()
+    mount()
+    await screen.findByTestId('row-2')
+    await open(2)
+
+    await userEvent.type(within(dialog()).getByTestId('score-input'), '0')
+    await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+    await userEvent.click(within(dialog()).getByTestId('save-review'))
+    await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(2, { score: 0, feedback: undefined, status: 'needs_revision' }))
+    expect(store.get(2)!.score).toBe(0)
+
+    await waitFor(() => expect(within(screen.getByTestId('row-2')).getByText('0 / 20')).toBeInTheDocument())
+    expect(within(screen.getByTestId('row-2')).queryByText('لم يُقيَّم')).not.toBeInTheDocument()
+
+    await closeAndReopen(2)
+    expect(within(dialog()).getByTestId('score-input')).toHaveValue('0')
+    expect(within(dialog()).getByText('0 / 20')).toBeInTheDocument() // «الدرجة المحفوظة: 0 / 20»
+  })
+
+  it('a grade saved earlier is kept by a request to resubmit, even if the box is cleared (the server keeps it)', async () => {
+    const store = useServer()
+    mount()
+    await screen.findByTestId('row-4')
+    await open(4)
+
+    expect(within(dialog()).getByTestId('score-input')).toHaveValue('15')
+    await userEvent.clear(within(dialog()).getByTestId('score-input'))
+    await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
+    await userEvent.click(within(dialog()).getByTestId('save-review'))
+    // a cleared box sends no score at all, so it cannot erase the stored 15 …
+    await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(4, { feedback: undefined, status: 'needs_revision' }))
+    expect(store.get(4)!.score).toBe(15)
+
+    // … and the list and the reopened window show it again
+    await waitFor(() => expect(within(screen.getByTestId('row-4')).getByText('15 / 100')).toBeInTheDocument())
+    await closeAndReopen(4)
+    expect(within(dialog()).getByTestId('score-input')).toHaveValue('15')
+  })
+})
+
 describe('the file preview', () => {
   it('opens the first showable file by itself: a PDF in the viewer, never forced to download', async () => {
     mount()
