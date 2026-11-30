@@ -40,7 +40,8 @@
     "headings": {
       "main": "Main Links",
       "programs": "Programs",
-      "contact": "Contact"
+      "contact": "Contact",
+      "community": "Community & Partnerships"
     },
     "aria": {
       "legalNav": "Legal and privacy"
@@ -711,7 +712,13 @@
       },
       "range": "{{from}}–{{to}} of {{total}} programs",
       "emptyTitle": "Programs are loaded from the server",
-      "emptyCta": "Open the Catalog"
+      "emptyCta": "Open the Catalog",
+      "tabs": {
+        "all": "All Programs",
+        "workshops": "Live Workshops",
+        "courses": "Specialized Courses",
+        "paths": "Comprehensive Career Tracks"
+      }
     },
     "grandCta": {
       "eyebrow": "Start Your Journey",
@@ -722,6 +729,91 @@
       "primary": "Browse Programs & Courses",
       "secondary": "Talk to the Team",
       "footnote": "Free to join · Arabic support · Instant start"
+    },
+    "learningHero": {
+      "headlineLine1": "Build your career with a method that goes deep..",
+      "headlineLine2": "not just content.",
+      "subheadline": "A Dutch-Arabic learning ecosystem combining AI and hands-on practice to equip you with real, job-ready skills.",
+      "searchPlaceholder": "Search for a skill, workshop, or career track...",
+      "searchButton": "Search",
+      "intentsLabel": "Start by your goal:",
+      "intents": {
+        "freeWorkshops": "Start Free (Live Workshops)",
+        "learnAi": "Learn Applied AI",
+        "careerGrowth": "Advance Your Career",
+        "dataTrack": "Data Engineering & Analytics"
+      },
+      "ecosystemLabel": "EMC Ecosystem:",
+      "ecosystem": {
+        "sadeem": "Sadeem Community",
+        "english": "English Institute",
+        "kids": "Future Minds for Kids"
+      },
+      "stats": {
+        "beneficiaries": {
+          "value": "+20,000",
+          "label": "Beneficiaries"
+        },
+        "campRegistrants": {
+          "value": "+17,000",
+          "label": "Camp Registrants"
+        },
+        "countries": {
+          "value": "+65",
+          "label": "Countries"
+        },
+        "workshops": {
+          "value": "+95",
+          "label": "Live Workshops"
+        }
+      },
+      "syllabusCard": {
+        "badge": "Live Syllabus Preview · 80% Hands-On",
+        "moduleTag": "Module 01 · Applied AI Track",
+        "title": "Building AI Agents & Business Automation",
+        "duration": "4 Applied Hours · Capstone Project",
+        "lessons": [
+          {
+            "num": "01",
+            "title": "Advanced Prompt Engineering & Context Design",
+            "duration": "45m",
+            "outcome": "Build a reusable, standardized prompt library"
+          },
+          {
+            "num": "02",
+            "title": "Connecting LLMs to Knowledge Bases (RAG)",
+            "duration": "60m",
+            "outcome": "Develop an accurate document-grounded AI assistant"
+          },
+          {
+            "num": "03",
+            "title": "Workflow Automation & Autonomous Agents",
+            "duration": "75m",
+            "outcome": "Deploy a production-ready AI agent capstone"
+          }
+        ],
+        "selectedOutcomeLabel": "Lesson Practical Outcome:",
+        "cta": "Explore Full Syllabus"
+      }
+    },
+    "card": {
+      "freeBadge": "100% Free",
+      "workshopTier": "Hands-On Workshop",
+      "pathTier": "Comprehensive Track",
+      "courseTier": "Specialized Course",
+      "ended": "Completed",
+      "startsOn": "Starts {{date}}",
+      "instantEnroll": "Open for Enrollment",
+      "presentedBy": "Instructor: {{name}}",
+      "enrolledCount": "+{{count}} enrolled",
+      "fullCapacity": "Seats Full",
+      "hours": "{{count}} hrs",
+      "flexible": "Flexible",
+      "online": "Online",
+      "onsite": "In-Person",
+      "modulesCount": "{{count}} modules",
+      "workshopCta": "Workshop Details & Register",
+      "programCta": "Program Details & Enroll"
     }
   },
   "auth": {

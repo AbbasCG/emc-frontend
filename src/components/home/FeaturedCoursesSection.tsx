@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { BookOpen } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import HomeCourseCard from './HomeCourseCard'
 import type { Course } from '../../types'
 import { extractCoursesList, fetchCoursesFromApi } from '../../api/coursesApi.public'
@@ -20,10 +21,10 @@ interface TierTab {
 }
 
 const TIER_TABS: TierTab[] = [
-  { id: 'all', label: 'جميع البرامج', sublabel: 'المنظومة الكاملة' },
-  { id: 'workshops', label: 'ورش عمل مباشرة', sublabel: 'المستوى 0: مجانية وسريعة' },
-  { id: 'courses', label: 'دورات تخصصية', sublabel: 'المستوى 1: تعميق مهاري' },
-  { id: 'paths', label: 'مسارات التأهيل الشامل', sublabel: 'المستوى 2: تمكين معتمد' },
+  { id: 'all', label: 'home.featured.tabs.all', sublabel: '' },
+  { id: 'workshops', label: 'home.featured.tabs.workshops', sublabel: '' },
+  { id: 'courses', label: 'home.featured.tabs.courses', sublabel: '' },
+  { id: 'paths', label: 'home.featured.tabs.paths', sublabel: '' },
 ]
 
 /**
@@ -133,6 +134,7 @@ function CardSkeleton() {
 
 export default function FeaturedCoursesSection() {
   const { t } = useTranslation()
+  const { dir } = useLanguage()
   const [courses, setCourses] = useState<Course[]>([])
   const [activeTier, setActiveTier] = useState<TierTabId>('all')
   const [loading, setLoading] = useState(true)
@@ -174,7 +176,7 @@ export default function FeaturedCoursesSection() {
 
   return (
     <section
-      dir="rtl"
+      dir={dir}
       className="relative overflow-hidden border-y border-deepBlue/[0.05] bg-paper px-4 py-16 sm:px-6 lg:px-10 lg:py-24"
     >
       {/* Decorative ambient orb */}
@@ -229,7 +231,7 @@ export default function FeaturedCoursesSection() {
                       : 'bg-paper2 text-ink-500 hover:bg-slate-200/70 hover:text-deepBlue'
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  <span>{t(tab.label)}</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums transition-colors ${
                       isSelected

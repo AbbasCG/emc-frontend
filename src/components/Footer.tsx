@@ -130,7 +130,7 @@ function NavLinks({ links }: { links: ReadonlyArray<{ label: string; href: strin
 
 export default function Footer() {
   const { t } = useTranslation()
-  const { dir } = useLanguage()
+  const { lang, dir } = useLanguage()
   const cookieConsent = useCookieConsentOptional()
 
   const programLinks = NAV_PROGRAMS.map((l) => ({ href: l.href, label: t(`footer.nav.programs.${l.key}`, l.fallback) }))
@@ -193,7 +193,7 @@ export default function Footer() {
           </FooterAccordion>
 
           {/* 4. Community & Partnerships */}
-          <FooterAccordion title="المجتمع والشراكات">
+          <FooterAccordion title={t('footer.headings.community', 'المجتمع والشراكات')}>
             <NavLinks links={communityLinks} />
           </FooterAccordion>
 
@@ -212,7 +212,7 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2 text-white/40">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="text-[11px] leading-5">{siteContact.location.ar}</span>
+                <span className="text-[11px] leading-5">{(siteContact.location as Record<string, string>)[lang] ?? siteContact.location.ar}</span>
               </li>
             </ul>
           </FooterAccordion>

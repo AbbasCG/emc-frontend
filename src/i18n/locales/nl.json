@@ -1,0 +1,1033 @@
+{
+  "__meta": {
+    "status": "approved",
+    "approvedOn": "2026-12-01",
+    "language": "nl",
+    "note": "Dutch (Nederlands) full catalog for EMC trilingual support (ar / en / nl)"
+  },
+  "brand": {
+    "logoAlt": "EMC Educational Mastar Central"
+  },
+  "nav": {
+    "home": "Home",
+    "courses": "Cursussen",
+    "tracks": "Trajecten",
+    "fellowship": "Fellowship",
+    "workshops": "Gratis workshops",
+    "startJourney": "Begin je traject",
+    "aria": {
+      "homeLink": "EMC-startpagina",
+      "mainMenu": "Hoofdmenu",
+      "openMenu": "Menu openen",
+      "closeMenu": "Menu sluiten",
+      "changeLanguage": "Taal wijzigen"
+    },
+    "mega": {
+      "quickJump": "Snel naar het EMC-ecosysteem"
+    },
+    "auth": {
+      "dashboard": "Dashboard",
+      "profile": "Profiel",
+      "login": "Inloggen",
+      "logout": "Uitloggen"
+    }
+  },
+  "footer": {
+    "tagline": "Een Arabisch-Nederlands educatief platform: opleidingen, workshops, partnerschappen en digitaal leren volgens professionele standaarden.",
+    "motto": "Denkkracht sturen, de toekomst bouwen.",
+    "contactCta": "Neem contact op",
+    "copyright": "Alle rechten voorbehouden",
+    "cookieSettings": "Cookies",
+    "headings": {
+      "main": "Hoofdlinks",
+      "programs": "Programma's",
+      "contact": "Contact",
+      "community": "Community & Partnerschappen"
+    },
+    "aria": {
+      "legalNav": "Juridisch en privacy"
+    },
+    "nav": {
+      "main": {
+        "home": "Home",
+        "about": "Over het centrum",
+        "business": "Voor organisaties",
+        "verify": "Een certificaat verifiëren",
+        "tracks": "Vakgebieden",
+        "team": "EMC-team",
+        "impact": "Impact",
+        "partnerships": "Partnerschappen",
+        "volunteer": "Vrijwilligerswerk",
+        "volunteerOpportunities": "Vrijwilligersmogelijkheden",
+        "contact": "Contact",
+        "ambassador": "EMC-ambassadeurs",
+        "departments": "Afdelingen",
+        "consultants": "Word consultant"
+      },
+      "programs": {
+        "courses": "Cursussen",
+        "learningPaths": "Leerroutes",
+        "fellowship": "Fellowship",
+        "workshops": "Gratis workshops",
+        "programs": "Programma's",
+        "platform": "Platform",
+        "submitWorkshop": "Dien een workshop in",
+        "support": "Ondersteuning",
+        "knowledge": "Kennisbank",
+        "instructors": "Docenten"
+      }
+    },
+    "legal": {
+      "privacy": "Privacy",
+      "cookies": "Cookies",
+      "terms": "Voorwaarden",
+      "refund": "Restituties",
+      "disclaimer": "Disclaimer",
+      "complaints": "Klachten",
+      "accessibility": "Toegankelijkheid"
+    }
+  },
+  "cookie": {
+    "title": "Wij gebruiken cookies om uw ervaring te verbeteren",
+    "description": "Essentiële cookies zorgen ervoor dat EMC goed functioneert. Analyse- en marketingcookies worden alleen ingeschakeld met uw toestemming.",
+    "policyLink": "Cookiebeleid",
+    "privacyLink": "Privacy",
+    "managePreferences": "Voorkeuren beheren",
+    "rejectNonEssential": "Niet-essentiële weigeren",
+    "acceptAll": "Alles accepteren"
+  },
+  "about": {
+    "hero": {
+      "badge": "Over EMC",
+      "title": "Wij beginnen niet opnieuw, wij voltooien wat we hebben opgebouwd",
+      "subtitle": "Een educatief en ontwikkelingsplatform dat bruggen slaat tussen kennis, vaardigheden en kansen, in professioneel Arabisch en volgens internationale normen.",
+      "breadcrumbCurrent": "Over EMC",
+      "primaryCta": "Ontdek de programma's",
+      "secondaryCta": "Neem contact op",
+      "stats": {
+        "fields": {
+          "value": "12",
+          "label": "leergebieden binnen het EMC-ecosysteem"
+        },
+        "programs": {
+          "value": "Divers",
+          "label": "programma's en workshops volgens de catalogus"
+        },
+        "transparency": {
+          "value": "Transparantie",
+          "label": "impact en gegevens zonder overdrijving"
+        }
+      }
+    },
+    "who": {
+      "eyebrow": "Wie wij zijn",
+      "title": "Een platform voor empowerment door onderwijs",
+      "paragraph": "Wij ondersteunen mensen bij overgangsfasen zoals studie, werk, migratie of het herijken van hun prioriteiten, met programma's en trajecten die voortdurend worden bijgewerkt om aan de behoeften van de markt en de gemeenschap te voldoen.",
+      "glanceTitle": "In het kort",
+      "glance": {
+        "academic": {
+          "label": "Academische en professionele trajecten",
+          "sub": "Planning en begeleiding"
+        },
+        "digital": {
+          "label": "Digitale empowerment",
+          "sub": "Tools en vaardigheden"
+        },
+        "community": {
+          "label": "Een lerende gemeenschap",
+          "sub": "Ondersteuning en partnerschappen"
+        },
+        "lifelong": {
+          "label": "Levenslang leren",
+          "sub": "Workshops en programma's"
+        }
+      }
+    },
+    "journey": {
+      "title": "Uw reis met EMC",
+      "subtitle": "Van de eerste stap tot voortdurende groei, in een duidelijk tempo zonder complexiteit.",
+      "steps": {
+        "explore": {
+          "title": "Verkennen",
+          "description": "Bepaal uw behoefte via de programma's of een kort gesprek."
+        },
+        "choose": {
+          "title": "Kies een traject",
+          "description": "Een cursus, workshop of leertraject dat aansluit bij uw fase."
+        },
+        "apply": {
+          "title": "Leren en toepassen",
+          "description": "Praktijkgerichte sessies en materialen die toepassing ondersteunen, niet alleen memoriseren."
+        },
+        "grow": {
+          "title": "Opvolging en groei",
+          "description": "Feedback en vervolgstappen binnen het EMC-ecosysteem."
+        }
+      }
+    },
+    "visionMission": {
+      "eyebrow": "Institutionele koers",
+      "title": "Visie & missie",
+      "subtitle": "Een heldere visie en een praktische missie: empowerment door kwalitatief onderwijs, eerlijke begeleiding en een respectvolle leerervaring.",
+      "visionTitle": "Visie",
+      "visionBody": "Een betrouwbare referentie zijn bij het opbouwen van educatieve en professionele trajecten voor personen en instellingen, met behoud van inhoudelijke kwaliteit en de menselijke impact ervan.",
+      "missionTitle": "Missie",
+      "missionBody": "Training- en adviesprogramma's en leertrajecten aanbieden die lerenden helpen duidelijkere beslissingen te nemen, hun vaardigheden te ontwikkelen en zelfverzekerd te integreren in diverse omgevingen."
+    },
+    "roadmap": {
+      "eyebrow": "Richting de toekomst",
+      "title": "De EMC-roadmap",
+      "description": "Fasen in de ontwikkeling van het ecosysteem, met professionele eerlijkheid: we passen onze prioriteiten aan op basis van wat we leren van de gemeenschap en partners.",
+      "milestones": {
+        "unify": {
+          "title": "Verenigen van de digitale ervaring",
+          "description": "De catalogus, registratie en opvolging verbinden in één traject dat de lerende begrijpt en dat het werk van het operationele team vereenvoudigt."
+        },
+        "partnerships": {
+          "title": "Uitbreiding van institutionele partnerschappen",
+          "description": "Heldere afspraken met universiteiten, instellingen en trainers, met gedocumenteerde kwaliteits- en governancenormen."
+        },
+        "impact": {
+          "title": "Periodieke impactrapportages",
+          "description": "Het publiceren van realistische impactsamenvattingen voor de gemeenschap en partners, met respect voor de privacy van deelnemers."
+        },
+        "tracks": {
+          "title": "Ontwikkeling van trajecten over de twaalf gebieden",
+          "description": "Sterkere verbanden tussen gebieden en trajecten, zodat de lerende zelfverzekerd door voorspelbare stappen kan gaan."
+        }
+      }
+    },
+    "leadership": {
+      "eyebrow": "Vanuit het management",
+      "title": "Een woord aan de lerende gemeenschap",
+      "description": "Een institutionele toewijding aan kwaliteit en transparantie, zonder fictieve namen; officiële updates over personeelsbezetting worden aangekondigd via goedgekeurde kanalen.",
+      "quote": "Wij geloven dat goed onderwijs begint met respect voor de lerende: duidelijke verwachtingen, inhoud die wordt bijgewerkt, en een team dat verantwoording aflegt aan de gemeenschap. Ons doel is niet \"groter, sneller\", maar het opbouwen van een blijvende referentie voor professioneel Arabisch.",
+      "attribution": "Senior management Educational Master Central (EMC)"
+    },
+    "differentiators": {
+      "eyebrow": "Onderscheid",
+      "title": "Wat maakt EMC anders?",
+      "subtitle": "Wij onderscheiden ons door inhoud, begeleiding en partnerschappen met elkaar te verbinden, niet door snelle beloften of valse claims.",
+      "items": {
+        "ecosystem": {
+          "title": "Een ecosysteem, geen catalogus",
+          "description": "Wij verbinden taal, traject, vaardigheden en digitale empowerment in een opeenvolgende, meetbare ervaring."
+        },
+        "audience": {
+          "title": "Een breed publiek met reële behoeften",
+          "description": "Studenten, migranten, professionals en mensen die willen groeien: wij ontwerpen praktische trajecten voor hen, geen lege slogans."
+        },
+        "ai": {
+          "title": "AI met verantwoordelijkheid",
+          "description": "Wij gebruiken digitale tools om het leren te versnellen, met duidelijke kaders en gebruiksethiek."
+        },
+        "guidance": {
+          "title": "Praktische begeleiding",
+          "description": "Workshops, consulten en opvolging die u helpen leren om te zetten in beslissingen en concrete stappen."
+        }
+      }
+    },
+    "digital": {
+      "eyebrow": "De digitale toekomst",
+      "title": "Onderwijs, AI en digitale transformatie",
+      "subtitle": "Wij geloven dat digitale transformatie een kans is voor de lerende, mits deze wordt aangeboden in begrijpelijke taal en met veilige tools.",
+      "points": {
+        "intro": "Praktische kennismaking met AI en het gebruik ervan in het dagelijks leven en op het werk.",
+        "skills": "Digitale vaardigheden die productiviteit en levenslang leren ondersteunen.",
+        "safety": "Principes van privacy, veiligheid en verantwoordelijkheid bij het gebruik van tools.",
+        "alignment": "Technologie koppelen aan uw academische of professionele doelen, niet als doel op zich."
+      }
+    },
+    "audience": {
+      "title": "Wie bedienen wij?",
+      "subtitle": "Een diverse gemeenschap die verenigd is rond één doel: een duidelijker pad bouwen via kwalitatief leren.",
+      "cards": {
+        "students": {
+          "title": "Studenten en afgestudeerden",
+          "body": "Academische planning, talen en voorbereiding op de volgende fase."
+        },
+        "newcomers": {
+          "title": "Migranten en nieuwkomers",
+          "body": "Taal-, professionele en gemeenschapsondersteuning, afgestemd op de realiteit van een overgang."
+        },
+        "professionals": {
+          "title": "Professionals en groeizoekers",
+          "body": "Praktische vaardigheden, ondernemerschap en verantwoorde digitale empowerment."
+        },
+        "families": {
+          "title": "Gezinnen en jongeren",
+          "body": "Leeftijdsgeschikte programma's met toezicht en veilig ontwerp."
+        },
+        "organizations": {
+          "title": "Instellingen en teams",
+          "body": "Trainingsworkshops en partnerschappen met duidelijk omschreven doelen."
+        },
+        "trainers": {
+          "title": "Trainers en experts",
+          "body": "Inhoudelijke partnerschappen binnen kwaliteits- en governancenormen."
+        }
+      }
+    },
+    "midCta": {
+      "title": "Klaar voor de volgende stap?",
+      "body": "Kies het juiste programma of neem contact met ons op voor een kort adviesgesprek over uw traject.",
+      "primary": "Programma's & cursussen",
+      "secondary": "Neem contact op"
+    },
+    "cta": {
+      "title": "Word lid van de EMC-gemeenschap",
+      "description": "Of u nu lerende, partner of vrijwilliger bent, er is een traject voor u binnen ons ecosysteem.",
+      "primary": "Ontdek de gebieden",
+      "secondary": "Partnerschap"
+    }
+  },
+  "contact": {
+    "hero": {
+      "eyebrow": "Wij helpen u graag",
+      "title": "Neem contact op",
+      "subtitle": "Kies het juiste contactpad: algemeen, programma, partnerschap, vrijwilligerswerk of technische ondersteuning, en verstuur daarna uw bericht.",
+      "breadcrumbCurrent": "Neem contact op",
+      "faqCta": "Veelgestelde vragen"
+    },
+    "trainer": {
+      "title": "Word trainer bij EMC",
+      "body": "Heeft u trainingservaring en voldoet u aan onze kwaliteitsnormen? Neem contact op via het onderstaande formulier, kies het passende onderwerp, en wij nemen contact met u op."
+    },
+    "options": {
+      "title": "Contactopties",
+      "description": "Tip: als uw verzoek betrekking heeft op het indienen van een officiële workshop, zorgt het speciale formulier ervoor dat alle verplichte velden worden verzameld.",
+      "cards": {
+        "general": {
+          "title": "Algemene vraag",
+          "body": "Vragen over programma's, diensten of algemene informatie over EMC.",
+          "hint": "Gebruik het onderstaande formulier en kies \"Algemene vraag\"."
+        },
+        "program": {
+          "title": "Een programma of workshop aanvragen",
+          "body": "Voor instellingen en particulieren die een programma of een georganiseerde workshop willen voorstellen.",
+          "hint": "Ga naar het formulier voor workshopinzending"
+        },
+        "partnership": {
+          "title": "Partnerschap",
+          "body": "Voor universiteiten, bedrijven, trainers en gemeenschapsinitiatieven.",
+          "hint": "Pagina Partnerschappen"
+        },
+        "volunteer": {
+          "title": "Vrijwilligerswerk",
+          "body": "Om als bijdrager deel te nemen aan een van de afdelingen of activiteiten.",
+          "hint": "Pagina Vrijwilligerswerk"
+        },
+        "support": {
+          "title": "Technische ondersteuning",
+          "body": "Problemen met inloggen, links of de platformervaring.",
+          "hint": "Supportmail: {{email}}"
+        }
+      }
+    },
+    "form": {
+      "title": "Algemeen contactformulier",
+      "intro": "Stuur uw bericht rechtstreeks naar het EMC-team. Voor officiële workshopaanvragen gebruikt u de speciale inzendpagina.",
+      "fields": {
+        "name": "Volledige naam",
+        "email": "E-mailadres",
+        "phone": "Mobiel nummer",
+        "category": "Type verzoek",
+        "subject": "Onderwerp",
+        "message": "Bericht"
+      },
+      "categories": {
+        "general": "Algemene vraag",
+        "partnership": "Partnerschap",
+        "volunteer": "Vrijwilligerswerk",
+        "tech": "Technische ondersteuning"
+      },
+      "submit": "Bericht verzenden",
+      "submitting": "Verzenden...",
+      "successMessage": "Uw bericht is succesvol verzonden. Het team neemt binnenkort contact met u op.",
+      "ticketLabel": "Uw ticketnummer",
+      "ticketKeep": "Bewaar dit nummer voor opvolging"
+    },
+    "info": {
+      "title": "Contactgegevens",
+      "emailNote": "Algemeen · Juridisch · Klachten",
+      "supportNote": "Technische ondersteuning · Tickets"
+    },
+    "workshopCard": {
+      "title": "Een workshop of programma aanvragen",
+      "body": "Om ervoor te zorgen dat wij alle details ontvangen (doelgroep, tijd, locatie, prijs…), gebruikt u het speciale inzendformulier zonder de API-integratie te verstoren.",
+      "cta": "Ga naar het workshopformulier"
+    },
+    "social": {
+      "title": "Sociale kanalen",
+      "description": "Officiële links worden hier toegevoegd zodra ze zijn goedgekeurd. Gebruik tot die tijd alstublieft het officiële e-mailadres.",
+      "notePrefix": "Voor extra veiligheid kunt u het beste contact met ons opnemen via het goedgekeurde e-mailadres"
+    },
+    "location": {
+      "title": "Locatie & werkgebied",
+      "serviceTitle": "Werkgebied",
+      "serviceBody": "Online programma's met Arabische en Nederlandse gemeenschappen, en fysieke evenementen wanneer deze op de officiële pagina's worden aangekondigd."
+    },
+    "guidelines": {
+      "title": "Snelle richtlijnen",
+      "items": {
+        "unsure": "Als u niet zeker weet welk type verzoek het is, kies dan \"Algemene vraag\", licht uw gegevens toe, en wij zullen het doorverwijzen.",
+        "techDetails": "Vermeld bij technische ondersteuning, indien mogelijk, uw browser, apparaat en het moment waarop het probleem zich voordeed.",
+        "noSensitive": "Deel geen wachtwoorden of gevoelige informatie via een algemeen formulier."
+      }
+    }
+  },
+  "tracks": {
+    "header": {
+      "title": "De Twaalf Trajecten",
+      "subtitle": "Het officiële trajectenmatrix van EMC die academisch, mondiaal, digitaal en professioneel onderwijs verenigt in een premium Arabische leerervaring.",
+      "breadcrumbCurrent": "Trajecten"
+    },
+    "eyebrow": "Trajecten",
+    "intro": "Een modern en overzichtelijk trajectenaanbod: hetzelfde twaalfdelige systeem, met kaarten die zijn ontworpen voor eenvoudig lezen en snelle toegang tot de programma's. Kies het traject dat aansluit bij uw huidige behoefte; elke kaart brengt u direct naar de catalogus van programma's en cursussen, zonder de institutionele stijl van EMC te verlaten.",
+    "exploreCta": "Ontdek de Programma's"
+  },
+  "departments": {
+    "hero": {
+      "eyebrow": "Organisatiestructuur",
+      "title": "EMC Afdelingen",
+      "subtitle": "Een bestuurlijke structuur die zorgt voor programmakwaliteit, soepele bedrijfsvoering en duurzame partnerschappen, met heldere governance en professionele verantwoordelijkheid.",
+      "breadcrumbCurrent": "Afdelingen"
+    },
+    "why": {
+      "eyebrow": "Waarom hebben we gespecialiseerde afdelingen nodig?",
+      "title": "Een organisatie die leerkwaliteit dient",
+      "description": "Educatieve programma's vragen om planning, operatie, technologie en partnerschappen. Dat vereist gespecialiseerde teams die samenwerken onder één gezamenlijke visie.",
+      "body": "Het verdelen van het werk over afdelingen betekent niet dat het complex wordt. Het betekent dat elke beslissing gekoppeld is aan duidelijke verantwoordelijkheid: van programma-ontwerp tot deelnemerservaring, en van institutionele communicatie tot kwaliteit en naleving."
+    },
+    "flow": {
+      "title": "Hoe werken de afdelingen samen?",
+      "description": "Een institutioneel samenwerkingsmodel: Programma's ontwerpt de inhoud, Operations voert uit, Technologie ondersteunt, Kwaliteit toetst en Partnerschappen vergroten de impact.",
+      "phaseBadge": "Fase {{num}}",
+      "phases": {
+        "design": {
+          "title": "Ontwerp en goedkeuring",
+          "body": "De afdeling Programma's bouwt het traject, en Kwaliteit zorgt vóór de lancering voor naleving van de normen."
+        },
+        "execute": {
+          "title": "Uitvoering en ervaring",
+          "body": "Operations beheert planning en diensten, en Marketing brengt de boodschap transparant over."
+        },
+        "sustain": {
+          "title": "Duurzaamheid en ontwikkeling",
+          "body": "Financiën en HR ondersteunen de continuïteit, en Technologie waarborgt de beveiliging."
+        }
+      }
+    },
+    "governance": {
+      "title": "Governance & Kwaliteit",
+      "description": "Kwaliteits- en governancebeheer is geen slogan maar een mechanisme om beleid te toetsen, risico's te beheersen en de ervaring te verbeteren op basis van feedback van deelnemers en partners.",
+      "points": {
+        "policies": "Duidelijk beleid voor privacy, veiligheid en klachten.",
+        "review": "Periodieke evaluatie van de inhoudelijke kwaliteit en de leerervaring.",
+        "documentation": "Vastleggen van procedures, zodat de continuïteit gewaarborgd blijft bij teamwisselingen.",
+        "transparency": "Transparantie naar partners en sponsors binnen ethische kaders."
+      }
+    },
+    "cta": {
+      "title": "Word lid van het EMC-team",
+      "description": "Heb je ervaring in training, operations, technologie of marketing? Dan kun je een rol vervullen binnen een van de afdelingen.",
+      "primary": "Pagina vrijwilligerswerk & aanmelden",
+      "secondary": "Contact over een baan/samenwerking"
+    }
+  },
+  "partnerships": {
+    "hero": {
+      "eyebrow": "Een verantwoord samenwerkingsmodel",
+      "title": "Partnerschappen",
+      "subtitle": "Wij heten universiteiten, scholen, bedrijven, trainers, gemeenschapsinitiatieven en ondersteunende organisaties welkom, op basis van duidelijkheid en een gedeeld doel.",
+      "breadcrumbCurrent": "Partnerschappen"
+    },
+    "why": {
+      "title": "Waarom samenwerken met EMC?",
+      "description": "Omdat wij kwalitatief onderwijs verbinden met echte behoeften: mensen die op zoek zijn naar een perspectief, en instellingen die impact willen maken binnen een kader van kwaliteit en respect voor de lerende.",
+      "body": "Wij geloven dat een succesvol partnerschap is gebouwd op vastgestelde doelen, duidelijke rollen en meetbare resultaten. Wij beloven geen \"enorme resultaten van de ene op de andere dag\"; wij staan voor professionaliteit in ontwerp, uitvoering en nazorg."
+    },
+    "typesTitle": "Soorten partnerschappen",
+    "benefits": {
+      "title": "Wat krijgen partners?",
+      "description": "Praktische waarde: toegang tot een leergemeenschap, kwalitatieve uitvoering en een duidelijke contentidentiteit.",
+      "items": {
+        "design": "Gezamenlijk ontwerpen van programma's op basis van de behoeften en doelgroep van de organisatie.",
+        "coordination": "Operationele en communicatieve coördinatie die zorgt voor een professionele deelnemerservaring.",
+        "visibility": "De mogelijkheid om de partner te belichten binnen ethische en transparante kaders.",
+        "review": "Kwaliteitsevaluatie en nazorg na afloop, om toekomstige edities te verbeteren."
+      }
+    },
+    "process": {
+      "title": "Het samenwerkingstraject",
+      "description": "Eenvoudige stappen die onduidelijkheid verminderen en de start versnellen, met flexibiliteit per type partner.",
+      "stageBadge": "Fase {{num}}",
+      "steps": {
+        "initial": {
+          "title": "Eerste contact",
+          "description": "Wij bepalen het doel, de doelgroep en de verwachte planning."
+        },
+        "proposal": {
+          "title": "Voorstel",
+          "description": "Wij presenteren een programma- of samenwerkingsplan met concrete resultaten en verantwoordelijkheden."
+        },
+        "execution": {
+          "title": "Goedkeuring en uitvoering",
+          "description": "Goedkeuring van de werkzaamheden, waarna wordt uitgevoerd met kwaliteitsbewaking en nazorg."
+        },
+        "evaluation": {
+          "title": "Evaluatie en verbetering",
+          "description": "Feedback van deelnemers en partners wordt opgenomen in de verbetercyclus."
+        }
+      }
+    },
+    "examples": {
+      "title": "Voorbeelden van samenwerkingsmogelijkheden",
+      "description": "Realistische thema's die later kunnen worden aangepast, afhankelijk van beschikbare programma's en organisaties.",
+      "items": {
+        "university": "Een workshopreeks voor universiteitsstudenten over professionele vaardigheden en specialisatietrajecten.",
+        "corporate": "Een taal- en oriëntatieprogramma voor nieuwe medewerkers binnen een bedrijf of instelling.",
+        "community": "Een gemeenschapspartnerschap dat een specifieke groep ondersteunt via gedeeltelijke subsidies of vrijwillige expertise."
+      }
+    },
+    "contactBlock": {
+      "title": "Contact- en partnerschapsblok",
+      "body": "Stuur ons uw partnerschapsidee, het type organisatie en de doelgroep. Wij reageren met een bericht waarin de mogelijkheden voor samenwerking en de volgende stap worden toegelicht, zonder verplichtingen totdat wederzijdse overeenstemming is bereikt."
+    },
+    "cta": {
+      "title": "Start het gesprek over een partnerschap",
+      "description": "Neem contact met ons op via de contactpagina en kies een onderwerp dat met partnerschappen te maken heeft, zodat uw bericht bij het juiste team terechtkomt.",
+      "primary": "Neem contact op",
+      "secondary": "Dien een workshop of programma in"
+    }
+  },
+  "volunteer": {
+    "hero": {
+      "eyebrow": "Maak impact",
+      "title": "Vrijwilligerswerk & deel uitmaken van het EMC-team",
+      "subtitle": "Een kans om bij te dragen aan kwalitatieve educatieve programma's, met praktijkervaring en een gedisciplineerde teamervaring.",
+      "breadcrumbCurrent": "Vrijwilligerswerk",
+      "primaryCta": "Solliciteer als vrijwilliger",
+      "secondaryCta": "Maak kennis met het team"
+    },
+    "why": {
+      "badge": "Waarom meedoen bij EMC?",
+      "items": {
+        "impact": {
+          "title": "Echte impact",
+          "description": "Bijdragen aan leerervaringen die mensen met uiteenlopende achtergronden ten goede komen."
+        },
+        "experience": {
+          "title": "Professionele ervaring",
+          "description": "Leer van binnenuit hoe programma's, operations en kwaliteit zijn georganiseerd."
+        },
+        "community": {
+          "title": "Een ondersteunende gemeenschap",
+          "description": "Een respectvolle vrijwilligersomgeving met duidelijke grenzen voor tijd en taken."
+        }
+      }
+    },
+    "roles": {
+      "badge": "Beschikbare gebieden",
+      "title": "Rollen en gebieden waarin je kunt bijdragen",
+      "description": "Wij beloven geen duizenden \"magische\" uren. Wij definiëren rollen die aansluiten bij onze afdelingen, op basis van de daadwerkelijke behoeften van de programma's."
+    },
+    "journey": {
+      "badge": "Jouw traject bij ons",
+      "title": "Het vrijwilligerstraject",
+      "description": "Heldere stappen die onduidelijkheid verminderen en zorgen voor de juiste betrokkenheid van beide kanten.",
+      "steps": {
+        "interest": {
+          "title": "Interesse tonen",
+          "description": "Stuur ons een korte toelichting over je ervaring, vakgebied en beschikbare tijd, zonder verplichtingen."
+        },
+        "interview": {
+          "title": "Kort gesprek",
+          "description": "Een kennismakingsgesprek om de beschikbare rollen en verwachtingen van beide kanten te verduidelijken."
+        },
+        "trial": {
+          "title": "Gestructureerde proefperiode",
+          "description": "Je start met afgebakende taken onder begeleiding van de afdeling Programma's of Operations."
+        },
+        "growth": {
+          "title": "Evaluatie en groei",
+          "description": "Periodieke feedback om de ervaring te verbeteren en eventueel door te groeien naar een bredere rol."
+        }
+      }
+    },
+    "commitment": {
+      "badge": "Wat wij van jou verwachten",
+      "title": "Verwachte inzet",
+      "description": "Wij respecteren je tijd; daarom vragen wij om realistische verwachtingen waaraan je je kunt committeren.",
+      "blocks": {
+        "time": {
+          "title": "Een vaste wekelijkse tijdsinvestering",
+          "lines": {
+            "range": "Meestal 26 uur, afhankelijk van de rol en de fase.",
+            "scheduling": "Planning vooraf, met ruimte voor redelijke aanpassingen."
+          }
+        },
+        "discipline": {
+          "title": "Discipline en communicatie",
+          "lines": {
+            "deadlines": "Het halen van afgesproken deadlines.",
+            "notice": "Tijdig melden wanneer een conflict ontstaat, zodat we opnieuw kunnen afstemmen."
+          }
+        }
+      }
+    },
+    "skills": {
+      "badge": "Waar wij naar zoeken",
+      "title": "Vaardigheden waar wij naar zoeken",
+      "description": "Die verschillen per rol, maar dit zijn veelvoorkomende basisvaardigheden die ons helpen soepel samen te werken.",
+      "items": {
+        "communication": "Duidelijke communicatie in het Arabisch (Engels is een pluspunt waar nodig).",
+        "punctuality": "Discipline met deadlines en documentatie.",
+        "privacy": "Respect voor de privacy van deelnemers en het beleid van het platform.",
+        "expertise": "Ervaring in training, redactie, design of operations, afhankelijk van de rol.",
+        "learning": "Een wil om te leren en te profiteren van begeleiding.",
+        "teamwork": "Een samenwerkingsgerichte instelling binnen een divers team."
+      }
+    },
+    "cta": {
+      "badge": "Klaar om mee te doen?",
+      "title": "Start je vrijwilligerstraject bij EMC",
+      "description": "Dien je sollicitatie in via het speciale formulier: vul je gegevens in, kies je afdeling en deel je ervaring. Wij bekijken je sollicitatie en nemen binnenkort contact met je op.",
+      "primary": "Solliciteer als vrijwilliger",
+      "secondary": "Maak kennis met het team"
+    }
+  },
+  "platform": {
+    "header": {
+      "title": "Het Platform",
+      "subtitle": "Het EMC-platform is een geïntegreerde leeromgeving die is ontworpen om u met vertrouwen en professionaliteit te laten groeien.",
+      "breadcrumbCurrent": "Het Platform"
+    },
+    "intro": {
+      "eyebrow": "Een wereldwijd digitaal leerplatform",
+      "title": "Waarom EMC?",
+      "body": "Het EMC-platform is ontworpen als uw begeleider bij elke stap van uw leertraject, van het kiezen van een programma tot het behalen van uw certificaat en het benutten van uw kans. Wij combineren academische expertise, professionele training en persoonlijke begeleiding in één geïntegreerde omgeving.",
+      "imageAlt": "De digitale leeromgeving van EMC",
+      "tags": {
+        "hybrid": "Online en fysiek",
+        "support": "Persoonlijke begeleiding",
+        "trainers": "Gecertificeerde trainers",
+        "certificates": "Erkende certificaten"
+      }
+    },
+    "features": {
+      "title": "Platformkenmerken",
+      "items": {
+        "hybrid": {
+          "title": "Flexibel hybride leren",
+          "description": "Kies, afhankelijk van uw agenda en doelen, tussen fysieke aanwezigheid, afstandsonderwijs of een combinatie van beide."
+        },
+        "trainers": {
+          "title": "Gespecialiseerde trainers",
+          "description": "Een team van gecertificeerde trainers met ervaring in onderwijs, professionele training en advisering."
+        },
+        "content": {
+          "title": "Continu geactualiseerde content",
+          "description": "Leerplannen die gelijke tred houden met de moderne arbeidsmarkt en regelmatig worden bijgewerkt om aan de nieuwste professionele eisen te voldoen."
+        },
+        "certificates": {
+          "title": "Erkende certificaten",
+          "description": "Behaal erkende afrondingscertificaten die uw professionele profiel versterken en nieuwe deuren openen."
+        },
+        "support": {
+          "title": "Doorlopende opvolging en ondersteuning",
+          "description": "Een systeem van meldingen, herinneringen en persoonlijke begeleiding dat uw leertraject ononderbroken houdt."
+        },
+        "security": {
+          "title": "Een veilige, betrouwbare omgeving",
+          "description": "Een platform beschermd door moderne beveiligingsprotocollen die de gegevens en privacy van cursisten waarborgen."
+        }
+      }
+    },
+    "steps": {
+      "title": "Hoe begint u?",
+      "items": {
+        "account": {
+          "title": "Maak een account aan",
+          "description": "Registreer u in enkele minuten en vul uw profiel aan om gepersonaliseerde aanbevelingen te ontvangen."
+        },
+        "choose": {
+          "title": "Kies uw programma",
+          "description": "Bekijk cursussen en leerroutes en kies wat past bij uw doel en niveau."
+        },
+        "learn": {
+          "title": "Begin met leren",
+          "description": "Sluit aan bij uw sessies, communiceer met de trainer en voltooi uw praktijkopdrachten."
+        },
+        "certificate": {
+          "title": "Ontvang uw certificaat",
+          "description": "Rond het programma af en ontvang uw erkende certificaat om uw carrière een impuls te geven."
+        }
+      }
+    },
+    "cta": {
+      "title": "Begin vandaag met uw ervaring",
+      "body": "Registreer u gratis en ontdek onze educatieve programma's direct.",
+      "button": "Registreer nu gratis"
+    }
+  },
+  "home": {
+    "hero": {
+      "badge": "Een geïntegreerd leerplatform · LMS · AI · Community",
+      "titleLine1": "Bouw aan je carrière",
+      "titleLine2": "met een methode die diepgaat",
+      "titleLine3": "niet alleen content",
+      "subtitle": "Praktijkgerichte workshops, geaccrediteerde cursussen, geïntegreerde leertrajecten onder begeleiding van gespecialiseerde trainers en een professioneel LMS dat elke stap bijhoudt.",
+      "ctaPrimary": "Ontdek onze programma's",
+      "ctaSecondary": "Start gratis",
+      "stats": {
+        "beneficiaries": {
+          "value": "+20.000",
+          "label": "begunstigden"
+        },
+        "campRegistrants": {
+          "value": "+17.000",
+          "label": "campdeelnemers"
+        },
+        "countries": {
+          "value": "+65",
+          "label": "landen"
+        }
+      },
+      "orbit": {
+        "workshops": "Workshops",
+        "courses": "Cursussen",
+        "paths": "Trajecten",
+        "ai": "AI",
+        "community": "Community"
+      }
+    },
+    "featured": {
+      "eyebrow": "Beschikbare cursussen",
+      "title": "Onze uitgelichte programma's",
+      "viewAll": "Bekijk alle cursussen",
+      "aria": {
+        "prev": "Vorige",
+        "next": "Volgende",
+        "page": "Pagina {{num}}"
+      },
+      "range": "{{from}}–{{to}} van {{total}} programma's",
+      "emptyTitle": "Programma's worden geladen vanaf de server",
+      "emptyCta": "Open de catalogus",
+      "tabs": {
+        "all": "Alle Programma's",
+        "workshops": "Live Workshops",
+        "courses": "Gespecialiseerde Cursussen",
+        "paths": "Uitgebreide Loopbaantrajecten"
+      }
+    },
+    "grandCta": {
+      "eyebrow": "Begin je reis",
+      "titlePrefix": "Klaar om",
+      "titleHighlight": "jouw ambitie",
+      "titleSuffix": "om te zetten in een echte carrière?",
+      "description": "Sluit je aan bij meer dan 9.000 lerenden die dagelijks hun vaardigheden ontwikkelen op het EMC-platform. Je eerste workshop begint vandaag.",
+      "primary": "Bekijk programma's & cursussen",
+      "secondary": "Neem contact op met het team",
+      "footnote": "Gratis aanmelden · Arabische ondersteuning · Direct starten"
+    },
+    "learningHero": {
+      "headlineLine1": "Bouw aan je carrière met een methode die de diepte ingaat..",
+      "headlineLine2": "niet alleen losse content.",
+      "subheadline": "Een Nederlands-Arabisch leerecosysteem dat AI en praktijkervaring combineert voor directe inzetbaarheid op de arbeidsmarkt.",
+      "searchPlaceholder": "Zoek op vaardigheid, workshop of leertraject...",
+      "searchButton": "Zoeken",
+      "intentsLabel": "Start vanuit jouw doel:",
+      "intents": {
+        "freeWorkshops": "Start Gratis (Live Workshops)",
+        "learnAi": "Leer Toegepaste AI",
+        "careerGrowth": "Versterk je Loopbaan",
+        "dataTrack": "Data Engineering & Analyse"
+      },
+      "ecosystemLabel": "EMC Ecosysteem:",
+      "ecosystem": {
+        "sadeem": "Sadeem Community",
+        "english": "Engels Instituut",
+        "kids": "Future Minds voor Kinderen"
+      },
+      "stats": {
+        "beneficiaries": {
+          "value": "+20.000",
+          "label": "Deelnemers"
+        },
+        "campRegistrants": {
+          "value": "+17.000",
+          "label": "Bootcamp-registraties"
+        },
+        "countries": {
+          "value": "+65",
+          "label": "Landen"
+        },
+        "workshops": {
+          "value": "+95",
+          "label": "Live Workshops"
+        }
+      },
+      "syllabusCard": {
+        "badge": "Live Curriculumvoorbeeld · 80% Praktijk",
+        "moduleTag": "Module 01 · Traject Toegepaste AI",
+        "title": "AI-Agents Bouwen & Procesautomatisering",
+        "duration": "4 Praktijkuren · Eindproject",
+        "lessons": [
+          {
+            "num": "01",
+            "title": "Geavanceerde Prompt Engineering & Contextontwerp",
+            "duration": "45m",
+            "outcome": "Bouw een herbruikbare standaard promptbibliotheek"
+          },
+          {
+            "num": "02",
+            "title": "LLM's Koppelen aan Kennisbanken (RAG)",
+            "duration": "60m",
+            "outcome": "Ontwikkel een nauwkeurige document-assistent"
+          },
+          {
+            "num": "03",
+            "title": "Workflow-automatisering & Autonome Agents",
+            "duration": "75m",
+            "outcome": "Lanceer een werkende AI-agent als eindproject"
+          }
+        ],
+        "selectedOutcomeLabel": "Praktijkresultaat van de les:",
+        "cta": "Bekijk Volledig Curriculum"
+      }
+    },
+    "card": {
+      "freeBadge": "Volledig Gratis",
+      "workshopTier": "Praktijkworkshop",
+      "pathTier": "Uitgebreid Leertraject",
+      "courseTier": "Gespecialiseerde Cursus",
+      "ended": "Afgerond",
+      "startsOn": "Start {{date}}",
+      "instantEnroll": "Direct Inschrijven",
+      "presentedBy": "Docent: {{name}}",
+      "enrolledCount": "+{{count}} deelnemers",
+      "fullCapacity": "Volgeboekt",
+      "hours": "{{count}} uur",
+      "flexible": "Flexibel",
+      "online": "Online",
+      "onsite": "Op locatie",
+      "modulesCount": "{{count}} modules",
+      "workshopCta": "Workshopdetails & Aanmelden",
+      "programCta": "Programmadetails & Inschrijven"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Inloggen",
+      "breadcrumbCurrent": "Inloggen",
+      "side": {
+        "eyebrow": "EMC Consulting & Training",
+        "title": "Welkom terug",
+        "body": "Zet uw leertraject voort en log in om toegang te krijgen tot uw cursussen en inschrijvingsaanvragen."
+      },
+      "form": {
+        "email": "E-mailadres",
+        "password": "Wachtwoord",
+        "showPassword": "Wachtwoord tonen",
+        "hidePassword": "Wachtwoord verbergen",
+        "forgot": "Wachtwoord vergeten?",
+        "submit": "Inloggen",
+        "submitting": "Bezig met inloggen..."
+      },
+      "noAccount": "Nog geen account?",
+      "signupLink": "Maak een account aan",
+      "reasons": {
+        "session": "Uw sessie is verlopen. Log opnieuw in.",
+        "suspended": "Dit account is opgeschort. Neem contact op met de administratie.",
+        "impersonationExpired": "De voorbeeldsessie is beëindigd en uw beheerdersaccount is hersteld.",
+        "resetSuccess": "Uw wachtwoord is opnieuw ingesteld. U kunt nu inloggen."
+      }
+    },
+    "signup": {
+      "title": "Account aanmaken",
+      "breadcrumbCurrent": "Registreren",
+      "heading": "Maak een nieuw account aan",
+      "side": {
+        "eyebrow": "EMC OS",
+        "title": "Word onderdeel van het digitale ecosysteem van EMC",
+        "body": "Eén account voor toegang tot het studentendashboard, inschrijving voor programma's en het bijhouden van uw leeractiviteiten."
+      },
+      "form": {
+        "name": "Volledige naam",
+        "email": "E-mailadres",
+        "password": "Wachtwoord",
+        "passwordConfirmation": "Bevestig wachtwoord",
+        "country": "Land",
+        "phone": "Mobiele telefoonnummer",
+        "phonePlaceholder": "000 000 0000",
+        "city": "Plaats",
+        "gender": "Geslacht",
+        "genderPlaceholder": "Selecteer geslacht",
+        "genderMale": "Man",
+        "genderFemale": "Vrouw",
+        "howHeard": "Hoe heeft u van ons gehoord?",
+        "optional": "(optioneel)",
+        "howHeardPlaceholder": "Kies...",
+        "submit": "Account aanmaken",
+        "submitting": "Bezig met aanmaken..."
+      },
+      "howHeardOptions": {
+        "friend": "Een vriend of familielid",
+        "social": "Sociale media",
+        "ad": "Een advertentie",
+        "event": "Een evenement of workshop",
+        "google": "Google-zoekopdracht",
+        "alumni": "Een oud-student",
+        "partner": "Een partner of organisatie",
+        "other": "Anders"
+      },
+      "validation": {
+        "nameRequired": "Volledige naam is verplicht",
+        "emailRequired": "E-mailadres is verplicht",
+        "emailInvalid": "E-mailadres is ongeldig",
+        "passwordRequired": "Wachtwoord is verplicht",
+        "passwordMin": "Het wachtwoord moet minimaal 8 tekens bevatten",
+        "passwordConfirmationRequired": "Bevestiging van het wachtwoord is verplicht",
+        "passwordMismatch": "De wachtwoorden komen niet overeen",
+        "countryRequired": "Kies een land",
+        "phoneRequired": "Mobiel telefoonnummer is verplicht",
+        "cityRequired": "Plaats is verplicht",
+        "genderRequired": "Geslacht is verplicht"
+      },
+      "haveAccount": "Heeft u al een account?",
+      "loginLink": "Inloggen"
+    },
+    "forgot": {
+      "title": "Wachtwoord vergeten",
+      "breadcrumbCurrent": "Wachtwoord vergeten",
+      "eyebrow": "Toegang herstellen",
+      "heading": "Wachtwoord vergeten?",
+      "intro": "Voer uw e-mailadres in en wij sturen u een link om uw wachtwoord opnieuw in te stellen.",
+      "form": {
+        "email": "E-mailadres",
+        "submit": "Herstellink versturen",
+        "submitting": "Bezig met versturen..."
+      },
+      "success": {
+        "title": "Link verzonden",
+        "body": "Als het e-mailadres aan een account is gekoppeld, ontvangt u binnen enkele minuten een bericht met de herstellink."
+      },
+      "backToLogin": "Terug naar inloggen"
+    },
+    "reset": {
+      "title": "Wachtwoord opnieuw instellen",
+      "breadcrumbCurrent": "Wachtwoord opnieuw instellen",
+      "eyebrow": "Accountbeveiliging",
+      "invalid": {
+        "message": "De herstellink is ongeldig of verlopen.",
+        "requestNew": "Vraag een nieuwe link aan"
+      },
+      "form": {
+        "newPassword": "Nieuw wachtwoord",
+        "passwordConfirmation": "Bevestig wachtwoord",
+        "submit": "Wachtwoord instellen",
+        "submitting": "Bezig met bijwerken..."
+      },
+      "strength": {
+        "weak": "Zwak",
+        "medium": "Gemiddeld",
+        "strong": "Sterk"
+      },
+      "validation": {
+        "tooShort": "Het wachtwoord moet minimaal {{min}} tekens bevatten",
+        "tooShortInline": "Moet minimaal {{min}} tekens bevatten",
+        "mismatch": "De wachtwoorden komen niet overeen"
+      },
+      "backToLogin": "Terug naar inloggen"
+    },
+    "thankYou": {
+      "title": "Dank u wel",
+      "breadcrumbRegistration": "Registratie",
+      "breadcrumbCurrent": "Dank u wel",
+      "eyebrow": "Gelukt",
+      "heading": "Uw registratie is ontvangen!",
+      "body": "Dank u wel, uw aanvraag is succesvol ontvangen. Uw gegevens worden beoordeeld en wij nemen binnen 24 tot 48 uur contact met u op.",
+      "detailsTitle": "Gegevens van uw aanvraag",
+      "details": {
+        "courseName": "Cursusnaam",
+        "registeredAt": "Registratiedatum",
+        "orderNumber": "Ordernummer"
+      },
+      "fallback": {
+        "courseName": "Trainingsprogramma",
+        "orderNumber": "EMC-4567"
+      },
+      "backHome": "Terug naar home"
+    }
+  },
+  "quickJoin": {
+    "kind": {
+      "course": "Trainingscursus",
+      "path": "Leertraject"
+    },
+    "header": {
+      "eyebrow": "{{kind}} · Snelle inschrijving",
+      "title": "Meld je aan en begin",
+      "titleWithProgram": "Meld je aan en begin: {{title}}",
+      "freeNote": "Volledig gratis, één account is alles wat je nodig hebt om te beginnen",
+      "stepNote": "Nog één stap en je kunt beginnen"
+    },
+    "close": "Sluiten",
+    "form": {
+      "name": "Naam",
+      "email": "E-mailadres",
+      "password": "Wachtwoord",
+      "country": "Land",
+      "phone": "Telefoonnummer",
+      "city": "Woonplaats",
+      "gender": "Geslacht",
+      "genderPlaceholder": "Selecteer geslacht",
+      "genderMale": "Man",
+      "genderFemale": "Vrouw",
+      "extraFieldsNote": "We hebben deze aanvullende gegevens nodig om je account af te ronden.",
+      "registerSubmit": "Maak mijn account aan en schrijf me in",
+      "registerSubmitting": "Je account wordt aangemaakt…",
+      "loginSubmit": "Inloggen en doorgaan",
+      "loginSubmitting": "Bezig met inloggen…",
+      "switchToLogin": "Ik heb al een account, inloggen",
+      "switchToRegister": "Ik heb geen account, maak een nieuw account aan"
+    },
+    "validation": {
+      "nameRequired": "Naam is verplicht",
+      "emailRequired": "E-mailadres is verplicht",
+      "emailInvalid": "E-mailadres is ongeldig",
+      "passwordRequired": "Wachtwoord is verplicht",
+      "passwordMin": "Wachtwoord moet minimaal 8 tekens bevatten",
+      "countryRequired": "Selecteer een land",
+      "phoneRequired": "Telefoonnummer is verplicht",
+      "cityRequired": "Woonplaats is verplicht",
+      "genderRequired": "Selecteer een geslacht"
+    },
+    "paidToast": {
+      "title": "Je account is klaar",
+      "description": "Voltooi de betaling op de cursuspagina om je inschrijving af te ronden."
+    },
+    "executing": "Je inschrijving wordt afgerond…",
+    "success": {
+      "title": "Gereed. Je bent nu ingeschreven",
+      "titleWithProgram": "Gereed. Je zit nu in {{title}}",
+      "startLearning": "Begin met leren",
+      "browseDashboard": "Bekijk het cursistendashboard"
+    },
+    "partial": {
+      "title": "Je account is klaar",
+      "body": "Nog één stap om je inschrijving voor {{program}} af te ronden.",
+      "programFallback": "het programma",
+      "complete": "Inschrijving afronden",
+      "later": "Later"
+    },
+    "conflict": {
+      "title": "Inschrijving kan niet worden afgerond",
+      "close": "OK"
+    }
+  },
+  "seo": {
+    "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland."
+  }
+}

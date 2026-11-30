@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Brain, GraduationCap, Languages, Smile, BadgeCheck, Clock } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 import {
   PROFESSIONAL_TRACKS,
   ACADEMIC_UNITS,
@@ -75,12 +76,13 @@ function EditorialRow({
 }
 
 export default function HomeLearningTracks() {
+  const { dir } = useLanguage()
   const [activeTab, setActiveTab] = useState<'professional' | 'academic' | 'languages' | 'children'>('professional')
 
   return (
     <section
       id="learning-tracks"
-      dir="rtl"
+      dir={dir}
       className="relative scroll-mt-24 overflow-hidden bg-brand-50/40 px-4 py-20 sm:px-6 lg:px-10 lg:py-28"
     >
       {/* V3 decorative layer flying-pages texture + ghost numeral (scene signatures, max 2) */}

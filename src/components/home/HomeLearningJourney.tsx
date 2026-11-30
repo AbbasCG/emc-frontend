@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Award } from 'lucide-react'
 import { Link } from 'react-router'
+import { useLanguage } from '@/i18n/useLanguage'
 
 // Design Language 2.0 — the journey is the purchase story, drawn as a single
 // hairline rail with four stations: «ورشة → دورة → مسار → شهادة معتمدة».
@@ -30,8 +31,9 @@ function StationMarker({ final }: { final: boolean }) {
 }
 
 export default function HomeLearningJourney() {
+  const { dir } = useLanguage()
   return (
-    <section dir="rtl" className="relative overflow-hidden bg-white px-4 py-20 sm:px-6 lg:px-10 lg:py-24">
+    <section dir={dir} className="relative overflow-hidden bg-white px-4 py-20 sm:px-6 lg:px-10 lg:py-24">
       <div className="relative mx-auto max-w-[1540px]">
         {/* Header */}
         <motion.div

@@ -10,10 +10,12 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { staggerContainer, staggerItem } from '@/utils/animations'
+import { useLanguage } from '@/i18n/useLanguage'
 
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
 
 function HomeThemesBento() {
+  const { dir } = useLanguage()
   const [showAllThemes, setShowAllThemes] = useState(false)
   const aiTheme = THEMES_BENTO_DATA[0]
   const mediumThemes = THEMES_BENTO_DATA.slice(1, 5)
@@ -22,7 +24,7 @@ function HomeThemesBento() {
   return (
     <section
       id="themes-bento"
-      dir="rtl"
+      dir={dir}
       className="relative overflow-hidden bg-paper py-20 sm:py-28 border-y border-slate-200/70"
     >
       {/* Background Subtle Grid Texture */}
