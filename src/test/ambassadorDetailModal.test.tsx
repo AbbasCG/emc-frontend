@@ -95,12 +95,27 @@ describe('ambassador window: nothing from the old detail page is lost', () => {
     expect(within(dlg).queryByLabelText('ملاحظة داخلية جديدة')).toBeNull()
   })
 
+  it('reads an approved record opened from the list once by its id, so the activation panel can show', async () => {
+    const detail = app({ status: 'approved', ambassador_status: 'active', activation: { state: 'pending_activation', account: null, blockers: [], requires_role_confirmation: false, activated_at: null, activated_by: null, role_before: null, email: { kind: null, status: null, error: null, queued_at: null }, can_activate: false } })
+    api.fetchAmbassadorApplication.mockResolvedValue(detail)
+    const { onUpdated } = renderModal({ status: 'approved', ambassador_status: 'active' })
+
+    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(detail))
+    expect(api.fetchAmbassadorApplication).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not read anything extra for a record that is not an ambassador yet', () => {
+    renderModal({ status: 'new' })
+
+    expect(api.fetchAmbassadorApplication).not.toHaveBeenCalled()
+  })
+
   it('approve and reject ask first, naming the applicant, and do nothing if cancelled', async () => {
     api.updateAmbassadorStatus.mockResolvedValue(app({ status: 'approved' }))
     const { dlg } = renderModal()
 
     await userEvent.click(within(dlg).getByRole('button', { name: 'قبول' }))
-    expect(await screen.findByText('هل أنت متأكد من قبول طلب أحمد محمد؟')).toBeTruthy()
+    expect(await screen.findByText(/هل أنت متأكد من قبول طلب أحمد محمد؟/)).toBeTruthy()
     await userEvent.click(screen.getAllByRole('button', { name: 'إلغاء' })[0])
     expect(api.updateAmbassadorStatus).not.toHaveBeenCalled()
 

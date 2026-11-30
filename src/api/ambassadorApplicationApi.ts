@@ -128,6 +128,10 @@ export type AmbassadorApplication = {
   ambassador_status_label?: string | null
   /** The account this ambassador signs in with; `null` while unlinked. Present only with `can_change_ambassador_status`. */
   linked_account?: { id: number; name: string | null; email: string | null } | null
+  /** Plain state of the account activation (no personal data): every staff viewer gets it. */
+  ambassador_account_state?: AmbassadorAccountState | null
+  /** The activation panel; only for someone who may change the status or activate the account, and only on the details view. */
+  activation?: AmbassadorActivation | null
 }
 
 export type AmbassadorNote = {
@@ -463,6 +467,42 @@ export async function updateAmbassadorStatus(
   )
 }
 
+/** «بانتظار ربط الحساب» · «بانتظار تفعيل الحساب» · «مفعَّل» — what the activation of an ambassador's account is waiting for. */
+export type AmbassadorAccountState = 'pending_link' | 'pending_activation' | 'activated'
+
+export const AMBASSADOR_ACCOUNT_STATE_LABELS: Record<AmbassadorAccountState, string> = {
+  pending_link: 'بانتظار ربط الحساب',
+  pending_activation: 'بانتظار تفعيل الحساب',
+  activated: 'مفعَّل',
+}
+
+export type AmbassadorEmailKind = 'pending_link' | 'pending_activation' | 'activated'
+
+/** The linked account with what a person needs to verify the link before activating: its role and its email verification. */
+export type AmbassadorActivationAccount = {
+  id: number
+  name: string | null
+  email: string | null
+  role: string | null
+  email_verified: boolean
+  is_active: boolean
+}
+
+export type AmbassadorActivation = {
+  state: AmbassadorAccountState | null
+  account: AmbassadorActivationAccount | null
+  /** Why activation cannot run now: status_not_active · no_account · account_inactive · email_unverified. */
+  blockers: string[]
+  /** The account holds a role other than a learner's: replacing it needs an explicit confirmation. */
+  requires_role_confirmation: boolean
+  activated_at: string | null
+  activated_by: string | null
+  role_before: string | null
+  email: { kind: AmbassadorEmailKind | null; status: string | null; error: string | null; queued_at: string | null }
+  /** The viewer may activate it right now (holds the permission, nothing blocks it, not activated yet). */
+  can_activate: boolean
+}
+
 /** What the server answers when the ambassador's own status changes: the status only, never the applicant's data. */
 export type AmbassadorOwnStatusPatch = { ambassador_status: AmbassadorOwnStatus; ambassador_status_label: string | null }
 
@@ -485,6 +525,67 @@ export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOw
   return {
     ambassador_status: parseOwnStatus(raw.ambassador_status) ?? status,
     ambassador_status_label: parseStr(raw.ambassador_status_label),
+  }
+}
+
+function parseAccountState(v: unknown): AmbassadorAccountState | null {
+  return v === 'pending_link' || v === 'pending_activation' || v === 'activated' ? v : null
+}
+
+export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const acc = r.account && typeof r.account === 'object' ? (r.account as Record<string, unknown>) : null
+  const email = r.email && typeof r.email === 'object' ? (r.email as Record<string, unknown>) : {}
+  const kind = parseAccountState(email.kind)
+
+  return {
+    state: parseAccountState(r.state),
+    account: acc ? {
+      id: Number(acc.id ?? 0), name: parseStr(acc.name), email: parseStr(acc.email), role: parseStr(acc.role),
+      email_verified: acc.email_verified === true, is_active: acc.is_active === true,
+    } : null,
+    blockers: Array.isArray(r.blockers) ? r.blockers.filter((b): b is string => typeof b === 'string') : [],
+    requires_role_confirmation: r.requires_role_confirmation === true,
+    activated_at: parseStr(r.activated_at),
+    activated_by: parseStr(r.activated_by),
+    role_before: parseStr(r.role_before),
+    email: { kind, status: parseStr(email.status), error: parseStr(email.error), queued_at: parseStr(email.queued_at) },
+    can_activate: r.can_activate === true,
+  }
+}
+
+/** Thrown by activateAmbassadorAccount: `reason` is the server's machine code (needs_confirmation, email_unverified, forbidden_role…). */
+export class AmbassadorActivationError extends Error {
+  readonly reason: string
+
+  constructor(reason: string, message: string) {
+    super(message)
+    this.reason = reason
+  }
+}
+
+/**
+ * «تفعيل حساب السفير»: the linked account's role becomes «سفير», the profile is switched on and one message is queued. An account that
+ * holds another role is replaced only with `confirmRoleReplace` (the server answers 409 `needs_confirmation` otherwise). Idempotent.
+ */
+export async function activateAmbassadorAccount(id: number, confirmRoleReplace = false, expectedRole: string | null = null): Promise<AmbassadorActivation & { already: boolean }> {
+  try {
+    const res = await apiClient.post<unknown>(
+      `/admin/ambassador-applications/${id}/activate-account`,
+      confirmRoleReplace ? { confirm_role_replace: true, expected_role: expectedRole } : {},
+      { skipErrorToast: true } as Record<string, unknown>,
+    )
+    const inner = unwrapData<unknown>(res.data)
+    const rec = inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}
+    const panel = normalizeActivation(rec)
+    if (!panel) throw new Error('تعذّر قراءة نتيجة التفعيل')
+
+    return { ...panel, already: rec.already === true }
+  } catch (e) {
+    const data = (e as { response?: { data?: { reason?: string; message?: string } } })?.response?.data
+    if (data?.reason) throw new AmbassadorActivationError(data.reason, data.message ?? 'تعذّر تفعيل الحساب')
+    throw e
   }
 }
 
@@ -615,6 +716,8 @@ function normalizeApplication(raw: Record<string, unknown>): AmbassadorApplicati
     ambassador_number: parseStr(raw.ambassador_number),
     can_change_ambassador_status: raw.can_change_ambassador_status === true,
     ambassador_status: parseOwnStatus(raw.ambassador_status),
+    ambassador_account_state: parseAccountState(raw.ambassador_account_state),
+    activation: normalizeActivation(raw.activation),
     ambassador_status_label: parseStr(raw.ambassador_status_label),
     linked_account: raw.linked_account && typeof raw.linked_account === 'object'
       ? {

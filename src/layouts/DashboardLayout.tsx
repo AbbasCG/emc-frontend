@@ -15,6 +15,7 @@ import {
   Menu,
   Search,
   Settings,
+  Star,
   User,
   Wallet,
   X,
@@ -725,6 +726,17 @@ function Topbar({
                   <User className="size-[17px] shrink-0 text-customBlue opacity-90" aria-hidden />
                   الملف الشخصي
                 </Link>
+                {user?.is_ambassador ?
+                  <Link
+                    to="/dashboard/ambassador/profile"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-deepBlue transition hover:bg-deepBlue/[0.04]"
+                  >
+                    <Star className="size-[17px] shrink-0 text-customBlue opacity-90" aria-hidden />
+                    ملف السفير
+                  </Link>
+                : null}
                 <Link
                   to="/dashboard/settings"
                   role="menuitem"

@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, BadgeCheck, Camera, GraduationCap, Info, Loader2, RefreshCw, Star } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AlertCircle, BadgeCheck, Camera, GraduationCap, IdCard, Info, Loader2, Mail, RefreshCw, Star } from 'lucide-react'
 import toast from '@/lib/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { fetchAmbassadorProfile, uploadAmbassadorPhoto, type AmbassadorProfile, type AmbassadorProfileStatus } from '@/api/ambassadorProfileApi'
 import { AmbassadorStatusBadge } from '@/components/ambassador/AmbassadorStatusBadge'
 import { AR_UNSPECIFIED, dispAr } from '@/utils/dispAr'
+import { formatDate } from '@/utils/dateTime'
 
+const CARD = 'rounded-3xl border border-detail-line bg-white p-5 shadow-[0_1px_2px_rgba(12,42,75,0.04)] sm:p-6'
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -55,13 +57,15 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   )
 }
 
-function Row({ label, value }: { label: string; value: string | null }) {
-  const empty = dispAr(value) === AR_UNSPECIFIED
+/** One label / value row. `optional` rows disappear when the value is empty; the others say «غير محدد». */
+function Row({ label, value, optional = false, children }: { label: string; value?: string | null; optional?: boolean; children?: ReactNode }) {
+  const empty = !children && dispAr(value ?? null) === AR_UNSPECIFIED
+  if (empty && optional) return null
 
   return (
     <div className="grid grid-cols-1 gap-1 border-b border-detail-line py-3 last:border-b-0 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center sm:gap-6">
       <dt className="text-[12px] font-semibold text-slate-500">{label}</dt>
-      <dd className={`min-w-0 text-[14px] [overflow-wrap:anywhere] ${empty ? 'font-semibold text-slate-500' : 'font-black text-deepBlue'}`}>{dispAr(value)}</dd>
+      <dd className={`min-w-0 text-[14px] [overflow-wrap:anywhere] ${empty ? 'font-semibold text-slate-500' : 'font-black text-deepBlue'}`}>{children ?? dispAr(value ?? null)}</dd>
     </div>
   )
 }
@@ -205,7 +209,6 @@ export default function AmbassadorProfilePage() {
                     {profile.ambassador_number ?? AR_UNSPECIFIED}
                   </span>
                 </div>
-                <AmbassadorStatusBadge status={profile.status} label={profile.status_label} />
               </div>
             </div>
           </div>
@@ -220,26 +223,64 @@ export default function AmbassadorProfilePage() {
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section aria-labelledby="ambassador-academic" className="rounded-3xl border border-detail-line bg-white p-5 shadow-[0_1px_2px_rgba(12,42,75,0.04)] sm:p-6">
-          <h2 id="ambassador-academic" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
-            <GraduationCap className="h-[18px] w-[18px] text-customBlue" aria-hidden />
-            البيانات الأكاديمية
-          </h2>
-          <dl>
-            <Row label="الجامعة" value={profile.university} />
-            <Row label="الكلية" value={profile.faculty} />
-            <Row label="التخصص" value={profile.major} />
-          </dl>
-        </section>
+        <div className="space-y-5">
+          <section aria-labelledby="ambassador-membership" className={CARD}>
+            <h2 id="ambassador-membership" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
+              <IdCard className="h-[18px] w-[18px] text-customBlue" aria-hidden />
+              بيانات العضوية
+            </h2>
+            <dl>
+              <Row label="رقم السفير">
+                <span dir="ltr" className="whitespace-nowrap tabular-nums tracking-wider">{profile.ambassador_number ?? AR_UNSPECIFIED}</span>
+              </Row>
+              <Row label="الحالة">
+                <AmbassadorStatusBadge status={profile.status} label={profile.status_label} />
+              </Row>
+              <Row label="تاريخ الاعتماد" value={profile.approved_at ? formatDate(profile.approved_at) : null} optional />
+            </dl>
+          </section>
 
-        <section aria-labelledby="ambassador-status-note" className="rounded-3xl border border-detail-line bg-white p-5 shadow-[0_1px_2px_rgba(12,42,75,0.04)] sm:p-6">
-          <h2 id="ambassador-status-note" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
-            <Info className="h-[18px] w-[18px] text-customBlue" aria-hidden />
-            حالتك كسفير
-          </h2>
-          <p data-testid="ambassador-status-note" className="text-[14px] font-black text-deepBlue">{note.title}</p>
-          <p className="mt-2 text-[13px] font-semibold leading-7 text-slate-500">{note.body}</p>
-        </section>
+          {profile.account_email ?
+            <section aria-labelledby="ambassador-account" className={CARD}>
+              <h2 id="ambassador-account" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
+                <Mail className="h-[18px] w-[18px] text-customBlue" aria-hidden />
+                حسابك
+              </h2>
+              <dl>
+                <Row label="بريد الحساب">
+                  <span dir="ltr" data-testid="ambassador-account-email">{profile.account_email}</span>
+                </Row>
+              </dl>
+              <p className="mt-2 text-[11px] font-semibold leading-5 text-slate-500">يظهر لك وحدك. حسابك وسجلاتك التعليمية (الدورات والشهادات والفواتير) كما هي.</p>
+            </section>
+          : null}
+        </div>
+
+        <div className="space-y-5">
+          <section aria-labelledby="ambassador-academic" className={CARD}>
+            <h2 id="ambassador-academic" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
+              <GraduationCap className="h-[18px] w-[18px] text-customBlue" aria-hidden />
+              البيانات الأكاديمية
+            </h2>
+            <dl>
+              <Row label="الجامعة" value={profile.university} />
+              <Row label="الكلية" value={profile.faculty} />
+              <Row label="التخصص" value={profile.major} />
+              <Row label="السنة الدراسية" value={profile.study_year} optional />
+              <Row label="الدولة" value={profile.country} optional />
+              <Row label="المدينة" value={profile.city} optional />
+            </dl>
+          </section>
+
+          <section aria-labelledby="ambassador-status-note" className={CARD}>
+            <h2 id="ambassador-status-note" className="mb-2 flex items-center gap-2 text-[15px] font-black text-deepBlue">
+              <Info className="h-[18px] w-[18px] text-customBlue" aria-hidden />
+              حالتك كسفير
+            </h2>
+            <p data-testid="ambassador-status-note" className="text-[14px] font-black text-deepBlue">{note.title}</p>
+            <p className="mt-2 text-[13px] font-semibold leading-7 text-slate-500">{note.body}</p>
+          </section>
+        </div>
       </div>
     </div>
   )
