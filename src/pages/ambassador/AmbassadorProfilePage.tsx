@@ -159,7 +159,7 @@ export default function AmbassadorProfilePage() {
         <Star className="mx-auto h-8 w-8 text-slate-300" aria-hidden />
         <h1 className="mt-3 text-lg font-black text-deepBlue">حسابك غير مرتبط بسجل سفير</h1>
         <p className="mt-2 text-[13px] font-semibold leading-7 text-slate-500">
-          يظهر ملف السفير للحساب المرتبط بسجل سفير معتمد. إن كنت سفيرًا معتمدًا فتواصل مع إدارة السفراء لربط حسابك.
+          يظهر ملف السفير للحساب المرتبط بسجل سفير معتمد بعد تفعيله. إن اعتُمد طلبك فتتحقق إدارة السفراء من حسابك وتربطه وتفعّله، وتصلك رسالة عند اكتمال ذلك؛ ويمكنك التواصل معها لتسريع الأمر.
         </p>
       </div>
     )

@@ -7,6 +7,7 @@ import {
   AMBASSADOR_ACCOUNT_STATE_LABELS,
   AmbassadorActivationError,
   activateAmbassadorAccount,
+  linkAmbassadorAccount,
   fetchAmbassadorApplication,
   type AmbassadorApplication,
 } from '@/api/ambassadorApplicationApi'
@@ -22,7 +23,7 @@ const BLOCKER_TEXT: Record<string, string> = {
 }
 
 const EMAIL_KIND_TEXT: Record<string, string> = {
-  pending_link: 'إشعار القبول وخطوة التسجيل',
+  pending_link: 'إشعار القبول وانتظار ربط الحساب',
   pending_activation: 'إشعار القبول بانتظار التفعيل',
   activated: 'رسالة تفعيل الملف',
 }
@@ -54,6 +55,11 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
   const busy = useRef(false)
   // An ownership the server could not prove needs the admin's explicit confirmation that THEY verified it.
   const [ownershipChecked, setOwnershipChecked] = useState(false)
+  // «ربط الحساب»: the account the admin verified (its exact email), their attestation, and the request state.
+  const [linkEmail, setLinkEmail] = useState('')
+  const [linkChecked, setLinkChecked] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const linkBusy = useRef(false)
 
   if (!panel) return null
 
@@ -89,6 +95,30 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
     }
   }
 
+  async function link() {
+    if (linkBusy.current || !linkChecked || !linkEmail.trim()) return
+    linkBusy.current = true
+    setLinking(true)
+    setError(null)
+    try {
+      await promiseToast(linkAmbassadorAccount(app.id, { email: linkEmail }, true), {
+        loading: 'جاري ربط الحساب...', success: (r) => (r.already ? 'الحساب مرتبط من قبل؛ لم يتغير شيء' : 'تم ربط الحساب'), error: 'تعذّر ربط الحساب.',
+      })
+      setLinkEmail('')
+      try {
+        onUpdated(await fetchAmbassadorApplication(app.id))
+      } catch {
+        setError('تم الربط، لكن تعذّر تحديث البيانات المعروضة. أعد فتح النافذة.')
+      }
+    } catch (e) {
+      setError(e instanceof AmbassadorActivationError ? e.message : getApiErrorMessage(e))
+    } finally {
+      linkBusy.current = false
+      setLinking(false)
+      setLinkChecked(false)   // the attestation covers ONE attempt
+    }
+  }
+
   return (
     <CardShell title="تفعيل حساب السفير" icon={BadgeCheck}>
       <div data-testid="ambassador-activation-card" className="space-y-3">
@@ -112,11 +142,17 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
           />
           <InfoRow label="دور الحساب الحالي" value={roleText} />
           <InfoRow label="توثيق البريد" value={account ? (account.email_verified ? 'موثَّق' : 'غير موثَّق') : null} />
+          {panel.submitter ?
+            <InfoRow
+              label="قدّم الطلب من حساب"
+              value={`${panel.submitter.name ?? `حساب رقم ${panel.submitter.id}`}${panel.submitter.verified_source ? '' : ' (مصدر غير موثوق)'}`}
+            />
+          : null}
           {state === 'activated' ? null : <InfoRow
             label="ملكية الحساب"
             value={
               panel.ownership === 'proven' ? 'مثبتة: قُدِّم الطلب من داخل الحساب نفسه'
-              : panel.ownership === 'unproven' ? 'غير مثبتة: البريد يطابق الحساب فقط، ولم يُقدَّم الطلب من داخله'
+              : panel.ownership === 'unproven' ? 'غير مثبتة: لم يُقدَّم الطلب من داخل هذا الحساب (يلزم تحقق المشرف)'
               : null
             }
           />}
@@ -149,6 +185,48 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
           <p role="note" className="rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-amber-900">
             النظام يخزّن دورًا واحدًا لكل حساب. يحمل هذا الحساب الدور «{roleText}»، واستبداله بـ«سفير» يغيّر صلاحيات الحساب، ولذلك يلزم تأكيد صريح قبل التفعيل.
           </p>
+        : null}
+
+        {panel.can_link ?
+          <div data-testid="ambassador-link-form" className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+            <p className="text-[12px] font-black text-deepBlue">ربط حساب بهذا السفير</p>
+            <p className="text-[11px] font-semibold leading-5 text-slate-500">
+              لا يُربط حساب لمجرد تطابق البريد. تحقّق أولًا أن مقدّم الطلب يملك الحساب، ثم أدخل بريد الحساب الكامل.
+            </p>
+            <label className="block text-[11px] font-bold text-slate-600">
+              بريد الحساب
+              <input
+                type="email"
+                dir="ltr"
+                data-testid="ambassador-link-email"
+                value={linkEmail}
+                onChange={(e) => setLinkEmail(e.target.value)}
+                disabled={linking}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] font-semibold text-deepBlue"
+              />
+            </label>
+            <label className="flex items-start gap-2.5 text-[12px] font-bold leading-6 text-amber-900">
+              <input
+                type="checkbox"
+                data-testid="ambassador-link-check"
+                checked={linkChecked}
+                onChange={(e) => setLinkChecked(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-customBlue"
+              />
+              <span>تحقّقتُ من أن مقدّم الطلب يملك هذا الحساب، وأتحمّل مسؤولية الربط.</span>
+            </label>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => void link()}
+                disabled={linking || !linkChecked || !linkEmail.trim()}
+                className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-4 py-2.5 text-[12px] font-black text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {linking ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                ربط الحساب
+              </button>
+            </div>
+          </div>
         : null}
 
         {needsOwnership && panel.can_activate ?

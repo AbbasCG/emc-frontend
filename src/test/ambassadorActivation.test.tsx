@@ -14,7 +14,7 @@ import type { User } from '@/types'
  * with its explicit confirmation for a non-learner role), the extra profile data, and the role's Arabic label.
  */
 
-const appApi = vi.hoisted(() => ({ activateAmbassadorAccount: vi.fn(), fetchAmbassadorApplication: vi.fn() }))
+const appApi = vi.hoisted(() => ({ activateAmbassadorAccount: vi.fn(), linkAmbassadorAccount: vi.fn(), fetchAmbassadorApplication: vi.fn() }))
 vi.mock('@/api/ambassadorApplicationApi', async (orig) => ({ ...(await orig<typeof import('@/api/ambassadorApplicationApi')>()), ...appApi }))
 const profileApi = vi.hoisted(() => ({ fetchAmbassadorProfile: vi.fn(), uploadAmbassadorPhoto: vi.fn() }))
 vi.mock('@/api/ambassadorProfileApi', async (orig) => ({ ...(await orig<typeof import('@/api/ambassadorProfileApi')>()), ...profileApi }))
@@ -32,7 +32,7 @@ const panel = (over: Partial<AmbassadorActivation> = {}): AmbassadorActivation =
   state: 'pending_activation',
   account: { id: 3, name: 'نورة', email: 'n@x.test', role: 'student', email_verified: true, is_active: true },
   blockers: [], requires_role_confirmation: false, ownership: 'proven', requires_ownership_confirmation: false, activated_at: null, activated_by: null, role_before: null,
-  email: { kind: 'pending_activation', status: 'sent', error: null, queued_at: null }, can_activate: true, ...over,
+  email: { kind: 'pending_activation', status: 'sent', error: null, queued_at: null }, can_activate: true, can_link: false, submitter: null, ...over,
 })
 
 const app = (over: Partial<AmbassadorApplication> = {}): AmbassadorApplication => ({
@@ -130,7 +130,7 @@ describe('the «تفعيل حساب السفير» card', () => {
     appApi.fetchAmbassadorApplication.mockResolvedValue(app())
     render(<AmbassadorActivationCard app={app({ activation: panel({ ownership: 'unproven', requires_ownership_confirmation: true }) })} onUpdated={vi.fn()} />)
 
-    expect(screen.getByText(/غير مثبتة: البريد يطابق الحساب فقط/)).toBeInTheDocument()
+    expect(screen.getByText(/غير مثبتة: لم يُقدَّم الطلب من داخل هذا الحساب/)).toBeInTheDocument()
     const button = screen.getByRole('button', { name: 'تفعيل حساب السفير' })
     expect(button).toBeDisabled()
 
@@ -140,6 +140,55 @@ describe('the «تفعيل حساب السفير» card', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { hidden: true })).getByRole('button', { name: 'تفعيل الحساب', hidden: true }))
 
     await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, false, null, true))
+  })
+
+  it('offers «ربط الحساب» for a record nobody is linked to: an exact email and an explicit attestation, then one request', async () => {
+    appApi.linkAmbassadorAccount.mockResolvedValue({ id: 7, already: false, state: 'pending_activation' })
+    appApi.fetchAmbassadorApplication.mockResolvedValue(app())
+    const onUpdated = vi.fn()
+    render(<AmbassadorActivationCard app={app({ ambassador_account_state: 'pending_link', activation: panel({ state: 'pending_link', account: null, ownership: null, requires_ownership_confirmation: false, blockers: ['no_account'], can_activate: false, can_link: true }) })} onUpdated={onUpdated} />)
+
+    expect(screen.getByTestId('ambassador-account-state')).toHaveTextContent('بانتظار ربط الحساب')
+    const button = screen.getByRole('button', { name: 'ربط الحساب' })
+    expect(button).toBeDisabled()
+
+    await userEvent.type(screen.getByTestId('ambassador-link-email'), 'noura@example.test')
+    expect(button).toBeDisabled()                       // still no attestation
+    await userEvent.click(screen.getByTestId('ambassador-link-check'))
+    expect(button).toBeEnabled()
+    await userEvent.dblClick(button)
+
+    await waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(appApi.linkAmbassadorAccount).toHaveBeenCalledTimes(1)
+    expect(appApi.linkAmbassadorAccount).toHaveBeenCalledWith(7, { email: 'noura@example.test' }, true)
+  })
+
+  it('names the account the application was submitted from, and flags a submitter whose source is not trusted', () => {
+    const { unmount } = render(<AmbassadorActivationCard app={app({ activation: panel({ submitter: { id: 9, name: 'نورة', verified_source: true } }) })} onUpdated={vi.fn()} />)
+    expect(screen.getByText('نورة')).toBeInTheDocument()
+    unmount()
+
+    render(<AmbassadorActivationCard app={app({ activation: panel({ submitter: { id: 9, name: 'نورة', verified_source: false } }) })} onUpdated={vi.fn()} />)
+    expect(screen.getByText(/نورة \(مصدر غير موثوق\)/)).toBeInTheDocument()
+  })
+
+  it('shows no link form to a viewer the server did not allow to link, or once an account is linked', () => {
+    render(<AmbassadorActivationCard app={app()} onUpdated={vi.fn()} />)
+
+    expect(screen.queryByTestId('ambassador-link-form')).not.toBeInTheDocument()
+  })
+
+  it('shows the server refusal of a link (for example the account belongs to another ambassador) inside the card', async () => {
+    const { AmbassadorActivationError } = await vi.importActual<typeof import('@/api/ambassadorApplicationApi')>('@/api/ambassadorApplicationApi')
+    appApi.linkAmbassadorAccount.mockRejectedValue(new AmbassadorActivationError('account_taken', 'هذا الحساب مرتبط بسفير آخر مسبقًا.'))
+    render(<AmbassadorActivationCard app={app({ activation: panel({ state: 'pending_link', account: null, ownership: null, can_activate: false, can_link: true }) })} onUpdated={vi.fn()} />)
+
+    await userEvent.type(screen.getByTestId('ambassador-link-email'), 'x@example.test')
+    await userEvent.click(screen.getByTestId('ambassador-link-check'))
+    await userEvent.click(screen.getByRole('button', { name: 'ربط الحساب' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('مرتبط بسفير آخر')
+    expect(screen.getByTestId('ambassador-link-check')).not.toBeChecked()   // the attestation covered one attempt
   })
 
   it('sends one request however fast the confirmation is pressed', async () => {
