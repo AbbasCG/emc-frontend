@@ -9,6 +9,7 @@ const SITE_NAME = 'EMC مركز ماستر التعليمي'
 const OG_LOCALES: Record<LangCode, string> = {
   ar: 'ar_AR',
   en: 'en_US',
+  nl: 'nl_NL',
 }
 
 export type PublicSeoProps = {

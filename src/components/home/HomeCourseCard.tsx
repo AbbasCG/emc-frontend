@@ -25,12 +25,13 @@ import { useTranslation } from 'react-i18next'
 
 type Props = { course: Course; index?: number }
 
-function formatArabicDate(dateStr?: string | null): string | null {
+function formatArabicDate(dateStr?: string | null, lang = 'ar'): string | null {
   if (!dateStr) return null
   try {
     const d = new Date(dateStr)
     if (isNaN(d.getTime())) return null
-    return d.toLocaleDateString(i18n.language === 'nl' ? 'nl-NL' : i18n.language === 'en' ? 'en-US' : 'ar-EG', { month: 'short', day: 'numeric', year: 'numeric' })
+    const locale = lang === 'nl' ? 'nl-NL' : lang === 'en' ? 'en-US' : 'ar-EG'
+    return d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
   } catch {
     return null
   }
@@ -136,7 +137,7 @@ function HomeCourseCard({ course }: Props) {
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course)
-  const formattedDate = formatArabicDate(course.start_date)
+  const formattedDate = formatArabicDate(course.start_date, i18n.language)
   const outcomeHook = resolveOutcomeHook(course)
   const levelText = resolveLevelText(course, tier.label)
 

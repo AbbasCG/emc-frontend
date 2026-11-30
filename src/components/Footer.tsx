@@ -212,7 +212,7 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2 text-white/40">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="text-[11px] leading-5">{lang === 'en' ? siteContact.location.en : lang === 'nl' ? (siteContact.location as Record<string, string>).nl ?? siteContact.location.en : siteContact.location.ar}</span>
+                <span className="text-[11px] leading-5">{(siteContact.location as Record<string, string>)[lang] ?? siteContact.location.ar}</span>
               </li>
             </ul>
           </FooterAccordion>
