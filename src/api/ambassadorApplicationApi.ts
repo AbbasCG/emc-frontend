@@ -495,6 +495,10 @@ export type AmbassadorActivation = {
   blockers: string[]
   /** The account holds a role other than a learner's: replacing it needs an explicit confirmation. */
   requires_role_confirmation: boolean
+  /** `proven`: the server saw the applicant submit while signed in to this account. `unproven`: only the email matches. */
+  ownership: 'proven' | 'unproven' | null
+  /** The server could not prove ownership: an admin must confirm they verified it before activating. */
+  requires_ownership_confirmation: boolean
   activated_at: string | null
   activated_by: string | null
   role_before: string | null
@@ -547,6 +551,8 @@ export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
     } : null,
     blockers: Array.isArray(r.blockers) ? r.blockers.filter((b): b is string => typeof b === 'string') : [],
     requires_role_confirmation: r.requires_role_confirmation === true,
+    ownership: r.ownership === 'proven' || r.ownership === 'unproven' ? r.ownership : null,
+    requires_ownership_confirmation: r.requires_ownership_confirmation === true,
     activated_at: parseStr(r.activated_at),
     activated_by: parseStr(r.activated_by),
     role_before: parseStr(r.role_before),
@@ -569,11 +575,14 @@ export class AmbassadorActivationError extends Error {
  * «تفعيل حساب السفير»: the linked account's role becomes «سفير», the profile is switched on and one message is queued. An account that
  * holds another role is replaced only with `confirmRoleReplace` (the server answers 409 `needs_confirmation` otherwise). Idempotent.
  */
-export async function activateAmbassadorAccount(id: number, confirmRoleReplace = false, expectedRole: string | null = null): Promise<AmbassadorActivation & { already: boolean }> {
+export async function activateAmbassadorAccount(id: number, confirmRoleReplace = false, expectedRole: string | null = null, confirmOwnership = false): Promise<AmbassadorActivation & { already: boolean }> {
   try {
     const res = await apiClient.post<unknown>(
       `/admin/ambassador-applications/${id}/activate-account`,
-      confirmRoleReplace ? { confirm_role_replace: true, expected_role: expectedRole } : {},
+      {
+        ...(confirmRoleReplace ? { confirm_role_replace: true, expected_role: expectedRole } : {}),
+        ...(confirmOwnership ? { confirm_ownership: true } : {}),
+      },
       { skipErrorToast: true } as Record<string, unknown>,
     )
     const inner = unwrapData<unknown>(res.data)

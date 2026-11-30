@@ -52,6 +52,8 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
   const [error, setError] = useState<string | null>(null)
   // A synchronous guard: two quick presses in the same tick must still send ONE request (state updates are not instant).
   const busy = useRef(false)
+  // An ownership the server could not prove needs the admin's explicit confirmation that THEY verified it.
+  const [ownershipChecked, setOwnershipChecked] = useState(false)
 
   if (!panel) return null
 
@@ -60,6 +62,7 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
   const state = panel.state
   const mail = emailStatusText(panel.email.status)
   const replacing = panel.requires_role_confirmation
+  const needsOwnership = panel.requires_ownership_confirmation && state !== 'activated'
 
   async function run() {
     if (busy.current) return
@@ -68,7 +71,7 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
     setSaving(true)
     setError(null)
     try {
-      await promiseToast(activateAmbassadorAccount(app.id, replacing, replacing ? (account?.role ?? null) : null), {
+      await promiseToast(activateAmbassadorAccount(app.id, replacing, replacing ? (account?.role ?? null) : null, needsOwnership && ownershipChecked), {
         loading: 'جاري تفعيل حساب السفير...', success: (r) => (r.already ? 'الحساب مفعَّل من قبل؛ لم يتغير شيء' : 'تم تفعيل حساب السفير'), error: 'تعذّر تفعيل حساب السفير.',
       })
       try {
@@ -82,6 +85,7 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
     } finally {
       busy.current = false
       setSaving(false)
+      setOwnershipChecked(false)   // a confirmation covers ONE attempt, never the next one
     }
   }
 
@@ -108,6 +112,14 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
           />
           <InfoRow label="دور الحساب الحالي" value={roleText} />
           <InfoRow label="توثيق البريد" value={account ? (account.email_verified ? 'موثَّق' : 'غير موثَّق') : null} />
+          {state === 'activated' ? null : <InfoRow
+            label="ملكية الحساب"
+            value={
+              panel.ownership === 'proven' ? 'مثبتة: قُدِّم الطلب من داخل الحساب نفسه'
+              : panel.ownership === 'unproven' ? 'غير مثبتة: البريد يطابق الحساب فقط، ولم يُقدَّم الطلب من داخله'
+              : null
+            }
+          />}
           {state === 'activated' ?
             <>
               <InfoRow label="فُعِّل بواسطة" value={[panel.activated_by, panel.activated_at ? formatDateTime(panel.activated_at) : null].filter(Boolean).join(' · ') || null} />
@@ -139,6 +151,19 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
           </p>
         : null}
 
+        {needsOwnership && panel.can_activate ?
+          <label className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-amber-900">
+            <input
+              type="checkbox"
+              data-testid="ambassador-ownership-check"
+              checked={ownershipChecked}
+              onChange={(e) => setOwnershipChecked(e.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0 accent-customBlue"
+            />
+            <span>تحقّقتُ من أن مقدّم الطلب يملك هذا الحساب (تواصلتُ معه عبر بريد الحساب أو تأكدتُ من هويته)، وأتحمّل مسؤولية التفعيل.</span>
+          </label>
+        : null}
+
         {error ? <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-bold text-rose-700">{error}</p> : null}
 
         {panel.can_activate ?
@@ -146,7 +171,7 @@ export default function AmbassadorActivationCard({ app, onUpdated }: { app: Amba
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              disabled={saving}
+              disabled={saving || (needsOwnership && !ownershipChecked)}
               className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-4 py-2.5 text-[12px] font-black text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
