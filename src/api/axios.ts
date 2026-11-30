@@ -78,6 +78,8 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  const activeLang = localStorage.getItem('emc_lang') || document.documentElement.lang || 'ar'
+  config.headers['Accept-Language'] = activeLang
   return config
 })
 

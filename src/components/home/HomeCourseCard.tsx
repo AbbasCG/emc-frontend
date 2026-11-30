@@ -21,6 +21,7 @@ import { resolveCourseSeatMetrics } from '@/utils/courseDetailPageData'
 import { seatsLine } from '@/data/webSpec'
 import { staggerItem } from '@/utils/animations'
 import { useNow } from '@/hooks/useNow'
+import { useTranslation } from 'react-i18next'
 
 type Props = { course: Course; index?: number }
 
@@ -29,7 +30,7 @@ function formatArabicDate(dateStr?: string | null): string | null {
   try {
     const d = new Date(dateStr)
     if (isNaN(d.getTime())) return null
-    return d.toLocaleDateString('ar-EG', { month: 'short', day: 'numeric', year: 'numeric' })
+    return d.toLocaleDateString(i18n.language === 'nl' ? 'nl-NL' : i18n.language === 'en' ? 'en-US' : 'ar-EG', { month: 'short', day: 'numeric', year: 'numeric' })
   } catch {
     return null
   }
@@ -103,6 +104,7 @@ function resolveLevelText(course: Course, tierLabel: string): string {
 }
 
 function HomeCourseCard({ course }: Props) {
+  const { t, i18n } = useTranslation()
   const nowMs = useNow()
   const rawImg =
     course.course_image ||
@@ -131,7 +133,7 @@ function HomeCourseCard({ course }: Props) {
         Date.parse(course.start_date) + 24 * 60 * 60 * 1000 < nowMs,
     )
   const detailHref = isWorkshop ? `/workshops/${course.slug}` : `/courses/${course.slug}`
-  const detailLabel = isWorkshop ? 'تفاصيل الورشة والتسجيل' : 'تفاصيل البرنامج والتسجيل'
+  const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course)
   const formattedDate = formatArabicDate(course.start_date)
@@ -147,7 +149,7 @@ function HomeCourseCard({ course }: Props) {
     <motion.article
       variants={staggerItem}
       aria-label={course.title}
-      className={`group relative flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-sm transition-all duration-300 hover:border-customBlue/40 hover:shadow-xl ${
+      className={`group relative flex flex-col justify-between rounded-2xl border border-line bg-white p-5 sm:p-6 transition-colors duration-200 hover:border-customBlue/50 ${
         isEnded ? 'opacity-85 grayscale-[0.2]' : ''
       }`}
     >
@@ -166,7 +168,7 @@ function HomeCourseCard({ course }: Props) {
             {/* Chronological Status */}
             {isEnded ? (
               <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                برنامج منتهٍ
+                {t('home.card.ended')}
               </span>
             ) : formattedDate ? (
               <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
@@ -176,7 +178,7 @@ function HomeCourseCard({ course }: Props) {
             ) : (
               <span className="inline-flex items-center gap-1 rounded-lg border border-sky-300/70 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-500 animate-pulse" />
-                <span>متاح للتسجيل الفوري</span>
+                <span>{t('home.card.instantEnroll')}</span>
               </span>
             )}
           </div>
@@ -185,7 +187,7 @@ function HomeCourseCard({ course }: Props) {
           <div className="shrink-0">
             {isFree ? (
               <span className="inline-block rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-black text-white shadow-xs">
-                مجاناً بالكامل
+                {t('home.card.freeBadge')}
               </span>
             ) : (
               <span className="font-latin text-base font-black text-deepBlue" dir="ltr">
@@ -222,7 +224,7 @@ function HomeCourseCard({ course }: Props) {
           <div className="min-w-0 flex-1 text-right">
             {instructorName && (
               <p className="text-[11px] font-bold text-customBlue mb-1">
-                تقديم: {instructorName}
+                {t('home.card.presentedBy', { name: instructorName })}
               </p>
             )}
 
@@ -247,12 +249,12 @@ function HomeCourseCard({ course }: Props) {
             ) : isFullCapacity ? (
               <div className="mt-1.5 flex items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-black text-rose-700 border border-rose-200">
-                  اكتملت المقاعد
+                  {t('home.card.fullCapacity')}
                 </span>
               </div>
             ) : seatMetrics.enrolled != null && seatMetrics.enrolled >= 5 ? (
               <p className="mt-1 text-[11px] font-bold text-slate-500">
-                +{seatMetrics.enrolled} مسجل في الدفعة
+                {t('home.card.enrolledCount', { count: seatMetrics.enrolled })}
               </p>
             ) : null}
           </div>
@@ -273,7 +275,7 @@ function HomeCourseCard({ course }: Props) {
           {/* Duration */}
           <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
             <Clock size={13} className="text-customBlue shrink-0" />
-            <span className="truncate">{hours ? `${hours} ساعة` : 'مرن'}</span>
+            <span className="truncate">{hours ? t('home.card.hours', { count: hours }) : t('home.card.flexible')}</span>
           </div>
 
           {/* Modality */}
@@ -283,7 +285,7 @@ function HomeCourseCard({ course }: Props) {
             ) : (
               <MapPin size={13} className="text-customBlue shrink-0" />
             )}
-            <span className="truncate">{isOnline ? 'عن بُعد' : 'حضوري'}</span>
+            <span className="truncate">{isOnline ? t('home.card.online') : t('home.card.onsite')}</span>
           </div>
 
           {/* Level */}
