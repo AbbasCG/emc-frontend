@@ -237,7 +237,23 @@ export default function AmbassadorProfilePage() {
                 <AmbassadorStatusBadge status={profile.status} label={profile.status_label} />
               </Row>
               <Row label="تاريخ الاعتماد" value={profile.approved_at ? formatDate(profile.approved_at) : null} optional />
+              <Row label="تفعيل الحساب">
+                <span
+                  data-testid="ambassador-activation-state"
+                  data-activated={profile.account_activated ? 'true' : 'false'}
+                  className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] font-black ring-1 ring-inset ${
+                    profile.account_activated ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-amber-50 text-amber-800 ring-amber-200'
+                  }`}
+                >
+                  {profile.account_activated ? 'مفعَّل' : profile.is_active ? 'بانتظار التفعيل' : 'غير مفعَّل'}
+                </span>
+              </Row>
             </dl>
+            {profile.account_activated || !profile.is_active ? null : (
+              <p data-testid="ambassador-activation-pending" className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-amber-900">
+                تمت الموافقة على طلبك، لكن تفعيل حسابك كسفير لم يكتمل بعد. يراجع فريق المركز حسابك ويفعّله، وتصلك رسالة «تم تفعيل ملفك» عند اكتماله.
+              </p>
+            )}
           </section>
 
           {profile.account_email ?

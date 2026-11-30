@@ -31,7 +31,7 @@ beforeEach(() => vi.clearAllMocks())
 const panel = (over: Partial<AmbassadorActivation> = {}): AmbassadorActivation => ({
   state: 'pending_activation',
   account: { id: 3, name: 'نورة', email: 'n@x.test', role: 'student', email_verified: true, is_active: true },
-  blockers: [], requires_role_confirmation: false, activated_at: null, activated_by: null, role_before: null,
+  blockers: [], requires_role_confirmation: false, ownership: 'proven', requires_ownership_confirmation: false, activated_at: null, activated_by: null, role_before: null,
   email: { kind: 'pending_activation', status: 'sent', error: null, queued_at: null }, can_activate: true, ...over,
 })
 
@@ -100,7 +100,7 @@ describe('the «تفعيل حساب السفير» card', () => {
     expect(dialog).toHaveTextContent('تبقى كما هي')
     await userEvent.click(within(dialog).getByRole('button', { name: 'تفعيل الحساب', hidden: true }))
 
-    await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, false, null))
+    await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, false, null, false))
     await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ ambassador_account_state: 'activated' })))
   })
 
@@ -115,7 +115,31 @@ describe('the «تفعيل حساب السفير» card', () => {
     expect(dialog).toHaveTextContent('تتغيّر صلاحيات الحساب')
     await userEvent.click(within(dialog).getByRole('button', { name: 'استبدال الدور وتفعيل الحساب', hidden: true }))
 
-    await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, true, 'operations_manager'))
+    await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, true, 'operations_manager', false))
+  })
+
+  it('says the ownership is proven when the applicant submitted from inside the account, and asks for nothing more', () => {
+    render(<AmbassadorActivationCard app={app()} onUpdated={vi.fn()} />)
+
+    expect(screen.getByText(/مثبتة: قُدِّم الطلب من داخل الحساب نفسه/)).toBeInTheDocument()
+    expect(screen.queryByTestId('ambassador-ownership-check')).not.toBeInTheDocument()
+  })
+
+  it('when ownership is NOT proven the button stays off until the admin confirms they verified it, then sends that confirmation', async () => {
+    appApi.activateAmbassadorAccount.mockResolvedValue({ ...panel({ state: 'activated' }), already: false })
+    appApi.fetchAmbassadorApplication.mockResolvedValue(app())
+    render(<AmbassadorActivationCard app={app({ activation: panel({ ownership: 'unproven', requires_ownership_confirmation: true }) })} onUpdated={vi.fn()} />)
+
+    expect(screen.getByText(/غير مثبتة: البريد يطابق الحساب فقط/)).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'تفعيل حساب السفير' })
+    expect(button).toBeDisabled()
+
+    await userEvent.click(screen.getByTestId('ambassador-ownership-check'))
+    expect(button).toBeEnabled()
+    await userEvent.click(button)
+    await userEvent.click(within(await screen.findByRole('dialog', { hidden: true })).getByRole('button', { name: 'تفعيل الحساب', hidden: true }))
+
+    await waitFor(() => expect(appApi.activateAmbassadorAccount).toHaveBeenCalledWith(7, false, null, true))
   })
 
   it('sends one request however fast the confirmation is pressed', async () => {
@@ -199,6 +223,28 @@ describe('the expanded ambassador profile', () => {
     expect(screen.queryByText('المدينة')).not.toBeInTheDocument()
     // the three core academic rows stay and say «غير محدد» when empty
     expect(within(screen.getByRole('region', { name: 'البيانات الأكاديمية' })).getByText('الجامعة')).toBeInTheDocument()
+  })
+
+  it('shows the activation state from account_activated: pending with the explanation, then activated', async () => {
+    profileApi.fetchAmbassadorProfile.mockResolvedValue(profile({ account_activated: false }))
+    const { unmount } = render(<AmbassadorProfilePage />)
+
+    expect(await screen.findByTestId('ambassador-activation-state')).toHaveTextContent('بانتظار التفعيل')
+    expect(screen.getByTestId('ambassador-activation-pending')).toHaveTextContent('تم تفعيل ملفك')
+    unmount()
+
+    profileApi.fetchAmbassadorProfile.mockResolvedValue(profile({ account_activated: true }))
+    render(<AmbassadorProfilePage />)
+    expect(await screen.findByTestId('ambassador-activation-state')).toHaveTextContent('مفعَّل')
+    expect(screen.queryByTestId('ambassador-activation-pending')).not.toBeInTheDocument()
+  })
+
+  it('does not tell a paused or former ambassador that activation is pending', async () => {
+    profileApi.fetchAmbassadorProfile.mockResolvedValue(profile({ account_activated: false, is_active: false, status: 'paused', status_label: 'موقوف مؤقتًا' }))
+    render(<AmbassadorProfilePage />)
+
+    expect(await screen.findByTestId('ambassador-activation-state')).toHaveTextContent('غير مفعَّل')
+    expect(screen.queryByTestId('ambassador-activation-pending')).not.toBeInTheDocument()
   })
 
   it('has no account section when the server sent no email', async () => {
