@@ -15,13 +15,13 @@ const OG_LOCALES: Record<LangCode, string> = {
 
 export type PublicSeoProps = {
   title: string
+  /** The title is already the full official title: do not append the site name again. */
   rawTitle?: boolean
   description?: string
   path?: string
   image?: string | null
   type?: 'website' | 'article'
   noIndex?: boolean
-  exactTitle?: boolean
 }
 
 function absoluteUrl(path: string): string {
@@ -39,11 +39,10 @@ export default function PublicSeo({
   image,
   type = 'website',
   noIndex = false,
-  exactTitle = false,
 }: PublicSeoProps) {
   const { t } = useTranslation()
   const { lang } = useLanguage()
-  const fullTitle = exactTitle ? title : `${title} | ${SITE_SHORT_NAME}`
+  const fullTitle = rawTitle ? title : `${title} | ${SITE_SHORT_NAME}`
   const url = absoluteUrl(path)
   // Locale-aware default: the historical Arabic description when lang=ar,
   // the catalog draft otherwise. An explicit `description` prop always wins.
