@@ -32,7 +32,7 @@ const panel = (over: Partial<AmbassadorActivation> = {}): AmbassadorActivation =
   state: 'pending_activation',
   account: { id: 3, name: 'نورة', email: 'n@x.test', role: 'student', email_verified: true, is_active: true },
   blockers: [], requires_role_confirmation: false, ownership: 'proven', requires_ownership_confirmation: false, activated_at: null, activated_by: null, role_before: null,
-  email: { kind: 'pending_activation', status: 'sent', error: null, queued_at: null }, can_activate: true, can_link: false, submitter: null, ...over,
+  email: { kind: 'pending_activation', status: 'sent', error: null, queued_at: null }, can_activate: true, can_link: false, submitter: null, can_invite: false, email_matches: [], invitation: null, verification: null, ...over,
 })
 
 const app = (over: Partial<AmbassadorApplication> = {}): AmbassadorApplication => ({
