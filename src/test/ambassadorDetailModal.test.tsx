@@ -96,7 +96,7 @@ describe('ambassador window: nothing from the old detail page is lost', () => {
   })
 
   it('reads an approved record opened from the list once by its id, so the activation panel can show', async () => {
-    const detail = app({ status: 'approved', ambassador_status: 'active', activation: { state: 'pending_activation', account: null, blockers: [], requires_role_confirmation: false, ownership: null, requires_ownership_confirmation: false, activated_at: null, activated_by: null, role_before: null, email: { kind: null, status: null, error: null, queued_at: null }, can_activate: false, can_link: false, submitter: null } })
+    const detail = app({ status: 'approved', ambassador_status: 'active', activation: { state: 'pending_activation', account: null, blockers: [], requires_role_confirmation: false, ownership: null, requires_ownership_confirmation: false, activated_at: null, activated_by: null, role_before: null, email: { kind: null, status: null, error: null, queued_at: null }, can_activate: false, can_link: false, submitter: null, can_invite: false, email_matches: [], invitation: null, verification: null } })
     api.fetchAmbassadorApplication.mockResolvedValue(detail)
     const { onUpdated } = renderModal({ status: 'approved', ambassador_status: 'active' })
 

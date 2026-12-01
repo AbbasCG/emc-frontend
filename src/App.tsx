@@ -48,6 +48,7 @@ const WorkshopDetails    = lazy(() => import('./pages/WorkshopDetails'))
 const Platform           = lazy(() => import('./pages/Platform'))
 const Programs           = lazy(() => import('./pages/Programs'))
 const Register           = lazy(() => import('./pages/Register'))
+const AmbassadorInvitation = lazy(() => import('./pages/AmbassadorInvitation'))
 const ChangePasswordRequired = lazy(() => import('./pages/ChangePasswordRequired'))
 const Signup             = lazy(() => import('./pages/Signup'))
 const SubmitWorkshop     = lazy(() => import('./pages/SubmitWorkshop'))
@@ -440,6 +441,8 @@ function App() {
               <Route path="/contact" element={<Suspense fallback={<RouteFallback />}><Contact /></Suspense>} />
               <Route path="/signup" element={<Suspense fallback={<RouteFallback />}><Signup /></Suspense>} />
               <Route path="/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
+              {/* the page behind the link in the ambassador invitation message (the token is in the URL fragment) */}
+              <Route path="/ambassador-invitation" element={<Suspense fallback={<RouteFallback />}><AmbassadorInvitation /></Suspense>} />
               {import.meta.env.DEV && <Route path="/fake-payment/:paymentId" element={<Suspense fallback={<RouteFallback />}><FakePayment /></Suspense>} />}
               <Route path="/submit-workshop" element={<Suspense fallback={<RouteFallback />}><SubmitWorkshop /></Suspense>} />
               <Route path="/thank-you" element={<Suspense fallback={<RouteFallback />}><ThankYou /></Suspense>} />

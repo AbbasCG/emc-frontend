@@ -10,6 +10,7 @@ import {
   Filter,
   Globe,
   GraduationCap,
+  MailCheck,
   RefreshCw,
   Search,
   Star,
@@ -32,8 +33,12 @@ import AmbassadorApplicationDetailModal from '@/components/admin/AmbassadorAppli
 import { DetailStateModal } from '@/components/detailModal/DetailModalParts'
 import { classifyDetailError } from '@/hooks/useDetailRecord'
 import AmbassadorExportModal from '@/components/admin/AmbassadorExportModal'
+import AmbassadorVerificationBatchModal from '@/components/admin/AmbassadorVerificationBatchModal'
 import { useAuth } from '@/contexts/AuthContext'
 import { formatDate } from '@/utils/dateTime'
+
+/** The most records one bulk verification may name (the server refuses more). */
+const VERIFICATION_BATCH_MAX = 200
 
 const EXPORT_ALLOWED_ROLES = ['super_admin', 'executive_admin', 'hr_manager']
 
@@ -223,8 +228,13 @@ export default function AmbassadorApplicationsPage() {
   const [filterOptions, setFilterOptions] = useState<AmbassadorFilterOptions>(EMPTY_OPTIONS)
   const [exportSelectedIds, setExportSelectedIds] = useState<number[]>([])
   const [exportModalOpen, setExportModalOpen] = useState(false)
+  // «إرسال التوثيق للمحدّدين»: offered only when the SERVER says this viewer may manage ambassadors' accounts
+  const [canManageAccounts, setCanManageAccounts] = useState(false)
+  const [verificationModalOpen, setVerificationModalOpen] = useState(false)
   const { user } = useAuth()
   const canExport = Boolean(user?.role && EXPORT_ALLOWED_ROLES.includes(String(user.role)))
+  // the checkbox column serves both the export and the bulk verification
+  const canSelect = canExport || canManageAccounts
 
   const listBase = window.location.pathname.includes('/hr/')
     ? '/dashboard/hr/ambassador-applications'
@@ -353,6 +363,7 @@ export default function AmbassadorApplicationsPage() {
       if (signal?.aborted) return
       setApplications(res.data)
       setPagination(res.meta)
+      setCanManageAccounts(res.capabilities?.manage_accounts === true)
       if (res.statistics && Object.keys(res.statistics).length > 0) {
         setStats({
           total: res.statistics.total ?? res.meta.total,
@@ -393,6 +404,7 @@ export default function AmbassadorApplicationsPage() {
         if (controller.signal.aborted) return
         setApplications(res.data)
         setPagination(res.meta)
+        setCanManageAccounts(res.capabilities?.manage_accounts === true)
         if (res.statistics && Object.keys(res.statistics).length > 0) {
           setStats({
             total: res.statistics.total ?? res.meta.total,
@@ -607,6 +619,20 @@ export default function AmbassadorApplicationsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {canManageAccounts && exportSelectedIds.length > 0 && (
+            <button
+              type="button"
+              data-testid="ambassador-bulk-verification-button"
+              onClick={() => setVerificationModalOpen(true)}
+              disabled={exportSelectedIds.length > VERIFICATION_BATCH_MAX}
+              title={exportSelectedIds.length > VERIFICATION_BATCH_MAX ? `الحد الأقصى ${VERIFICATION_BATCH_MAX} سجل في المرة الواحدة؛ قلّل التحديد.` : undefined}
+              className="inline-flex items-center gap-2 rounded-xl border border-customBlue bg-white px-4 py-2.5 text-sm font-bold text-customBlue transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <MailCheck size={15} />
+              إرسال التوثيق للمحدّدين ({exportSelectedIds.length})
+              {exportSelectedIds.length > VERIFICATION_BATCH_MAX ? ` — الحد الأقصى ${VERIFICATION_BATCH_MAX}` : ''}
+            </button>
+          )}
           {canExport && (
             <button
               type="button"
@@ -826,7 +852,7 @@ export default function AmbassadorApplicationsPage() {
           <table className="w-full min-w-[860px] text-right text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/70">
-                {canExport && (
+                {canSelect && (
                   <th className="w-10 px-4 py-3.5">
                     <input
                       type="checkbox"
@@ -905,7 +931,7 @@ export default function AmbassadorApplicationsPage() {
                     onClick={() => openDetail(app.id)}
                     className="cursor-pointer border-b border-slate-50 transition-colors hover:bg-slate-50/70"
                   >
-                    {canExport && (
+                    {canSelect && (
                       <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
@@ -979,6 +1005,17 @@ export default function AmbassadorApplicationsPage() {
           />
         )}
       </AnimatePresence>
+
+      {verificationModalOpen && (
+        <AmbassadorVerificationBatchModal
+          ids={exportSelectedIds}
+          onClose={() => setVerificationModalOpen(false)}
+          onSent={() => {
+            setExportSelectedIds([])
+            void load(listParams)
+          }}
+        />
+      )}
 
       <AnimatePresence>
         {exportModalOpen && (

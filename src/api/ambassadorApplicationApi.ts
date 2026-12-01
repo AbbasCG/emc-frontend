@@ -269,6 +269,8 @@ export type AmbassadorListResult = {
   statistics: Record<string, number>
   by_country: { country: string; count: number }[]
   monthly_trend: { month: string; count: number }[]
+  /** What the signed-in viewer may do with the accounts of ambassadors (decided by the server, never guessed from the role). */
+  capabilities: { manage_accounts: boolean }
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -411,6 +413,7 @@ export async function fetchAmbassadorApplications(
     statistics: (body?.statistics ?? {}) as Record<string, number>,
     by_country: (body?.by_country ?? []) as { country: string; count: number }[],
     monthly_trend: (body?.monthly_trend ?? []) as { month: string; count: number }[],
+    capabilities: { manage_accounts: ((body?.capabilities ?? {}) as Record<string, unknown>).manage_accounts === true },
   }
 }
 
@@ -471,15 +474,51 @@ export async function updateAmbassadorStatus(
 }
 
 /** «بانتظار ربط الحساب» · «بانتظار تفعيل الحساب» · «مفعَّل» — what the activation of an ambassador's account is waiting for. */
-export type AmbassadorAccountState = 'pending_link' | 'pending_activation' | 'activated'
+export type AmbassadorAccountState = 'pending_link' | 'pending_invitation' | 'pending_activation' | 'activated'
 
 export const AMBASSADOR_ACCOUNT_STATE_LABELS: Record<AmbassadorAccountState, string> = {
   pending_link: 'بانتظار ربط الحساب',
+  // the platform created the account and sent an invitation its owner has not completed yet
+  pending_invitation: 'بانتظار إكمال الدعوة',
   pending_activation: 'بانتظار تفعيل الحساب',
   activated: 'مفعَّل',
 }
 
-export type AmbassadorEmailKind = 'pending_link' | 'pending_activation' | 'activated'
+export type AmbassadorEmailKind = 'pending_link' | 'pending_activation' | 'activated' | 'invitation'
+
+/** The state of a message straight from the email log. */
+export type AmbassadorMailState = { status: string | null; error: string | null; queued_at: string | null }
+
+/** An account that already uses the application's email: shown for REVIEW, never replaced by a new one. */
+export type AmbassadorEmailMatch = {
+  id: number
+  name: string | null
+  email: string | null
+  role: string | null
+  email_verified: boolean
+  is_active: boolean
+  deleted: boolean
+}
+
+/** The invitation sent for the account the platform created. `open` = can still be used, `expired`, `completed`, `revoked` = replaced. */
+export type AmbassadorInvitationPanel = {
+  state: 'open' | 'expired' | 'completed' | 'revoked'
+  created_at: string | null
+  created_by: string | null
+  expires_at: string | null
+  used_at: string | null
+  email: AmbassadorMailState
+  can_resend: boolean
+  /** The invitation will never be completed: revoke it and release the record (an account that was never used is deleted). */
+  can_cancel: boolean
+}
+
+/** Verification of the linked account's email: may it be sent now, why not, and the last message sent. */
+export type AmbassadorVerificationPanel = {
+  can_send: boolean
+  reason: string | null
+  last: (AmbassadorMailState & { by: string | null }) | null
+}
 
 /** The linked account with what a person needs to verify the link before activating: its role and its email verification. */
 export type AmbassadorActivationAccount = {
@@ -512,6 +551,12 @@ export type AmbassadorActivation = {
   can_link: boolean
   /** The signed-in account the application was submitted from, when there is one (`verified_source`: recorded by a first-party sign-in). */
   submitter: { id: number; name: string | null; verified_source: boolean } | null
+  /** «إنشاء حساب سفير وإرسال دعوة»: no account uses the email, so the platform may create one for the ambassador. */
+  can_invite: boolean
+  /** Accounts that already use the application's email (when there are any, nothing is created: a person reviews them). */
+  email_matches: AmbassadorEmailMatch[]
+  invitation: AmbassadorInvitationPanel | null
+  verification: AmbassadorVerificationPanel | null
 }
 
 /** What the server answers when the ambassador's own status changes: the status only, never the applicant's data. */
@@ -540,7 +585,54 @@ export async function updateAmbassadorOwnStatus(id: number, status: AmbassadorOw
 }
 
 function parseAccountState(v: unknown): AmbassadorAccountState | null {
-  return v === 'pending_link' || v === 'pending_activation' || v === 'activated' ? v : null
+  return v === 'pending_link' || v === 'pending_invitation' || v === 'pending_activation' || v === 'activated' ? v : null
+}
+
+function parseMailState(raw: unknown): AmbassadorMailState {
+  const m = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+
+  return { status: parseStr(m.status), error: parseStr(m.error), queued_at: parseStr(m.queued_at) }
+}
+
+function parseInvitation(raw: unknown): AmbassadorInvitationPanel | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const state = r.state === 'open' || r.state === 'expired' || r.state === 'completed' || r.state === 'revoked' ? r.state : null
+  if (!state) return null
+
+  return {
+    state,
+    created_at: parseStr(r.created_at),
+    created_by: parseStr(r.created_by),
+    expires_at: parseStr(r.expires_at),
+    used_at: parseStr(r.used_at),
+    email: parseMailState(r.email),
+    can_resend: r.can_resend === true,
+    can_cancel: r.can_cancel === true,
+  }
+}
+
+function parseVerification(raw: unknown): AmbassadorVerificationPanel | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const last = r.last && typeof r.last === 'object' ? (r.last as Record<string, unknown>) : null
+
+  return {
+    can_send: r.can_send === true,
+    reason: parseStr(r.reason),
+    last: last ? { ...parseMailState(last), by: parseStr(last.by) } : null,
+  }
+}
+
+function parseEmailMatches(raw: unknown): AmbassadorEmailMatch[] {
+  if (!Array.isArray(raw)) return []
+
+  return raw
+    .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')
+    .map((m) => ({
+      id: Number(m.id ?? 0), name: parseStr(m.name), email: parseStr(m.email), role: parseStr(m.role),
+      email_verified: m.email_verified === true, is_active: m.is_active === true, deleted: m.deleted === true,
+    }))
 }
 
 export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
@@ -548,7 +640,9 @@ export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
   const r = raw as Record<string, unknown>
   const acc = r.account && typeof r.account === 'object' ? (r.account as Record<string, unknown>) : null
   const email = r.email && typeof r.email === 'object' ? (r.email as Record<string, unknown>) : {}
-  const kind = parseAccountState(email.kind)
+  const kindRaw = email.kind
+  const kind: AmbassadorEmailKind | null =
+    kindRaw === 'pending_link' || kindRaw === 'pending_activation' || kindRaw === 'activated' || kindRaw === 'invitation' ? kindRaw : null
 
   return {
     state: parseAccountState(r.state),
@@ -571,6 +665,10 @@ export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
       name: parseStr((r.submitter as Record<string, unknown>).name),
       verified_source: (r.submitter as Record<string, unknown>).verified_source === true,
     } : null,
+    can_invite: r.can_invite === true,
+    email_matches: parseEmailMatches(r.email_matches),
+    invitation: parseInvitation(r.invitation),
+    verification: parseVerification(r.verification),
   }
 }
 
@@ -578,9 +676,13 @@ export function normalizeActivation(raw: unknown): AmbassadorActivation | null {
 export class AmbassadorActivationError extends Error {
   readonly reason: string
 
-  constructor(reason: string, message: string) {
+  /** Accounts the server wants a person to REVIEW (an existing account that blocked an invitation). */
+  readonly accounts: AmbassadorEmailMatch[]
+
+  constructor(reason: string, message: string, accounts: AmbassadorEmailMatch[] = []) {
     super(message)
     this.reason = reason
+    this.accounts = accounts
   }
 }
 
@@ -639,6 +741,135 @@ export async function linkAmbassadorAccount(
     const data = (e as { response?: { data?: { reason?: string; message?: string } } })?.response?.data
     if (data?.reason) throw new AmbassadorActivationError(data.reason, data.message ?? 'تعذّر ربط الحساب')
     throw e
+  }
+}
+
+/** The server's refusal (machine `reason`, Arabic `message`, and the accounts to review when there are any) as an AmbassadorActivationError. */
+function accountActionError(e: unknown, fallback: string): unknown {
+  const data = (e as { response?: { data?: { reason?: string; message?: string; accounts?: unknown } } })?.response?.data
+  if (data?.reason) return new AmbassadorActivationError(data.reason, data.message ?? fallback, parseEmailMatches(data.accounts))
+
+  return e
+}
+
+const QUIET = { skipErrorToast: true } as Record<string, unknown>
+
+/**
+ * «إنشاء حساب سفير وإرسال دعوة»: the server re-checks that no account uses the email, creates the account (role «سفير», inactive until the
+ * invitation is completed), links it and sends ONE message with a single-use expiring link. Pressing twice changes nothing. Refusals
+ * (`account_exists`, `ambiguous_match`…) arrive as AmbassadorActivationError with `accounts` to review.
+ */
+export async function inviteAmbassadorAccount(id: number): Promise<{ already: boolean; mailQueued: boolean }> {
+  try {
+    const res = await apiClient.post<unknown>(`/admin/ambassador-applications/${id}/invite-account`, {}, QUIET)
+    const inner = unwrapData<unknown>(res.data)
+
+    const flags = inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}
+
+    return { already: flags.already === true, mailQueued: flags.mail_queued !== false }
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر إنشاء الحساب وإرسال الدعوة')
+  }
+}
+
+/** A new link for an invitation that expired or was lost (the previous link stops working); rate limited by the server. */
+export async function resendAmbassadorInvitation(id: number): Promise<void> {
+  try {
+    await apiClient.post<unknown>(`/admin/ambassador-applications/${id}/resend-invitation`, {}, QUIET)
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر إرسال رابط جديد')
+  }
+}
+
+/** Revokes the open link and releases the record from the invitation. */
+export async function cancelAmbassadorInvitation(id: number): Promise<{ accountDeleted: boolean }> {
+  try {
+    const res = await apiClient.post<unknown>(`/admin/ambassador-applications/${id}/cancel-invitation`, {}, QUIET)
+    const inner = unwrapData<unknown>(res.data)
+
+    return { accountDeleted: !!inner && typeof inner === 'object' && (inner as Record<string, unknown>).account_deleted === true }
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر إلغاء الدعوة')
+  }
+}
+
+/** «إرسال رسالة توثيق البريد» to the linked, existing, unverified account. Changes no role and activates nothing. */
+export async function sendAmbassadorVerification(id: number): Promise<void> {
+  try {
+    await apiClient.post<unknown>(`/admin/ambassador-applications/${id}/send-email-verification`, {}, QUIET)
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر إرسال رسالة التوثيق')
+  }
+}
+
+export type VerificationBatchExcluded = { id: number; name: string | null; reason: string; label: string }
+
+/** What a bulk send WOULD do for these records; nothing is sent. */
+export type VerificationBatchPreview = {
+  total: number
+  eligible: number
+  excluded: number
+  eligibleIds: number[]
+  excludedItems: VerificationBatchExcluded[]
+  byReason: Record<string, number>
+}
+
+export type VerificationBatchResult = {
+  sent: number
+  excluded: number
+  total: number
+  /** The same request answered again from memory: nothing new was sent. */
+  replayed: boolean
+  results: { id: number; name: string | null; sent: boolean; reason: string | null; label: string | null }[]
+}
+
+function readObject(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+}
+
+export async function previewAmbassadorVerificationBatch(ids: number[]): Promise<VerificationBatchPreview> {
+  try {
+    const res = await apiClient.post<unknown>('/admin/ambassador-applications/verification-batch', { mode: 'preview', ids }, QUIET)
+    const d = readObject(unwrapData<unknown>(res.data))
+    const items = Array.isArray(d.excluded_items) ? d.excluded_items : []
+
+    return {
+      total: Number(d.total ?? ids.length),
+      eligible: Number(d.eligible ?? 0),
+      excluded: Number(d.excluded ?? 0),
+      eligibleIds: Array.isArray(d.eligible_ids) ? d.eligible_ids.map(Number) : [],
+      excludedItems: items.map((i) => {
+        const o = readObject(i)
+
+        return { id: Number(o.id ?? 0), name: parseStr(o.name), reason: String(o.reason ?? ''), label: String(o.label ?? o.reason ?? '') }
+      }),
+      byReason: Object.fromEntries(Object.entries(readObject(d.by_reason)).map(([k, v]) => [k, Number(v)])),
+    }
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر حساب المؤهلين للإرسال')
+  }
+}
+
+/** Sends to the eligible ones. `requestId` identifies THIS request: the same id again returns the remembered result and sends nothing. */
+export async function sendAmbassadorVerificationBatch(ids: number[], requestId: string): Promise<VerificationBatchResult> {
+  try {
+    const res = await apiClient.post<unknown>('/admin/ambassador-applications/verification-batch', { mode: 'send', ids, request_id: requestId }, QUIET)
+    const d = readObject(unwrapData<unknown>(res.data))
+    const rows = Array.isArray(d.results) ? d.results : []
+
+    return {
+      sent: Number(d.sent ?? 0),
+      excluded: Number(d.excluded ?? 0),
+      total: Number(d.total ?? ids.length),
+      replayed: d.replayed === true,
+      results: rows.map((r) => {
+        const o = readObject(r)
+
+        return { id: Number(o.id ?? 0), name: parseStr(o.name), sent: o.sent === true, reason: parseStr(o.reason), label: parseStr(o.label) }
+      }),
+    }
+  } catch (e) {
+    throw accountActionError(e, 'تعذّر إرسال رسائل التوثيق')
   }
 }
 
