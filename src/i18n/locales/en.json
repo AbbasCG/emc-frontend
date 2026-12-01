@@ -1395,17 +1395,17 @@
     "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development."
   },
   "pwa": {
-    "ariaLabel": "Install EMC App",
+    "ariaLabel": "Install Educational Mastar Central App",
     "title": "Install EMC App",
     "fastBadge": "Fast",
-    "iosSub": "Add to iPhone home screen",
-    "defaultSub": "Install as a standalone app",
+    "iosSub": "Add to your Home Screen for instant access",
+    "defaultSub": "Faster experience & one-tap access from your Home Screen",
     "installBtn": "Install",
-    "dismissAria": "Dismiss banner",
-    "iosGuideTitle": "Install App on iPhone",
-    "iosGuideIntro": "To install the Educational Mastar Central app on your iPhone, follow these two steps in Safari:",
-    "iosStep1": "1. Tap the Share button at the bottom of Safari.",
-    "iosStep2": "2. Scroll down and select \"Add to Home Screen\".",
+    "dismissAria": "Dismiss install prompt",
+    "iosGuideTitle": "Install EMC on iOS",
+    "iosGuideIntro": "Add Educational Mastar Central to your device in two steps:",
+    "iosStep1": "Tap the Share button at the bottom of Safari.",
+    "iosStep2": "Select \"Add to Home Screen\".",
     "iosGotIt": "Got it"
   }
 }

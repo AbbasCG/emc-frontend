@@ -15,6 +15,7 @@ const OG_LOCALES: Record<LangCode, string> = {
 
 export type PublicSeoProps = {
   title: string
+  rawTitle?: boolean
   description?: string
   path?: string
   image?: string | null
@@ -32,6 +33,7 @@ function absoluteUrl(path: string): string {
 
 export default function PublicSeo({
   title,
+  rawTitle = false,
   description,
   path = '/',
   image,

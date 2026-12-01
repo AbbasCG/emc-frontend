@@ -1,8 +1,8 @@
 {
   "id": "/",
   "name": "مركز ماستر التعليمي | Educational Mastar Central",
-  "short_name": "مركز ماستر EMC",
-  "description": "مركز ماستر التعليمي | Educational Mastar Central — منظومة التعليم والتدريب والتطوير المهني",
+  "short_name": "مركز ماستر التعليمي",
+  "description": "مركز ماستر التعليمي (Educational Mastar Central — EMC): دورات، ورش عمل، ومسارات تعلم وتطوير مهني.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -63,9 +63,9 @@ export default function PwaInstallBanner() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.96 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
-          /* Positioned at the bottom edge (above mobile bottom nav, bottom-start corner on desktop)
+          /* Positioned at the bottom edge (above mobile bottom nav, bottom-end corner on desktop away from AssessmentSparkWidget)
              so it never obstructs the navbar, hero section, or dropdown menus. */
-          className="fixed bottom-20 inset-x-3.5 z-40 sm:bottom-6 sm:inset-x-auto sm:start-6 sm:max-w-sm pointer-events-auto"
+          className="fixed bottom-24 inset-x-3.5 z-40 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:max-w-sm pointer-events-auto"
           dir={dir}
         >
           <div className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border border-customBlue/35 bg-gradient-to-r from-deepBlue via-deepBlue to-primary-900 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-xl ring-1 ring-white/10">

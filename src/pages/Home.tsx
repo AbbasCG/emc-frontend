@@ -49,9 +49,8 @@ export default function Home() {
     <main className="bg-white">
       <PublicSeo
         title="مركز ماستر التعليمي | Educational Mastar Central"
-        description="مركز ماستر التعليمي (Educational Mastar Central): دورات، ورش عمل، مسارات تعلم، شراكات، وتطوير مهني بمعايير احترافية."
+        rawTitle
         path="/"
-        exactTitle
       />
       <OrganizationJsonLd />
       {/* 1. Cinematic dark hero headline + the team's 12-themes orbit («منظومة EMC») + stat pills */}
