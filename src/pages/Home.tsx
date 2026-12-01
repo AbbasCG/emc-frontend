@@ -48,9 +48,10 @@ export default function Home() {
   return (
     <main className="bg-white">
       <PublicSeo
-        title="EMC منصة التعليم والتطوير"
-        description="منصة EMC التعليمية العربية الهولندية: دورات، ورش، مسارات تعلم، شراكات، وتطوير مهني بمعايير احترافية."
+        title="مركز ماستر التعليمي | Educational Mastar Central"
+        description="مركز ماستر التعليمي (Educational Mastar Central): دورات، ورش عمل، مسارات تعلم، شراكات، وتطوير مهني بمعايير احترافية."
         path="/"
+        exactTitle
       />
       <OrganizationJsonLd />
       {/* 1. Cinematic dark hero headline + the team's 12-themes orbit («منظومة EMC») + stat pills */}

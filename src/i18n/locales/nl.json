@@ -1394,5 +1394,19 @@
   },
   "seo": {
     "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland."
+  },
+  "pwa": {
+    "ariaLabel": "EMC-app installeren",
+    "title": "EMC-app installeren",
+    "fastBadge": "Snel",
+    "iosSub": "Voeg toe aan beginscherm",
+    "defaultSub": "Installeer als losse app",
+    "installBtn": "Installeren",
+    "dismissAria": "Melding sluiten",
+    "iosGuideTitle": "App installeren op iPhone",
+    "iosGuideIntro": "Volg deze twee stappen in Safari om de Educational Mastar Central-app op je iPhone te installeren:",
+    "iosStep1": "1. Tik op de Deel-knop onderaan in Safari.",
+    "iosStep2": "2. Scroll omlaag en kies \"Zet op beginscherm\".",
+    "iosGotIt": "Begrepen"
   }
 }
