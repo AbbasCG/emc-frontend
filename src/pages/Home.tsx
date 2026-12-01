@@ -48,7 +48,7 @@ export default function Home() {
   return (
     <main className="bg-white">
       <PublicSeo
-        title="مركز ماستر التعليمي | Educational Mastar Central"
+        title="مركز ماستر التعليمي EMC | Educational Mastar Central"
         rawTitle
         path="/"
       />

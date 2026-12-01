@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { LANGS, type LangCode } from '@/i18n'
 import { useLanguage } from '@/i18n/useLanguage'
 
-const SITE_NAME = 'مركز ماستر التعليمي | Educational Mastar Central'
+const SITE_NAME = 'مركز ماستر التعليمي EMC | Educational Mastar Central'
 const SITE_SHORT_NAME = 'مركز ماستر التعليمي — EMC'
 
 /** M3 i18n: og:locale per supported language — Arabic remains the default. */
