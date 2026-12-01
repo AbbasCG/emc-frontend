@@ -1,27 +1,26 @@
 import { motion } from 'framer-motion'
 import { BarChart3, MessageSquareText, Route } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 
-const experienceSignals = [
-  {
-    title: 'مسار واضح قبل التسجيل',
-    description: 'تفاصيل المستوى والمدة والتكلفة ومخرجات التعلّم تظهر قبل اتخاذ القرار.',
-    icon: Route,
-  },
-  {
-    title: 'تغذية راجعة أثناء التعلّم',
-    description: 'تقييمات وملاحظات مرتبطة بالمحتوى تساعد الفريق على تحسين التجربة باستمرار.',
-    icon: MessageSquareText,
-  },
-  {
-    title: 'تقدّم يمكن متابعته',
-    description: 'لوحة المتعلّم تجمع التسجيلات والإنجاز والخطوة التالية في مكان واحد.',
-    icon: BarChart3,
-  },
+const SIGNAL_DEFS = [
+  { key: 'clearPath', icon: Route },
+  { key: 'feedback', icon: MessageSquareText },
+  { key: 'progress', icon: BarChart3 },
 ] as const
 
 export default function HomeTestimonialsCarousel() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
+
+  const experienceSignals = SIGNAL_DEFS.map((item) => ({
+    ...item,
+    title: t(`home.trustSignals.items.${item.key}.title`),
+    description: t(`home.trustSignals.items.${item.key}.desc`),
+  }))
+
   return (
-    <section dir="rtl" className="relative overflow-hidden bg-accent-50/30 px-4 py-20 sm:px-6 lg:px-10 lg:py-28">
+    <section dir={dir} className="relative overflow-hidden bg-accent-50/30 px-4 py-20 sm:px-6 lg:px-10 lg:py-28">
       <div
         aria-hidden
         className="animate-soft-float pointer-events-none absolute -bottom-32 -left-32 h-[24rem] w-[24rem] rounded-full bg-customOrange/10 blur-3xl"
@@ -37,27 +36,28 @@ export default function HomeTestimonialsCarousel() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, ease: [0.22, 0.61, 0.36, 1] }}
-          className="max-w-3xl text-right"
+          className="max-w-3xl text-start"
         >
-          <span className="emc-eyebrow">تجربة يمكن الوثوق بها</span>
+          <span className="emc-eyebrow">{t('home.trustSignals.eyebrow')}</span>
           <h2 className="emc-title-arc mt-4 font-display text-3xl font-black tracking-tight text-deepBlue sm:text-4xl">
-            قرار تعلّم <span className="text-ember">أوضح</span>، من البداية إلى الإنجاز
+            {t('home.trustSignals.titleBefore')}
+            <span className="text-ember">{t('home.trustSignals.titleHighlight')}</span>
+            {t('home.trustSignals.titleAfter')}
           </h2>
           <p className="mt-5 text-base font-semibold leading-8 text-ink-500">
-            لا نعتمد على شهادات تسويقية مجهولة؛ نبني التجربة حول معلومات واضحة، متابعة قابلة للقياس،
-            وقناة ملاحظات تحسّن كل برنامج.
+            {t('home.trustSignals.subtitle')}
           </p>
         </motion.div>
 
         <div className="mt-12 grid border-y border-line lg:grid-cols-3">
           {experienceSignals.map((signal, index) => (
             <motion.article
-              key={signal.title}
+              key={signal.key}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.5, delay: index * 0.08, ease: [0.22, 0.61, 0.36, 1] }}
-              className={`py-9 text-right lg:px-9 ${
+              className={`py-9 text-start lg:px-9 ${
                 index > 0 ? 'border-t border-line lg:border-s lg:border-t-0' : ''
               }`}
             >

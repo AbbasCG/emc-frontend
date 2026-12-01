@@ -845,14 +845,16 @@
         "page": "Pagina {{num}}"
       },
       "range": "{{from}}–{{to}} van {{total}} programma's",
-      "emptyTitle": "Programma's worden geladen vanaf de server",
+      "emptyTitle": "Er zijn momenteel geen programma’s beschikbaar in deze categorie",
       "emptyCta": "Open de catalogus",
       "tabs": {
         "all": "Alle Programma's",
         "workshops": "Live Workshops",
         "courses": "Gespecialiseerde Cursussen",
         "paths": "Uitgebreide Loopbaantrajecten"
-      }
+      },
+      "subtitle": "Programma’s chronologisch gesorteerd: aankomende en actieve workshops eerst, afgeronde in het archief",
+      "emptySubtitle": "Volg ons of schrijf je in voor updates zodra nieuwe programma’s starten"
     },
     "grandCta": {
       "eyebrow": "Begin je reis",
@@ -948,6 +950,236 @@
       "modulesCount": "{{count}} modules",
       "workshopCta": "Workshopdetails & Aanmelden",
       "programCta": "Programmadetails & Inschrijven"
+    },
+    "journey": {
+      "eyebrow": "Leerreis",
+      "title": "Vier stappen naar certificering",
+      "subtitle": "Begin met één workshop en eindig met een erkend certificaat — elke stap bouwt voort op de vorige.",
+      "stations": {
+        "workshop": {
+          "title": "Workshop",
+          "desc": "Een gerichte praktijksessie om te starten"
+        },
+        "course": {
+          "title": "Cursus",
+          "desc": "Gestructureerde basis die je vaardigheid opbouwt"
+        },
+        "path": {
+          "title": "Leerpad",
+          "desc": "Volledige specialisatie met praktijkprojecten"
+        },
+        "certificate": {
+          "title": "Erkend certificaat",
+          "desc": "Officiële erkenning van wat je hebt bereikt"
+        }
+      }
+    },
+    "whyBand": {
+      "title": "Waarom EMC",
+      "reasons": {
+        "depth": {
+          "title": "Curriculum met diepgang",
+          "sub": "Opbouwende leerstof die kennis duurzaam verdiept"
+        },
+        "mentors": {
+          "title": "Gespecialiseerde docenten",
+          "sub": "Echte praktijkervaring achter elk programma"
+        },
+        "lms": {
+          "title": "LMS-platform + AI",
+          "sub": "Volg je voortgang stap voor stap met slimme tools"
+        },
+        "certs": {
+          "title": "Geverifieerde certificaten",
+          "sub": "Een controleerbaar bewijs van alles wat je hebt voltooid"
+        }
+      }
+    },
+    "trustSignals": {
+      "eyebrow": "Een ervaring waarop je kunt vertrouwen",
+      "titleBefore": "Een ",
+      "titleHighlight": "duidelijkere",
+      "titleAfter": " leerkeuze, van start tot resultaat",
+      "subtitle": "Geen anonieme marketingquotes; wij bouwen op transparante programma-informatie, meetbare voortgang en doorlopende feedback.",
+      "items": {
+        "clearPath": {
+          "title": "Helder traject vóór inschrijving",
+          "desc": "Niveau, duur, kosten en leerdoelen zijn vooraf transparant zichtbaar."
+        },
+        "feedback": {
+          "title": "Feedback tijdens het leren",
+          "desc": "Evaluaties gekoppeld aan de lesstof helpen ons elk programma continu te verbeteren."
+        },
+        "progress": {
+          "title": "Meetbare voortgang",
+          "desc": "Het leerlingdashboard bundelt inschrijvingen, voortgang en je volgende stap op één plek."
+        }
+      }
+    },
+    "faq": {
+      "eyebrow": "Veelgestelde vragen",
+      "titleLine1": "Alles wat je moet",
+      "titleLine2": "weten voordat je start",
+      "subtitle": "Duidelijke antwoorden over inschrijving, programma’s en de leerervaring binnen EMC.",
+      "cta": "Nog een vraag? Neem contact op",
+      "trustBullets": [
+        "Een platform voor elk ervaringsniveau",
+        "Directe meertalige ondersteuning",
+        "Erkende, verifieerbare certificaten"
+      ],
+      "items": [
+        {
+          "q": "Is EMC alleen een cursusplatform?",
+          "a": "Nee. EMC is een compleet onderwijsecosysteem met programmabeheer, inschrijving, leerpaden, digitale certificaten, live workshops en een geïntegreerd LMS."
+        },
+        {
+          "q": "Hoe schrijf ik me in voor een betaalde cursus?",
+          "a": "Kies je cursus, vul je gegevens in en selecteer je betaalmethode. Het duurt slechts enkele minuten en je krijgt direct bevestiging."
+        },
+        {
+          "q": "Kunnen organisaties een workshop op maat aanvragen?",
+          "a": "Ja — gebruik het formulier \"Workshop indienen\" of \"Voor organisaties\". Ons team neemt contact op om een programma op maat te ontwerpen."
+        },
+        {
+          "q": "Voor wie zijn de EMC-programma’s bedoeld?",
+          "a": "Studenten, afgestudeerden, professionals, ondernemers en organisatieteams — iedereen die direct toepasbare vaardigheden wil opbouwen."
+        },
+        {
+          "q": "Hoe maak ik een studentenaccount aan?",
+          "a": "Vul op de registratiepagina je gegevens in en ga direct naar het leerlingdashboard voor al je inschrijvingen, sessies en lesmateriaal."
+        }
+      ]
+    },
+    "tracksSection": {
+      "eyebrow": "Officiële EMC-leerpadengids",
+      "titleBefore": "Leerpaden & ",
+      "titleHighlight": "Erkende Certificaten",
+      "subtitle": "Volledige opleiding van 6 tot 8 maanden met een praktijkproject en een officieel EMC-certificaat.",
+      "explore": "Ontdek",
+      "tabs": {
+        "professional": "9 Professionele Leerpaden",
+        "academic": "Academische Vakunits",
+        "languages": "Taleninstituut",
+        "children": "Kinderen & Future Minds"
+      },
+      "viewAllCta": "Bekijk alle professionele leerpaden"
+    },
+    "pathFinder": {
+      "badge": "Slimme Interactieve Padkiezer",
+      "titleBefore": "Twijfel je waar te beginnen? ",
+      "titleHighlight": "Ontdek jouw ideale programma",
+      "subtitle": "Ons systeem bekijkt alle actieve workshops, cursussen en leerpaden van EMC en beveelt het beste programma aan voor jouw doel en niveau.",
+      "questionProgress": "Vraag {{current}} van {{total}}",
+      "prevQuestion": "← Terug naar vorige vraag",
+      "resultBanner": "Antwoorden geanalyseerd! Jouw best passende programma:",
+      "reset": "Quiz opnieuw doen",
+      "matchBadge": "{{pct}}% Match",
+      "altMatchBadge": "{{pct}}% Match",
+      "presentedBy": "Verzorgd door: {{name}}",
+      "whatsappCta": "Advies via WhatsApp",
+      "whatsappMessage": "Hallo EMC, na de interactieve Padkiezer werd \"{{title}}\" aanbevolen. Ik ontvang graag meer details over inschrijving en planning.",
+      "alternativesTitle": "Andere geschikte opties voor jouw voorkeuren:",
+      "viewDetails": "Bekijk details",
+      "meta": {
+        "hours": "{{hours}} lesuren",
+        "flexible": "Flexibel",
+        "free": "Gratis",
+        "scholarship": "Beurs & Opleiding",
+        "workshopBadge": "Interactieve Workshop",
+        "trackBadge": "Volledig Leerpad",
+        "courseBadge": "Gecertificeerde Cursus",
+        "proTrackBadge": "Internationaal Erkend Leerpad",
+        "beginner": "Beginner",
+        "allLevels": "Alle niveaus",
+        "interToAdv": "Gemiddeld tot gevorderd",
+        "onlineDelivery": "Online (Live interactief)",
+        "onsiteDelivery": "Op locatie bij EMC",
+        "trackDelivery": "Online + Begeleiding & Praktijkprojecten",
+        "trackInstructor": "EMC-experts en adviseurs",
+        "defaultDesc": "Een praktijkgericht live programma om arbeidsmarktrelevante vaardigheden op te bouwen met erkend certificaat.",
+        "ctaFree": "Gratis inschrijven",
+        "ctaPaid": "Details & Inschrijven",
+        "ctaTrack": "Bekijk leerpad & certificaat"
+      },
+      "questions": {
+        "goal": {
+          "title": "Wat is jouw belangrijkste leer- of carrièredoel?",
+          "subtitle": "Kies wat nu de hoogste prioriteit voor je heeft",
+          "options": {
+            "ai": {
+              "label": "Starten met AI & Technologie",
+              "sub": "Toekomstvaardigheden, generatieve AI en data"
+            },
+            "career": {
+              "label": "Mijn carrière versnellen of doorgroeien",
+              "sub": "Praktische vaardigheden die direct je waarde vergroten"
+            },
+            "quick_workshop": {
+              "label": "Een gratis korte workshop volgen",
+              "sub": "Snelle praktijkervaring zonder lange verplichting"
+            },
+            "full_track": {
+              "label": "Volledig leerpad met erkend certificaat",
+              "sub": "Compleet traject van 6 maanden met eindproject"
+            }
+          }
+        },
+        "time": {
+          "title": "Hoeveel uur per week kun je besteden aan leren?",
+          "subtitle": "Zodat we een programma kiezen dat past bij jouw agenda",
+          "options": {
+            "light": {
+              "label": "2 tot 4 uur per week",
+              "sub": "Avondworkshops en korte live sessies"
+            },
+            "medium": {
+              "label": "5 tot 10 uur per week",
+              "sub": "Gespecialiseerde cursussen met wekelijkse praktijk"
+            },
+            "intensive": {
+              "label": "Meer dan 10 uur per week (Volle focus)",
+              "sub": "Intensieve bootcamps en volledige leerpaden"
+            }
+          }
+        },
+        "level": {
+          "title": "Wat is je huidige niveau in dit vakgebied?",
+          "subtitle": "Zodat het programma precies op het juiste punt start",
+          "options": {
+            "beginner": {
+              "label": "Volledige beginner (Vanaf nul)",
+              "sub": "Ik heb duidelijke basiskennis en stapsgewijze uitleg nodig"
+            },
+            "intermediate": {
+              "label": "Enige voorkennis en basis",
+              "sub": "Ik wil mijn vaardigheden verdiepen met echte projecten"
+            },
+            "advanced": {
+              "label": "Specialist / Professional",
+              "sub": "Ik zoek geavanceerde AI-tools en praktijktoepassingen"
+            }
+          }
+        }
+      }
+    },
+    "themesBento": {
+      "badge": "Institutionele Kenniskaart",
+      "titleBefore": "12 Kennisdomeinen ",
+      "titleHighlight": "voor Jouw Professionele Impact",
+      "subtitle": "Het EMC-kennisecosysteem begeleidt lerenden van academische basis tot geavanceerde technische en leiderschapsvaardigheden. Ontdek alle domeinen.",
+      "pillarLabel": "Domein {{num}}",
+      "pillarShort": "Domein #{{num}}",
+      "aiPills": [
+        "⚡ Prompt Engineering",
+        "🤖 AI Agents",
+        "📊 Bedrijfsautomatisering & Data-analyse"
+      ],
+      "explorePillar": "Ontdek programma’s",
+      "details": "Details",
+      "browse": "Bekijken",
+      "showLess": "Overige domeinen verbergen (Toon top 5)",
+      "showMore": "Toon alle 12 kennisdomeinen",
+      "viewAllCta": "Bekijk alle 12 kennisdomeinen in detail"
     }
   },
   "auth": {

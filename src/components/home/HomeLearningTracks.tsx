@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Brain, GraduationCap, Languages, Smile, BadgeCheck, Clock } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import {
   PROFESSIONAL_TRACKS,
@@ -24,6 +25,7 @@ function EditorialRow({
   duration,
   href,
   index,
+  exploreLabel,
 }: {
   icon: React.ComponentType<{ size?: number; className?: string }>
   title: string
@@ -32,6 +34,7 @@ function EditorialRow({
   duration?: string
   href?: string
   index: number
+  exploreLabel: string
 }) {
   return (
     <motion.div
@@ -49,7 +52,7 @@ function EditorialRow({
           size={22}
           className="shrink-0 text-customBlue transition-transform duration-300 group-hover:-translate-y-0.5"
         />
-        <div className="min-w-0 flex-1 text-right">
+        <div className="min-w-0 flex-1 text-start">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h3 className="font-display text-lg font-black leading-snug text-deepBlue transition group-hover:text-customBlue sm:text-xl">
               {title}
@@ -67,7 +70,7 @@ function EditorialRow({
           </span>
         )}
         <span className="emc-cta-line shrink-0 text-xs sm:text-sm">
-          استكشف
+          {exploreLabel}
           <ArrowLeftIcon size={14} />
         </span>
       </Link>
@@ -76,7 +79,9 @@ function EditorialRow({
 }
 
 export default function HomeLearningTracks() {
-  const { dir } = useLanguage()
+  const { t } = useTranslation()
+  const { lang, dir } = useLanguage()
+  const exploreLabel = t('home.tracksSection.explore')
   const [activeTab, setActiveTab] = useState<'professional' | 'academic' | 'languages' | 'children'>('professional')
 
   return (
@@ -102,13 +107,13 @@ export default function HomeLearningTracks() {
         >
           <span className="emc-eyebrow">
             <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-            دليل المسارات الرسمي EMC
+            {t('home.tracksSection.eyebrow')}
           </span>
           <h2 className="emc-title-arc is-center mt-4 font-display text-3xl font-black tracking-tight text-deepBlue [text-wrap:balance] sm:text-4xl lg:text-[2.75rem]">
-            مسارات التعلّم <span className="text-customBlue">والشهادات المعتمدة</span>
+            {t('home.tracksSection.titleBefore')}<span className="text-customBlue">{t('home.tracksSection.titleHighlight')}</span>
           </h2>
           <p className="mx-auto mt-5 max-w-2xl text-base font-semibold leading-relaxed text-ink-400">
-            تأهيل شامل يمتد من 6 إلى 8 أشهر ينتهي بمشروع وتقييم عملي وشهادة معتمدة رسمياً من EMC.
+            {t('home.tracksSection.subtitle')}
           </p>
         </motion.div>
 
@@ -124,7 +129,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Brain size={18} />
-            <span>المسارات الاحترافية الـ 9</span>
+            <span>{t('home.tracksSection.tabs.professional')}</span>
           </button>
 
           <button
@@ -137,7 +142,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <GraduationCap size={18} />
-            <span>الوحدات التخصصية الأكاديمية</span>
+            <span>{t('home.tracksSection.tabs.academic')}</span>
           </button>
 
           <button
@@ -150,7 +155,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Languages size={18} />
-            <span>معهد اللغات</span>
+            <span>{t('home.tracksSection.tabs.languages')}</span>
           </button>
 
           <button
@@ -163,7 +168,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Smile size={18} />
-            <span>الأطفال وعقول المستقبل</span>
+            <span>{t('home.tracksSection.tabs.children')}</span>
           </button>
         </div>
 
@@ -182,12 +187,13 @@ export default function HomeLearningTracks() {
                 <EditorialRow
                   key={track.id}
                   icon={track.icon}
-                  title={track.title}
-                  titleEn={track.titleEn}
+                  title={lang === 'ar' ? track.title : track.titleEn || track.title}
+                  titleEn={lang === 'ar' ? track.titleEn : undefined}
                   desc={track.focus}
                   duration={track.duration}
                   href={track.landingSlug ? `/tracks/${track.landingSlug}` : undefined}
                   index={i}
+                  exploreLabel={exploreLabel}
                 />
               ))}
             </motion.div>
@@ -203,7 +209,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {ACADEMIC_UNITS.map((unit, i) => (
-                <EditorialRow key={unit.title} icon={unit.icon} title={unit.title} desc={unit.desc} index={i} />
+                <EditorialRow key={unit.title} icon={unit.icon} title={unit.title} desc={unit.desc} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
@@ -218,7 +224,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {LANGUAGE_PROGRAMS.map((lang, i) => (
-                <EditorialRow key={lang.title} icon={lang.icon} title={lang.title} desc={lang.desc} index={i} />
+                <EditorialRow key={lang.title} icon={lang.icon} title={lang.title} desc={lang.desc} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
@@ -233,7 +239,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {CHILDREN_PROGRAMS.map((prog, i) => (
-                <EditorialRow key={prog.title} icon={prog.icon} title={prog.title} desc={prog.desc} index={i} />
+                <EditorialRow key={prog.title} icon={prog.icon} title={prog.title} desc={prog.desc} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
@@ -245,7 +251,7 @@ export default function HomeLearningTracks() {
             to="/learning-paths"
             className="inline-flex items-center gap-2.5 rounded-2xl border border-deepBlue/20 bg-white px-8 py-4 text-sm font-black text-deepBlue shadow-sm transition hover:border-customOrange hover:text-customOrange hover:shadow-md"
           >
-            <span>استعراض كافة المسارات المهنية والتأهيلية المتكاملة</span>
+            <span>{t('home.tracksSection.viewAllCta')}</span>
             <ArrowLeftIcon size={16} />
           </Link>
         </div>
