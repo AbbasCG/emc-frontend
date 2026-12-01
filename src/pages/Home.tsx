@@ -48,8 +48,8 @@ export default function Home() {
   return (
     <main className="bg-white">
       <PublicSeo
-        title="EMC منصة التعليم والتطوير"
-        description="منصة EMC التعليمية العربية الهولندية: دورات، ورش، مسارات تعلم، شراكات، وتطوير مهني بمعايير احترافية."
+        title="مركز ماستر التعليمي EMC | Educational Mastar Central"
+        rawTitle
         path="/"
       />
       <OrganizationJsonLd />

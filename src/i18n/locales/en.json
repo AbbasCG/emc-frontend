@@ -19,7 +19,9 @@
       "mainMenu": "Main menu",
       "openMenu": "Open menu",
       "closeMenu": "Close menu",
-      "changeLanguage": "Change language"
+      "changeLanguage": "Change language",
+      "quickSearch": "Quick Search (Ctrl + K)",
+      "siteSections": "Site sections"
     },
     "mega": {
       "quickJump": "Quick access across the EMC ecosystem"
@@ -29,6 +31,137 @@
       "profile": "Profile",
       "login": "Log In",
       "logout": "Log Out"
+    },
+    "quickSearch": "Quick Search",
+    "siteIndex": {
+      "learn": {
+        "title": "Learn",
+        "lead": "Courses, learning paths, fellowship, and workshops — everything you learn here",
+        "links": {
+          "learn": {
+            "label": "Learning Journey",
+            "description": "Five milestones and a placement test to find your starting point"
+          },
+          "aiLevel": {
+            "label": "Test Your AI Level",
+            "description": "15 questions, instant results, and a personalized plan"
+          },
+          "courses": {
+            "label": "Courses",
+            "description": "Master a focused skill in weeks with a hands-on project"
+          },
+          "learningPaths": {
+            "label": "Learning Paths",
+            "description": "Complete career specialization with a portfolio"
+          },
+          "workshops": {
+            "label": "Free Workshops",
+            "description": "Monthly live sessions with attendance certificates"
+          },
+          "fellowship": {
+            "label": "Fellowship",
+            "description": "Real-world work mentored by experts — admission only"
+          },
+          "tracks": {
+            "label": "Domains",
+            "description": "Twelve core pillars across the EMC ecosystem"
+          }
+        }
+      },
+      "center": {
+        "title": "Center",
+        "lead": "Who we are, how we work, and our impact",
+        "links": {
+          "about": {
+            "label": "About EMC",
+            "description": "Our story, vision, and mission"
+          },
+          "impact": {
+            "label": "Impact",
+            "description": "Verified figures and geographic reach"
+          },
+          "team": {
+            "label": "EMC Team",
+            "description": "Leadership and executive teams"
+          },
+          "instructors": {
+            "label": "Instructors",
+            "description": "The experts behind every program"
+          },
+          "departments": {
+            "label": "Departments",
+            "description": "How the ecosystem is organized"
+          },
+          "platform": {
+            "label": "Platform",
+            "description": "Our learning management system and digital tools"
+          }
+        }
+      },
+      "join": {
+        "title": "Join Us",
+        "lead": "Contribute with your expertise, organization, or time",
+        "links": {
+          "joinTrainer": {
+            "label": "Join as a Trainer",
+            "description": "Deliver specialized courses and AI training programs"
+          },
+          "joinExpert": {
+            "label": "Join as an Expert",
+            "description": "Participate as an expert, judge, or mentor in EMC events"
+          },
+          "partnerships": {
+            "label": "Partnerships",
+            "description": "Institutional and academic collaboration"
+          },
+          "business": {
+            "label": "For Organizations",
+            "description": "Training tailored to your team’s needs"
+          },
+          "consultants": {
+            "label": "Apply as Consultant",
+            "description": "Join our advisory board with your expertise"
+          },
+          "volunteer": {
+            "label": "Volunteering",
+            "description": "Share your time and experience"
+          },
+          "volunteerOpportunities": {
+            "label": "Volunteer Opportunities",
+            "description": "Browse open roles and apply"
+          },
+          "ambassador": {
+            "label": "EMC Ambassadors",
+            "description": "Represent EMC in your country"
+          },
+          "submitWorkshop": {
+            "label": "Submit a Workshop",
+            "description": "Propose your workshop for the EMC audience"
+          }
+        }
+      },
+      "support": {
+        "title": "Services & Support",
+        "lead": "Everything you need before and after enrolling",
+        "links": {
+          "verify": {
+            "label": "Verify Certificates",
+            "description": "Authenticate any certificate by its ID"
+          },
+          "support": {
+            "label": "Support",
+            "description": "Help with enrollment, payments, and access"
+          },
+          "knowledge": {
+            "label": "Knowledge Base",
+            "description": "Guides and ready answers"
+          },
+          "contact": {
+            "label": "Contact Us",
+            "description": "Questions, support, or suggestions"
+          }
+        }
+      }
     }
   },
   "footer": {
@@ -711,14 +844,16 @@
         "page": "Page {{num}}"
       },
       "range": "{{from}}–{{to}} of {{total}} programs",
-      "emptyTitle": "Programs are loaded from the server",
+      "emptyTitle": "No programs are currently available in this category",
       "emptyCta": "Open the Catalog",
       "tabs": {
         "all": "All Programs",
         "workshops": "Live Workshops",
         "courses": "Specialized Courses",
         "paths": "Comprehensive Career Tracks"
-      }
+      },
+      "subtitle": "Programs sorted chronologically: upcoming and active workshops first, past programs archived",
+      "emptySubtitle": "Follow us or subscribe to get notified as soon as new programs launch"
     },
     "grandCta": {
       "eyebrow": "Start Your Journey",
@@ -814,6 +949,236 @@
       "modulesCount": "{{count}} modules",
       "workshopCta": "Workshop Details & Register",
       "programCta": "Program Details & Enroll"
+    },
+    "journey": {
+      "eyebrow": "Learning Journey",
+      "title": "Four Milestones to Certification",
+      "subtitle": "Start with a single workshop and graduate with a verified certificate — each milestone builds on the last.",
+      "stations": {
+        "workshop": {
+          "title": "Workshop",
+          "desc": "A focused hands-on session to get started"
+        },
+        "course": {
+          "title": "Course",
+          "desc": "Structured foundation that builds core skills"
+        },
+        "path": {
+          "title": "Track",
+          "desc": "Complete specialization with real projects"
+        },
+        "certificate": {
+          "title": "Certified Credential",
+          "desc": "Official accreditation documenting your achievement"
+        }
+      }
+    },
+    "whyBand": {
+      "title": "Why EMC",
+      "reasons": {
+        "depth": {
+          "title": "Curriculum Built for Depth",
+          "sub": "Sequential learning that compounds understanding rather than scattering it"
+        },
+        "mentors": {
+          "title": "Specialized Instructors",
+          "sub": "Real-world field expertise behind every program"
+        },
+        "lms": {
+          "title": "LMS + Artificial Intelligence",
+          "sub": "Track your progress moment by moment with smart tools"
+        },
+        "certs": {
+          "title": "Verified Completion Certificates",
+          "sub": "A verifiable record documenting everything you complete on the platform"
+        }
+      }
+    },
+    "trustSignals": {
+      "eyebrow": "An Experience You Can Trust",
+      "titleBefore": "A ",
+      "titleHighlight": "Clearer",
+      "titleAfter": " Learning Decision, From Start to Finish",
+      "subtitle": "We don’t rely on anonymous marketing quotes; we build around transparent program details, measurable progress, and continuous learner feedback.",
+      "items": {
+        "clearPath": {
+          "title": "Clear Roadmap Before Enrolling",
+          "desc": "Level, duration, pricing, and learning outcomes are shown upfront before you decide."
+        },
+        "feedback": {
+          "title": "Feedback Throughout Learning",
+          "desc": "Content-linked evaluations and insights help our team continuously elevate every program."
+        },
+        "progress": {
+          "title": "Measurable Progress",
+          "desc": "The learner dashboard brings enrollments, completion, and your next step into one place."
+        }
+      }
+    },
+    "faq": {
+      "eyebrow": "Frequently Asked Questions",
+      "titleLine1": "Everything You Need",
+      "titleLine2": "to Know Before Starting",
+      "subtitle": "Clear answers about enrollment, programs, and the learning experience in the EMC ecosystem.",
+      "cta": "Another question? Contact us",
+      "trustBullets": [
+        "A platform for all experience levels",
+        "Direct multilingual support",
+        "Accredited, verifiable certificates"
+      ],
+      "items": [
+        {
+          "q": "Is EMC only a courses platform?",
+          "a": "No. EMC is an integrated educational operating system combining program management, enrollment, career tracks, digital certificates, and live workshops with a built-in LMS."
+        },
+        {
+          "q": "How do I enroll in a paid course?",
+          "a": "Choose your course, complete your details, and pick your preferred payment method. It takes minutes and you receive instant confirmation."
+        },
+        {
+          "q": "Can organizations request a custom workshop?",
+          "a": "Yes — use the \"Submit a Workshop\" or \"For Organizations\" form to share your goals. Our team will reach out after review to tailor the program."
+        },
+        {
+          "q": "Who benefits from EMC programs?",
+          "a": "University students, graduates, working professionals, entrepreneurs, and corporate teams — anyone looking to build practical, applicable skills."
+        },
+        {
+          "q": "How do I create a student account?",
+          "a": "From the Sign Up page, enter your details and head to the Learner Dashboard to track enrollments, live sessions, and materials in one place."
+        }
+      ]
+    },
+    "tracksSection": {
+      "eyebrow": "Official EMC Tracks Directory",
+      "titleBefore": "Learning Tracks & ",
+      "titleHighlight": "Accredited Certificates",
+      "subtitle": "Comprehensive 6-to-8-month qualification ending with a hands-on capstone project and an official EMC certificate.",
+      "explore": "Explore",
+      "tabs": {
+        "professional": "9 Professional Tracks",
+        "academic": "Academic Specialized Units",
+        "languages": "Language Institute",
+        "children": "Kids & Future Minds"
+      },
+      "viewAllCta": "Explore All Professional & Qualification Tracks"
+    },
+    "pathFinder": {
+      "badge": "Smart Interactive Path Finder",
+      "titleBefore": "Not sure where to start? ",
+      "titleHighlight": "Find Your Best-Fit Program",
+      "subtitle": "Our system scans all active workshops, courses, and tracks in the EMC catalog to recommend the best match for your goal and level.",
+      "questionProgress": "Question {{current}} of {{total}}",
+      "prevQuestion": "← Back to previous question",
+      "resultBanner": "Answers analyzed! Your highest-matching program:",
+      "reset": "Retake Quiz",
+      "matchBadge": "{{pct}}% Match",
+      "altMatchBadge": "{{pct}}% Match",
+      "presentedBy": "Presented by: {{name}}",
+      "whatsappCta": "Consult an Advisor on WhatsApp",
+      "whatsappMessage": "Hello EMC, after taking the interactive Path Finder quiz, \"{{title}}\" was recommended to me. I would like more details about enrollment and schedule.",
+      "alternativesTitle": "Other great options matching your preferences:",
+      "viewDetails": "View Details",
+      "meta": {
+        "hours": "{{hours}} training hours",
+        "flexible": "Flexible",
+        "free": "Free",
+        "scholarship": "Scholarship & Qualification",
+        "workshopBadge": "Interactive Workshop",
+        "trackBadge": "Comprehensive Track",
+        "courseBadge": "Certified Specialized Course",
+        "proTrackBadge": "Internationally Accredited Track",
+        "beginner": "Beginner",
+        "allLevels": "All Levels",
+        "interToAdv": "Intermediate to Advanced",
+        "onlineDelivery": "Online (Live Interactive)",
+        "onsiteDelivery": "On-site at EMC",
+        "trackDelivery": "Online + Mentorship & Applied Projects",
+        "trackInstructor": "EMC Senior Experts & Advisors",
+        "defaultDesc": "A hands-on live program designed to build job-ready skills with an accredited certificate.",
+        "ctaFree": "Register Free Now",
+        "ctaPaid": "Course Details & Enrollment",
+        "ctaTrack": "Explore Track & Certificate Details"
+      },
+      "questions": {
+        "goal": {
+          "title": "What is your primary learning or career goal?",
+          "subtitle": "Pick the highest priority for you right now",
+          "options": {
+            "ai": {
+              "label": "Enter AI & Technology",
+              "sub": "Future skills, generative AI tools, and data"
+            },
+            "career": {
+              "label": "Advance My Career & Get Promoted",
+              "sub": "Practical skills that immediately raise your market value"
+            },
+            "quick_workshop": {
+              "label": "Attend a Free Quick Workshop",
+              "sub": "Fast hands-on experience with zero long-term commitment"
+            },
+            "full_track": {
+              "label": "Full Academic & Career Track with Certification",
+              "sub": "Complete 6-month path with an accredited capstone project"
+            }
+          }
+        },
+        "time": {
+          "title": "How many hours per week can you dedicate to learning?",
+          "subtitle": "So we can match you with a program that fits your schedule",
+          "options": {
+            "light": {
+              "label": "2 to 4 hours per week",
+              "sub": "Evening workshops and concise live sessions"
+            },
+            "medium": {
+              "label": "5 to 10 hours per week",
+              "sub": "Specialized courses with weekly guided practice"
+            },
+            "intensive": {
+              "label": "10+ hours per week (Full focus)",
+              "sub": "Intensive bootcamps and full qualification tracks"
+            }
+          }
+        },
+        "level": {
+          "title": "What is your current level in the field?",
+          "subtitle": "To ensure the curriculum starts at the right point for you",
+          "options": {
+            "beginner": {
+              "label": "Complete Beginner (From Scratch)",
+              "sub": "I need clear fundamentals and step-by-step practice"
+            },
+            "intermediate": {
+              "label": "Some Prior Knowledge & Basics",
+              "sub": "I want to deepen my skills through real-world projects"
+            },
+            "advanced": {
+              "label": "Specialist / Professional",
+              "sub": "I am looking for advanced AI tools and real applications"
+            }
+          }
+        }
+      }
+    },
+    "themesBento": {
+      "badge": "Institutional Knowledge Map",
+      "titleBefore": "12 Knowledge Domains ",
+      "titleHighlight": "Shaping Your Career Impact",
+      "subtitle": "EMC’s knowledge ecosystem is engineered to guide learners from academic foundations to advanced technical and leadership mastery. Explore each domain and its programs.",
+      "pillarLabel": "Domain {{num}}",
+      "pillarShort": "Domain #{{num}}",
+      "aiPills": [
+        "⚡ Prompt Engineering",
+        "🤖 AI Agents",
+        "📊 Business Automation & Data Analytics"
+      ],
+      "explorePillar": "Explore Domain Programs",
+      "details": "Details",
+      "browse": "Browse",
+      "showLess": "Hide remaining domains (Show top 5)",
+      "showMore": "Show all 12 knowledge domains",
+      "viewAllCta": "Explore All 12 Knowledge Domains in Detail"
     }
   },
   "auth": {
@@ -1028,5 +1393,19 @@
   },
   "seo": {
     "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development."
+  },
+  "pwa": {
+    "ariaLabel": "Install Educational Mastar Central App",
+    "title": "Install EMC App",
+    "fastBadge": "Fast",
+    "iosSub": "Add to your Home Screen for instant access",
+    "defaultSub": "Faster experience & one-tap access from your Home Screen",
+    "installBtn": "Install",
+    "dismissAria": "Dismiss install prompt",
+    "iosGuideTitle": "Install EMC on iOS",
+    "iosGuideIntro": "Add Educational Mastar Central to your device in two steps:",
+    "iosStep1": "Tap the Share button at the bottom of Safari.",
+    "iosStep2": "Select \"Add to Home Screen\".",
+    "iosGotIt": "Got it"
   }
 }

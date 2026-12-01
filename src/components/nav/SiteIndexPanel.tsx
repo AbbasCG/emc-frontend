@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { SITE_INDEX } from './siteIndex'
 
@@ -21,6 +22,7 @@ type Props = {
 }
 
 export default function SiteIndexPanel({ dark = false, activeIndex, onActiveIndexChange, onClose }: Props) {
+  const { t } = useTranslation()
   const setActiveIndex = onActiveIndexChange
   const active = SITE_INDEX[activeIndex] ?? SITE_INDEX[0]
 
@@ -48,12 +50,12 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
     >
       <div className="mx-auto grid max-w-7xl gap-x-12 px-4 py-9 sm:px-6 lg:grid-cols-[15rem_1fr] lg:px-8">
         {/* Pane A the four main sections. This is what gets scanned first. */}
-        <nav aria-label="أقسام الموقع" className="mb-8 lg:mb-0">
+        <nav aria-label={t('nav.aria.siteSections')} className="mb-8 lg:mb-0">
           <ul className="space-y-1">
             {SITE_INDEX.map((group, i) => {
               const isActive = i === activeIndex
               return (
-                <li key={group.title}>
+                <li key={t(group.titleKey, group.title)}>
                   <button
                     type="button"
                     onMouseEnter={() => setActiveIndex(i)}
@@ -78,7 +80,7 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
                         isActive ? sectionActive : sectionIdle,
                       ].join(' ')}
                     >
-                      {group.title}
+                      {t(group.titleKey, group.title)}
                     </span>
                     <span
                       className={[
@@ -86,7 +88,7 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
                         dark ? 'text-white/45' : 'text-ink-400',
                       ].join(' ')}
                     >
-                      {group.lead}
+                      {t(group.leadKey, group.lead)}
                     </span>
                   </button>
                 </li>
@@ -129,7 +131,7 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
                       dark ? 'text-white' : 'text-ink-900',
                     ].join(' ')}
                   >
-                    {link.label}
+                    {t(link.labelKey, link.label)}
                     <ArrowLeftIcon
                       size={13}
                       className={[
@@ -144,7 +146,7 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
                       dark ? 'text-white/50' : 'text-ink-400',
                     ].join(' ')}
                   >
-                    {link.description}
+                    {t(link.descriptionKey, link.description)}
                   </span>
                 </Link>
               </li>

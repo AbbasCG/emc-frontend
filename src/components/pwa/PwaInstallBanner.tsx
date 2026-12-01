@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Download, X, Share, PlusSquare, Sparkles } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import { isStandalone, isIos, onInstallAvailabilityChange, promptInstallApp } from '@/lib/pwa'
 
 const DISMISSED_KEY = 'emc_pwa_banner_dismissed'
@@ -14,7 +16,10 @@ function wasDismissedThisSession(): boolean {
 }
 
 export default function PwaInstallBanner() {
-  // Already running as an installed app: never offer to install. Decided once, from the environment, not in an effect.
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
+
+  // Already running as an installed app: never offer to install.
   const [installed, setInstalled] = useState(() => isStandalone())
   // iOS Safari has no install prompt event, so the banner (with its how-to guide) is offered directly.
   const [showBanner, setShowBanner] = useState(() => !isStandalone() && !wasDismissedThisSession() && isIos())
@@ -53,20 +58,21 @@ export default function PwaInstallBanner() {
     <>
       <AnimatePresence>
         <motion.aside
-          aria-label="تثبيت تطبيق المنصة"
-          initial={{ opacity: 0, y: -20, scale: 0.96 }}
+          aria-label={t('pwa.ariaLabel')}
+          initial={{ opacity: 0, y: 20, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -20, scale: 0.96 }}
+          exit={{ opacity: 0, y: 20, scale: 0.96 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
-          /* موضع الشريط: في أعلى الشاشة بشكل مصغر وأنيق ليترك أسفل الشاشة حراً بالكامل لزر اختبار AI والأزرار العائمة */
-          className="fixed top-20 inset-x-3.5 z-40 sm:inset-x-auto sm:left-6 sm:top-20 sm:max-w-sm pointer-events-auto"
-          dir="rtl"
+          /* Positioned at the bottom edge (above mobile bottom nav, bottom-end corner on desktop away from AssessmentSparkWidget)
+             so it never obstructs the navbar, hero section, or dropdown menus. */
+          className="fixed bottom-24 inset-x-3.5 z-40 sm:bottom-6 sm:inset-x-auto sm:end-6 sm:max-w-sm pointer-events-auto"
+          dir={dir}
         >
           <div className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border border-customBlue/35 bg-gradient-to-r from-deepBlue via-deepBlue to-primary-900 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-xl ring-1 ring-white/10">
             {/* Glowing background blur */}
             <div className="pointer-events-none absolute -left-6 -top-6 h-20 w-20 rounded-full bg-customBlue/25 blur-xl" />
 
-            {/* الأيقونة المصغرة والعنوان المدمج */}
+            {/* Compact icon & title */}
             <div className="flex min-w-0 items-center gap-2.5">
               <img
                 src="/brand/logos/logo_icon_color.png"
@@ -76,19 +82,19 @@ export default function PwaInstallBanner() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="truncate text-xs font-black text-white">
-                    تطبيق منصة EMC
+                    {t('pwa.title')}
                   </h2>
                   <span className="hidden sm:inline-flex items-center gap-0.5 rounded-full bg-amber-400/20 px-1.5 py-0.2 text-[9px] font-black text-amber-300">
-                    <Sparkles size={10} /> سريع
+                    <Sparkles size={10} /> {t('pwa.fastBadge')}
                   </span>
                 </div>
                 <p className="truncate text-[10px] font-semibold text-slate-300">
-                  {isIos() ? 'أضف لشاشة الآيفون' : 'تثبيت كتطبيق مستقل'}
+                  {isIos() ? t('pwa.iosSub') : t('pwa.defaultSub')}
                 </p>
               </div>
             </div>
 
-            {/* أزرار الإجراء المصغرة */}
+            {/* Compact action buttons */}
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
@@ -96,13 +102,13 @@ export default function PwaInstallBanner() {
                 className="inline-flex items-center gap-1 rounded-xl bg-customOrange px-3 py-1.5 text-[11px] font-black text-white shadow-sm transition hover:bg-ember active:scale-95"
               >
                 <Download size={13} />
-                تثبيت
+                {t('pwa.installBtn')}
               </button>
 
               <button
                 type="button"
                 onClick={handleDismiss}
-                aria-label="إغلاق التنبيه"
+                aria-label={t('pwa.dismissAria')}
                 className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition"
               >
                 <X size={15} />
@@ -112,7 +118,7 @@ export default function PwaInstallBanner() {
         </motion.aside>
       </AnimatePresence>
 
-      {/* نافذة إرشاد هواتف آيفون (iOS Safari) */}
+      {/* iOS Safari install guide modal */}
       <AnimatePresence>
         {showIosGuide && (
           <motion.div
@@ -120,7 +126,7 @@ export default function PwaInstallBanner() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-            dir="rtl"
+            dir={dir}
             onClick={() => setShowIosGuide(false)}
           >
             <motion.div
@@ -128,11 +134,11 @@ export default function PwaInstallBanner() {
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-3xl bg-white p-6 text-right shadow-2xl ring-1 ring-slate-200"
+              className="w-full max-w-sm rounded-3xl bg-white p-6 text-start shadow-2xl ring-1 ring-slate-200"
             >
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="font-display text-base font-black text-deepBlue">
-                  تثبيت التطبيق على آيفون
+                  {t('pwa.iosGuideTitle')}
                 </h3>
                 <button
                   type="button"
@@ -144,7 +150,7 @@ export default function PwaInstallBanner() {
               </div>
 
               <p className="text-xs font-medium text-slate-600 mb-4 leading-relaxed">
-                لتثبيت تطبيق منصة EMC على جهاز الآيفون، اتبع الخطوتين التاليتين في متصفح Safari:
+                {t('pwa.iosGuideIntro')}
               </p>
 
               <div className="space-y-3 rounded-2xl bg-slate-50 p-4 border border-slate-100 text-xs font-bold text-deepBlue">
@@ -152,14 +158,14 @@ export default function PwaInstallBanner() {
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-customBlue text-white shrink-0">
                     <Share size={16} />
                   </div>
-                  <span>1. اضغط على زر المشاركة أسفل شاشة المتصفح.</span>
+                  <span>{t('pwa.iosStep1')}</span>
                 </div>
 
                 <div className="flex items-center gap-3">
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500 text-white shrink-0">
                     <PlusSquare size={16} />
                   </div>
-                  <span>2. مرر للأسفل واختر «إضافة إلى الشاشة الرئيسية».</span>
+                  <span>{t('pwa.iosStep2')}</span>
                 </div>
               </div>
 
@@ -168,7 +174,7 @@ export default function PwaInstallBanner() {
                 onClick={() => setShowIosGuide(false)}
                 className="mt-5 w-full rounded-xl bg-deepBlue py-3 text-xs font-black text-white shadow-sm hover:bg-deepBlue/90 transition"
               >
-                فهمت، حسناً
+                {t('pwa.iosGotIt')}
               </button>
             </motion.div>
           </motion.div>

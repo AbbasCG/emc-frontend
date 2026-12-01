@@ -197,13 +197,13 @@ export default function FeaturedCoursesSection() {
           transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end"
         >
-          <div className="text-right">
+          <div className="text-start">
             <span className="emc-eyebrow">{t('home.featured.eyebrow')}</span>
             <h2 className="emc-title-arc mt-3 font-display text-2xl font-black tracking-tight text-deepBlue sm:text-3xl lg:text-4xl">
               {t('home.featured.title')}
             </h2>
             <p className="mt-2 text-xs font-semibold text-ink-400 sm:text-sm">
-              برامج تدريبية مرتبة زمنياً: الفعاليات والورش القادمة والمتاحة أولاً، والبرامج المنتهية في الأرشيف
+              {t('home.featured.subtitle')}
             </p>
           </div>
 
@@ -272,8 +272,8 @@ export default function FeaturedCoursesSection() {
           <div className="py-14 text-center">
             <div aria-hidden className="emc-hairline mb-10" />
             <BookOpen size={36} className="mx-auto text-customBlue/30" aria-hidden />
-            <p className="mt-3 text-sm font-black text-deepBlue">لا توجد برامج متاحة في هذا التصنيف حالياً</p>
-            <p className="mt-1 text-xs text-ink-400">تابعنا أو اشترك لتصلك التحديثات فور إطلاق برامج جديدة</p>
+            <p className="mt-3 text-sm font-black text-deepBlue">{t('home.featured.emptyTitle')}</p>
+            <p className="mt-1 text-xs text-ink-400">{t('home.featured.emptySubtitle')}</p>
             <Link to="/courses" className="emc-cta-line mt-4 text-xs">
               {t('home.featured.emptyCta')}
             </Link>

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { LANGS, type LangCode } from '@/i18n'
 import { useLanguage } from '@/i18n/useLanguage'
 
-const SITE_NAME = 'EMC مركز ماستر التعليمي'
+const SITE_NAME = 'مركز ماستر التعليمي EMC | Educational Mastar Central'
+const SITE_SHORT_NAME = 'مركز ماستر التعليمي — EMC'
 
 /** M3 i18n: og:locale per supported language — Arabic remains the default. */
 const OG_LOCALES: Record<LangCode, string> = {
@@ -14,6 +15,8 @@ const OG_LOCALES: Record<LangCode, string> = {
 
 export type PublicSeoProps = {
   title: string
+  /** The title is already the full official title: do not append the site name again. */
+  rawTitle?: boolean
   description?: string
   path?: string
   image?: string | null
@@ -30,6 +33,7 @@ function absoluteUrl(path: string): string {
 
 export default function PublicSeo({
   title,
+  rawTitle = false,
   description,
   path = '/',
   image,
@@ -38,7 +42,7 @@ export default function PublicSeo({
 }: PublicSeoProps) {
   const { t } = useTranslation()
   const { lang } = useLanguage()
-  const fullTitle = `${title} | ${SITE_NAME}`
+  const fullTitle = rawTitle ? title : `${title} | ${SITE_SHORT_NAME}`
   const url = absoluteUrl(path)
   // Locale-aware default: the historical Arabic description when lang=ar,
   // the catalog draft otherwise. An explicit `description` prop always wins.

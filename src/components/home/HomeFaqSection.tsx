@@ -2,49 +2,33 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router'
 import { ChevronDown } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 
-const faqs = [
-  {
-    q: 'هل EMC منصة دورات فقط؟',
-    a: 'لا. EMC منظومة تشغيل تعليمية متكاملة تجمع بين إدارة البرامج، التسجيل، المسارات التعليمية، شهادات رقمية، وورش مباشرة مع نظام LMS احترافي مدمج.',
-  },
-  {
-    q: 'كيف يتم التسجيل في دورة مدفوعة؟',
-    a: 'تختار الدورة، تكمل بياناتك، وتختار مزود الدفع المناسب. العملية مبسّطة وتأخذ دقائق وتحصل على تأكيد فوري بعد إتمام الدفع.',
-  },
-  {
-    q: 'هل يمكن للمؤسسات طلب ورشة مخصصة؟',
-    a: 'نعم استخدم نموذج «تقديم ورشة» لإرسال التفاصيل. يتواصل الفريق بعد المراجعة الداخلية لتصميم البرنامج المناسب لمؤسستك.',
-  },
-  {
-    q: 'من يستفيد من برامج EMC؟',
-    a: 'طلاب جامعيون، خريجون، محترفون في مسيرة التطوير، رواد أعمال، فرق مؤسسية أي شخص يريد بناء مهارة حقيقية قابلة للتطبيق.',
-  },
-  {
-    q: 'كيف أنشئ حساباً كطالب؟',
-    a: 'من صفحة «إنشاء حساب» أدخل بياناتك ثم انتقل إلى لوحة المتعلّم لمتابعة التسجيلات والجلسات والمواد كل شيء في مكان واحد.',
-  },
-] as const
+interface FaqItem {
+  q: string
+  a: string
+}
 
-const trustBullets = [
-  'منصة لجميع مستويات الخبرة',
-  'دعم مباشر باللغة العربية',
-  'شهادات معتمدة قابلة للتحقق',
-] as const
-
-// Design Language 2.0 — the boxed accordion became question rows on hairline
-// seats (emc-row): the answer slides under the seat and the chevron rotates.
-// aria-expanded + native button keyboard behavior are unchanged.
+// Design Language 2.0 — editorial accordion on hairline seats (emc-row).
 export default function HomeFaqSection() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const [open, setOpen] = useState<number | null>(0)
+
+  const rawFaqs = t('home.faq.items', { returnObjects: true })
+  const faqs: FaqItem[] = Array.isArray(rawFaqs) ? (rawFaqs as FaqItem[]) : []
+
+  const rawBullets = t('home.faq.trustBullets', { returnObjects: true })
+  const trustBullets: string[] = Array.isArray(rawBullets) ? (rawBullets as string[]) : []
 
   return (
     <section
-      dir="rtl"
+      dir={dir}
       className="relative overflow-hidden border-y border-deepBlue/[0.06] bg-white px-4 py-20 sm:px-6 lg:px-10 lg:py-28"
     >
-      {/* Decorative blobs sea drifting from the top-right, ember pulsing from the bottom-left */}
+      {/* Decorative blobs */}
       <div aria-hidden className="animate-soft-float pointer-events-none absolute -right-20 top-0 h-72 w-72 rounded-full bg-customBlue/[0.07] blur-[80px]" />
       <div
         aria-hidden
@@ -58,25 +42,22 @@ export default function HomeFaqSection() {
 
       <div className="relative mx-auto max-w-[1540px]">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
-
           {/* Left column section info */}
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.55 }}
-            className="text-right lg:sticky lg:top-28 lg:self-start"
+            className="text-start lg:sticky lg:top-28 lg:self-start"
           >
-            <span className="emc-eyebrow">أسئلة شائعة</span>
+            <span className="emc-eyebrow">{t('home.faq.eyebrow')}</span>
             <h2 className="emc-title-arc mt-4 font-display text-3xl font-black leading-tight tracking-tight text-deepBlue sm:text-4xl xl:text-[2.5rem]">
-              {/* explicit space: with the <br> hidden on mobile the two lines
-                  used to concatenate into "تحتاجمعرفته" */}
-              كل ما تحتاج{' '}
+              {t('home.faq.titleLine1')}{' '}
               <br className="hidden sm:block" />
-              معرفته قبل البدء
+              {t('home.faq.titleLine2')}
             </h2>
             <p className="mt-5 text-base font-medium leading-8 text-foreground/60">
-              إجابات واضحة عن التسجيل، البرامج، وطبيعة تجربة التعلّم في منظومة EMC.
+              {t('home.faq.subtitle')}
             </p>
 
             {/* Trust bullets plain sky dots, no chips */}
@@ -91,7 +72,7 @@ export default function HomeFaqSection() {
 
             <div className="mt-10">
               <Link to="/contact" className="emc-cta-line text-sm">
-                سؤال آخر؟ تواصل معنا
+                {t('home.faq.cta')}
                 <ArrowLeftIcon size={15} />
               </Link>
             </div>
@@ -112,7 +93,7 @@ export default function HomeFaqSection() {
                   <button
                     type="button"
                     onClick={() => setOpen(isOpen ? null : i)}
-                    className="flex w-full items-center gap-4 py-5 ps-3 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue sm:py-6 sm:ps-4"
+                    className="flex w-full items-center gap-4 py-5 ps-3 text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue sm:py-6 sm:ps-4"
                     aria-expanded={isOpen}
                   >
                     {/* Number */}
@@ -126,7 +107,7 @@ export default function HomeFaqSection() {
                     </span>
                     {/* Question */}
                     <span
-                      className={`flex-1 text-right font-display text-base font-black leading-relaxed transition-colors sm:text-lg ${
+                      className={`flex-1 text-start font-display text-base font-black leading-relaxed transition-colors sm:text-lg ${
                         isOpen ? 'text-customBlue' : 'text-deepBlue'
                       }`}
                     >
@@ -151,7 +132,7 @@ export default function HomeFaqSection() {
                         transition={{ duration: 0.3, ease: [0.22, 0.61, 0.36, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-6 pe-9 ps-12 text-right text-sm font-medium leading-7 text-foreground/65">
+                        <p className="pb-6 pe-9 ps-12 text-start text-sm font-medium leading-7 text-foreground/65">
                           {item.a}
                         </p>
                       </motion.div>

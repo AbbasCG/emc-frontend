@@ -10,12 +10,16 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { staggerContainer, staggerItem } from '@/utils/animations'
+import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
 
 function HomeThemesBento() {
+  const { t } = useTranslation()
   const { dir } = useLanguage()
+  const rawAiPills = t('home.themesBento.aiPills', { returnObjects: true })
+  const aiPills: string[] = Array.isArray(rawAiPills) ? (rawAiPills as string[]) : []
   const [showAllThemes, setShowAllThemes] = useState(false)
   const aiTheme = THEMES_BENTO_DATA[0]
   const mediumThemes = THEMES_BENTO_DATA.slice(1, 5)
@@ -38,16 +42,15 @@ function HomeThemesBento() {
         <div className="mx-auto max-w-3xl text-center mb-14 sm:mb-20">
           <div className="inline-flex items-center gap-2 rounded-full border border-deepBlue/15 bg-deepBlue/5 px-4 py-1.5 text-xs font-black text-deepBlue mb-4">
             <Compass size={14} className="text-customOrange" />
-            <span>خارطة المعرفة المؤسسية</span>
+            <span>{t('home.themesBento.badge')}</span>
           </div>
 
           <h2 className="font-display text-2xl font-black tracking-tight text-deepBlue sm:text-4xl lg:text-5xl">
-            ١٢ مجالاً ومحوراً معرفياً <span className="text-customBlue">تصنع أثرك المهني</span>
+            {t('home.themesBento.titleBefore')}<span className="text-customBlue">{t('home.themesBento.titleHighlight')}</span>
           </h2>
 
           <p className="mt-4 text-sm font-semibold leading-relaxed text-ink-400 sm:text-base">
-            تمت هندسة المنظومة المعرفية في مركز EMC وفق فلسفة التدرج من الأساس الأكاديمي حتى التمكين التقني والقيادي المتقدم.
-            استكشف هذه المجالات وتعرّف على تفاصيل برامجها.
+            {t('home.themesBento.subtitle')}
           </p>
         </div>
 
@@ -83,7 +86,7 @@ function HomeThemesBento() {
                   </span>
                   <div>
                     <span className="text-[11px] font-black tracking-widest text-customOrange uppercase">
-                      المحور {aiTheme.num}
+                      {t('home.themesBento.pillarLabel', { num: aiTheme.num })}
                     </span>
                     <p className="text-xs text-white/70">{aiTheme.tag}</p>
                   </div>
@@ -107,15 +110,11 @@ function HomeThemesBento() {
 
               {/* Micro-Pills: Hands-on applications */}
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold text-white/90">
-                <span className="rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm border border-white/10">
-                  ⚡ هندسة الأوامر (Prompt Engineering)
-                </span>
-                <span className="rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm border border-white/10">
-                  🤖 عملاء الذكاء الاصطناعي (AI Agents)
-                </span>
-                <span className="rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm border border-white/10">
-                  📊 أتمتة الأعمال وتحليل البيانات
-                </span>
+                {aiPills.map((pill) => (
+                  <span key={pill} className="rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm border border-white/10">
+                    {pill}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -130,7 +129,7 @@ function HomeThemesBento() {
                 to={aiTheme.link}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-customOrange px-5 py-3 text-xs sm:text-sm font-black text-white shadow-md shadow-customOrange/30 transition-all duration-200 hover:bg-customOrange/90 hover:scale-[1.02]"
               >
-                <span>استكشف برامج المحور</span>
+                <span>{t('home.themesBento.explorePillar')}</span>
                 <ArrowLeft size={16} />
               </Link>
             </div>
@@ -176,7 +175,7 @@ function HomeThemesBento() {
                     to={theme.link}
                     className="inline-flex items-center gap-1 text-xs font-black text-deepBlue hover:text-customOrange transition"
                   >
-                    <span>التفاصيل</span>
+                    <span>{t('home.themesBento.details')}</span>
                     <ArrowLeft size={13} />
                   </Link>
                 </div>
@@ -196,8 +195,8 @@ function HomeThemesBento() {
             <Compass size={16} className="text-customOrange shrink-0" />
             <span>
               {showAllThemes
-                ? 'إخفاء باقي المحاور (عرض الـ ٥ محاور الأساسية)'
-                : 'عرض باقي المحاور المعرفية (١٢ محوراً متكاملاً)'}
+                ? t('home.themesBento.showLess')
+                : t('home.themesBento.showMore')}
             </span>
             <ChevronDown
               size={16}
@@ -245,12 +244,12 @@ function HomeThemesBento() {
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-slate-400">محور #{theme.num}</span>
+                        <span className="font-bold text-slate-400">{t('home.themesBento.pillarShort', { num: theme.num })}</span>
                         <Link
                           to={theme.link}
                           className="font-black text-customBlue hover:text-customOrange inline-flex items-center gap-1 transition"
                         >
-                          <span>استعراض</span>
+                          <span>{t('home.themesBento.browse')}</span>
                           <ArrowLeft size={11} />
                         </Link>
                       </div>
@@ -269,7 +268,7 @@ function HomeThemesBento() {
             className="inline-flex items-center gap-2.5 rounded-2xl border border-deepBlue/20 bg-white px-7 py-4 text-sm font-black text-deepBlue shadow-sm transition hover:border-customOrange hover:text-customOrange hover:shadow-md"
           >
             <Layers size={17} className="text-customOrange" />
-            <span>استعراض كافة المجالات والمحاور المعرفية الـ ١٢ بالتفصيل</span>
+            <span>{t('home.themesBento.viewAllCta')}</span>
             <ArrowLeft size={16} />
           </Link>
         </div>

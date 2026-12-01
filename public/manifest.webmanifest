@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "مركز ماستر التعليمي — EMC",
-  "short_name": "منصة EMC",
-  "description": "منصة إدارة العمليات والتعلم والتطوع — مركز EMC التعليمي",
+  "name": "مركز ماستر التعليمي EMC | Educational Mastar Central",
+  "short_name": "مركز ماستر التعليمي",
+  "description": "مركز ماستر التعليمي (Educational Mastar Central — EMC): دورات، ورش عمل، ومسارات تعلم وتطوير مهني.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,7 +11,11 @@
   "theme_color": "#0C2A4B",
   "lang": "ar",
   "dir": "rtl",
-  "categories": ["education", "productivity", "business"],
+  "categories": [
+    "education",
+    "productivity",
+    "business"
+  ],
   "icons": [
     {
       "src": "/brand/logos/pwa-icon-192.png",
@@ -38,21 +42,36 @@
       "short_name": "لوحة التحكم",
       "description": "الانتقال مباشرة للوحة التحكم الخاصة بك",
       "url": "/dashboard",
-      "icons": [{ "src": "/brand/logos/pwa-icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/brand/logos/pwa-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "المسارات التعليمية",
       "short_name": "الدورات",
       "description": "تصفح البرامج والمسارات التعليمية",
       "url": "/courses",
-      "icons": [{ "src": "/brand/logos/pwa-icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/brand/logos/pwa-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "بوابة التطوع",
       "short_name": "التطوع",
       "description": "الانضمام لفريق المتطوعين",
       "url": "/volunteer",
-      "icons": [{ "src": "/brand/logos/pwa-icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/brand/logos/pwa-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
