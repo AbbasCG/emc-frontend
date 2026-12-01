@@ -14,7 +14,9 @@
       "mainMenu": "القائمة الرئيسية",
       "openMenu": "فتح القائمة",
       "closeMenu": "إغلاق القائمة",
-      "changeLanguage": "تغيير اللغة"
+      "changeLanguage": "تغيير اللغة",
+      "quickSearch": "البحث السريع (Ctrl + K)",
+      "siteSections": "أقسام الموقع"
     },
     "mega": {
       "quickJump": "انتقال سريع ضمن منظومة EMC"
@@ -24,6 +26,137 @@
       "profile": "الملف الشخصي",
       "login": "تسجيل الدخول",
       "logout": "تسجيل الخروج"
+    },
+    "quickSearch": "بحث سريع",
+    "siteIndex": {
+      "learn": {
+        "title": "تعلّم",
+        "lead": "الدورات والمسارات والزمالة والورش كل ما تتعلّمه هنا",
+        "links": {
+          "learn": {
+            "label": "رحلة التعلّم",
+            "description": "خمس محطات واختبار يحدّد نقطة انطلاقك"
+          },
+          "aiLevel": {
+            "label": "اختبر مستواك في AI",
+            "description": "15 سؤالاً ونتيجة فورية وخطة شخصية"
+          },
+          "courses": {
+            "label": "الدورات",
+            "description": "مهارة محددة في أسابيع، بمشروع تسلّمه"
+          },
+          "learningPaths": {
+            "label": "المسارات",
+            "description": "تخصص مهني كامل بملف أعمال"
+          },
+          "workshops": {
+            "label": "الورش المجانية",
+            "description": "بث مباشر شهري وشهادة حضور"
+          },
+          "fellowship": {
+            "label": "الزمالة",
+            "description": "عمل حقيقي بإشراف خبراء بالقبول فقط"
+          },
+          "tracks": {
+            "label": "المجالات",
+            "description": "اثنا عشر محوراً تغطي منظومة EMC"
+          }
+        }
+      },
+      "center": {
+        "title": "المركز",
+        "lead": "من نحن، وكيف نعمل، وما أثرنا",
+        "links": {
+          "about": {
+            "label": "عن المركز",
+            "description": "القصة والرؤية ومن نحن"
+          },
+          "impact": {
+            "label": "الأثر",
+            "description": "أرقام معتمدة وتوزيع جغرافي"
+          },
+          "team": {
+            "label": "فريق EMC",
+            "description": "القيادة والفرق التنفيذية"
+          },
+          "instructors": {
+            "label": "المدرّبون",
+            "description": "من يقف خلف كل برنامج"
+          },
+          "departments": {
+            "label": "الأقسام والإدارات",
+            "description": "كيف تُدار المنظومة"
+          },
+          "platform": {
+            "label": "المنصة",
+            "description": "نظام التعلّم والأدوات الرقمية"
+          }
+        }
+      },
+      "join": {
+        "title": "انضم إلينا",
+        "lead": "شارك بخبرتك أو بمؤسستك أو بوقتك",
+        "links": {
+          "joinTrainer": {
+            "label": "انضم إلينا كمدرب",
+            "description": "تقديم دورات وبرامج تدريبية متخصصة في الذكاء الاصطناعي"
+          },
+          "joinExpert": {
+            "label": "انضم إلينا كخبير",
+            "description": "الانضمام كخبير، محكّم، أو مرشد في فعاليات ومشاريع EMC"
+          },
+          "partnerships": {
+            "label": "الشراكات",
+            "description": "تعاون مؤسسي وأكاديمي"
+          },
+          "business": {
+            "label": "للمؤسسات",
+            "description": "تدريب مبني على حاجة فريقك"
+          },
+          "consultants": {
+            "label": "قدّم كمستشار",
+            "description": "انضم إلى إدارة المستشارين بخبرتك"
+          },
+          "volunteer": {
+            "label": "التطوع",
+            "description": "شارك بوقتك وخبرتك"
+          },
+          "volunteerOpportunities": {
+            "label": "فرص التطوع",
+            "description": "تصفّح الفرص المفتوحة وقدّم عليها"
+          },
+          "ambassador": {
+            "label": "سفراء EMC",
+            "description": "مثّل المركز في بلدك"
+          },
+          "submitWorkshop": {
+            "label": "تقديم ورشة",
+            "description": "قدّم ورشتك لجمهور EMC"
+          }
+        }
+      },
+      "support": {
+        "title": "خدمات ودعم",
+        "lead": "ما تحتاجه بعد التسجيل، وقبله",
+        "links": {
+          "verify": {
+            "label": "التحقق من الشهادات",
+            "description": "تأكيد صحة أي شهادة برقمها"
+          },
+          "support": {
+            "label": "الدعم",
+            "description": "مساعدة في التسجيل والدفع والوصول"
+          },
+          "knowledge": {
+            "label": "قاعدة المعرفة",
+            "description": "أدلة وإجابات جاهزة"
+          },
+          "contact": {
+            "label": "تواصل معنا",
+            "description": "أسئلة، دعم، أو اقتراح"
+          }
+        }
+      }
     }
   },
   "footer": {

@@ -19,7 +19,9 @@
       "mainMenu": "Main menu",
       "openMenu": "Open menu",
       "closeMenu": "Close menu",
-      "changeLanguage": "Change language"
+      "changeLanguage": "Change language",
+      "quickSearch": "Quick Search (Ctrl + K)",
+      "siteSections": "Site sections"
     },
     "mega": {
       "quickJump": "Quick access across the EMC ecosystem"
@@ -29,6 +31,137 @@
       "profile": "Profile",
       "login": "Log In",
       "logout": "Log Out"
+    },
+    "quickSearch": "Quick Search",
+    "siteIndex": {
+      "learn": {
+        "title": "Learn",
+        "lead": "Courses, learning paths, fellowship, and workshops — everything you learn here",
+        "links": {
+          "learn": {
+            "label": "Learning Journey",
+            "description": "Five milestones and a placement test to find your starting point"
+          },
+          "aiLevel": {
+            "label": "Test Your AI Level",
+            "description": "15 questions, instant results, and a personalized plan"
+          },
+          "courses": {
+            "label": "Courses",
+            "description": "Master a focused skill in weeks with a hands-on project"
+          },
+          "learningPaths": {
+            "label": "Learning Paths",
+            "description": "Complete career specialization with a portfolio"
+          },
+          "workshops": {
+            "label": "Free Workshops",
+            "description": "Monthly live sessions with attendance certificates"
+          },
+          "fellowship": {
+            "label": "Fellowship",
+            "description": "Real-world work mentored by experts — admission only"
+          },
+          "tracks": {
+            "label": "Domains",
+            "description": "Twelve core pillars across the EMC ecosystem"
+          }
+        }
+      },
+      "center": {
+        "title": "Center",
+        "lead": "Who we are, how we work, and our impact",
+        "links": {
+          "about": {
+            "label": "About EMC",
+            "description": "Our story, vision, and mission"
+          },
+          "impact": {
+            "label": "Impact",
+            "description": "Verified figures and geographic reach"
+          },
+          "team": {
+            "label": "EMC Team",
+            "description": "Leadership and executive teams"
+          },
+          "instructors": {
+            "label": "Instructors",
+            "description": "The experts behind every program"
+          },
+          "departments": {
+            "label": "Departments",
+            "description": "How the ecosystem is organized"
+          },
+          "platform": {
+            "label": "Platform",
+            "description": "Our learning management system and digital tools"
+          }
+        }
+      },
+      "join": {
+        "title": "Join Us",
+        "lead": "Contribute with your expertise, organization, or time",
+        "links": {
+          "joinTrainer": {
+            "label": "Join as a Trainer",
+            "description": "Deliver specialized courses and AI training programs"
+          },
+          "joinExpert": {
+            "label": "Join as an Expert",
+            "description": "Participate as an expert, judge, or mentor in EMC events"
+          },
+          "partnerships": {
+            "label": "Partnerships",
+            "description": "Institutional and academic collaboration"
+          },
+          "business": {
+            "label": "For Organizations",
+            "description": "Training tailored to your team’s needs"
+          },
+          "consultants": {
+            "label": "Apply as Consultant",
+            "description": "Join our advisory board with your expertise"
+          },
+          "volunteer": {
+            "label": "Volunteering",
+            "description": "Share your time and experience"
+          },
+          "volunteerOpportunities": {
+            "label": "Volunteer Opportunities",
+            "description": "Browse open roles and apply"
+          },
+          "ambassador": {
+            "label": "EMC Ambassadors",
+            "description": "Represent EMC in your country"
+          },
+          "submitWorkshop": {
+            "label": "Submit a Workshop",
+            "description": "Propose your workshop for the EMC audience"
+          }
+        }
+      },
+      "support": {
+        "title": "Services & Support",
+        "lead": "Everything you need before and after enrolling",
+        "links": {
+          "verify": {
+            "label": "Verify Certificates",
+            "description": "Authenticate any certificate by its ID"
+          },
+          "support": {
+            "label": "Support",
+            "description": "Help with enrollment, payments, and access"
+          },
+          "knowledge": {
+            "label": "Knowledge Base",
+            "description": "Guides and ready answers"
+          },
+          "contact": {
+            "label": "Contact Us",
+            "description": "Questions, support, or suggestions"
+          }
+        }
+      }
     }
   },
   "footer": {

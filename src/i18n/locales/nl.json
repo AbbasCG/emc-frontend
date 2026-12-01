@@ -20,7 +20,9 @@
       "mainMenu": "Hoofdmenu",
       "openMenu": "Menu openen",
       "closeMenu": "Menu sluiten",
-      "changeLanguage": "Taal wijzigen"
+      "changeLanguage": "Taal wijzigen",
+      "quickSearch": "Snel zoeken (Ctrl + K)",
+      "siteSections": "Sitesecties"
     },
     "mega": {
       "quickJump": "Snel naar het EMC-ecosysteem"
@@ -30,6 +32,137 @@
       "profile": "Profiel",
       "login": "Inloggen",
       "logout": "Uitloggen"
+    },
+    "quickSearch": "Snel zoeken",
+    "siteIndex": {
+      "learn": {
+        "title": "Leren",
+        "lead": "Cursussen, leerpaden, fellowship en workshops — alles wat je hier leert",
+        "links": {
+          "learn": {
+            "label": "Leerreis",
+            "description": "Vijf stappen en een test die je startpunt bepaalt"
+          },
+          "aiLevel": {
+            "label": "Test je AI-niveau",
+            "description": "15 vragen, direct resultaat en een persoonlijk plan"
+          },
+          "courses": {
+            "label": "Cursussen",
+            "description": "Een gerichte vaardigheid in weken met een praktijkproject"
+          },
+          "learningPaths": {
+            "label": "Leerpaden",
+            "description": "Volledige beroepsspecialisatie met portfolio"
+          },
+          "workshops": {
+            "label": "Gratis workshops",
+            "description": "Maandelijkse live sessies met certificaat van deelname"
+          },
+          "fellowship": {
+            "label": "Fellowship",
+            "description": "Echt praktijkwerk onder begeleiding van experts"
+          },
+          "tracks": {
+            "label": "Domeinen",
+            "description": "Twaalf kernpijlers binnen het EMC-ecosysteem"
+          }
+        }
+      },
+      "center": {
+        "title": "Het Centrum",
+        "lead": "Wie we zijn, hoe we werken en onze impact",
+        "links": {
+          "about": {
+            "label": "Over EMC",
+            "description": "Ons verhaal, onze visie en missie"
+          },
+          "impact": {
+            "label": "Impact",
+            "description": "Geverifieerde cijfers en geografisch bereik"
+          },
+          "team": {
+            "label": "EMC-team",
+            "description": "Leiderschap en uitvoerende teams"
+          },
+          "instructors": {
+            "label": "Docenten",
+            "description": "De experts achter elk programma"
+          },
+          "departments": {
+            "label": "Afdelingen",
+            "description": "Hoe het ecosysteem wordt aangestuurd"
+          },
+          "platform": {
+            "label": "Platform",
+            "description": "Ons leerplatform en digitale hulpmiddelen"
+          }
+        }
+      },
+      "join": {
+        "title": "Doe mee",
+        "lead": "Deel je expertise, organisatie of tijd",
+        "links": {
+          "joinTrainer": {
+            "label": "Word trainer",
+            "description": "Geef gespecialiseerde cursussen en AI-trainingen"
+          },
+          "joinExpert": {
+            "label": "Word expert",
+            "description": "Doe mee als expert, jurylid of mentor bij EMC-events"
+          },
+          "partnerships": {
+            "label": "Partnerschappen",
+            "description": "Institutionele en academische samenwerking"
+          },
+          "business": {
+            "label": "Voor organisaties",
+            "description": "Training op maat voor jouw team"
+          },
+          "consultants": {
+            "label": "Solliciteer als adviseur",
+            "description": "Sluit je met jouw ervaring aan bij het adviesnetwerk"
+          },
+          "volunteer": {
+            "label": "Vrijwilligerswerk",
+            "description": "Deel je tijd en ervaring"
+          },
+          "volunteerOpportunities": {
+            "label": "Vrijwilligerskansen",
+            "description": "Bekijk openstaande kansen en meld je aan"
+          },
+          "ambassador": {
+            "label": "EMC-ambassadeurs",
+            "description": "Vertegenwoordig EMC in jouw land"
+          },
+          "submitWorkshop": {
+            "label": "Workshop indienen",
+            "description": "Stel jouw workshop voor aan het EMC-publiek"
+          }
+        }
+      },
+      "support": {
+        "title": "Diensten & Support",
+        "lead": "Alles wat je nodig hebt voor en na inschrijving",
+        "links": {
+          "verify": {
+            "label": "Certificaten verifiëren",
+            "description": "Controleer de echtheid van elk certificaat"
+          },
+          "support": {
+            "label": "Ondersteuning",
+            "description": "Hulp bij inschrijving, betaling en toegang"
+          },
+          "knowledge": {
+            "label": "Kennisbank",
+            "description": "Handleidingen en directe antwoorden"
+          },
+          "contact": {
+            "label": "Contact opnemen",
+            "description": "Vragen, hulp of suggesties"
+          }
+        }
+      }
     }
   },
   "footer": {

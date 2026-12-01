@@ -202,7 +202,7 @@ function Navbar() {
               const isOpen = indexOpen && openSection === i
               return (
                 <button
-                  key={group.title}
+                  key={t(group.titleKey, group.title)}
                   type="button"
                   onClick={() => {
                     setOpenSection(i)
@@ -227,7 +227,7 @@ function Navbar() {
                     'gap-1',
                   ].join(' ')}
                 >
-                  {group.title}
+                  {t(group.titleKey, group.title)}
                   <ChevronDown
                     size={13}
                     className={`transition-transform duration-300 ease-emc-out ${isOpen ? '-rotate-180' : 'opacity-50'}`}
@@ -254,10 +254,10 @@ function Navbar() {
               'flex h-11 items-center gap-2 px-2 text-[13px] font-bold transition-colors duration-200',
               overDark ? 'text-white/70 hover:text-white' : 'text-ink-500 hover:text-customBlue',
             ].join(' ')}
-            aria-label="البحث السريع (Ctrl + K)"
+            aria-label={t('nav.aria.quickSearch')}
           >
             <Search size={15} className={overDark ? 'shrink-0 text-ice' : 'text-customBlue shrink-0'} />
-            <span className="whitespace-nowrap">بحث سريع</span>
+            <span className="whitespace-nowrap">{t('nav.quickSearch')}</span>
             <kbd
               className={[
                 'rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold',
@@ -322,7 +322,7 @@ function Navbar() {
                         initial="hidden"
                         animate="visible"
                         exit="exit"
-                        className="absolute left-0 top-full z-50 mt-2.5 w-56 overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150"
+                        className="absolute end-0 top-full z-50 mt-2.5 w-56 overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150"
                         role="menu"
                       >
                         <Link
@@ -375,14 +375,14 @@ function Navbar() {
               aria-haspopup="menu"
               aria-label={t('nav.aria.changeLanguage')}
               className={[
-                'flex h-11 items-center gap-1.5 px-2 text-[13px] font-semibold transition-colors duration-200',
+                'flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-bold transition-colors duration-200',
                 overDark
                   ? langMenuOpen
-                    ? 'text-white'
-                    : 'text-white/70 hover:text-white'
+                    ? 'border-white/40 bg-white/20 text-white'
+                    : 'border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/15'
                   : langMenuOpen
-                    ? 'text-customBlue'
-                    : 'text-ink-500 hover:text-customBlue',
+                    ? 'border-customBlue/35 bg-customBlue/[0.08] text-customBlue'
+                    : 'border-line bg-paper text-deepBlue hover:border-customBlue/30 hover:bg-customBlue/[0.06] hover:text-customBlue',
               ].join(' ')}
             >
               <Globe size={15} strokeWidth={2} className={overDark ? 'shrink-0 text-ice' : 'shrink-0 text-customBlue opacity-95'} aria-hidden />
@@ -399,7 +399,7 @@ function Navbar() {
                   initial="hidden"
                   animate="visible"
                   exit="exit"
-                  className="absolute left-0 top-full z-50 mt-2.5 w-44 overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150"
+                  className="absolute end-0 top-full z-50 mt-2.5 w-44 overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150"
                   role="menu"
                 >
                   {LANGS.map((l) => (
@@ -429,6 +429,28 @@ function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
+          {/* Visible language switcher directly on the mobile top bar */}
+          {LANGS.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                const idx = LANGS.findIndex((l) => l.code === lang)
+                const next = LANGS[(idx + 1) % LANGS.length]
+                setLang(next.code)
+              }}
+              aria-label={t('nav.aria.changeLanguage')}
+              className={[
+                'flex h-11 items-center gap-1 rounded-xl border px-2.5 text-xs font-black uppercase transition-colors',
+                overDark
+                  ? utilityDarkChip
+                  : 'border-line bg-white/80 text-deepBlue backdrop-blur-md hover:border-customBlue/30 hover:text-customBlue',
+              ].join(' ')}
+            >
+              <Globe size={15} strokeWidth={2} className={overDark ? 'shrink-0 text-ice' : 'shrink-0 text-customBlue'} aria-hidden />
+              <span className="font-latin">{currentLang.code}</span>
+            </button>
+          )}
+
           {/* Guests must see the way in ON the bar, not only inside the drawer. */}
           {!isLoading && !isAuthenticated && (
             <Link
@@ -448,7 +470,7 @@ function Navbar() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="البحث السريع"
+            aria-label={t('nav.quickSearch')}
             className={[
               'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors',
               overDark
@@ -531,9 +553,9 @@ function Navbar() {
               {/* Site index on mobile the same destinations as the desktop sheet,
                   so a phone visitor never loses a page the old drawer reached. */}
               {SITE_INDEX.map((group) => (
-                <div key={group.title} className="pt-3">
+                <div key={t(group.titleKey, group.title)} className="pt-3">
                   <p className="px-4 pb-1 text-[11px] font-black tracking-[0.14em] text-ocean">
-                    {group.title}
+                    {t(group.titleKey, group.title)}
                   </p>
                   {group.links.map((link) => (
                     <Link
@@ -542,7 +564,7 @@ function Navbar() {
                       onClick={() => setMobileOpen(false)}
                       className="block border-b border-line px-4 py-3 text-sm font-bold text-ink-700 last:border-b-0 hover:bg-paper"
                     >
-                      {link.label}
+                      {t(link.labelKey, link.label)}
                     </Link>
                   ))}
                 </div>
