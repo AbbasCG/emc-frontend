@@ -1180,6 +1180,53 @@
       "showLess": "Overige domeinen verbergen (Toon top 5)",
       "showMore": "Toon alle 12 kennisdomeinen",
       "viewAllCta": "Bekijk alle 12 kennisdomeinen in detail"
+    },
+    "ecosystem": {
+      "eyebrow": "Platformmogelijkheden",
+      "titleBefore": "Elke tool die je nodig hebt ",
+      "titleHighlight": "in één ecosysteem",
+      "subtitle": "Geïntegreerde modules als één educatief SaaS-platform — één identiteit, consistente kwaliteit en naadloze techniek.",
+      "cta": "Ontdek het platform",
+      "leadHighlights": [
+        "Realtime voortgang van lerenden volgen",
+        "Geïntegreerde opdrachten & beoordeling",
+        "Geverifieerde certificaten van voltooiing",
+        "Naadloze koppeling met docentenportalen"
+      ],
+      "items": {
+        "lms": {
+          "title": "Geïntegreerd LMS",
+          "desc": "Slimme sessies, interactieve opdrachten en live voortgang op basis van echte leerdata."
+        },
+        "certs": {
+          "title": "Digitale certificaten",
+          "desc": "Direct verifieerbare certificaten gekoppeld aan daadwerkelijke prestaties per leerpad."
+        },
+        "admin": {
+          "title": "Beheerdashboards",
+          "desc": "Volledig operationeel overzicht over programma’s, teams en kwaliteit voor het bestuur."
+        },
+        "portal": {
+          "title": "Studentenportaal",
+          "desc": "Inschrijvingen, roosters, lesmateriaal en opdrachten overzichtelijk op één plek."
+        },
+        "analytics": {
+          "title": "Analyses & rapportages",
+          "desc": "Geavanceerde leerstatistieken zodat beslissingen op data rusten in plaats van aannames."
+        },
+        "workshops": {
+          "title": "Live workshops",
+          "desc": "Aanwezigheid, livestreams en automatische opnames — elke workshop gedocumenteerd."
+        },
+        "ai": {
+          "title": "AI-integraties",
+          "desc": "Kennisassistent, automatische samenvattingen en persoonlijke aanbevelingen per leerpad."
+        },
+        "knowledge": {
+          "title": "Kennisdomeinen",
+          "desc": "Twaalf kerndomeinen slim verbonden met programma’s, docenten en leeruitkomsten."
+        }
+      }
     }
   },
   "auth": {
@@ -1408,5 +1455,134 @@
     "iosStep1": "Tik onderaan in Safari op de Deel-knop.",
     "iosStep2": "Kies \"Zet op beginscherm\".",
     "iosGotIt": "Begrepen"
+  },
+  "learnPage": {
+    "seoTitle": "Start je leerreis · Leerstappen",
+    "seoDesc": "Vijf leerstappen bij EMC, van gratis workshops tot fellowship, plus vijf korte vragen om jouw startpunt te bepalen.",
+    "eyebrow": "Startgids",
+    "title": "Begin waar je nu staat, niet bij nul",
+    "subtitle": "De EMC-leerreis bestaat uit vijf heldere stappen. Je hoeft ze niet allemaal te doorlopen — je kiest de stap die past bij jouw huidige niveau.",
+    "cta": "Bepaal je startpunt",
+    "entryTitle": "Je hoeft niet vanaf nul te beginnen",
+    "entryP1": "De vijf stappen bieden overzicht, geen verplichte ladder. Ervaren professionals kunnen direct instromen bij stap vier zonder de basis te herhalen.",
+    "entryP2": "Elke stap is een zelfstandig instappunt zonder voorvereisten. Twijfel je tussen twee stappen? De vijf vragen hieronder helpen je in twee minuten kiezen.",
+    "closingHeadline": "Weten waar je begint is de belangrijkste stap. De rest is eenvoudig: open de pagina en start.",
+    "closingNote": "Betaalde EMC-programma’s hebben de status «{{status}}», zodat je kunt inschrijven wanneer jij wilt."
+  },
+  "coursesPage": {
+    "seoTitle": "Cursuscatalogus",
+    "seoDesc": "Bekijk alle beschikbare EMC-cursussen: filter, zoek en ontdek live workshops.",
+    "allCategories": "Alle",
+    "allDeliveries": "Alle vormen",
+    "deliveryOnline": "Online",
+    "deliveryOffline": "Op locatie",
+    "deliveryHybrid": "Hybride",
+    "allLevels": "Alle niveaus",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Gemiddeld",
+    "levelAdvanced": "Gevorderd",
+    "allTypes": "Alle types",
+    "typeCourse": "Cursussen",
+    "typeWorkshop": "Workshops"
+  },
+  "workshopsPage": {
+    "seoTitle": "Workshops",
+    "seoDesc": "Ontdek aankomende EMC-workshops: praktijkgerichte training, online en op locatie, met certificaten.",
+    "eyebrow": "EMC Workshops",
+    "title": "Workshops",
+    "subtitle": "Korte, gerichte workshops van AI tot loopbaanontwikkeling. Schrijf je direct of via je account in.",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "searchPlaceholder": "Zoek een workshop, docent of onderwerp…",
+    "allInstructors": "Alle docenten",
+    "filterMode": "Vorm",
+    "filterPrice": "Prijs",
+    "filterStatus": "Status",
+    "filterInstructor": "Docent",
+    "all": "Alle",
+    "online": "Online",
+    "offline": "Op locatie",
+    "hybrid": "Hybride",
+    "free": "Gratis",
+    "paid": "Betaald",
+    "published": "Gepubliceerd",
+    "scheduled": "Gepland",
+    "active": "Actief",
+    "loading": "Laden…",
+    "loadingAria": "Workshops laden",
+    "countLabel": "{{count}} workshops weergegeven",
+    "clearFilters": "Filters wissen",
+    "loadError": "Kon de workshops niet laden. Controleer je verbinding en probeer opnieuw.",
+    "emptyFilteredTitle": "Geen overeenkomende workshops",
+    "emptyDefaultTitle": "Momenteel geen workshops",
+    "emptyFilteredDesc": "Er zijn geen workshops die overeenkomen met je huidige filters.",
+    "emptyDefaultDesc": "Er zijn momenteel geen gepubliceerde workshops in de catalogus.",
+    "browseCourses": "Bekijk cursussen",
+    "prev": "Vorige",
+    "next": "Volgende",
+    "pageOf": "Pagina {{page}} van {{total}}",
+    "card": {
+      "online": "Online",
+      "offline": "Op locatie",
+      "hybrid": "Hybride",
+      "free": "Gratis",
+      "ended": "Afgerond",
+      "dateTbd": "Datum volgt",
+      "hoursUnit": "uur",
+      "remainingSeats": "Beschikbare plekken",
+      "seatsAvailable": "plekken beschikbaar",
+      "fees": "Kosten",
+      "details": "Details",
+      "soldOut": "Volgeboekt",
+      "register": "Inschrijven"
+    }
+  },
+  "aiLevelPage": {
+    "seoTitle": "Test je AI-niveau",
+    "seoDesc": "15 vragen, 3 minuten, direct resultaat: ontdek jouw AI-niveau en ontvang een persoonlijk EMC-leerplan.",
+    "fromFriend": "Je vriend heeft zijn AI-niveau ontdekt — nu is het jouw beurt.",
+    "headline": "Waar sta jij in de wereld van AI?",
+    "introDesc": "Ontdek waar je nu staat en wat jouw volgende stap is. Je hoeft niet alles over AI te leren — ken eerst je niveau en kies daarna de juiste stap.",
+    "metaLine": "15 vragen · 3 minuten · Direct resultaat",
+    "startBtn": "Test je niveau",
+    "noSignupNote": "Geen account nodig — direct resultaat",
+    "questionProgress": "Vraag {{current}} van {{total}}",
+    "prevQuestion": "Vorige vraag",
+    "yourLevelLabel": "Jouw AI-niveau",
+    "levelOfFive": "Niveau {{order}} van 5",
+    "shareTitle": "Deel je niveau",
+    "shareDesc": "Deel je resultaat met vrienden en zie wie het hoogste AI-niveau haalt.",
+    "copied": "Gekopieerd",
+    "copyLink": "Link kopiëren",
+    "copyError": "Kopiëren mislukt — kopieer de link handmatig",
+    "challengeTitle": "Daag je vrienden uit",
+    "challengeDesc": "Stuur de test door en vergelijk waar jullie staan in jullie AI-reis.",
+    "inviteFriend": "Nodig een vriend uit",
+    "analysisTitle": "Resultaatanalyse",
+    "strengthsTitle": "Sterke punten",
+    "gapsTitle": "Groeipunten",
+    "nextLevelLabel": "Volgend niveau:",
+    "nextStepTitle": "Jouw volgende stap",
+    "stepNow": "Nu starten",
+    "stepNext": "Daarna",
+    "stepTarget": "Jouw doel",
+    "rewardBadge": "Beloning voor je AI-test",
+    "rewardIntro": "Omdat je de EMC AI-niveautest hebt afgerond, ontvang je:",
+    "rewardDiscount": "7% korting",
+    "rewardSub": "Op aanbevolen programma’s uit dit resultaat · 72 uur geldig",
+    "rewardIssuing": "Kortingscode aanmaken…",
+    "rewardCta": "Gebruik mijn beloning",
+    "saveTitle": "Bewaar je volledige rapport & leerplan",
+    "saveSuccess": "Rapport opgeslagen — we sturen het resultaat en plan naar je e-mail.",
+    "saveOptional": "Volledig optioneel — je resultaat blijft hierboven altijd zichtbaar.",
+    "placeholderName": "Naam",
+    "placeholderEmail": "E-mailadres",
+    "placeholderWhatsapp": "WhatsApp (optioneel)",
+    "saving": "Opslaan…",
+    "sendReportBtn": "Stuur resultaat en leerplan",
+    "emailRequired": "E-mailadres is verplicht om het rapport te versturen",
+    "saveToastSuccess": "Opgeslagen — we sturen je leerplan per e-mail",
+    "saveToastError": "Opslaan is momenteel niet gelukt",
+    "closingTagline": "Ken je niveau. Zet je volgende stap."
   }
 }

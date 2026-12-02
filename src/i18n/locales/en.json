@@ -1179,6 +1179,53 @@
       "showLess": "Hide remaining domains (Show top 5)",
       "showMore": "Show all 12 knowledge domains",
       "viewAllCta": "Explore All 12 Knowledge Domains in Detail"
+    },
+    "ecosystem": {
+      "eyebrow": "Platform Capabilities",
+      "titleBefore": "Every Tool You Need ",
+      "titleHighlight": "in One Ecosystem",
+      "subtitle": "Integrated modules operating as an educational SaaS platform — one identity, unified quality, and frictionless technical integration.",
+      "cta": "Explore the Platform",
+      "leadHighlights": [
+        "Real-time learner progress tracking",
+        "Integrated assignments & evaluation",
+        "Verified completion certificates",
+        "Seamless instructor portal integration"
+      ],
+      "items": {
+        "lms": {
+          "title": "Unified Learning LMS",
+          "desc": "Smart sessions, interactive assignments, and live progress tracking built on real learner data."
+        },
+        "certs": {
+          "title": "Digital Certificates",
+          "desc": "Instantly verifiable credentials tied directly to actual completion in every track."
+        },
+        "admin": {
+          "title": "Executive Dashboards",
+          "desc": "Complete operational visibility across programs, teams, and compliance ready for leadership."
+        },
+        "portal": {
+          "title": "Student Portal",
+          "desc": "Enrollments, schedules, materials, and assignments — everything learners need in one place."
+        },
+        "analytics": {
+          "title": "Analytics & Reporting",
+          "desc": "Advanced learning performance metrics so decisions come from data, not guesswork."
+        },
+        "workshops": {
+          "title": "Live Workshops",
+          "desc": "Attendance coordination, live streaming, and automatic recordings — every session documented."
+        },
+        "ai": {
+          "title": "AI Integrations",
+          "desc": "Knowledge assistant, automatic summaries, and personalized recommendations per learning path."
+        },
+        "knowledge": {
+          "title": "Knowledge Domains",
+          "desc": "Twelve core domains intelligently connected with programs, instructors, and outcomes."
+        }
+      }
     }
   },
   "auth": {
@@ -1407,5 +1454,134 @@
     "iosStep1": "Tap the Share button at the bottom of Safari.",
     "iosStep2": "Select \"Add to Home Screen\".",
     "iosGotIt": "Got it"
+  },
+  "learnPage": {
+    "seoTitle": "Start Your Journey · Learning Milestones",
+    "seoDesc": "Five learning milestones at EMC, from free workshops to fellowship, plus 5 short questions to pinpoint your starting point.",
+    "eyebrow": "Getting Started Guide",
+    "title": "Start Where You Are, Not From Scratch",
+    "subtitle": "The EMC learning journey has five clear milestones. You don’t need to pass through all of them — you need the one that matches where you are today. Explore all five below, then let our quick guide name yours.",
+    "cta": "Find Your Starting Point",
+    "entryTitle": "You Don’t Have to Start at Zero",
+    "entryP1": "The five milestones are organized for clarity, not as a rigid ladder. Experienced professionals can jump straight to milestone four, and learners with prior courses don’t need to repeat fundamentals.",
+    "entryP2": "Every milestone is an independent entry point with no prerequisites. If you’re unsure between two, the five questions below settle it in two minutes.",
+    "closingHeadline": "Knowing your starting milestone is the hardest part. The rest is one step: open its page and begin.",
+    "closingNote": "Paid EMC programs are currently «{{status}}», so you can reserve your seat whenever you’re ready."
+  },
+  "coursesPage": {
+    "seoTitle": "Courses Catalog",
+    "seoDesc": "Browse available EMC courses: filter, search, and explore live workshops from the catalog.",
+    "allCategories": "All",
+    "allDeliveries": "All Modes",
+    "deliveryOnline": "Online",
+    "deliveryOffline": "On-site",
+    "deliveryHybrid": "Hybrid",
+    "allLevels": "All Levels",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Intermediate",
+    "levelAdvanced": "Advanced",
+    "allTypes": "All Types",
+    "typeCourse": "Training Courses",
+    "typeWorkshop": "Workshops"
+  },
+  "workshopsPage": {
+    "seoTitle": "Training Workshops",
+    "seoDesc": "Explore upcoming EMC workshops: hands-on online and on-site training with certificates and career paths.",
+    "eyebrow": "EMC Workshops",
+    "title": "Training Workshops",
+    "subtitle": "Focused short workshops from AI to career tracks. Register directly or through your platform account.",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "searchPlaceholder": "Search for a workshop, instructor, or topic…",
+    "allInstructors": "All Instructors",
+    "filterMode": "Mode",
+    "filterPrice": "Price",
+    "filterStatus": "Status",
+    "filterInstructor": "Instructor",
+    "all": "All",
+    "online": "Online",
+    "offline": "On-site",
+    "hybrid": "Hybrid",
+    "free": "Free",
+    "paid": "Paid",
+    "published": "Published",
+    "scheduled": "Scheduled",
+    "active": "Active",
+    "loading": "Loading…",
+    "loadingAria": "Loading workshops",
+    "countLabel": "Showing {{count}} workshops",
+    "clearFilters": "Clear Filters",
+    "loadError": "Could not load workshops from the server. Check your connection and reload.",
+    "emptyFilteredTitle": "No matching workshops",
+    "emptyDefaultTitle": "No workshops available yet",
+    "emptyFilteredDesc": "No workshops match your current search criteria.",
+    "emptyDefaultDesc": "There are currently no published workshops in the catalog.",
+    "browseCourses": "Browse Training Courses",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{total}}",
+    "card": {
+      "online": "Online",
+      "offline": "On-site",
+      "hybrid": "Hybrid",
+      "free": "Free",
+      "ended": "Workshop Ended",
+      "dateTbd": "Date TBA",
+      "hoursUnit": "hrs",
+      "remainingSeats": "Seats Remaining",
+      "seatsAvailable": "seats available",
+      "fees": "Fee",
+      "details": "Details",
+      "soldOut": "Registration Full",
+      "register": "Register Now"
+    }
+  },
+  "aiLevelPage": {
+    "seoTitle": "Test Your AI Level",
+    "seoDesc": "15 questions, 3 minutes, instant results: discover your AI level and get your personalized EMC roadmap.",
+    "fromFriend": "Your friend discovered their AI level — now it’s your turn.",
+    "headline": "Where Do You Stand in AI?",
+    "introDesc": "Find out where you are right now and what your next step should be. You don’t need to learn everything in AI — start by knowing your level and choosing the right step.",
+    "metaLine": "15 questions · 3 minutes · Instant result",
+    "startBtn": "Test Your Level",
+    "noSignupNote": "No sign-up required — instant result",
+    "questionProgress": "Question {{current}} of {{total}}",
+    "prevQuestion": "Previous Question",
+    "yourLevelLabel": "Your AI Proficiency Level",
+    "levelOfFive": "Level {{order}} of 5",
+    "shareTitle": "Share Your Level",
+    "shareDesc": "Share your result with friends and see who reaches the highest AI level.",
+    "copied": "Copied",
+    "copyLink": "Copy Link",
+    "copyError": "Could not copy — please copy the link manually",
+    "challengeTitle": "Challenge Your Friends",
+    "challengeDesc": "Send them the quiz and compare where each of you stands on the AI journey.",
+    "inviteFriend": "Invite a Friend",
+    "analysisTitle": "Result Breakdown",
+    "strengthsTitle": "Your Strengths",
+    "gapsTitle": "Areas to Grow",
+    "nextLevelLabel": "Your Next Level:",
+    "nextStepTitle": "Your Next Step",
+    "stepNow": "Start Now",
+    "stepNext": "Next",
+    "stepTarget": "Your Goal",
+    "rewardBadge": "Level Discovery Reward",
+    "rewardIntro": "For completing the EMC AI Level Assessment, you’ve unlocked:",
+    "rewardDiscount": "7% Off",
+    "rewardSub": "On recommended programs in this result · Valid for 72 hours",
+    "rewardIssuing": "Generating reward code…",
+    "rewardCta": "Use My Reward",
+    "saveTitle": "Save Your Full Report & Learning Plan",
+    "saveSuccess": "Report saved — we’ll send your result and plan to your inbox.",
+    "saveOptional": "Completely optional — your result stays visible above either way.",
+    "placeholderName": "Full Name",
+    "placeholderEmail": "Email Address",
+    "placeholderWhatsapp": "WhatsApp (Optional)",
+    "saving": "Saving…",
+    "sendReportBtn": "Email Me My Report & Plan",
+    "emailRequired": "Email is required to send your report",
+    "saveToastSuccess": "Report saved — we’ll email your roadmap shortly",
+    "saveToastError": "Could not save right now",
+    "closingTagline": "Know your level. Start your next step."
   }
 }

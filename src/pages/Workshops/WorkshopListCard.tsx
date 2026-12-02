@@ -2,6 +2,8 @@ import { motion } from 'framer-motion'
 import { BookOpen, Calendar, Clock, GraduationCap, Users } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { Link, useNavigate } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import type { PublicWorkshop } from '@/api/workshopsApi.public'
 import { formatEuroInteger } from '@/utils/currency'
 import { toLatinDigits, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
@@ -20,11 +22,12 @@ type Props = {
   index?: number
 }
 
-function formatStartAr(iso: string | null): string | null {
+function formatStartDate(iso: string | null, lang: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return new Intl.DateTimeFormat('ar-SA', {
+  const locale = lang === 'nl' ? 'nl-NL' : lang === 'en' ? 'en-US' : 'ar-SA'
+  return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -40,6 +43,8 @@ function formatTime(t: string | null): string | null {
 }
 
 export default function WorkshopListCard({ workshop, index = 0 }: Props) {
+  const { t } = useTranslation()
+  const { lang } = useLanguage()
   const { isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const nowMs = useNow()
@@ -49,16 +54,16 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
       (resolvePublicAssetUrl(workshop.cover_image) ?? workshop.cover_image)
     : null
 
-  const dateLabel = formatStartAr(workshop.start_date)
+  const dateLabel = formatStartDate(workshop.start_date, lang)
   const timeLabel = formatTime(workshop.start_time)
 
   const deliveryLabel =
-    workshop.is_online ? 'أونلاين'
-    : workshop.location_type === 'offline' ? 'حضوري'
-    : 'مختلط'
+    workshop.is_online ? t('workshopsPage.card.online')
+    : workshop.location_type === 'offline' ? t('workshopsPage.card.offline')
+    : t('workshopsPage.card.hybrid')
 
   const price = workshop.price ?? 0
-  const priceLabel = workshop.is_free ? 'مجاناً' : toLatinDigits(formatEuroInteger(price, 'ar'))
+  const priceLabel = workshop.is_free ? t('workshopsPage.card.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'en'))
 
   /**
    * §17 `workshop_register`.
@@ -132,7 +137,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
           </span>
           {isEnded && (
             <span className="rounded-md bg-rose-600/90 px-2 py-1 text-[10px] font-black text-white backdrop-blur">
-              الورشة منتهية
+              {t('workshopsPage.card.ended')}
             </span>
           )}
         </div>
@@ -144,7 +149,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
       </div>
 
       {/* Body */}
-      <div className="flex min-w-0 flex-1 flex-col p-5 text-right">
+      <div className="flex min-w-0 flex-1 flex-col p-5 text-start">
         <h3 className="line-clamp-2 font-display text-lg font-black leading-snug tracking-tight text-deepBlue transition-colors duration-200 group-hover:text-customBlue">
           {workshop.title}
         </h3>
@@ -166,7 +171,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
         <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold text-deepBlue">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 ring-1 ring-slate-100">
             <Calendar className="h-3 w-3 shrink-0 text-customBlue" aria-hidden />
-            <span>{dateLabel ?? 'الموعد يُحدَّد لاحقاً'}</span>
+            <span>{dateLabel ?? t('workshopsPage.card.dateTbd')}</span>
             {dateLabel && timeLabel && (
               <>
                 <span className="text-slate-300">·</span>
@@ -183,7 +188,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
               <span dir="ltr" className="tabular-nums">
                 {String(workshop.duration_hours)}
               </span>
-              ساعات
+              {t('workshopsPage.card.hoursUnit')}
             </span>
           )}
         </div>
@@ -192,7 +197,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
         {capacityRatio != null ?
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
-              <span className="text-slate-500">المقاعد المتبقية</span>
+              <span className="text-slate-500">{t('workshopsPage.card.remainingSeats')}</span>
               <span
                 dir="ltr"
                 className={`tabular-nums ${lowSeats ? 'text-ember' : 'text-brand-600'}`}
@@ -215,17 +220,17 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
             <span dir="ltr" className="tabular-nums">
               {seatsRemaining.toLocaleString('en-US')}
             </span>
-            مقعد متاح
+            {t('workshopsPage.card.seatsAvailable')}
           </p>
         : null}
 
         {/* Footer pinned CTA row */}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-slate-400">الرسوم</p>
+            <p className="text-[10px] font-bold text-slate-400">{t('workshopsPage.card.fees')}</p>
             {workshop.is_free ?
-              <p className="text-base font-black text-customBlue">مجاناً</p>
-            : <p dir="ltr" className="text-right text-base font-black tabular-nums text-deepBlue">
+              <p className="text-base font-black text-customBlue">{t('workshopsPage.card.free')}</p>
+            : <p dir="ltr" className="text-start text-base font-black tabular-nums text-deepBlue">
                 {priceLabel}
               </p>
             }
@@ -235,16 +240,16 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
               to={`/workshops/${workshop.slug}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2.5 text-xs font-black text-deepBlue transition-colors duration-200 hover:border-brand-300 hover:bg-brand-50"
             >
-              تفاصيل
+              {t('workshopsPage.card.details')}
               <ArrowLeftIcon size={14} />
             </Link>
             {isEnded ? (
               <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-500">
-                الورشة منتهية
+                {t('workshopsPage.card.ended')}
               </span>
             ) : soldOut ? (
               <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-400">
-                اكتمل التسجيل
+                {t('workshopsPage.card.soldOut')}
               </span>
             ) : (
               <button
@@ -253,7 +258,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-customBlue px-3.5 py-2.5 text-xs font-black text-white transition-colors duration-200 hover:bg-brand-600"
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden />
-                سجل في الورشة
+                {t('workshopsPage.card.register')}
               </button>
             )}
           </div>
