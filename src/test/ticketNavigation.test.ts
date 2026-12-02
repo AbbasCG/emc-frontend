@@ -53,7 +53,7 @@ describe('resolveTicketBackDestination', () => {
       canAccessAdmin: false,
       canAccessWorkspace: true,
     })
-    expect(dest).toBe('/dashboard/tickets/workspace')
+    expect(dest).toBe('/dashboard/workspace')
   })
 
   it('never sends a normal user (no admin/workspace access) to the admin page', () => {

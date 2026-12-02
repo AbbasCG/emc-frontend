@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { AlertCircle, KanbanSquare, List, Lock, Plus, RefreshCw, Star, User, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/contexts/AuthContext'
+import { usePageAccess } from '@/contexts/PageAccessContext'
+import { ASSIGNEE_WORKSPACE_LABEL, ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
 import { fetchDepartmentOptions } from '@/api/jobTitlesApi'
 import { acceptMyTask, rejectMyTask } from '@/api/tasksApi'
 import { taskApiMessage } from '@/api/taskErrors'
@@ -68,6 +70,7 @@ function errorCopy(status: number | null): { title: string; message: string } {
  */
 export default function OperationsBoardPage() {
   const { user } = useAuth()
+  const { canAccessPath } = usePageAccess()
   const canManage = MANAGER_ROLES.has(user?.role ?? '')
 
   const [scope, setScope] = useState<WorkBoardScope>('all')
@@ -205,6 +208,8 @@ export default function OperationsBoardPage() {
   }
 
   const err = error ? errorCopy(error.status) : null
+  // the assignee workspace works on the same assignments from the other side; offered only to someone who may open it
+  const workspaceAllowed = canAccessPath(ASSIGNEE_WORKSPACE_PATH)
 
   return (
     <div dir="rtl" className="min-w-0 space-y-6">
@@ -216,6 +221,11 @@ export default function OperationsBoardPage() {
               <span className="animate-pulse rounded-lg bg-rose-500 px-2.5 py-0.5 text-[11px] font-black text-white" data-testid="pending-acceptance">
                 {pendingAcceptance} مهام بانتظار موافقتك
               </span>
+            : null}
+            {workspaceAllowed ?
+              <Link to={ASSIGNEE_WORKSPACE_PATH} data-testid="board-workspace-link" className="inline-flex items-center gap-1 rounded-lg bg-deepBlue px-3 py-1 text-[11px] font-black text-white shadow-sm transition hover:bg-deepBlue/90">
+                {ASSIGNEE_WORKSPACE_LABEL} ←
+              </Link>
             : null}
           </div>
           <h1 className="mt-1.5 text-2xl font-black text-deepBlue">{scope === 'mine' ? 'لوحة الأجايل الخاصة بي' : 'لوحة التشغيل والأجايل العامة'}</h1>

@@ -23,7 +23,7 @@ vi.mock('@/contexts/PageAccessContext', () => ({
   usePageAccess: () => ({
     canAccessPath: (path: string) => {
       if (path === '/dashboard/tickets/admin') return mockCanAccessAdmin
-      if (path === '/dashboard/tickets/workspace') return mockCanAccessWorkspace
+      if (path === '/dashboard/workspace') return mockCanAccessWorkspace
       return false
     },
   }),
@@ -63,7 +63,7 @@ function renderAt(initialEntry: string, state?: unknown) {
       <Routes>
         <Route path="/dashboard/tickets/:id" element={<TicketDetailPage />} />
         <Route path="/dashboard/tickets/admin" element={<div>ADMIN TABLE</div>} />
-        <Route path="/dashboard/tickets/workspace" element={<div>WORKSPACE</div>} />
+        <Route path="/dashboard/workspace" element={<div>WORKSPACE</div>} />
         <Route path="/dashboard/tickets/new" element={<div>NEW TICKET FORM</div>} />
       </Routes>
     </MemoryRouter>,

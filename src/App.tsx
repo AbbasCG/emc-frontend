@@ -819,7 +819,9 @@ function App() {
                   {/* ── Internal Tech Tickets ── */}
                   <Route path="/dashboard/tickets" element={<Suspense fallback={<RouteFallback />}><TicketSubmitPage /></Suspense>} />
                   <Route path="/dashboard/tickets/new" element={<Suspense fallback={<RouteFallback />}><TicketSubmitPage /></Suspense>} />
-                  <Route path="/dashboard/tickets/workspace" element={<Suspense fallback={<RouteFallback />}><AssigneeWorkspacePage /></Suspense>} />
+                  <Route path="/dashboard/workspace" element={<Suspense fallback={<RouteFallback />}><AssigneeWorkspacePage /></Suspense>} />
+                  {/* the old, tickets-only address: e-mails, bells and bookmarks sent before the rename still land on the page */}
+                  <Route path="/dashboard/tickets/workspace" element={<Navigate to="/dashboard/workspace" replace />} />
                   <Route path="/dashboard/tickets/admin" element={<Suspense fallback={<RouteFallback />}><TicketTechAdminDashboardPage /></Suspense>} />
                   <Route path="/dashboard/tickets/:id" element={<Suspense fallback={<RouteFallback />}><TicketDetailPage /></Suspense>} />
                   <Route path="/dashboard/admin/department-units" element={<Suspense fallback={<RouteFallback />}><DepartmentUnitsPage /></Suspense>} />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router';
 import { ticketService } from '@/services/ticketService';
+import { ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePageAccess } from '@/contexts/PageAccessContext';
 import { isReporterTicket } from '@/types/ticket';
@@ -151,7 +152,7 @@ const TicketDetailPage: React.FC = () => {
   const backTo = resolveTicketBackDestination({
     locationState: location.state,
     canAccessAdmin: canAccessPath('/dashboard/tickets/admin'),
-    canAccessWorkspace: canAccessPath('/dashboard/tickets/workspace'),
+    canAccessWorkspace: canAccessPath(ASSIGNEE_WORKSPACE_PATH),
   });
 
   // The server decides which payload this viewer gets: the operational ticket

@@ -33,9 +33,10 @@ import {
 } from '@/lib/myWork'
 import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints'
 import { useTasksWorkspace } from '../hooks/useTasksWorkspace'
+import { ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
 
 const TICKETS_ADMIN = '/dashboard/tickets/admin'
-const TICKETS_WORKSPACE = '/dashboard/tickets/workspace'
+const TICKETS_WORKSPACE = ASSIGNEE_WORKSPACE_PATH
 
 /**
  * «مهامي ومسؤولياتي»: everything the signed-in user is responsible for, in one board: the tasks assigned to them

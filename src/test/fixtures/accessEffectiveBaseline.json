@@ -291,11 +291,12 @@
         },
         {
             "key": "operations.tickets_workspace",
-            "primary_route": "/dashboard/tickets/workspace",
+            "primary_route": "/dashboard/workspace",
             "route_patterns": [
+                "/dashboard/workspace",
                 "/dashboard/tickets/workspace"
             ],
-            "label_ar": "مساحة عمل التذاكر",
+            "label_ar": "مساحة العمل المكلّف بها",
             "category": "operations",
             "risk_level": "SAFE_DELEGATABLE",
             "protected": false,
