@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import CoursesHero from './CoursesHero'
 import FilterBar from './FilterBar'
 import CoursesGrid from './CoursesGrid'
@@ -16,6 +18,8 @@ const EMPTY_PATHS: LearningPath[] = []
 const EMPTY_WORKSHOPS: WorkshopItem[] = []
 
 export default function CoursesPage() {
+  const { t } = useTranslation()
+  const { lang, dir } = useLanguage()
   const coursesQ = useFetch(() => fetchCourses(), [])
   const pathsQ = useFetch(() => fetchPublicLearningPaths({ per_page: 3 }), [])
   const workshopsQ = useFetch(() => fetchUpcomingWorkshops(), [])
@@ -55,51 +59,51 @@ export default function CoursesPage() {
     for (const c of courses) {
       if (!m.has(c.category_key)) m.set(c.category_key, c.category_label)
     }
-    return [{ value: 'all', label: 'الكل' }, ...Array.from(m, ([value, label]) => ({ value, label }))]
-  }, [courses])
+    return [{ value: 'all', label: t('coursesPage.allCategories') }, ...Array.from(m, ([value, label]) => ({ value, label }))]
+  }, [courses, t])
 
   const deliveryOptions = useMemo(() => {
     const labels = new Map<string, string>()
     for (const c of courses) {
-      const ar =
+      const label =
         c.delivery_key === 'online'
-          ? 'عن بُعد'
+          ? t('coursesPage.deliveryOnline')
           : c.delivery_key === 'offline'
-            ? 'حضوري'
+            ? t('coursesPage.deliveryOffline')
             : c.delivery_key === 'hybrid'
-              ? 'هجين'
+              ? t('coursesPage.deliveryHybrid')
               : c.delivery_label_ar
-      labels.set(c.delivery_key, ar)
+      labels.set(c.delivery_key, label)
     }
-    const opts = [{ value: 'all', label: 'كل الأنماط' }]
+    const opts = [{ value: 'all', label: t('coursesPage.allDeliveries') }]
     for (const [k, v] of labels) {
       opts.push({ value: k, label: v })
     }
     return opts
-  }, [courses])
+  }, [courses, t])
 
   const levelOptions = useMemo(() => {
     const present = new Set(courses.map((c) => c.level))
-    const ar: Record<CourseLevel, string> = {
-      beginner: 'مبتدئ',
-      intermediate: 'متوسط',
-      advanced: 'متقدم',
+    const labels: Record<CourseLevel, string> = {
+      beginner: t('coursesPage.levelBeginner'),
+      intermediate: t('coursesPage.levelIntermediate'),
+      advanced: t('coursesPage.levelAdvanced'),
     }
-    const opts = [{ value: 'all', label: 'كل المستويات' }]
+    const opts = [{ value: 'all', label: t('coursesPage.allLevels') }]
     ;(['beginner', 'intermediate', 'advanced'] as const).forEach((lv) => {
-      if (present.has(lv)) opts.push({ value: lv, label: ar[lv] })
+      if (present.has(lv)) opts.push({ value: lv, label: labels[lv] })
     })
     return opts
-  }, [courses])
+  }, [courses, t])
 
   const programTypeOptions = useMemo(() => {
     const hasW = courses.some((c) => c.catalog_type === 'workshop')
     const hasC = courses.some((c) => c.catalog_type === 'course')
-    const opts = [{ value: 'all', label: 'كل الأنواع' }]
-    if (hasC) opts.push({ value: 'course', label: 'دورات تدريبية' })
-    if (hasW) opts.push({ value: 'workshop', label: 'ورش عمل' })
+    const opts = [{ value: 'all', label: t('coursesPage.allTypes') }]
+    if (hasC) opts.push({ value: 'course', label: t('coursesPage.typeCourse') })
+    if (hasW) opts.push({ value: 'workshop', label: t('coursesPage.typeWorkshop') })
     return opts
-  }, [courses])
+  }, [courses, t])
 
   const liveStats = useMemo(() => {
     const totalRegs = courses.reduce((s, c) => s + c.registrations_count, 0)
@@ -201,7 +205,7 @@ export default function CoursesPage() {
       case 'name_az':
         result.sort((a, b) => {
           if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return a.title.localeCompare(b.title, 'ar')
+          return a.title.localeCompare(b.title, lang)
         })
         break
     }
@@ -217,13 +221,14 @@ export default function CoursesPage() {
     activeProgramType,
     activeAvailability,
     sortBy,
+    lang,
   ])
 
   return (
-    <main className="overflow-x-hidden">
+    <main dir={dir} className="overflow-x-hidden">
       <PublicSeo
-        title="كتالوج الدورات"
-        description="تصفّح دورات EMC المتاحة فلترة، بحث، وورش عمل من الكتالوج الحقيقي."
+        title={t('coursesPage.seoTitle')}
+        description={t('coursesPage.seoDesc')}
         path="/courses"
       />
       <CoursesHero

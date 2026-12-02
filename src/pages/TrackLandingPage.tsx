@@ -1,4 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import {
   Award,
   BadgeCheck,
@@ -34,26 +36,29 @@ function SectionTitle({ icon: Icon, children }: { icon: typeof Users; children: 
 }
 
 export default function TrackLandingPage() {
+  const { t } = useTranslation()
+  const { lang, dir } = useLanguage()
   const { trackSlug } = useParams<{ trackSlug: string }>()
   const page = trackSlug ? findTrackPage(trackSlug) : undefined
 
   if (!page) return <Navigate to="/learning-paths" replace />
 
-  const meta = PROFESSIONAL_TRACKS.find((t) => t.id === page.trackId)
+  const meta = PROFESSIONAL_TRACKS.find((item) => item.id === page.trackId)
+  const displayTitle = lang === 'ar' ? page.title : page.titleEn || page.title
 
   return (
-    <div className="bg-paper pt-20" dir="rtl">
+    <div className="bg-paper pt-20" dir={dir}>
       <PublicSeo
-        title={page.title}
+        title={displayTitle}
         description={page.cardDesc}
         path={`/tracks/${page.slug}`}
       />
       <PageHeader
-        title={page.title}
+        title={displayTitle}
         breadcrumbs={[
-          { label: 'الرئيسية', href: '/' },
-          { label: 'المسارات', href: '/learning-paths' },
-          { label: page.title },
+          { label: t('trackLandingPage.breadcrumbHome'), href: '/' },
+          { label: t('trackLandingPage.breadcrumbPaths'), href: '/learning-paths' },
+          { label: displayTitle },
         ]}
       />
 
@@ -67,14 +72,14 @@ export default function TrackLandingPage() {
           <div className="flex items-center gap-2.5">
             <CalendarClock size={18} className="text-customBlue" aria-hidden />
             <div>
-              <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">المدة</p>
+              <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">{t('trackLandingPage.durationLabel')}</p>
               <p className="text-sm font-black text-deepBlue">{meta?.duration ?? '—'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5">
             <Award size={18} className="text-customBlue" aria-hidden />
             <div>
-              <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">الشهادة</p>
+              <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">{t('trackLandingPage.certificateLabel')}</p>
               <p className="font-latin text-sm font-black text-deepBlue">{meta?.certificate ?? 'Professional Track Certificate'}</p>
             </div>
           </div>
@@ -82,7 +87,7 @@ export default function TrackLandingPage() {
             <div className="flex items-center gap-2.5">
               <BadgeCheck size={18} className="text-customBlue" aria-hidden />
               <div>
-                <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">المسار الكامل</p>
+                <p className="text-[10px] font-black tracking-[0.14em] text-ink-400">{t('trackLandingPage.fullTrackLabel')}</p>
                 <p dir="ltr" className="emc-stat-num text-2xl text-deepBlue">{'€'}{meta.price}</p>
               </div>
             </div>
@@ -92,20 +97,20 @@ export default function TrackLandingPage() {
               to="/contact"
               className="emc-cta-line text-sm"
             >
-              تحدث مع فريق EMC
+              {t('trackLandingPage.talkToTeam')}
               <ArrowLeftIcon size={14} />
             </Link>
             <Link
               to="/ai-level"
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-customBlue/40 px-5 text-sm font-extrabold text-customBlue transition hover:bg-sky/30"
             >
-              اختبر مستواك
+              {t('trackLandingPage.testYourLevel')}
             </Link>
             <Link
               to="/courses"
               className="inline-flex h-11 items-center gap-2 rounded-xl bg-customOrange px-6 text-sm font-extrabold text-white transition hover:bg-ember"
             >
-              ابدأ المسار
+              {t('trackLandingPage.startTrack')}
               <ArrowLeftIcon size={15} />
             </Link>
           </div>
@@ -122,7 +127,7 @@ export default function TrackLandingPage() {
       {/* ── لمن + ماذا ستستفيد ── */}
       <section className="mx-auto grid max-w-5xl gap-12 px-4 pt-14 sm:px-6 lg:grid-cols-2">
         <div>
-          <SectionTitle icon={Users}>لمن هذا المسار؟</SectionTitle>
+          <SectionTitle icon={Users}>{t('trackLandingPage.audienceTitle')}</SectionTitle>
           <ul className="mt-6 space-y-2.5">
             {page.audience.map((a) => (
               <li key={a} className="flex items-start gap-2.5 text-sm font-semibold leading-6 text-ink-600">
@@ -133,7 +138,7 @@ export default function TrackLandingPage() {
           </ul>
         </div>
         <div>
-          <SectionTitle icon={ListChecks}>ماذا ستتمكن من فعله؟</SectionTitle>
+          <SectionTitle icon={ListChecks}>{t('trackLandingPage.outcomesTitle')}</SectionTitle>
           <ul className="mt-6 space-y-2.5">
             {page.outcomes.map((o) => (
               <li key={o} className="flex items-start gap-2.5 text-sm font-semibold leading-6 text-ink-600">
@@ -147,7 +152,7 @@ export default function TrackLandingPage() {
 
       {/* ── الرحلة التعليمية ── */}
       <section className="mx-auto max-w-5xl px-4 pt-16 sm:px-6">
-        <SectionTitle icon={RouteIcon}>الرحلة التعليمية</SectionTitle>
+        <SectionTitle icon={RouteIcon}>{t('trackLandingPage.journeyTitle')}</SectionTitle>
         <div className="mt-8 space-y-10">
           {page.phases.map((phase) => (
             <div key={phase.title}>
@@ -183,7 +188,7 @@ export default function TrackLandingPage() {
       {/* ── الورش + المخرجات + الأدوات ── */}
       <section className="mx-auto grid max-w-5xl gap-12 px-4 pt-16 sm:px-6 lg:grid-cols-3">
         <div>
-          <SectionTitle icon={Hammer}>الورش التطبيقية</SectionTitle>
+          <SectionTitle icon={Hammer}>{t('trackLandingPage.workshopsTitle')}</SectionTitle>
           <ul className="mt-5 space-y-2">
             {page.workshops.map((w) => (
               <li key={w} className="text-sm font-semibold leading-6 text-ink-600">{w}</li>
@@ -191,7 +196,7 @@ export default function TrackLandingPage() {
           </ul>
         </div>
         <div>
-          <SectionTitle icon={ClipboardCheck}>ماذا ستبني؟</SectionTitle>
+          <SectionTitle icon={ClipboardCheck}>{t('trackLandingPage.deliverablesTitle')}</SectionTitle>
           <ul className="mt-5 space-y-2">
             {page.deliverables.map((d) => (
               <li key={d} className="text-sm font-semibold leading-6 text-ink-600">{d}</li>
@@ -199,20 +204,19 @@ export default function TrackLandingPage() {
           </ul>
         </div>
         <div>
-          <SectionTitle icon={Wrench}>الأدوات</SectionTitle>
+          <SectionTitle icon={Wrench}>{t('trackLandingPage.toolsTitle')}</SectionTitle>
           <p className="font-latin mt-5 text-sm font-bold leading-8 text-ink-500">
             {page.tools.join(' — ')}
           </p>
           <p className="mt-6 border-t border-line pt-4 text-xs leading-6 text-ink-400">
-            التقييم: تكليفات ومشاريع مرحلية ومشروع نهائي. الشهادة تُمنح بعد
-            استيفاء شروط الإتمام.
+            {t('trackLandingPage.evaluationNote')}
           </p>
         </div>
       </section>
 
       {/* ── ما بعد المسار ── */}
       <section className="mx-auto max-w-5xl px-4 pt-16 sm:px-6">
-        <SectionTitle icon={Award}>ما بعد المسار</SectionTitle>
+        <SectionTitle icon={Award}>{t('trackLandingPage.afterPathTitle')}</SectionTitle>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
           {page.afterPath.map((a) => (
             <span key={a} className="text-sm font-bold text-ink-600">{a}</span>
@@ -222,7 +226,7 @@ export default function TrackLandingPage() {
 
       {/* ── الأسئلة الشائعة ── */}
       <section className="mx-auto max-w-5xl px-4 pt-16 sm:px-6">
-        <SectionTitle icon={ListChecks}>الأسئلة الشائعة</SectionTitle>
+        <SectionTitle icon={ListChecks}>{t('trackLandingPage.faqTitle')}</SectionTitle>
         <div className="mt-6 max-w-3xl space-y-1">
           <div aria-hidden className="emc-hairline" />
           {TRACK_FAQ.map((f) => (
@@ -238,23 +242,23 @@ export default function TrackLandingPage() {
 
       {/* ── CTA ختامي ── */}
       <section className="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6">
-        <h2 className="font-display text-2xl font-black text-deepBlue">جاهز تبدأ رحلتك؟</h2>
+        <h2 className="font-display text-2xl font-black text-deepBlue">{t('trackLandingPage.readyTitle')}</h2>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/courses"
             className="inline-flex h-12 items-center gap-2 rounded-xl bg-customOrange px-8 text-sm font-extrabold text-white transition hover:bg-ember"
           >
-            ابدأ المسار
+            {t('trackLandingPage.startTrack')}
             <ArrowLeftIcon size={15} />
           </Link>
           <Link
             to="/ai-level"
             className="inline-flex h-12 items-center gap-2 rounded-xl border border-customBlue/40 px-6 text-sm font-extrabold text-customBlue transition hover:bg-sky/30"
           >
-            اختبر مستواك
+            {t('trackLandingPage.testYourLevel')}
           </Link>
           <Link to="/contact" className="emc-cta-line text-sm">
-            تحدث مع فريق EMC
+            {t('trackLandingPage.talkToTeam')}
             <ArrowLeftIcon size={14} />
           </Link>
         </div>

@@ -507,6 +507,35 @@
         "techDetails": "Vermeld bij technische ondersteuning, indien mogelijk, uw browser, apparaat en het moment waarop het probleem zich voordeed.",
         "noSensitive": "Deel geen wachtwoorden of gevoelige informatie via een algemeen formulier."
       }
+    },
+    "seo": {
+      "title": "Contact opnemen",
+      "description": "Neem contact op met het EMC-team: contactformulier met ticketnummer, telefoon, e-mail, openingstijden en kanalen voor partnerschappen, vrijwilligerswerk en ondersteuning."
+    },
+    "validation": {
+      "nameRequired": "Naam is verplicht.",
+      "nameMin": "Naam moet minimaal 2 tekens bevatten.",
+      "nameMax": "Naam mag maximaal 100 tekens bevatten.",
+      "nameLettersOnly": "Naam mag alleen letters bevatten.",
+      "emailRequired": "E-mailadres is verplicht.",
+      "emailInvalid": "Voer een geldig e-mailadres in.",
+      "emailMax": "E-mailadres is te lang.",
+      "phoneDigitsOnly": "Telefoonnummer mag alleen cijfers bevatten.",
+      "phoneInvalid": "Voer een geldig telefoonnummer in.",
+      "phoneMax": "Telefoonnummer is te lang.",
+      "subjectRequired": "Onderwerp is verplicht.",
+      "subjectMin": "Onderwerp moet minimaal 3 tekens bevatten.",
+      "subjectMax": "Onderwerp mag maximaal 150 tekens bevatten.",
+      "messageRequired": "Bericht is verplicht.",
+      "messageMin": "Bericht moet minimaal 10 tekens bevatten.",
+      "messageMax": "Bericht mag maximaal 2000 tekens bevatten."
+    },
+    "toast": {
+      "sending": "Je bericht wordt verzonden...",
+      "sentSuccess": "Je bericht is verzonden. Ons team neemt snel contact met je op.",
+      "checkInputs": "Controleer de ingevoerde gegevens.",
+      "sendFailedServer": "Bericht verzenden mislukt. Controleer je verbinding of probeer het later opnieuw.",
+      "sendFailedRetry": "Bericht verzenden mislukt. Probeer het opnieuw."
     }
   },
   "tracks": {
@@ -517,7 +546,11 @@
     },
     "eyebrow": "Trajecten",
     "intro": "Een modern en overzichtelijk trajectenaanbod: hetzelfde twaalfdelige systeem, met kaarten die zijn ontworpen voor eenvoudig lezen en snelle toegang tot de programma's. Kies het traject dat aansluit bij uw huidige behoefte; elke kaart brengt u direct naar de catalogus van programma's en cursussen, zonder de institutionele stijl van EMC te verlaten.",
-    "exploreCta": "Ontdek de Programma's"
+    "exploreCta": "Ontdek de Programma's",
+    "seo": {
+      "title": "De Twaalf Kennisdomeinen",
+      "description": "De twaalf kennisdomeinen van EMC: een complete matrix voor academisch, digitaal en professioneel onderwijs."
+    }
   },
   "departments": {
     "hero": {
@@ -728,7 +761,8 @@
       "description": "Dien je sollicitatie in via het speciale formulier: vul je gegevens in, kies je afdeling en deel je ervaring. Wij bekijken je sollicitatie en nemen binnenkort contact met je op.",
       "primary": "Solliciteer als vrijwilliger",
       "secondary": "Maak kennis met het team"
-    }
+    },
+    "browseOpportunities": "Bekijk beschikbare vrijwilligerskansen"
   },
   "platform": {
     "header": {
@@ -1378,6 +1412,53 @@
           "tag": "Strategische allianties"
         }
       }
+    },
+    "ecosystem": {
+      "eyebrow": "Platformmogelijkheden",
+      "titleBefore": "Elke tool die je nodig hebt ",
+      "titleHighlight": "in één ecosysteem",
+      "subtitle": "Geïntegreerde modules als één educatief SaaS-platform — één identiteit, consistente kwaliteit en naadloze techniek.",
+      "cta": "Ontdek het platform",
+      "leadHighlights": [
+        "Realtime voortgang van lerenden volgen",
+        "Geïntegreerde opdrachten & beoordeling",
+        "Geverifieerde certificaten van voltooiing",
+        "Naadloze koppeling met docentenportalen"
+      ],
+      "items": {
+        "lms": {
+          "title": "Geïntegreerd LMS",
+          "desc": "Slimme sessies, interactieve opdrachten en live voortgang op basis van echte leerdata."
+        },
+        "certs": {
+          "title": "Digitale certificaten",
+          "desc": "Direct verifieerbare certificaten gekoppeld aan daadwerkelijke prestaties per leerpad."
+        },
+        "admin": {
+          "title": "Beheerdashboards",
+          "desc": "Volledig operationeel overzicht over programma’s, teams en kwaliteit voor het bestuur."
+        },
+        "portal": {
+          "title": "Studentenportaal",
+          "desc": "Inschrijvingen, roosters, lesmateriaal en opdrachten overzichtelijk op één plek."
+        },
+        "analytics": {
+          "title": "Analyses & rapportages",
+          "desc": "Geavanceerde leerstatistieken zodat beslissingen op data rusten in plaats van aannames."
+        },
+        "workshops": {
+          "title": "Live workshops",
+          "desc": "Aanwezigheid, livestreams en automatische opnames — elke workshop gedocumenteerd."
+        },
+        "ai": {
+          "title": "AI-integraties",
+          "desc": "Kennisassistent, automatische samenvattingen en persoonlijke aanbevelingen per leerpad."
+        },
+        "knowledge": {
+          "title": "Kennisdomeinen",
+          "desc": "Twaalf kerndomeinen slim verbonden met programma’s, docenten en leeruitkomsten."
+        }
+      }
     }
   },
   "auth": {
@@ -1591,7 +1672,29 @@
     }
   },
   "seo": {
-    "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland."
+    "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland.",
+    "pages": {
+      "login": {
+        "title": "Inloggen",
+        "description": "Log in op je Educational Mastar Central (EMC)-account voor toegang tot je cursussen, dashboard en leerreis."
+      },
+      "about": {
+        "title": "Over EMC",
+        "description": "Een onderwijs- en ontwikkelplatform dat bruggen slaat tussen kennis, vaardigheden en kansen volgens internationale normen."
+      },
+      "platform": {
+        "title": "Het Platform",
+        "description": "Een geïntegreerde digitale leeromgeving voor online en fysieke trainingen met gecertificeerde docenten en persoonlijke begeleiding."
+      },
+      "partnerships": {
+        "title": "Partnerschappen",
+        "description": "Institutionele samenwerkingen met universiteiten, scholen, bedrijven en maatschappelijke initiatieven met meetbare resultaten."
+      },
+      "volunteer": {
+        "title": "Vrijwilligerswerk & Team",
+        "description": "Sluit je aan bij het EMC-vrijwilligersteam en draag bij aan hoogwaardige onderwijsprogramma’s met duidelijke afspraken."
+      }
+    }
   },
   "pwa": {
     "ariaLabel": "Installeer de Educational Mastar Central-app",
@@ -1606,6 +1709,439 @@
     "iosStep1": "Tik onderaan in Safari op de Deel-knop.",
     "iosStep2": "Kies \"Zet op beginscherm\".",
     "iosGotIt": "Begrepen"
+  },
+  "learnPage": {
+    "seoTitle": "Start je leerreis · Leerstappen",
+    "seoDesc": "Vijf leerstappen bij EMC, van gratis workshops tot fellowship, plus vijf korte vragen om jouw startpunt te bepalen.",
+    "eyebrow": "Startgids",
+    "title": "Begin waar je nu staat, niet bij nul",
+    "subtitle": "De EMC-leerreis bestaat uit vijf heldere stappen. Je hoeft ze niet allemaal te doorlopen — je kiest de stap die past bij jouw huidige niveau.",
+    "cta": "Bepaal je startpunt",
+    "entryTitle": "Je hoeft niet vanaf nul te beginnen",
+    "entryP1": "De vijf stappen bieden overzicht, geen verplichte ladder. Ervaren professionals kunnen direct instromen bij stap vier zonder de basis te herhalen.",
+    "entryP2": "Elke stap is een zelfstandig instappunt zonder voorvereisten. Twijfel je tussen twee stappen? De vijf vragen hieronder helpen je in twee minuten kiezen.",
+    "closingHeadline": "Weten waar je begint is de belangrijkste stap. De rest is eenvoudig: open de pagina en start.",
+    "closingNote": "Betaalde EMC-programma’s hebben de status «{{status}}», zodat je kunt inschrijven wanneer jij wilt."
+  },
+  "coursesPage": {
+    "seoTitle": "Cursuscatalogus",
+    "seoDesc": "Bekijk alle beschikbare EMC-cursussen: filter, zoek en ontdek live workshops.",
+    "allCategories": "Alle",
+    "allDeliveries": "Alle vormen",
+    "deliveryOnline": "Online",
+    "deliveryOffline": "Op locatie",
+    "deliveryHybrid": "Hybride",
+    "allLevels": "Alle niveaus",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Gemiddeld",
+    "levelAdvanced": "Gevorderd",
+    "allTypes": "Alle types",
+    "typeCourse": "Cursussen",
+    "typeWorkshop": "Workshops"
+  },
+  "workshopsPage": {
+    "seoTitle": "Workshops",
+    "seoDesc": "Ontdek aankomende EMC-workshops: praktijkgerichte training, online en op locatie, met certificaten.",
+    "eyebrow": "EMC Workshops",
+    "title": "Workshops",
+    "subtitle": "Korte, gerichte workshops van AI tot loopbaanontwikkeling. Schrijf je direct of via je account in.",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "searchPlaceholder": "Zoek een workshop, docent of onderwerp…",
+    "allInstructors": "Alle docenten",
+    "filterMode": "Vorm",
+    "filterPrice": "Prijs",
+    "filterStatus": "Status",
+    "filterInstructor": "Docent",
+    "all": "Alle",
+    "online": "Online",
+    "offline": "Op locatie",
+    "hybrid": "Hybride",
+    "free": "Gratis",
+    "paid": "Betaald",
+    "published": "Gepubliceerd",
+    "scheduled": "Gepland",
+    "active": "Actief",
+    "loading": "Laden…",
+    "loadingAria": "Workshops laden",
+    "countLabel": "{{count}} workshops weergegeven",
+    "clearFilters": "Filters wissen",
+    "loadError": "Kon de workshops niet laden. Controleer je verbinding en probeer opnieuw.",
+    "emptyFilteredTitle": "Geen overeenkomende workshops",
+    "emptyDefaultTitle": "Momenteel geen workshops",
+    "emptyFilteredDesc": "Er zijn geen workshops die overeenkomen met je huidige filters.",
+    "emptyDefaultDesc": "Er zijn momenteel geen gepubliceerde workshops in de catalogus.",
+    "browseCourses": "Bekijk cursussen",
+    "prev": "Vorige",
+    "next": "Volgende",
+    "pageOf": "Pagina {{page}} van {{total}}",
+    "card": {
+      "online": "Online",
+      "offline": "Op locatie",
+      "hybrid": "Hybride",
+      "free": "Gratis",
+      "ended": "Afgerond",
+      "dateTbd": "Datum volgt",
+      "hoursUnit": "uur",
+      "remainingSeats": "Beschikbare plekken",
+      "seatsAvailable": "plekken beschikbaar",
+      "fees": "Kosten",
+      "details": "Details",
+      "soldOut": "Volgeboekt",
+      "register": "Inschrijven"
+    }
+  },
+  "aiLevelPage": {
+    "seoTitle": "Test je AI-niveau",
+    "seoDesc": "15 vragen, 3 minuten, direct resultaat: ontdek jouw AI-niveau en ontvang een persoonlijk EMC-leerplan.",
+    "fromFriend": "Je vriend heeft zijn AI-niveau ontdekt — nu is het jouw beurt.",
+    "headline": "Waar sta jij in de wereld van AI?",
+    "introDesc": "Ontdek waar je nu staat en wat jouw volgende stap is. Je hoeft niet alles over AI te leren — ken eerst je niveau en kies daarna de juiste stap.",
+    "metaLine": "15 vragen · 3 minuten · Direct resultaat",
+    "startBtn": "Test je niveau",
+    "noSignupNote": "Geen account nodig — direct resultaat",
+    "questionProgress": "Vraag {{current}} van {{total}}",
+    "prevQuestion": "Vorige vraag",
+    "yourLevelLabel": "Jouw AI-niveau",
+    "levelOfFive": "Niveau {{order}} van 5",
+    "shareTitle": "Deel je niveau",
+    "shareDesc": "Deel je resultaat met vrienden en zie wie het hoogste AI-niveau haalt.",
+    "copied": "Gekopieerd",
+    "copyLink": "Link kopiëren",
+    "copyError": "Kopiëren mislukt — kopieer de link handmatig",
+    "challengeTitle": "Daag je vrienden uit",
+    "challengeDesc": "Stuur de test door en vergelijk waar jullie staan in jullie AI-reis.",
+    "inviteFriend": "Nodig een vriend uit",
+    "analysisTitle": "Resultaatanalyse",
+    "strengthsTitle": "Sterke punten",
+    "gapsTitle": "Groeipunten",
+    "nextLevelLabel": "Volgend niveau:",
+    "nextStepTitle": "Jouw volgende stap",
+    "stepNow": "Nu starten",
+    "stepNext": "Daarna",
+    "stepTarget": "Jouw doel",
+    "rewardBadge": "Beloning voor je AI-test",
+    "rewardIntro": "Omdat je de EMC AI-niveautest hebt afgerond, ontvang je:",
+    "rewardDiscount": "7% korting",
+    "rewardSub": "Op aanbevolen programma’s uit dit resultaat · 72 uur geldig",
+    "rewardIssuing": "Kortingscode aanmaken…",
+    "rewardCta": "Gebruik mijn beloning",
+    "saveTitle": "Bewaar je volledige rapport & leerplan",
+    "saveSuccess": "Rapport opgeslagen — we sturen het resultaat en plan naar je e-mail.",
+    "saveOptional": "Volledig optioneel — je resultaat blijft hierboven altijd zichtbaar.",
+    "placeholderName": "Naam",
+    "placeholderEmail": "E-mailadres",
+    "placeholderWhatsapp": "WhatsApp (optioneel)",
+    "saving": "Opslaan…",
+    "sendReportBtn": "Stuur resultaat en leerplan",
+    "emailRequired": "E-mailadres is verplicht om het rapport te versturen",
+    "saveToastSuccess": "Opgeslagen — we sturen je leerplan per e-mail",
+    "saveToastError": "Opslaan is momenteel niet gelukt",
+    "closingTagline": "Ken je niveau. Zet je volgende stap."
+  },
+  "courseDetailsPage": {
+    "seoFallbackTitle": "Cursusdetails",
+    "seoFallbackDesc": "Bekijk cursusdetails op EMC: curriculum, docent, lesrooster en inschrijfstappen.",
+    "seoCoursePrefix": "Cursus: {{title}}",
+    "notFoundTitle": "Cursus niet gevonden",
+    "notFoundSeoDesc": "We konden deze cursus niet vinden. Bekijk onze beschikbare cursuscatalogus.",
+    "notFoundMessage": "We konden deze cursus niet vinden.",
+    "errorTitle": "Er ging iets mis",
+    "loadError": "Kan cursusdetails niet laden. Probeer het opnieuw.",
+    "shareFallbackTitle": "EMC-trainingsprogramma",
+    "linkCopied": "Link gekopieerd",
+    "linkCopyError": "Kan link niet kopiëren",
+    "wishlistAdded": "Toegevoegd aan favorieten",
+    "wishlistRemoved": "Verwijderd uit favorieten",
+    "justEnrolledBanner": "Je bent succesvol ingeschreven voor deze cursus",
+    "levels": {
+      "beginner": "Beginner",
+      "intermediate": "Gemiddeld",
+      "advanced": "Gevorderd"
+    },
+    "metrics": {
+      "duration": "Duur",
+      "time": "Tijd",
+      "capacity": "Totaal aantal plekken",
+      "enrolled": "Ingeschreven",
+      "remaining": "Beschikbare plekken",
+      "delivery": "Vorm",
+      "language": "Taal",
+      "location": "Locatie",
+      "certificate": "Certificaat",
+      "sessions": "Sessies",
+      "seatUnit": "plekken",
+      "enrolledUnit": "deelnemers"
+    },
+    "sidebar": {
+      "title": "Inschrijven voor programma",
+      "statusEnded": "Afgerond",
+      "statusFull": "Vol",
+      "statusClosed": "Gesloten",
+      "fees": "Kosten",
+      "free": "Gratis",
+      "accessPrice": "EMC-toegangsprijs"
+    },
+    "upsell": {
+      "stationIn": "Deze cursus is onderdeel van {{title}}",
+      "savePrefix": "Bespaar",
+      "saveSuffix": "met het volledige leerpad",
+      "certifiedFallback": "Erkend leerpadcertificaat inbegrepen bij het volledige traject",
+      "stationUnit": "modules",
+      "unitWeeks": "weken",
+      "unitMonths": "maanden",
+      "unitDays": "dagen",
+      "viewPath": "Bekijk leerpad",
+      "enrollPath": "Inschrijven voor leerpad"
+    }
+  },
+  "workshopDetailsPage": {
+    "shareFallbackTitle": "EMC Workshop",
+    "linkCopied": "Link gekopieerd",
+    "linkCopyError": "Kan link niet kopiëren",
+    "errorTitle": "Laden mislukt",
+    "errorMessage": "We konden de workshopdetails niet laden. Probeer het opnieuw.",
+    "notFoundTitle": "Workshop niet gevonden",
+    "notFoundMessage": "We konden deze workshop niet vinden.",
+    "seoFallbackDesc": "EMC Workshop: {{title}}",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "badgeWorkshop": "Workshop",
+    "statusEnded": "Workshop afgerond",
+    "statusOpen": "Inschrijving open",
+    "statusAvailable": "Open voor inschrijving",
+    "statusFull": "Volgeboekt",
+    "statusClosed": "Gesloten",
+    "statusClosedLong": "Inschrijving gesloten",
+    "instructorLabel": "Docent",
+    "shareBtn": "Delen",
+    "aboutAria": "Workshopbeschrijving",
+    "aboutTitle": "Over deze workshop",
+    "sidebarTitle": "Inschrijven voor workshop",
+    "fees": "Kosten",
+    "free": "Gratis",
+    "ctaExternal": "Externe inschrijving",
+    "ctaViewEnrollment": "Mijn inschrijving bekijken",
+    "ctaLoginToRegister": "Log in om in te schrijven",
+    "ctaLoginToJoin": "Log in om deel te nemen",
+    "ctaRegister": "Inschrijven voor workshop",
+    "metrics": {
+      "deliveryLabel": "Deelnamevorm",
+      "online": "Online",
+      "onlineShort": "Online",
+      "offline": "Op locatie",
+      "hybrid": "Hybride",
+      "durationLabel": "Duur",
+      "hoursValue": "{{hours}} uur",
+      "startLabel": "Startdatum",
+      "timeLabel": "Tijd",
+      "seatsTotalLabel": "Totaal aantal plekken",
+      "seatsRemainingLabel": "Beschikbare plekken",
+      "seatsValue": "{{count}} plekken",
+      "certLabel": "Certificaat",
+      "locationLabel": "Locatie",
+      "modeLabel": "Vorm"
+    }
+  },
+  "learningPathsPage": {
+    "seoTitle": "Leerpaden",
+    "seoDesc": "Volledige EMC-leerpaden: gestructureerde cursussen, erkende certificaten en loopbaanbegeleiding.",
+    "availableNowTitle": "Nu beschikbaar voor inschrijving",
+    "loadingAria": "Leerpaden laden",
+    "allLevels": "Alle niveaus",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Gemiddeld",
+    "levelAdvanced": "Gevorderd",
+    "stripUnits": "Modules",
+    "stripProjects": "Projecten",
+    "stripWeeklyLoad": "Weektempo",
+    "dayOne": "dag",
+    "dayTwo": "dagen",
+    "dayMany": "dagen",
+    "emptyTitle": "Geen overeenkomende leerpaden",
+    "emptyDesc": "Pas je filters aan of bekijk de beschikbare cursussen",
+    "browseCourses": "Bekijk cursussen",
+    "resetFilters": "Filters resetten",
+    "pathCountUnit": "leerpaden",
+    "ofTotalInPage": " (van {{total}} op deze pagina)",
+    "prev": "Vorige",
+    "next": "Volgende",
+    "advisorTitle": "Twijfel je welk leerpad past?",
+    "advisorDesc": "Neem contact op en een van onze adviseurs helpt je het beste leerpad te kiezen voor jouw doelen en niveau.",
+    "advisorCta": "Spreek een adviseur"
+  },
+  "trackLandingPage": {
+    "breadcrumbHome": "Home",
+    "breadcrumbPaths": "Leerpaden",
+    "durationLabel": "Duur",
+    "certificateLabel": "Certificaat",
+    "fullTrackLabel": "Volledig leerpad",
+    "talkToTeam": "Spreek het EMC-team",
+    "testYourLevel": "Test je niveau",
+    "startTrack": "Start dit leerpad",
+    "audienceTitle": "Voor wie is dit leerpad?",
+    "outcomesTitle": "Wat kun je na afloop?",
+    "journeyTitle": "Leerreis",
+    "workshopsTitle": "Praktijkworkshops",
+    "deliverablesTitle": "Wat ga je bouwen?",
+    "toolsTitle": "Tools",
+    "evaluationNote": "Beoordeling: opdrachten, deelprojecten en een eindproject. Het certificaat wordt toegekend na het behalen van alle vereisten.",
+    "afterPathTitle": "Na het leerpad",
+    "faqTitle": "Veelgestelde vragen",
+    "readyTitle": "Klaar om je leerreis te starten?"
+  },
+  "registerPage": {
+    "seoTitle": "Cursusinschrijving",
+    "seoDesc": "Schrijf je in voor EMC-cursussen, workshops en trainingsprogramma’s: kies je programma en vul je gegevens in enkele stappen in.",
+    "headerTitle": "Schrijf je nu in",
+    "breadcrumbHome": "Home",
+    "badgeForm": "Inschrijfformulier",
+    "defaultCourseHeading": "Inschrijven voor cursus",
+    "priceLabel": "Prijs",
+    "freeLabel": "Gratis",
+    "selectCourseLabel": "Kies een cursus",
+    "selectedWorkshopLabel": "Gekozen workshop",
+    "selectedProgramLabel": "Gekozen programma",
+    "selectedCourseLabel": "Gekozen cursus",
+    "selectPrompt": "Selecteer hierboven een cursus om het inschrijfformulier te openen.",
+    "backToCourses": "Terug naar cursussen",
+    "loadError": "Kon cursusgegevens niet laden. Probeer het opnieuw.",
+    "errorTitle": "Er ging iets mis"
+  },
+  "fellowshipPage": {
+    "seoTitle": "EMC Professioneel AI Fellowship",
+    "seoDesc": "EMC Professioneel AI Fellowship: 16 weken echt praktijkwerk onder begeleiding van experts — alleen op selectie.",
+    "eyebrow": "Fellowship",
+    "title": "EMC Professioneel AI Fellowship",
+    "subtitle": "{{weeks}} weken echt praktijkwerk onder begeleiding van experts — alleen op selectie",
+    "applyCta": "Dien je aanmelding in",
+    "diffTitle": "Het verschil",
+    "diffLead": "Een leerpad leert je hoe je werkt. Het Fellowship laat je daadwerkelijk werken.",
+    "whoTitle": "Wie wij toelaten",
+    "whoIntro": "Toelating is op basis van selectie; drie profielen komen in aanmerking:",
+    "groups": {
+      "graduates": {
+        "title": "Afgestudeerden van EMC-leerpaden",
+        "note": "Versnelde toelating"
+      },
+      "engineers": {
+        "title": "Ingenieurs & ontwikkelaars met portfolio"
+      },
+      "researchers": {
+        "title": "Masterstudenten & onderzoekers"
+      }
+    },
+    "commitmentPrefix": "De vereiste inzet is vooraf duidelijk:",
+    "commitmentHours": "{{hours}} uur per week",
+    "cohortSpecsTitle": "Specialisaties eerste lichting",
+    "demoDayTitle": "Demo Day",
+    "demoDayP1": "Het fellowship sluit af met een Demo Day waarop je presenteert wat je hebt gebouwd aan uitgenodigde bedrijven en universiteiten: een korte presentatie gevolgd door directe vragen over je keuzes en aantoonbare resultaten.",
+    "demoDayP2": "We vermelden geen enkel bedrijf of universiteit voordat hun deelname formeel is bevestigd.",
+    "ethicsEyebrow": "Ethische norm",
+    "ethicsStatement": "Wanneer fellows werken aan een echt commercieel project, ontvangen zij een vastgelegde vergoeding — leren door te doen, nooit onbetaalde arbeid.",
+    "foundingPriceTitle": "Starttarief",
+    "sponsoredSeatsNote": "Beperkt aantal gesponsorde plaatsen",
+    "applyTitle": "Dien je aanmelding in",
+    "applyDesc": "Zeven velden openen je dossier. Schrijf bondig en precies: wij lezen elke aanmelding zelf, te beginnen bij wat je al hebt gebouwd."
+  },
+  "businessPage": {
+    "seoTitle": "EMC voor Organisaties",
+    "seoDesc": "Institutionele EMC-programma’s voor bedrijven, universiteiten en overheden: training op maat met een voorstel binnen twee werkdagen.",
+    "eyebrow": "EMC voor Organisaties",
+    "title": "Bedrijfstraining op maat van jouw team",
+    "subtitle": "Deel de context en doelen van jouw organisatie en wij komen terug met een voorstel op maat — geen standaardbrochure.",
+    "audiencesTitle": "Organisaties waarmee wij werken",
+    "audiences": {
+      "company": {
+        "title": "Bedrijven",
+        "body": "Versterk de praktijkvaardigheden van je teams binnen werktijden en meet het concrete resultaat na afloop."
+      },
+      "university": {
+        "title": "Universiteiten",
+        "body": "Vul academische opleidingen aan met arbeidsmarktrelevante vaardigheden en een helder traject na afstuderen."
+      },
+      "government": {
+        "title": "Overheidsinstellingen",
+        "body": "Bouw expertise op in digitale transformatie, data-analyse en AI volgens professionele standaarden."
+      }
+    },
+    "productsTitle": "Institutionele programma’s",
+    "productsIntro": "Zes institutionele programma’s. Omvang en tarief worden bepaald na inzicht in de behoefte van jouw team.",
+    "cataloguePendingNote": "Wordt aangevuld vanuit de goedgekeurde catalogus",
+    "productSlots": [
+      "Institutioneel programma 01",
+      "Institutioneel programma 02",
+      "Institutioneel programma 03",
+      "Institutioneel programma 04",
+      "Institutioneel programma 05",
+      "Institutioneel programma 06"
+    ],
+    "inquiryTitle": "Vraag een voorstel aan voor jouw team",
+    "inquiryIntro": "Vijf velden volstaan om het juiste gesprek te starten. Wij reageren binnen twee werkdagen."
+  },
+  "shared": {
+    "searchPlaceholder": "Zoeken…",
+    "status": {
+      "ended": "Afgerond",
+      "published": "Gepubliceerd",
+      "archived": "Gearchiveerd",
+      "draft": "Concept"
+    }
+  },
+  "commandPalette": {
+    "placeholder": "Zoek cursussen, kennisdomeinen, leerpaden of diensten...",
+    "escClose": "ESC om te sluiten",
+    "emptyTitle": "Geen resultaten gevonden voor je zoekopdracht",
+    "emptySubtitle": "Probeer andere trefwoorden of bekijk de hoofdsecties",
+    "hintNavigate": "om te navigeren",
+    "hintSelect": "om te selecteren",
+    "brandFooter": "EMC · Nederland",
+    "courseFallbackSubtitle": "Trainingsprogramma binnen het EMC-ecosysteem",
+    "courseHoursBadge": "{{hours}} uur",
+    "courseBadge": "Cursus",
+    "themeBadge": "Domein #{{num}}",
+    "static": {
+      "courses": {
+        "title": "Alle beschikbare cursussen & workshops",
+        "subtitle": "Ontdek actieve programma’s en live sessies voor directe inschrijving",
+        "badge": "Catalogus"
+      },
+      "tracks": {
+        "title": "Academische & professionele leerpaden",
+        "subtitle": "Volledig overzicht van gespecialiseerde leerpaden en diploma’s",
+        "badge": "Leerpaden"
+      },
+      "pathFinder": {
+        "title": "Slimme interactieve padkiezer",
+        "subtitle": "Beantwoord 3 korte vragen om jouw ideale programma te vinden",
+        "badge": "Interactief"
+      },
+      "dashboard": {
+        "title": "Studentenportaal & voortgang",
+        "subtitle": "Toegang tot je account, lessen, opdrachten en certificaten",
+        "badge": "Mijn account"
+      },
+      "trainerApply": {
+        "title": "Word trainer bij EMC",
+        "subtitle": "Aanmeldformulier voor docenten en vakexperts",
+        "badge": "Kansen"
+      },
+      "fellowship": {
+        "title": "EMC Professioneel Fellowship",
+        "subtitle": "Selectief fellowshipprogramma voor toekomstige leiders",
+        "badge": "Speciaal"
+      },
+      "partnerships": {
+        "title": "Institutionele partnerschappen",
+        "subtitle": "Samenwerking met universiteiten, bedrijven en organisaties",
+        "badge": "Partners"
+      },
+      "contact": {
+        "title": "Ondersteuning & direct contact",
+        "subtitle": "Advies- en supportteam via WhatsApp en e-mail",
+        "badge": "Hulp"
+      }
+    }
   },
   "mobileNav": {
     "ariaLabel": "Mobiele navigatiebalk onderaan",

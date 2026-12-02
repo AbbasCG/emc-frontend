@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import { motion } from 'framer-motion'
 import {
   BadgeCheck,
@@ -71,21 +74,20 @@ const WISHLIST_KEY = 'emc_course_wishlist'
 const EMPTY_RELATED: Course[] = []
 const SKELETON_SLOTS = Array.from({ length: 5 }, (_, i) => i)
 
-const LEVEL_LABEL_MAP: Record<string, string> = {
-  beginner: 'مبتدئ',
-  intermediate: 'متوسط',
-  advanced: 'متقدم',
-}
-
-function levelLabel(raw: unknown): string | null {
+function levelLabel(raw: unknown, t: TFunction): string | null {
   const s = safeTrimUnknown(raw)
   if (!s) return null
-  return LEVEL_LABEL_MAP[s.toLowerCase()] ?? s
+  const k = s.toLowerCase()
+  if (k === 'beginner') return t('courseDetailsPage.levels.beginner')
+  if (k === 'intermediate') return t('courseDetailsPage.levels.intermediate')
+  if (k === 'advanced') return t('courseDetailsPage.levels.advanced')
+  return s
 }
 
 function buildMetrics(
   course: Course,
   derived: ReturnType<typeof deriveCourseDetail>,
+  t: TFunction,
 ): MetricWidget[] {
   const x = course as Record<string, unknown>
   const seats = resolveCourseSeatMetrics(course)
@@ -106,30 +108,30 @@ function buildMetrics(
   // batch opens when the seat is bought, and the promise below the CTA states when
   // it starts. Duration, seats and delivery carry the schedule meaning instead.
   if (hasMeaningfulDuration(derived.displayDuration)) {
-    push('duration', Clock3, 'المدة', derived.displayDuration, 'navy')
+    push('duration', Clock3, t('courseDetailsPage.metrics.duration'), derived.displayDuration, 'navy')
   }
   const startClock = formatPublicTime(course.start_time ?? x.start_time)
   const endClock = formatPublicTime(course.end_time ?? x.end_time)
   const clockRange =
  startClock && endClock ? `${startClock} ${endClock}`: startClock || endClock || ''
-  if (clockRange) push('time', Clock3, 'الوقت', clockRange, 'blue')
+  if (clockRange) push('time', Clock3, t('courseDetailsPage.metrics.time'), clockRange, 'blue')
   if (seats.capacity != null && seats.capacity > 0) {
-    push('capacity', Users, 'إجمالي المقاعد', formatPublicCount(seats.capacity, 'مقعد'), 'green')
+    push('capacity', Users, t('courseDetailsPage.metrics.capacity'), formatPublicCount(seats.capacity, t('courseDetailsPage.metrics.seatUnit')), 'green')
   }
   if (seats.enrolled != null && seats.enrolled >= 0) {
-    push('enrolled', Users, 'المسجّلون', formatPublicCount(seats.enrolled, 'مسجّل'), 'navy')
+    push('enrolled', Users, t('courseDetailsPage.metrics.enrolled'), formatPublicCount(seats.enrolled, t('courseDetailsPage.metrics.enrolledUnit')), 'navy')
   }
   if (seats.remaining != null) {
-    push('remaining', Users, 'المقاعد المتبقية', formatPublicCount(seats.remaining, 'مقعد'), 'green')
+    push('remaining', Users, t('courseDetailsPage.metrics.remaining'), formatPublicCount(seats.remaining, t('courseDetailsPage.metrics.seatUnit')), 'green')
   }
-  if (derived.deliveryAr) push('delivery', Monitor, 'طريقة التقديم', derived.deliveryAr, 'blue')
+  if (derived.deliveryAr) push('delivery', Monitor, t('courseDetailsPage.metrics.delivery'), derived.deliveryAr, 'blue')
   const lang = safeTrimUnknown(course.language ?? x.language)
-  if (lang) push('language', Languages, 'اللغة', lang, 'navy')
-  if (derived.locationLabel) push('location', MapPin, 'المكان', derived.locationLabel, 'navy')
+  if (lang) push('language', Languages, t('courseDetailsPage.metrics.language'), lang, 'navy')
+  if (derived.locationLabel) push('location', MapPin, t('courseDetailsPage.metrics.location'), derived.locationLabel, 'navy')
   if (courseHasCertificate(course) && derived.certificateLine) {
-    push('certificate', BadgeCheck, 'الشهادة', derived.certificateLine, 'orange')
+    push('certificate', BadgeCheck, t('courseDetailsPage.metrics.certificate'), derived.certificateLine, 'orange')
   }
-  if (derived.sessionsLabel) push('sessions', BookOpen, 'الجلسات', derived.sessionsLabel, 'orange')
+  if (derived.sessionsLabel) push('sessions', BookOpen, t('courseDetailsPage.metrics.sessions'), derived.sessionsLabel, 'orange')
 
   return items
 }
@@ -144,6 +146,8 @@ function readWishlist(): string[] {
 }
 
 export default function CourseDetails() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { slug } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -208,7 +212,7 @@ export default function CourseDetails() {
           setCourse(null)
           return
         }
-        setError('تعذر تحميل تفاصيل الدورة. يرجى المحاولة مرة أخرى.')
+        setError(t('courseDetailsPage.loadError'))
       } finally {
         setIsLoading(false)
       }
@@ -250,7 +254,7 @@ export default function CourseDetails() {
     if (course && upsellPath && !upsellLoading) trackFunnelEvent('upsell_view', { slug: upsellPath.slug })
   }, [course, upsellPath, upsellLoading])
 
-  /** Upsell «سجّل في المسار»: guests get the in-context PATH intent (mirrors
+  /** Upsell «{t('courseDetailsPage.upsell.enrollPath')}»: guests get the in-context PATH intent (mirrors
    *  LearningPathDetail.handleEnroll); signed-in users go to the path detail,
    *  which owns the real enroll gating. */
   function handleUpsellEnroll(path: LearningPath) {
@@ -324,13 +328,13 @@ export default function CourseDetails() {
   }, [course, reviews])
 
   const metrics = useMemo(
-    () => (course && derived ? buildMetrics(course, derived) : []),
-    [course, derived],
+    () => (course && derived ? buildMetrics(course, derived, t) : []),
+    [course, derived, t],
   )
 
   async function handleShare() {
     const url = window.location.href
-    const title = course?.title ?? 'برنامج تدريبي من EMC'
+    const title = course?.title ?? t('courseDetailsPage.shareFallbackTitle')
     if (navigator.share) {
       try {
         await navigator.share({ title, url })
@@ -341,9 +345,9 @@ export default function CourseDetails() {
     }
     try {
       await navigator.clipboard.writeText(url)
-      toast.success('تم نسخ الرابط')
+      toast.success(t('courseDetailsPage.linkCopied'))
     } catch {
-      toast.error('تعذّر نسخ الرابط')
+      toast.error(t('courseDetailsPage.linkCopyError'))
     }
   }
 
@@ -356,7 +360,7 @@ export default function CourseDetails() {
       : [...list, course.slug]
     localStorage.setItem(WISHLIST_KEY, JSON.stringify(next))
     setWishlisted(next.includes(course.slug))
-    toast.success(next.includes(course.slug) ? 'أُضيفت إلى المفضلة' : 'أُزيلت من المفضلة')
+    toast.success(next.includes(course.slug) ? t('courseDetailsPage.wishlistAdded') : t('courseDetailsPage.wishlistRemoved'))
   }
 
   function handleVideoPreview() {
@@ -370,8 +374,8 @@ export default function CourseDetails() {
   // fallback here the pre-data document ships no description at all (SEO audit).
   const fallbackSeo = (
     <PublicSeo
-      title="تفاصيل الدورة"
-      description="استعرض تفاصيل الدورة التدريبية في منصة EMC: المنهج، المدرب، مواعيد الجلسات وخطوات التسجيل."
+      title={t('courseDetailsPage.seoFallbackTitle')}
+      description={t('courseDetailsPage.seoFallbackDesc')}
       path={slug ? `/courses/${slug}` : '/courses'}
     />
   )
@@ -379,7 +383,7 @@ export default function CourseDetails() {
     return (
       <>
         {fallbackSeo}
-        <CourseDetailsLoading />
+        <CourseDetailsLoading dir={dir} />
       </>
     )
   }
@@ -387,10 +391,10 @@ export default function CourseDetails() {
     return (
       <main
         className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`}
-        dir="rtl"
+        dir={dir}
       >
         {fallbackSeo}
-        <StateMessage type="error" title="حدث خطأ" message={error} />
+        <StateMessage type="error" title={t('courseDetailsPage.errorTitle')} message={error} />
       </main>
     )
   }
@@ -398,18 +402,18 @@ export default function CourseDetails() {
     return (
       <main
         className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`}
-        dir="rtl"
+        dir={dir}
       >
         <PublicSeo
-          title="الدورة غير موجودة"
-          description="لم نتمكن من العثور على هذه الدورة تصفح كتالوج الدورات المتاح."
+          title={t('courseDetailsPage.notFoundTitle')}
+          description={t('courseDetailsPage.notFoundSeoDesc')}
           path="/courses"
           noIndex
         />
         <StateMessage
           type="empty"
-          title="الدورة غير موجودة"
-          message="لم نتمكن من العثور على هذه الدورة."
+          title={t('courseDetailsPage.notFoundTitle')}
+          message={t('courseDetailsPage.notFoundMessage')}
         />
       </main>
     )
@@ -461,24 +465,24 @@ export default function CourseDetails() {
   const gallery = extractCourseGallery(course, coverUrl)
   const videoUrl = extractCourseVideoUrl(course)
   const category = categoryLabel(course, derived)
-  const level = levelLabel(course.level ?? (course as Record<string, unknown>).level)
+  const level = levelLabel(course.level ?? (course as Record<string, unknown>).level, t)
 
   // G4 upsell band — station count + duration rendered as calm ink meta.
   const upsellStations = upsellPath ? upsellPath.courses?.length || upsellPath.courses_count : 0
   const upsellDuration =
     upsellPath?.duration ?
       `${upsellPath.duration} ${
-        upsellPath.duration_unit === 'weeks' ? 'أسبوع'
-        : upsellPath.duration_unit === 'months' ? 'شهر'
-        : 'يوم'
+        upsellPath.duration_unit === 'weeks' ? t('courseDetailsPage.upsell.unitWeeks')
+        : upsellPath.duration_unit === 'months' ? t('courseDetailsPage.upsell.unitMonths')
+        : t('courseDetailsPage.upsell.unitDays')
       }`
     : null
 
   const enrollSidebar = (
-    <div className="overflow-hidden text-right">
+    <div className="overflow-hidden text-start">
       <div className="border-b border-[#0C2A4B]/6 bg-gradient-to-l from-brand-50 to-white px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-base font-black tracking-tight text-[#0C2A4B]">الالتحاق بالبرنامج</h3>
+          <h3 className="font-display text-base font-black tracking-tight text-[#0C2A4B]">{t('courseDetailsPage.sidebar.title')}</h3>
           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ring-1 ${
             derived.isEnded ? 'bg-slate-100 text-slate-700 ring-slate-200'
             : registration.open && !seatsFull
@@ -486,11 +490,11 @@ export default function CourseDetails() {
               : 'bg-orange-50 text-orange-800 ring-orange-100'
           }`}>
             {derived.isEnded ?
-              'انتهت'
+              t('courseDetailsPage.sidebar.statusEnded')
             : registration.open && !seatsFull ?
               OPEN_ENROLLMENT_LABEL
-            : seatsFull ? 'مكتمل'
-            : 'مغلق'}
+            : seatsFull ? t('courseDetailsPage.sidebar.statusFull')
+            : t('courseDetailsPage.sidebar.statusClosed')}
           </span>
         </div>
         {seatsUrgency && (
@@ -504,7 +508,7 @@ export default function CourseDetails() {
       : null}
       <div className="border-b border-[#0C2A4B]/6 px-5 py-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-black text-slate-400">الرسوم</span>
+          <span className="text-[11px] font-black text-slate-400">{t('courseDetailsPage.sidebar.fees')}</span>
           <div className="text-left">
             {originalPriceLabel && !isFree && (
               <span className="block text-[10px] font-bold text-slate-400 line-through tabular-nums">
@@ -512,12 +516,12 @@ export default function CourseDetails() {
               </span>
             )}
             <span className={`text-xl font-black tabular-nums ${isFree ? 'text-[#0077B6]' : 'text-accent-700'}`}>
-              {isFree ? 'مجانية' : priceLabel}
+              {isFree ? t('courseDetailsPage.sidebar.free') : priceLabel}
             </span>
           </div>
         </div>
         {originalPriceLabel && !isFree && (
-          <p className="mt-2 text-[11px] font-bold text-ink-400">سعر EMC للوصول</p>
+          <p className="mt-2 text-[11px] font-bold text-ink-400">{t('courseDetailsPage.sidebar.accessPrice')}</p>
         )}
       </div>
       <div className="space-y-3 p-4 sm:p-5">
@@ -542,14 +546,14 @@ export default function CourseDetails() {
   return (
     <main
       className={`relative overflow-x-hidden bg-[#0C2A4B] pb-20 ${PAGE_TOP} lg:pb-8`}
-      dir="rtl"
+      dir={dir}
     >
       <PublicSeo
         title={course.title}
         description={
           course.short_description ||
           course.description?.slice(0, 160) ||
-          `دورة ${course.title}`
+          t('courseDetailsPage.seoCoursePrefix', { title: course.title })
         }
         path={`/courses/${course.slug}`}
         image={coverUrl}
@@ -557,7 +561,7 @@ export default function CourseDetails() {
       />
       <CourseJsonLd
         name={course.title}
-        description={course.short_description || course.description?.slice(0, 160) || `دورة ${course.title}`}
+        description={course.short_description || course.description?.slice(0, 160) || t('courseDetailsPage.seoCoursePrefix', { title: course.title })}
         slug={course.slug}
         image={coverUrl}
       />
@@ -592,7 +596,7 @@ export default function CourseDetails() {
         {justEnrolled && (
           <div className="flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
             <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-            تم تسجيلك في الدورة بنجاح
+            {t('courseDetailsPage.justEnrolledBanner')}
           </div>
         )}
 
@@ -658,25 +662,25 @@ export default function CourseDetails() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             className="mx-auto max-w-[88rem] px-4 pb-4 sm:px-6 lg:px-10"
-            dir="rtl"
+            dir={dir}
           >
             <div className="emc-hairline" aria-hidden />
-            <div className="flex flex-col gap-5 py-8 text-right lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+            <div className="flex flex-col gap-5 py-8 text-start lg:flex-row lg:items-center lg:justify-between lg:gap-8">
               <div>
                 <p className="font-display text-lg font-black tracking-tight text-deepBlue sm:text-xl">
-                  هذه الدورة محطة في {upsellPath.title} {' '}
+                  {t('courseDetailsPage.upsell.stationIn', { title: upsellPath.title })}{' '}
                   {upsell.savingsPercent != null ?
                     <>
-                      وفّر{' '}
+                      {t('courseDetailsPage.upsell.savePrefix')}{' '}
                       <span dir="ltr" className="tabular-nums">
                         {upsell.savingsPercent}%
                       </span>{' '}
-                      مع المسار الكامل
+                      {t('courseDetailsPage.upsell.saveSuffix')}
                     </>
-                  : 'شهادة مسار معتمدة مع المسار الكامل'}
+                  : t('courseDetailsPage.upsell.certifiedFallback')}
                 </p>
                 <p className="mt-1.5 text-sm font-semibold text-ink-400">
-                  <span dir="ltr" className="tabular-nums">{upsellStations}</span> محطة
+                  <span dir="ltr" className="tabular-nums">{upsellStations}</span> {t('courseDetailsPage.upsell.stationUnit')}
                   {upsellDuration ? ` · ${upsellDuration}` : ''}
                 </p>
                 {/* §11 the price never stands bare: the course value carries into the path. */}
@@ -690,14 +694,14 @@ export default function CourseDetails() {
                   onClick={() => trackFunnelEvent('upsell_click', { target: 'path', slug: upsellPath.slug })}
                   className="emc-cta-line text-sm"
                 >
-                  عرض المسار
+                  {t('courseDetailsPage.upsell.viewPath')}
                 </Link>
                 <button
                   type="button"
                   onClick={() => handleUpsellEnroll(upsellPath)}
                   className="inline-flex items-center justify-center rounded-xl bg-customOrange px-6 py-3 text-sm font-black text-white transition duration-200 hover:brightness-[1.03]"
                 >
-                  سجّل في المسار
+                  {t('courseDetailsPage.upsell.enrollPath')}
                 </button>
               </div>
             </div>
@@ -720,7 +724,7 @@ export default function CourseDetails() {
       {/* Mobile floating enroll bar */}
       <PublicMobileEnrollBar
         visible
-        priceHint={isFree ? 'مجانية' : priceLabel}
+        priceHint={isFree ? t('courseDetailsPage.sidebar.free') : priceLabel}
         actionLabel={enrollCta.label}
         disabled={enrollCta.disabled}
         onAction={() => {}}
@@ -739,11 +743,11 @@ export default function CourseDetails() {
   )
 }
 
-function CourseDetailsLoading() {
+function CourseDetailsLoading({ dir }: { dir: 'rtl' | 'ltr' }) {
   return (
     <main
       className={`relative overflow-x-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6] ${PAGE_TOP}`}
-      dir="rtl"
+      dir={dir}
     >
       <div className="flex min-h-[280px] items-center justify-center py-12">
         <div className="flex flex-col items-center gap-4">

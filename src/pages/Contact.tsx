@@ -138,32 +138,32 @@ export default function Contact() {
     const nameOk = /^[؀-ۿa-zA-Z\s'-]+$/
 
     const n = form.name.trim()
-    if (!n)                    errs.name = 'الاسم مطلوب.'
-    else if (n.length < 2)    errs.name = 'يجب أن يكون الاسم حرفين على الأقل.'
-    else if (n.length > 100)  errs.name = 'يجب ألا يتجاوز الاسم 100 حرف.'
-    else if (!nameOk.test(n)) errs.name = 'يجب أن يحتوي الاسم على أحرف فقط.'
+    if (!n)                    errs.name = t('contact.validation.nameRequired')
+    else if (n.length < 2)    errs.name = t('contact.validation.nameMin')
+    else if (n.length > 100)  errs.name = t('contact.validation.nameMax')
+    else if (!nameOk.test(n)) errs.name = t('contact.validation.nameLettersOnly')
 
     const em = form.email.trim()
-    if (!em)                                            errs.email = 'البريد الإلكتروني مطلوب.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) errs.email = 'يرجى إدخال بريد إلكتروني صحيح.'
-    else if (em.length > 150)                          errs.email = 'البريد الإلكتروني طويل جداً.'
+    if (!em)                                            errs.email = t('contact.validation.emailRequired')
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) errs.email = t('contact.validation.emailInvalid')
+    else if (em.length > 150)                          errs.email = t('contact.validation.emailMax')
 
     const ph = form.phone.trim()
     if (ph) {
-      if (/[a-zA-Z]/.test(ph))                        errs.phone = 'رقم الهاتف يجب أن يحتوي على أرقام فقط.'
-      else if (ph.replace(/[\s+-]/g, '').length < 7) errs.phone = 'يرجى إدخال رقم هاتف صحيح.'
-      else if (ph.length > 20)                         errs.phone = 'رقم الهاتف طويل جداً.'
+      if (/[a-zA-Z]/.test(ph))                        errs.phone = t('contact.validation.phoneDigitsOnly')
+      else if (ph.replace(/[\s+-]/g, '').length < 7) errs.phone = t('contact.validation.phoneInvalid')
+      else if (ph.length > 20)                         errs.phone = t('contact.validation.phoneMax')
     }
 
     const sub = form.subject.trim()
-    if (!sub)                   errs.subject = 'الموضوع مطلوب.'
-    else if (sub.length < 3)   errs.subject = 'يجب أن يكون الموضوع 3 أحرف على الأقل.'
-    else if (sub.length > 150) errs.subject = 'يجب ألا يتجاوز الموضوع 150 حرفاً.'
+    if (!sub)                   errs.subject = t('contact.validation.subjectRequired')
+    else if (sub.length < 3)   errs.subject = t('contact.validation.subjectMin')
+    else if (sub.length > 150) errs.subject = t('contact.validation.subjectMax')
 
     const msg = form.message.trim()
-    if (!msg)                    errs.message = 'الرسالة مطلوبة.'
-    else if (msg.length < 10)   errs.message = 'يجب ألا تقل الرسالة عن 10 أحرف.'
-    else if (msg.length > 2000) errs.message = 'يجب ألا تتجاوز الرسالة 2000 حرف.'
+    if (!msg)                    errs.message = t('contact.validation.messageRequired')
+    else if (msg.length < 10)   errs.message = t('contact.validation.messageMin')
+    else if (msg.length > 2000) errs.message = t('contact.validation.messageMax')
 
     return errs
   }
@@ -175,7 +175,7 @@ export default function Contact() {
     const errs = validate()
     if (Object.keys(errs).length > 0) { setFieldErrors(errs); return }
 
-    const tid = loadingToast('جاري إرسال رسالتك...')
+    const tid = loadingToast(t('contact.toast.sending'))
     try {
       setIsSubmitting(true)
       const result = await submitContactMessage({
@@ -190,7 +190,7 @@ export default function Contact() {
       setIsSubmitted(true)
       setFormData({ name: '', email: '', phone: '', category: 'general', subject: '', message: '' })
       setFieldErrors({})
-      successToast('تم إرسال رسالتك بنجاح. سيتواصل الفريق معك قريباً.', tid)
+      successToast(t('contact.toast.sentSuccess'), tid)
     } catch (err: unknown) {
       type AxErr = { response?: { status?: number; data?: { errors?: Record<string, string[]>; message?: string } } }
       const e = err as AxErr
@@ -200,11 +200,11 @@ export default function Contact() {
           be[k] = Array.isArray(v) ? v[0] : String(v)
         }
         setFieldErrors(be)
-        setServerError(e.response.data?.message ?? 'يرجى التحقق من البيانات المدخلة.')
-        errorToast('يرجى التحقق من البيانات المدخلة.', tid)
+        setServerError(e.response.data?.message ?? t('contact.toast.checkInputs'))
+        errorToast(t('contact.toast.checkInputs'), tid)
       } else {
-        setServerError('تعذر إرسال الرسالة. تحقق من الاتصال بالخادم أو حاول لاحقاً.')
-        errorToast('تعذر إرسال الرسالة. حاول مرة أخرى.', tid)
+        setServerError(t('contact.toast.sendFailedServer'))
+        errorToast(t('contact.toast.sendFailedRetry'), tid)
       }
     } finally {
       setIsSubmitting(false)
@@ -214,8 +214,8 @@ export default function Contact() {
   return (
     <main className="bg-paper pt-20">
       <PublicSeo
-        title="تواصل معنا"
-        description="تواصل مع فريق EMC: نموذج رسائل عام مع رقم تذكرة للمتابعة، بيانات الهاتف والبريد وساعات العمل، وقنوات مخصصة للشراكات والتطوع والدعم الفني."
+        title={t('contact.seo.title')}
+        description={t('contact.seo.description')}
         path="/contact"
       />
       <PublicPageHero

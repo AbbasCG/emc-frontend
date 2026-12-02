@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { motion } from 'framer-motion'
-import { ArrowLeft, BookOpen, UserPlus } from 'lucide-react'
+import { BookOpen, UserPlus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 import api from '../api/axios'
 import { unwrapPublicCoursePayload } from '@/utils/publicCourseNormalize'
 import { resolveItemType } from '@/utils/publicCourseDisplay'
@@ -20,6 +23,8 @@ import {
 } from '@/utils/publicEnrollAuth'
 
 export default function Register() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { slug } = useParams()
   const navigate = useNavigate()
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -83,7 +88,7 @@ export default function Register() {
         setCourses(Array.isArray(list) ? list : [])
       } catch (err) {
         if (axios.isCancel(err)) return
-        setApiError('تعذر تحميل بيانات الدورات. يرجى المحاولة مرة أخرى.')
+        setApiError(t('registerPage.loadError'))
       } finally {
         setIsLoading(false)
       }
@@ -91,7 +96,7 @@ export default function Register() {
 
     fetchData()
     return () => controller.abort()
-  }, [slug, accountRedirect])
+  }, [slug, accountRedirect, t])
 
   if (accountRedirect && !slug) {
     return <Signup />
@@ -104,7 +109,7 @@ export default function Register() {
   // to run — a guest never sees a flash of the form before the login redirect.
   if (isLoading || authLoading) {
     return (
-      <main className="bg-paper px-4 pb-20 pt-32 sm:px-6 lg:px-8">
+      <main dir={dir} className="bg-paper px-4 pb-20 pt-32 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl rounded-3xl bg-white p-8 shadow-emc ring-1 ring-line">
           <div className="h-8 w-64 animate-pulse rounded bg-slate-200" />
           <div className="mt-8 grid gap-5">
@@ -119,30 +124,30 @@ export default function Register() {
 
   if (slug && !course && apiError) {
     return (
-      <main className="bg-paper px-4 pb-20 pt-32 sm:px-6 lg:px-8">
-        <StateMessage type="error" title="حدث خطأ" message={apiError} />
+      <main dir={dir} className="bg-paper px-4 pb-20 pt-32 sm:px-6 lg:px-8">
+        <StateMessage type="error" title={t('registerPage.errorTitle')} message={apiError} />
       </main>
     )
   }
 
   return (
-    <main className="bg-paper pt-20">
+    <main dir={dir} className="bg-paper pt-20">
       <PublicSeo
-        title="التسجيل في الدورات"
-        description="نموذج التسجيل في دورات وورش وبرامج مركز ماستر التعليمي اختر الدورة المناسبة لك وأكمل بياناتك لإتمام عملية التسجيل بخطوات بسيطة."
+        title={t('registerPage.seoTitle')}
+        description={t('registerPage.seoDesc')}
         path="/register"
       />
       <PageHeader
-        title="سجل الآن"
+        title={t('registerPage.headerTitle')}
         breadcrumbs={[
-          { label: 'الرئيسية', href: '/' },
-          { label: course?.title || 'سجل الآن' },
+          { label: t('registerPage.breadcrumbHome'), href: '/' },
+          { label: course?.title || t('registerPage.headerTitle') },
         ]}
       />
 
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <motion.div
-          className="mx-auto max-w-4xl rounded-3xl bg-white p-7 text-right shadow-emc-lg ring-1 ring-line sm:p-10"
+          className="mx-auto max-w-4xl rounded-3xl bg-white p-7 text-start shadow-emc-lg ring-1 ring-line sm:p-10"
           initial={{ opacity: 0, y: 32 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55 }}
@@ -152,10 +157,10 @@ export default function Register() {
             <div>
               <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-brand-50 px-4 py-2 text-sm font-black text-customBlue ring-1 ring-brand-100">
                 <UserPlus size={17} />
-                نموذج التسجيل
+                {t('registerPage.badgeForm')}
               </span>
               <h1 className="emc-title-arc font-display text-3xl font-black tracking-tight text-deepBlue sm:text-4xl">
-                {course?.title || 'التسجيل في الدورة'}
+                {course?.title || t('registerPage.defaultCourseHeading')}
               </h1>
               {course?.short_description && (
                 <p className="mt-5 max-w-2xl leading-8 text-foreground/70">{course.short_description}</p>
@@ -164,9 +169,9 @@ export default function Register() {
 
             {course && (
               <div className="rounded-2xl bg-paper2 px-6 py-4 ring-1 ring-line">
-                <span className="block text-xs font-black text-muted-500">السعر</span>
+                <span className="block text-xs font-black text-muted-500">{t('registerPage.priceLabel')}</span>
                 <strong className={`mt-1 block font-latin text-2xl font-black tabular-nums ${isPaid ? 'text-accent-700' : 'text-customBlue'}`} dir="ltr">
-                  {isPaid ? formatPrice(course.price) : 'مجانية'}
+                  {isPaid ? formatPrice(course.price) : t('registerPage.freeLabel')}
                 </strong>
               </div>
             )}
@@ -175,18 +180,18 @@ export default function Register() {
           {/* Course picker when no slug */}
           {!slug && (
             <div className="mt-9 grid gap-2.5 text-sm font-black text-deepBlue">
-              اختر الدورة
+              {t('registerPage.selectCourseLabel')}
               <span className="relative block">
-                <BookOpen size={20} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted-400" />
+                <BookOpen size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted-400" />
                 <select
                   value={selectedCourseId}
                   onChange={(e) => {
                     setSelectedCourseId(e.target.value)
                     setCourse(courses.find((c) => String(c.id) === e.target.value) ?? null)
                   }}
-                  className="h-14 w-full rounded-xl border border-line bg-paper2 pr-12 pl-4 text-right font-semibold text-deepBlue outline-none transition focus:border-customBlue focus:bg-white focus:ring-4 focus:ring-brand-100"
+                  className="h-14 w-full rounded-xl border border-line bg-paper2 ps-12 pe-4 text-start font-semibold text-deepBlue outline-none transition focus:border-customBlue focus:bg-white focus:ring-4 focus:ring-brand-100"
                 >
-                  <option value="">اختر الدورة</option>
+                  <option value="">{t('registerPage.selectCourseLabel')}</option>
                   {courses.map((c) => (
                     <option key={c.id} value={String(c.id)}>{c.title}</option>
                   ))}
@@ -198,13 +203,13 @@ export default function Register() {
           {/* Locked course display when slug is present */}
           {slug && course && (
             <div className="mt-9 grid gap-2.5 text-sm font-black text-deepBlue">
-              {itemType === 'workshop' ? 'الورشة المختارة' : itemType === 'program' ? 'البرنامج المختار' : 'الدورة المختارة'}
+              {itemType === 'workshop' ? t('registerPage.selectedWorkshopLabel') : itemType === 'program' ? t('registerPage.selectedProgramLabel') : t('registerPage.selectedCourseLabel')}
               <span className="relative block">
-                <BookOpen size={20} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted-400" />
+                <BookOpen size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted-400" />
                 <input
                   value={course.title}
                   disabled
-                  className="h-14 w-full rounded-xl border border-line bg-paper2 pr-12 pl-4 text-right font-semibold text-deepBlue outline-none"
+                  className="h-14 w-full rounded-xl border border-line bg-paper2 ps-12 pe-4 text-start font-semibold text-deepBlue outline-none"
                 />
               </span>
             </div>
@@ -220,7 +225,7 @@ export default function Register() {
               />
             </div>
           ) : !slug ? (
-            <p className="mt-9 text-sm font-bold text-muted-500">اختر الدورة أعلاه لعرض نموذج التسجيل.</p>
+            <p className="mt-9 text-sm font-bold text-muted-500">اختر الدورة أعلاه لعرض {t('registerPage.badgeForm')}.</p>
           ) : null}
 
           <div className="mt-7">
@@ -228,8 +233,8 @@ export default function Register() {
               to="/courses"
               className="inline-flex items-center gap-2 text-sm font-extrabold text-customBlue transition hover:text-accent-700"
             >
-              <ArrowLeft size={17} />
-              العودة إلى الدورات
+              <ArrowLeftIcon size={17} />
+              {t('registerPage.backToCourses')}
             </Link>
           </div>
         </motion.div>

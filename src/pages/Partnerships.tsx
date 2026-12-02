@@ -39,8 +39,8 @@ export default function Partnerships() {
   return (
     <main className="bg-paper pt-20">
       <PublicSeo
-        title="الشراكات"
-        description="شراكات مؤسسية مع الجامعات والمدارس والشركات والمبادرات المجتمعية تعاون تعليمي مسؤول بأهداف محددة وأدوار واضحة ومخرجات قابلة للقياس."
+        title={t('seo.pages.partnerships.title')}
+        description={t('seo.pages.partnerships.description')}
         path="/partnerships"
       />
       <PublicPageHero

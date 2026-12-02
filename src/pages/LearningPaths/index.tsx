@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import { motion } from 'framer-motion'
 import { Route } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
@@ -33,10 +36,10 @@ function optionalCount(path: LearningPath, keys: readonly string[]): number | nu
   return null
 }
 
-function weeklyLoadLabel(days: number): string {
-  if (days === 1) return 'يوم'
-  if (days === 2) return 'يومان'
-  return 'أيام'
+function weeklyLoadLabel(days: number, t: TFunction): string {
+  if (days === 1) return t('learningPathsPage.dayOne')
+  if (days === 2) return t('learningPathsPage.dayTwo')
+  return t('learningPathsPage.dayMany')
 }
 
 /**
@@ -47,7 +50,7 @@ function weeklyLoadLabel(days: number): string {
  * omits is absent from the strip entirely — never «—» guessed into a number,
  * never «قريباً».
  */
-function TrackBandLead({ path }: { path: LearningPath }) {
+function TrackBandLead({ path, t }: { path: LearningPath; t: TFunction }) {
   const duration = formatPathDuration(path)
   const units = Number.isFinite(path.courses_count) && path.courses_count > 0 ? path.courses_count : null
   const projects = optionalCount(path, ['projects_count', 'projects'])
@@ -57,12 +60,12 @@ function TrackBandLead({ path }: { path: LearningPath }) {
     : null
 
   const strip: Array<{ label: string; value: string }> = []
-  if (units != null) strip.push({ label: 'الوحدات', value: toLatinDigits(units) })
-  if (projects != null) strip.push({ label: 'المشاريع', value: toLatinDigits(projects) })
+  if (units != null) strip.push({ label: t('learningPathsPage.stripUnits'), value: toLatinDigits(units) })
+  if (projects != null) strip.push({ label: t('learningPathsPage.stripProjects'), value: toLatinDigits(projects) })
   if (weeklyDays != null) {
     strip.push({
-      label: 'الحمل الأسبوعي',
-      value: `${toLatinDigits(weeklyDays)} ${weeklyLoadLabel(weeklyDays)}`,
+      label: t('learningPathsPage.stripWeeklyLoad'),
+      value: `${toLatinDigits(weeklyDays)} ${weeklyLoadLabel(weeklyDays, t)}`,
     })
   }
 
@@ -93,6 +96,8 @@ function TrackBandLead({ path }: { path: LearningPath }) {
 }
 
 export default function LearningPathsPage() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { isAuthenticated, user } = useAuth()
   const [paths, setPaths] = useState<LearningPath[]>([])
   const [meta, setMeta] = useState({ total: 0, current_page: 1, last_page: 1, per_page: 12 })
@@ -178,17 +183,17 @@ export default function LearningPathsPage() {
 
   const levelOptions = useMemo(() => {
     const present = new Set(paths.map((p) => p.level?.toLowerCase()).filter(Boolean))
-    const opts = [{ value: 'all', label: 'كل المستويات' }]
+    const opts = [{ value: 'all', label: t('learningPathsPage.allLevels') }]
     const map: Record<string, string> = {
-      beginner: 'مبتدئ',
-      intermediate: 'متوسط',
-      advanced: 'متقدم',
+      beginner: t('learningPathsPage.levelBeginner'),
+      intermediate: t('learningPathsPage.levelIntermediate'),
+      advanced: t('learningPathsPage.levelAdvanced'),
     }
     for (const key of ['beginner', 'intermediate', 'advanced'] as const) {
       if (present.has(key)) opts.push({ value: key, label: map[key] })
     }
     return opts
-  }, [paths])
+  }, [paths, t])
 
   const filteredPaths = useMemo(() => {
     return paths.filter((path) => {
@@ -216,10 +221,10 @@ export default function LearningPathsPage() {
     level !== 'all' || priceFilter !== 'all' || featuredFilter !== 'all' || enrollmentFilter !== 'all'
 
   return (
-    <main className="overflow-x-hidden bg-paper" dir="rtl">
+    <main className="overflow-x-hidden bg-paper" dir={dir}>
       <PublicSeo
-        title="المسارات التعليمية"
-        description="مسارات تعلم متكاملة من EMC دورات مرتبة، شهادات، وتوجيه مهني بالعربية."
+        title={t('learningPathsPage.seoTitle')}
+        description={t('learningPathsPage.seoDesc')}
         path="/learning-paths"
       />
 
@@ -240,7 +245,7 @@ export default function LearningPathsPage() {
           reads as a second, conflicting catalogue next to the official nine above. */}
       <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
         <h2 className="emc-title-arc font-display text-2xl font-black tracking-tight text-deepBlue sm:text-3xl">
-          المتاح للتسجيل الآن
+          {t('learningPathsPage.availableNowTitle')}
         </h2>
       </div>
 
@@ -271,7 +276,7 @@ export default function LearningPathsPage() {
       {/* ── PATHS full-width alternating editorial bands ─────────────────── */}
       <section id="paths-catalog">
         {loading ?
-          <div aria-busy="true" aria-label="جارٍ تحميل المسارات">
+          <div aria-busy="true" aria-label={t('learningPathsPage.loadingAria')}>
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className={i % 2 === 1 ? 'bg-brand-50/30' : 'bg-paper'}>
                 <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,400px)_1fr] lg:gap-14 lg:px-8 lg:py-16">
@@ -301,16 +306,16 @@ export default function LearningPathsPage() {
         : filteredPaths.length === 0 ?
           <div className="mx-auto flex w-full max-w-xl flex-col items-center px-6 py-24 text-center">
             <Route className="mb-6 h-10 w-10 text-customBlue" aria-hidden />
-            <h2 className="font-display text-2xl font-black tracking-tight text-deepBlue">لا توجد مسارات مطابقة</h2>
+            <h2 className="font-display text-2xl font-black tracking-tight text-deepBlue">{t('learningPathsPage.emptyTitle')}</h2>
             <p className="mt-3 max-w-md text-sm leading-7 text-muted-500">
-              جرّب تغيير معايير البحث أو تصفح الدورات المتاحة
+              {t('learningPathsPage.emptyDesc')}
             </p>
             <div className="mt-8 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
               <Link
                 to="/courses"
                 className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-6 py-3 text-sm font-black text-white transition-colors duration-200 hover:bg-brand-600"
               >
-                تصفح الدورات
+                {t('learningPathsPage.browseCourses')}
               </Link>
               {hasActiveFilters && (
                 <button
@@ -324,7 +329,7 @@ export default function LearningPathsPage() {
                   }}
                   className="emc-cta-line text-sm"
                 >
-                  إعادة تعيين الفلاتر
+                  {t('learningPathsPage.resetFilters')}
                 </button>
               )}
             </div>
@@ -334,9 +339,9 @@ export default function LearningPathsPage() {
               <span dir="ltr" className="font-black tabular-nums text-deepBlue">
                 {toLatinDigits(filteredPaths.length)}
               </span>{' '}
-              مسار
+              {t('learningPathsPage.pathCountUnit')}
               {filteredPaths.length !== paths.length ?
-                ` (من ${toLatinDigits(paths.length)} في هذه الصفحة)`
+                t('learningPathsPage.ofTotalInPage', { total: toLatinDigits(paths.length) })
               : ''}
             </p>
 
@@ -352,7 +357,7 @@ export default function LearningPathsPage() {
                   id={`path-${String(path.id)}`}
                   className={`scroll-mt-32 ${i % 2 === 1 ? 'bg-brand-50/30' : 'bg-paper'}`}
                 >
-                  <TrackBandLead path={path} />
+                  <TrackBandLead path={path} t={t} />
                   <LearningPathJourneyCard path={path} index={i} enrolled={enrolledIds.has(path.id)} />
                 </div>
               ))}
@@ -366,7 +371,7 @@ export default function LearningPathsPage() {
                   onClick={() => setPage((p) => p - 1)}
                   className="text-sm font-black text-customBlue transition-colors duration-200 hover:text-brand-600 disabled:cursor-not-allowed disabled:text-muted-300"
                 >
-                  السابق
+                  {t('learningPathsPage.prev')}
                 </button>
                 <span dir="ltr" className="text-sm font-semibold tabular-nums text-muted-500">
                   {toLatinDigits(page)} / {toLatinDigits(meta.last_page)}
@@ -377,7 +382,7 @@ export default function LearningPathsPage() {
                   onClick={() => setPage((p) => p + 1)}
                   className="text-sm font-black text-customBlue transition-colors duration-200 hover:text-brand-600 disabled:cursor-not-allowed disabled:text-muted-300"
                 >
-                  التالي
+                  {t('learningPathsPage.next')}
                 </button>
               </div>
             )}
@@ -393,18 +398,18 @@ export default function LearningPathsPage() {
         transition={{ duration: 0.5 }}
         className="emc-dawn"
       >
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 py-16 text-right text-white sm:px-6 lg:flex-row lg:items-center lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 py-16 text-start text-white sm:px-6 lg:flex-row lg:items-center lg:px-8">
           <div>
-            <h2 className="font-display text-3xl font-black tracking-tight sm:text-4xl">غير متأكد من مسارك؟</h2>
+            <h2 className="font-display text-3xl font-black tracking-tight sm:text-4xl">{t('learningPathsPage.advisorTitle')}</h2>
             <p className="mt-4 max-w-xl text-lg leading-9 text-ice/85">
-              تواصل معنا وسيساعدك أحد مستشارينا في اختيار المسار الأنسب لأهدافك ومستواك الحالي.
+              {t('learningPathsPage.advisorDesc')}
             </p>
           </div>
           <Link
             to="/contact"
             className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-customOrange px-7 py-4 font-black text-white transition duration-200 hover:brightness-[1.03] sm:w-auto"
           >
-            تواصل مع مستشار
+            {t('learningPathsPage.advisorCta')}
             <ArrowLeftIcon size={18} />
           </Link>
         </div>

@@ -101,8 +101,8 @@ export default function Login() {
   return (
     <div className="bg-paper pt-20">
       <PublicSeo
-        title="تسجيل الدخول"
-        description="سجّل دخولك إلى حسابك في مركز ماستر التعليمي للوصول إلى دوراتك ولوحة التحكم الخاصة بك ومتابعة رحلتك التعليمية من أي مكان وفي أي وقت."
+        title={t('seo.pages.login.title')}
+        description={t('seo.pages.login.description')}
         path="/login"
       />
       <PageHeader

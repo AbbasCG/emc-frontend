@@ -1,5 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react'
 import { Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import PublicBreadcrumbs, { type Crumb } from './PublicBreadcrumbs'
 
 type PublicCatalogHeroProps = {
@@ -18,17 +20,20 @@ export default function PublicCatalogHero({
   title,
   subtitle,
   breadcrumbs,
-  searchPlaceholder = 'ابحث…',
+  searchPlaceholder,
   searchValue = '',
   onSearchChange,
   actions,
 }: PublicCatalogHeroProps) {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
+
   function handleSearch(e: ChangeEvent<HTMLInputElement>) {
     onSearchChange?.(e.target.value)
   }
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-ink-900 via-deepBlue to-[#1a2a3f] pt-28 pb-14 text-right" dir="rtl">
+    <section className="relative overflow-hidden bg-gradient-to-b from-ink-900 via-deepBlue to-[#1a2a3f] pt-28 pb-14 text-start" dir={dir}>
       <div
         aria-hidden
         className="pointer-events-none absolute -start-24 top-0 h-72 w-72 rounded-full bg-[#0077B6]/20 blur-[100px]"
@@ -49,9 +54,9 @@ export default function PublicCatalogHero({
               type="search"
               value={searchValue}
               onChange={handleSearch}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? t('shared.searchPlaceholder')}
               className="w-full rounded-2xl border border-white/10 bg-white/10 py-3.5 pe-4 ps-12 text-sm font-semibold text-white placeholder:text-white/40 backdrop-blur-sm focus:border-[#0077B6]/50 focus:outline-none focus:ring-2 focus:ring-[#0077B6]/30"
-              dir="rtl"
+              dir={dir}
             />
           </div>
         : null}

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { EffectivePageAccessRow, PageAccessSource } from '@/api/accessControlApi'
 import DashboardLayout from '@/layouts/DashboardLayout'
+import { LanguageProvider } from '@/i18n/LanguageProvider'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
 
 /**
@@ -46,13 +47,15 @@ beforeAll(() => {
 
 function renderSidebar() {
   return render(
-    <MemoryRouter initialEntries={['/dashboard/hr']}>
-      <Routes>
-        <Route element={<DashboardLayout />}>
-          <Route path="/dashboard/hr" element={<p>الصفحة</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <LanguageProvider>
+      <MemoryRouter initialEntries={['/dashboard/hr']}>
+        <Routes>
+          <Route element={<DashboardLayout />}>
+            <Route path="/dashboard/hr" element={<p>الصفحة</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </LanguageProvider>,
   )
 }
 

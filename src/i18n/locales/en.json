@@ -506,6 +506,35 @@
         "techDetails": "For technical support, mention your browser, device, and when the issue occurred if possible.",
         "noSensitive": "Do not share passwords or sensitive information via a general form."
       }
+    },
+    "seo": {
+      "title": "Contact Us",
+      "description": "Contact the EMC team: general inquiry form with a tracking ticket number, phone, email, working hours, and dedicated channels for partnerships, volunteering, and technical support."
+    },
+    "validation": {
+      "nameRequired": "Name is required.",
+      "nameMin": "Name must be at least 2 characters.",
+      "nameMax": "Name must not exceed 100 characters.",
+      "nameLettersOnly": "Name must contain letters only.",
+      "emailRequired": "Email address is required.",
+      "emailInvalid": "Please enter a valid email address.",
+      "emailMax": "Email address is too long.",
+      "phoneDigitsOnly": "Phone number must contain digits only.",
+      "phoneInvalid": "Please enter a valid phone number.",
+      "phoneMax": "Phone number is too long.",
+      "subjectRequired": "Subject is required.",
+      "subjectMin": "Subject must be at least 3 characters.",
+      "subjectMax": "Subject must not exceed 150 characters.",
+      "messageRequired": "Message is required.",
+      "messageMin": "Message must be at least 10 characters.",
+      "messageMax": "Message must not exceed 2000 characters."
+    },
+    "toast": {
+      "sending": "Sending your message...",
+      "sentSuccess": "Your message has been sent. Our team will get back to you soon.",
+      "checkInputs": "Please check the entered information.",
+      "sendFailedServer": "Could not send message. Check your connection or try again later.",
+      "sendFailedRetry": "Could not send message. Please try again."
     }
   },
   "tracks": {
@@ -516,7 +545,11 @@
     },
     "eyebrow": "Tracks",
     "intro": "A modern, organized tracks experience: the same twelve-part system, with cards designed for easy reading and quick access to the programs. Pick the track that starts from your current need; every card links you directly to the programs and courses catalog without leaving EMC's institutional style.",
-    "exploreCta": "Explore Programs"
+    "exploreCta": "Explore Programs",
+    "seo": {
+      "title": "The Twelve Knowledge Domains",
+      "description": "EMC’s twelve knowledge domains: a comprehensive matrix combining academic, digital, professional, and future-readiness education."
+    }
   },
   "departments": {
     "hero": {
@@ -727,7 +760,8 @@
       "description": "Submit your application via the dedicated form enter your details, choose your department, and share your experience. We will review your application and contact you soon.",
       "primary": "Apply to Volunteer",
       "secondary": "Meet the Team"
-    }
+    },
+    "browseOpportunities": "Browse Available Volunteer Opportunities"
   },
   "platform": {
     "header": {
@@ -1377,6 +1411,53 @@
           "tag": "Strategic Alliances"
         }
       }
+    },
+    "ecosystem": {
+      "eyebrow": "Platform Capabilities",
+      "titleBefore": "Every Tool You Need ",
+      "titleHighlight": "in One Ecosystem",
+      "subtitle": "Integrated modules operating as an educational SaaS platform — one identity, unified quality, and frictionless technical integration.",
+      "cta": "Explore the Platform",
+      "leadHighlights": [
+        "Real-time learner progress tracking",
+        "Integrated assignments & evaluation",
+        "Verified completion certificates",
+        "Seamless instructor portal integration"
+      ],
+      "items": {
+        "lms": {
+          "title": "Unified Learning LMS",
+          "desc": "Smart sessions, interactive assignments, and live progress tracking built on real learner data."
+        },
+        "certs": {
+          "title": "Digital Certificates",
+          "desc": "Instantly verifiable credentials tied directly to actual completion in every track."
+        },
+        "admin": {
+          "title": "Executive Dashboards",
+          "desc": "Complete operational visibility across programs, teams, and compliance ready for leadership."
+        },
+        "portal": {
+          "title": "Student Portal",
+          "desc": "Enrollments, schedules, materials, and assignments — everything learners need in one place."
+        },
+        "analytics": {
+          "title": "Analytics & Reporting",
+          "desc": "Advanced learning performance metrics so decisions come from data, not guesswork."
+        },
+        "workshops": {
+          "title": "Live Workshops",
+          "desc": "Attendance coordination, live streaming, and automatic recordings — every session documented."
+        },
+        "ai": {
+          "title": "AI Integrations",
+          "desc": "Knowledge assistant, automatic summaries, and personalized recommendations per learning path."
+        },
+        "knowledge": {
+          "title": "Knowledge Domains",
+          "desc": "Twelve core domains intelligently connected with programs, instructors, and outcomes."
+        }
+      }
     }
   },
   "auth": {
@@ -1590,7 +1671,29 @@
     }
   },
   "seo": {
-    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development."
+    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development.",
+    "pages": {
+      "login": {
+        "title": "Log In",
+        "description": "Sign in to your Educational Mastar Central (EMC) account to access your courses, dashboard, and learning journey anytime, anywhere."
+      },
+      "about": {
+        "title": "About EMC",
+        "description": "An educational and development platform bridging knowledge, skills, and opportunities with international standards."
+      },
+      "platform": {
+        "title": "The Platform",
+        "description": "An integrated digital learning environment combining online and on-site training with certified instructors, certificates, and personal support."
+      },
+      "partnerships": {
+        "title": "Partnerships",
+        "description": "Institutional partnerships with universities, schools, companies, and community initiatives with clear roles and measurable outcomes."
+      },
+      "volunteer": {
+        "title": "Volunteering & Join the Team",
+        "description": "Join the EMC volunteer team and contribute to high-quality educational programs with practical experience and clear commitments."
+      }
+    }
   },
   "pwa": {
     "ariaLabel": "Install Educational Mastar Central App",
@@ -1605,6 +1708,439 @@
     "iosStep1": "Tap the Share button at the bottom of Safari.",
     "iosStep2": "Select \"Add to Home Screen\".",
     "iosGotIt": "Got it"
+  },
+  "learnPage": {
+    "seoTitle": "Start Your Journey · Learning Milestones",
+    "seoDesc": "Five learning milestones at EMC, from free workshops to fellowship, plus 5 short questions to pinpoint your starting point.",
+    "eyebrow": "Getting Started Guide",
+    "title": "Start Where You Are, Not From Scratch",
+    "subtitle": "The EMC learning journey has five clear milestones. You don’t need to pass through all of them — you need the one that matches where you are today. Explore all five below, then let our quick guide name yours.",
+    "cta": "Find Your Starting Point",
+    "entryTitle": "You Don’t Have to Start at Zero",
+    "entryP1": "The five milestones are organized for clarity, not as a rigid ladder. Experienced professionals can jump straight to milestone four, and learners with prior courses don’t need to repeat fundamentals.",
+    "entryP2": "Every milestone is an independent entry point with no prerequisites. If you’re unsure between two, the five questions below settle it in two minutes.",
+    "closingHeadline": "Knowing your starting milestone is the hardest part. The rest is one step: open its page and begin.",
+    "closingNote": "Paid EMC programs are currently «{{status}}», so you can reserve your seat whenever you’re ready."
+  },
+  "coursesPage": {
+    "seoTitle": "Courses Catalog",
+    "seoDesc": "Browse available EMC courses: filter, search, and explore live workshops from the catalog.",
+    "allCategories": "All",
+    "allDeliveries": "All Modes",
+    "deliveryOnline": "Online",
+    "deliveryOffline": "On-site",
+    "deliveryHybrid": "Hybrid",
+    "allLevels": "All Levels",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Intermediate",
+    "levelAdvanced": "Advanced",
+    "allTypes": "All Types",
+    "typeCourse": "Training Courses",
+    "typeWorkshop": "Workshops"
+  },
+  "workshopsPage": {
+    "seoTitle": "Training Workshops",
+    "seoDesc": "Explore upcoming EMC workshops: hands-on online and on-site training with certificates and career paths.",
+    "eyebrow": "EMC Workshops",
+    "title": "Training Workshops",
+    "subtitle": "Focused short workshops from AI to career tracks. Register directly or through your platform account.",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "searchPlaceholder": "Search for a workshop, instructor, or topic…",
+    "allInstructors": "All Instructors",
+    "filterMode": "Mode",
+    "filterPrice": "Price",
+    "filterStatus": "Status",
+    "filterInstructor": "Instructor",
+    "all": "All",
+    "online": "Online",
+    "offline": "On-site",
+    "hybrid": "Hybrid",
+    "free": "Free",
+    "paid": "Paid",
+    "published": "Published",
+    "scheduled": "Scheduled",
+    "active": "Active",
+    "loading": "Loading…",
+    "loadingAria": "Loading workshops",
+    "countLabel": "Showing {{count}} workshops",
+    "clearFilters": "Clear Filters",
+    "loadError": "Could not load workshops from the server. Check your connection and reload.",
+    "emptyFilteredTitle": "No matching workshops",
+    "emptyDefaultTitle": "No workshops available yet",
+    "emptyFilteredDesc": "No workshops match your current search criteria.",
+    "emptyDefaultDesc": "There are currently no published workshops in the catalog.",
+    "browseCourses": "Browse Training Courses",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{total}}",
+    "card": {
+      "online": "Online",
+      "offline": "On-site",
+      "hybrid": "Hybrid",
+      "free": "Free",
+      "ended": "Workshop Ended",
+      "dateTbd": "Date TBA",
+      "hoursUnit": "hrs",
+      "remainingSeats": "Seats Remaining",
+      "seatsAvailable": "seats available",
+      "fees": "Fee",
+      "details": "Details",
+      "soldOut": "Registration Full",
+      "register": "Register Now"
+    }
+  },
+  "aiLevelPage": {
+    "seoTitle": "Test Your AI Level",
+    "seoDesc": "15 questions, 3 minutes, instant results: discover your AI level and get your personalized EMC roadmap.",
+    "fromFriend": "Your friend discovered their AI level — now it’s your turn.",
+    "headline": "Where Do You Stand in AI?",
+    "introDesc": "Find out where you are right now and what your next step should be. You don’t need to learn everything in AI — start by knowing your level and choosing the right step.",
+    "metaLine": "15 questions · 3 minutes · Instant result",
+    "startBtn": "Test Your Level",
+    "noSignupNote": "No sign-up required — instant result",
+    "questionProgress": "Question {{current}} of {{total}}",
+    "prevQuestion": "Previous Question",
+    "yourLevelLabel": "Your AI Proficiency Level",
+    "levelOfFive": "Level {{order}} of 5",
+    "shareTitle": "Share Your Level",
+    "shareDesc": "Share your result with friends and see who reaches the highest AI level.",
+    "copied": "Copied",
+    "copyLink": "Copy Link",
+    "copyError": "Could not copy — please copy the link manually",
+    "challengeTitle": "Challenge Your Friends",
+    "challengeDesc": "Send them the quiz and compare where each of you stands on the AI journey.",
+    "inviteFriend": "Invite a Friend",
+    "analysisTitle": "Result Breakdown",
+    "strengthsTitle": "Your Strengths",
+    "gapsTitle": "Areas to Grow",
+    "nextLevelLabel": "Your Next Level:",
+    "nextStepTitle": "Your Next Step",
+    "stepNow": "Start Now",
+    "stepNext": "Next",
+    "stepTarget": "Your Goal",
+    "rewardBadge": "Level Discovery Reward",
+    "rewardIntro": "For completing the EMC AI Level Assessment, you’ve unlocked:",
+    "rewardDiscount": "7% Off",
+    "rewardSub": "On recommended programs in this result · Valid for 72 hours",
+    "rewardIssuing": "Generating reward code…",
+    "rewardCta": "Use My Reward",
+    "saveTitle": "Save Your Full Report & Learning Plan",
+    "saveSuccess": "Report saved — we’ll send your result and plan to your inbox.",
+    "saveOptional": "Completely optional — your result stays visible above either way.",
+    "placeholderName": "Full Name",
+    "placeholderEmail": "Email Address",
+    "placeholderWhatsapp": "WhatsApp (Optional)",
+    "saving": "Saving…",
+    "sendReportBtn": "Email Me My Report & Plan",
+    "emailRequired": "Email is required to send your report",
+    "saveToastSuccess": "Report saved — we’ll email your roadmap shortly",
+    "saveToastError": "Could not save right now",
+    "closingTagline": "Know your level. Start your next step."
+  },
+  "courseDetailsPage": {
+    "seoFallbackTitle": "Course Details",
+    "seoFallbackDesc": "Explore course details on EMC: curriculum, instructor, session schedule, and enrollment steps.",
+    "seoCoursePrefix": "Course: {{title}}",
+    "notFoundTitle": "Course Not Found",
+    "notFoundSeoDesc": "We could not find this course. Browse our available courses catalog.",
+    "notFoundMessage": "We could not find this course.",
+    "errorTitle": "Something Went Wrong",
+    "loadError": "Could not load course details. Please try again.",
+    "shareFallbackTitle": "EMC Training Program",
+    "linkCopied": "Link copied",
+    "linkCopyError": "Could not copy link",
+    "wishlistAdded": "Added to favorites",
+    "wishlistRemoved": "Removed from favorites",
+    "justEnrolledBanner": "You have successfully enrolled in this course",
+    "levels": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "metrics": {
+      "duration": "Duration",
+      "time": "Time",
+      "capacity": "Total Seats",
+      "enrolled": "Enrolled",
+      "remaining": "Seats Remaining",
+      "delivery": "Delivery Mode",
+      "language": "Language",
+      "location": "Location",
+      "certificate": "Certificate",
+      "sessions": "Sessions",
+      "seatUnit": "seats",
+      "enrolledUnit": "learners"
+    },
+    "sidebar": {
+      "title": "Program Enrollment",
+      "statusEnded": "Ended",
+      "statusFull": "Full",
+      "statusClosed": "Closed",
+      "fees": "Fee",
+      "free": "Free",
+      "accessPrice": "EMC Access Price"
+    },
+    "upsell": {
+      "stationIn": "This course is part of {{title}}",
+      "savePrefix": "Save",
+      "saveSuffix": "with the full track",
+      "certifiedFallback": "Accredited track certificate included with the full path",
+      "stationUnit": "modules",
+      "unitWeeks": "weeks",
+      "unitMonths": "months",
+      "unitDays": "days",
+      "viewPath": "View Track",
+      "enrollPath": "Enroll in Track"
+    }
+  },
+  "workshopDetailsPage": {
+    "shareFallbackTitle": "EMC Workshop",
+    "linkCopied": "Link copied",
+    "linkCopyError": "Could not copy link",
+    "errorTitle": "Could Not Load",
+    "errorMessage": "We could not load the workshop details. Please try again.",
+    "notFoundTitle": "Workshop Not Found",
+    "notFoundMessage": "We could not find this workshop.",
+    "seoFallbackDesc": "EMC Workshop: {{title}}",
+    "breadcrumbHome": "Home",
+    "breadcrumbWorkshops": "Workshops",
+    "badgeWorkshop": "Training Workshop",
+    "statusEnded": "Workshop Ended",
+    "statusOpen": "Registration Open",
+    "statusAvailable": "Open for Registration",
+    "statusFull": "Full Capacity",
+    "statusClosed": "Closed",
+    "statusClosedLong": "Registration Closed",
+    "instructorLabel": "Instructor",
+    "shareBtn": "Share",
+    "aboutAria": "Workshop description",
+    "aboutTitle": "About This Workshop",
+    "sidebarTitle": "Register for Workshop",
+    "fees": "Fee",
+    "free": "Free",
+    "ctaExternal": "External Registration",
+    "ctaViewEnrollment": "View My Registration",
+    "ctaLoginToRegister": "Log In to Register",
+    "ctaLoginToJoin": "Log In to Enroll",
+    "ctaRegister": "Register for Workshop",
+    "metrics": {
+      "deliveryLabel": "Attendance Mode",
+      "online": "Online",
+      "onlineShort": "Online",
+      "offline": "On-site",
+      "hybrid": "Hybrid",
+      "durationLabel": "Duration",
+      "hoursValue": "{{hours}} hrs",
+      "startLabel": "Start Date",
+      "timeLabel": "Time",
+      "seatsTotalLabel": "Total Seats",
+      "seatsRemainingLabel": "Seats Remaining",
+      "seatsValue": "{{count}} seats",
+      "certLabel": "Certificate",
+      "locationLabel": "Location",
+      "modeLabel": "Delivery Mode"
+    }
+  },
+  "learningPathsPage": {
+    "seoTitle": "Learning Paths",
+    "seoDesc": "Comprehensive EMC learning paths: structured courses, accredited certificates, and career guidance.",
+    "availableNowTitle": "Available for Enrollment Now",
+    "loadingAria": "Loading learning paths",
+    "allLevels": "All Levels",
+    "levelBeginner": "Beginner",
+    "levelIntermediate": "Intermediate",
+    "levelAdvanced": "Advanced",
+    "stripUnits": "Modules",
+    "stripProjects": "Projects",
+    "stripWeeklyLoad": "Weekly Pace",
+    "dayOne": "day",
+    "dayTwo": "days",
+    "dayMany": "days",
+    "emptyTitle": "No matching learning paths",
+    "emptyDesc": "Try adjusting your filters or browse our available courses",
+    "browseCourses": "Browse Courses",
+    "resetFilters": "Reset Filters",
+    "pathCountUnit": "paths",
+    "ofTotalInPage": " (of {{total}} on this page)",
+    "prev": "Previous",
+    "next": "Next",
+    "advisorTitle": "Not sure which path fits you?",
+    "advisorDesc": "Contact us and one of our advisors will help you pick the best track for your goals and current level.",
+    "advisorCta": "Talk to an Advisor"
+  },
+  "trackLandingPage": {
+    "breadcrumbHome": "Home",
+    "breadcrumbPaths": "Learning Paths",
+    "durationLabel": "Duration",
+    "certificateLabel": "Certificate",
+    "fullTrackLabel": "Full Track",
+    "talkToTeam": "Talk to the EMC Team",
+    "testYourLevel": "Test Your Level",
+    "startTrack": "Start This Track",
+    "audienceTitle": "Who Is This Track For?",
+    "outcomesTitle": "What You Will Be Able to Do",
+    "journeyTitle": "Learning Journey",
+    "workshopsTitle": "Applied Workshops",
+    "deliverablesTitle": "What You Will Build",
+    "toolsTitle": "Tools",
+    "evaluationNote": "Assessment: assignments, milestone projects, and a final capstone. Certificate is awarded upon meeting completion criteria.",
+    "afterPathTitle": "After Completing the Track",
+    "faqTitle": "Frequently Asked Questions",
+    "readyTitle": "Ready to Start Your Journey?"
+  },
+  "registerPage": {
+    "seoTitle": "Course Registration",
+    "seoDesc": "Register for EMC courses, workshops, and training programs: choose your program and complete your details in simple steps.",
+    "headerTitle": "Register Now",
+    "breadcrumbHome": "Home",
+    "badgeForm": "Registration Form",
+    "defaultCourseHeading": "Course Registration",
+    "priceLabel": "Price",
+    "freeLabel": "Free",
+    "selectCourseLabel": "Select a Course",
+    "selectedWorkshopLabel": "Selected Workshop",
+    "selectedProgramLabel": "Selected Program",
+    "selectedCourseLabel": "Selected Course",
+    "selectPrompt": "Select a course above to display the registration form.",
+    "backToCourses": "Back to Courses",
+    "loadError": "Could not load course data. Please try again.",
+    "errorTitle": "Something Went Wrong"
+  },
+  "fellowshipPage": {
+    "seoTitle": "EMC Professional AI Fellowship",
+    "seoDesc": "EMC Professional AI Fellowship: 16 weeks of real-world applied work mentored by experts — admission only.",
+    "eyebrow": "Fellowship",
+    "title": "EMC Professional AI Fellowship",
+    "subtitle": "{{weeks}} weeks of real-world work mentored by experts — admission only",
+    "applyCta": "Submit Your Application",
+    "diffTitle": "The Difference",
+    "diffLead": "A track teaches you how to work. The Fellowship puts you to work.",
+    "whoTitle": "Who We Accept",
+    "whoIntro": "Admission is selective, and three backgrounds enter evaluation:",
+    "groups": {
+      "graduates": {
+        "title": "EMC Track Graduates",
+        "note": "Fast-track admission"
+      },
+      "engineers": {
+        "title": "Engineers & Developers with a Portfolio"
+      },
+      "researchers": {
+        "title": "Graduate Students & Researchers"
+      }
+    },
+    "commitmentPrefix": "The required commitment is clear before you apply:",
+    "commitmentHours": "{{hours}} hours per week",
+    "cohortSpecsTitle": "First Cohort Specialisations",
+    "demoDayTitle": "Demo Day",
+    "demoDayP1": "The fellowship concludes with a single Demo Day where you present what you built to invited companies and universities: a concise showcase followed by direct questions on your engineering decisions and verified results—not just slides.",
+    "demoDayP2": "We never announce any company or university before their participation is signed. Once signed, it appears here.",
+    "ethicsEyebrow": "Ethical Standard",
+    "ethicsStatement": "Whenever fellows work on a real commercial project, they receive documented compensation — learning by doing, never unpaid labor.",
+    "foundingPriceTitle": "Founding Tuition",
+    "sponsoredSeatsNote": "Limited sponsored seats available",
+    "applyTitle": "Submit Your Application",
+    "applyDesc": "Seven fields open your file. Write concisely and accurately: we read every application ourselves, starting with what you have built rather than what you plan to build."
+  },
+  "businessPage": {
+    "seoTitle": "EMC for Organizations",
+    "seoDesc": "EMC institutional programs for companies, universities, and government entities: tailored to your team, with a proposal within two business days.",
+    "eyebrow": "EMC for Organizations",
+    "title": "Institutional Training Built Around Your Team",
+    "subtitle": "Share your organization’s context and needs, and we will respond with a tailored proposal — never a generic brochure.",
+    "audiencesTitle": "Organizations We Partner With",
+    "audiences": {
+      "company": {
+        "title": "Companies",
+        "body": "Upskill your teams with practical capabilities scheduled around work hours, with measurable post-training impact."
+      },
+      "university": {
+        "title": "Universities",
+        "body": "Complement academic curricula with job-market-ready skills and open a clear post-graduation pathway for students."
+      },
+      "government": {
+        "title": "Government Entities",
+        "body": "Build staff capabilities in digital transformation, data analytics, and artificial intelligence with professional standards."
+      }
+    },
+    "productsTitle": "Institutional Programs",
+    "productsIntro": "Six institutional programs. Scope and pricing are defined after understanding your team’s needs, so no fixed numbers are listed beforehand.",
+    "cataloguePendingNote": "Completed from the approved institutional catalog",
+    "productSlots": [
+      "Institutional Program 01",
+      "Institutional Program 02",
+      "Institutional Program 03",
+      "Institutional Program 04",
+      "Institutional Program 05",
+      "Institutional Program 06"
+    ],
+    "inquiryTitle": "Request a Proposal for Your Team",
+    "inquiryIntro": "Five fields are enough to start the right conversation. We respond within two business days."
+  },
+  "shared": {
+    "searchPlaceholder": "Search…",
+    "status": {
+      "ended": "Ended",
+      "published": "Published",
+      "archived": "Archived",
+      "draft": "Draft"
+    }
+  },
+  "commandPalette": {
+    "placeholder": "Search courses, knowledge domains, learning paths, or services...",
+    "escClose": "ESC to close",
+    "emptyTitle": "No results match your search",
+    "emptySubtitle": "Try different keywords or browse the main sections",
+    "hintNavigate": "to navigate",
+    "hintSelect": "to select",
+    "brandFooter": "EMC · Netherlands",
+    "courseFallbackSubtitle": "Training program in the EMC ecosystem",
+    "courseHoursBadge": "{{hours}} hrs",
+    "courseBadge": "Course",
+    "themeBadge": "Domain #{{num}}",
+    "static": {
+      "courses": {
+        "title": "All Available Courses & Workshops",
+        "subtitle": "Explore active programs and live sessions for instant enrollment",
+        "badge": "Catalog"
+      },
+      "tracks": {
+        "title": "Academic & Professional Tracks",
+        "subtitle": "Comprehensive roadmap of specialized tracks and diplomas",
+        "badge": "Tracks"
+      },
+      "pathFinder": {
+        "title": "Smart Interactive Path Finder",
+        "subtitle": "Answer 3 quick questions to find your best-fit program",
+        "badge": "Interactive"
+      },
+      "dashboard": {
+        "title": "Learner Portal & Progress Hub",
+        "subtitle": "Access your account, lessons, assignments, and certificates",
+        "badge": "My Account"
+      },
+      "trainerApply": {
+        "title": "Join EMC as a Trainer",
+        "subtitle": "Application form for instructors and academic experts",
+        "badge": "Opportunities"
+      },
+      "fellowship": {
+        "title": "EMC Professional Fellowship",
+        "subtitle": "Selective fellowship program preparing future leaders",
+        "badge": "Special"
+      },
+      "partnerships": {
+        "title": "Institutional Partnerships",
+        "subtitle": "Collaborations with universities, companies, and organizations",
+        "badge": "Partnerships"
+      },
+      "contact": {
+        "title": "Support & Direct Contact",
+        "subtitle": "Advising and support team via WhatsApp and email",
+        "badge": "Support"
+      }
+    }
   },
   "mobileNav": {
     "ariaLabel": "Mobile bottom navigation",
