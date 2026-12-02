@@ -36,6 +36,11 @@ export type User = {
   is_ambassador?: boolean
   /** True while the account still uses the temporary password HR issued: the app allows nothing but the change-password page. */
   must_change_password?: boolean
+  /**
+   * Decided by the server for the signed-in user only (GET /profile, GET /auth/me; absent for other users and on older backends):
+   * true when the profile data is kept by HR (a volunteer, or a volunteer converted to a department member), so the page shows it read-only.
+   */
+  profile_locked?: boolean
 }
 
 export type Course = {

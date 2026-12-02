@@ -149,6 +149,13 @@ export function normalizeAuthUser(payload: unknown): User {
     : rawMustChange === false || rawMustChange === 0 || rawMustChange === '0' ? false
     : undefined
 
+  // server-decided lock on the profile data (self only); stays undefined when the backend does not send it
+  const rawLocked = r.profile_locked ?? outer.profile_locked
+  const profile_locked: boolean | undefined =
+    rawLocked === true || rawLocked === 1 || rawLocked === '1' ? true
+    : rawLocked === false || rawLocked === 0 || rawLocked === '0' ? false
+    : undefined
+
   const department_id = r.department_id != null ? finiteId(r.department_id) : undefined
   const department_name = trimStr(r.department_name ?? department) || undefined
 
@@ -178,6 +185,7 @@ export function normalizeAuthUser(payload: unknown): User {
     impact_points_balance,
     is_ambassador,
     must_change_password,
+    profile_locked,
   }
 }
 

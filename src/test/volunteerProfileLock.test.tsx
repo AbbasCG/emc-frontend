@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import ProfilePage from '@/pages/ProfilePage'
+import { normalizeAuthUser } from '@/utils/userIdentity'
 
 /**
  * EMC-TCK-2026-081: a volunteer's profile data is locked on the page (the API refuses it too), while the profile picture stays
@@ -85,6 +86,55 @@ describe('a volunteer\'s profile is locked, except the picture', () => {
   })
 })
 
+describe('a volunteer converted to a department member follows the server flag profile_locked', () => {
+  it('department_member with profile_locked: true is locked like a volunteer, the picture stays editable', async () => {
+    const { container } = await open('department_member', { profile_locked: true })
+
+    for (const label of FIELDS) {
+      const input = screen.getByLabelText(label)
+      expect(input, label).toBeDisabled()
+      expect(input, label).toHaveAttribute('readonly')
+    }
+    expect(screen.getByTestId('volunteer-profile-locked-note')).toHaveTextContent('تواصل مع الإدارة')
+    expect(screen.queryByRole('button', { name: 'حفظ التعديلات' })).not.toBeInTheDocument()
+    const file = container.querySelector('input[type="file"]') as HTMLInputElement
+    expect(file).not.toBeNull()
+    expect(file).not.toBeDisabled()
+  })
+
+  it('takes the lock from the profile response when the session user does not carry it', async () => {
+    session.user = { ...BASE, role: 'department_member' }
+    api.fetchProfileUser.mockResolvedValue({ ...session.user, profile_locked: true })
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>)
+    await screen.findByTestId('profile-data-export')
+
+    expect(screen.getByLabelText('الاسم الكامل')).toBeDisabled()
+    expect(screen.getByTestId('volunteer-profile-locked-note')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['profile_locked: false', { profile_locked: false }],
+    ['no flag (older backend)', {}],
+  ])('department_member with %s is not locked', async (_label, extra) => {
+    await open('department_member', extra)
+
+    for (const label of FIELDS) expect(screen.getByLabelText(label), label).toBeEnabled()
+    expect(screen.queryByTestId('volunteer-profile-locked-note')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'حفظ التعديلات' })).toBeInTheDocument()
+  })
+
+  it('a volunteer role without the flag is still locked (fallback), and a false flag does not unlock it', async () => {
+    await open('volunteer')
+    expect(screen.getByLabelText('الاسم الكامل')).toBeDisabled()
+  })
+
+  it('a volunteer role with profile_locked: false is still locked', async () => {
+    await open('volunteer', { profile_locked: false })
+    expect(screen.getByLabelText('الاسم الكامل')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'حفظ التعديلات' })).not.toBeInTheDocument()
+  })
+})
+
 describe('everybody else edits their profile as before', () => {
   it.each(['student', 'instructor', 'hr_manager', 'admin'])('%s: fields are editable, there is no lock notice and the save goes through', async (role) => {
     api.updateProfile.mockImplementation(async (patch: Record<string, unknown>) => ({ ...session.user, ...patch }))
@@ -100,5 +150,15 @@ describe('everybody else edits their profile as before', () => {
     await user.click(screen.getByRole('button', { name: 'حفظ التعديلات' }))
 
     expect(api.updateProfile).toHaveBeenCalledWith(expect.objectContaining({ name: 'اسم جديد' }))
+  })
+})
+
+describe('the session normalisation keeps the server flag', () => {
+  it.each([
+    [{ user: { id: 1, name: 'a', email: 'a@x.test', profile_locked: true } }, true],
+    [{ id: 1, name: 'a', email: 'a@x.test', profile_locked: false }, false],
+    [{ id: 1, name: 'a', email: 'a@x.test' }, undefined],
+  ])('%j -> %s', (payload, expected) => {
+    expect(normalizeAuthUser(payload).profile_locked).toBe(expected)
   })
 })
