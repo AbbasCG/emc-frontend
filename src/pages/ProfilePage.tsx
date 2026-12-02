@@ -76,6 +76,10 @@ function isInstructor(role: string | null | undefined): boolean {
   return role === 'teacher' || role === 'instructor'
 }
 
+function isVolunteer(role: string | null | undefined): boolean {
+  return String(role ?? '').trim().toLowerCase() === 'volunteer'
+}
+
 /** Editable form values derived from the merged profile — used both to seed the fields on
  *  mount and to re-sync them when the merged profile changes. */
 function formValuesFrom(merged: User) {
@@ -181,12 +185,19 @@ export default function ProfilePage() {
   const isInstructorUser = isInstructor(authUser?.role ?? merged.role)
   // only a plain student account can erase itself; every other role asks the administration (the export stays open to everyone)
   const hideSelfDelete = roleSlug !== 'student'
+  // EMC-TCK-2026-081: a volunteer's profile data is kept by HR (the API refuses these fields too); only the avatar stays editable
+  const isVolunteerLocked = isVolunteer(authUser?.role ?? merged.role) || roleSlug === 'volunteer'
   const displayTitle = getUserDisplayName(merged)
   const emailValid = emailPattern.test(email.trim())
   const initials = getUserInitials(merged)
   const roleLabel = ROLE_LABELS[String(merged.role ?? '')] ?? String(merged.role ?? '')
 
   async function onSaveProfile() {
+    if (isVolunteerLocked) {
+      toast.warning('حقول الملف الشخصي مقفلة للمتطوعين؛ يمكنك تحديث الصورة الشخصية فقط.')
+      return
+    }
+
     const mail = email.trim()
     if (!mail) {
       toast.warning('البريد الإلكتروني مطلوب.')
@@ -225,6 +236,7 @@ export default function ProfilePage() {
     }
   }
 
+  // Avatar upload stays unlocked even when isVolunteerLocked is true
   async function onPickAvatar(file: File | undefined) {
     if (!file) return
     setAvatarBusy(true)
@@ -344,12 +356,14 @@ export default function ProfilePage() {
           الملف الشخصي
         </h1>
         <p className="mt-1.5 text-sm font-medium text-slate-500">
-          حدّث بياناتك الشخصية وإعدادات حسابك
+          {isVolunteerLocked
+            ? 'بياناتك مقفلة لحساب المتطوع؛ يمكنك تحديث صورة الملف الشخصي في أي وقت.'
+            : 'حدّث بياناتك الشخصية وإعدادات حسابك'}
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr]">
-        {/* ── Sidebar: Avatar card ── */}
+        {/* ── Sidebar: Avatar card (always unlocked for avatar updates) ── */}
         <aside>
           <div className="sticky top-6 overflow-hidden rounded-2xl border border-navy/[0.07] bg-white shadow-[0_8px_32px_-8px_rgba(12,42,75,0.12)]">
             {/* Header strip */}
@@ -363,7 +377,10 @@ export default function ProfilePage() {
                   className="relative h-20 w-20 rounded-full border-[3px] border-white bg-navy shadow-lg text-white"
                   textClassName="text-xl font-black text-white"
                 />
-                <label className="absolute -bottom-1 -left-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0077B6] shadow-md transition hover:bg-navy disabled:pointer-events-none">
+                <label
+                  title="تحديث الصورة الشخصية"
+                  className="absolute -bottom-1 -left-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0077B6] shadow-md transition hover:bg-navy disabled:pointer-events-none"
+                >
                   <Camera className="h-3.5 w-3.5 text-white" />
                   <input
                     type="file"
@@ -427,26 +444,51 @@ export default function ProfilePage() {
             layout
             className="rounded-2xl border border-navy/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
           >
-            <div className="flex items-center gap-3 border-b border-navy/[0.06] px-6 py-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0077B6]/10">
-                <BadgeCheck className="h-4 w-4 text-[#0077B6]" />
-              </span>
-              <h2 className="text-sm font-black text-navy">البيانات الأساسية</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-navy/[0.06] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0077B6]/10">
+                  <BadgeCheck className="h-4 w-4 text-[#0077B6]" />
+                </span>
+                <h2 className="text-sm font-black text-navy">البيانات الأساسية</h2>
+              </div>
+              {isVolunteerLocked ?
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                  <Lock className="h-3 w-3" />
+                  مقفل للمتطوع
+                </span>
+              : null}
             </div>
 
             <div className="p-6">
+              {isVolunteerLocked ?
+                <div
+                  className="mb-4 flex items-center gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/90 px-4 py-3 text-xs font-semibold text-amber-900"
+                  data-testid="volunteer-profile-locked-note"
+                >
+                  <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+                  <span>
+                    بياناتك الأساسية مقفلة لحساب المتطوع. إن احتجت إلى تصحيح أي بيان فتواصل مع الموارد البشرية، ويمكنك تحديث صورتك الشخصية في أي وقت.
+                  </span>
+                </div>
+              : null}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <ProfileInput
                   label="الاسم الكامل"
                   value={name}
                   onChange={setName}
+                  disabled={isVolunteerLocked}
+                  locked={isVolunteerLocked}
                   placeholder="الاسم كما سيظهر في المنصة"
                 />
                 <ProfileInput
                   label="البريد الإلكتروني"
                   type="email"
                   value={email}
+                  disabled={isVolunteerLocked}
+                  locked={isVolunteerLocked}
                   onChange={(v) => {
+                    if (isVolunteerLocked) return
                     setEmailTouched(true)
                     setEmail(v)
                   }}
@@ -454,43 +496,62 @@ export default function ProfilePage() {
                   placeholder="example@domain.com"
                 />
 
-                {!email.trim() ?
+                {!isVolunteerLocked && !email.trim() ?
                   <p className="text-xs font-semibold text-amber-700 sm:col-span-2">البريد الإلكتروني مطلوب.</p>
-                : email.trim() && !emailValid ?
+                : !isVolunteerLocked && email.trim() && !emailValid ?
                   <p className="text-xs font-semibold text-amber-700 sm:col-span-2">صيغة البريد الإلكتروني غير سليمة.</p>
                 : null}
 
-                <ProfileInput label="رقم الجوال" value={phone} onChange={setPhone} dir="ltr" placeholder="+966 5X XXX XXXX" />
-                <ProfileInput label="المدينة" value={city} onChange={setCity} placeholder={dispAr(merged.city) || 'الرياض'} />
+                <ProfileInput
+                  label="رقم الجوال"
+                  value={phone}
+                  onChange={setPhone}
+                  disabled={isVolunteerLocked}
+                  locked={isVolunteerLocked}
+                  dir="ltr"
+                  placeholder="+966 5X XXX XXXX"
+                />
+                <ProfileInput
+                  label="المدينة"
+                  value={city}
+                  onChange={setCity}
+                  disabled={isVolunteerLocked}
+                  locked={isVolunteerLocked}
+                  placeholder={dispAr(merged.city) || 'الرياض'}
+                />
                 <ProfileInput
                   label="الدولة"
                   value={country}
                   onChange={setCountry}
+                  disabled={isVolunteerLocked}
+                  locked={isVolunteerLocked}
                   placeholder={dispAr(merged.country) || 'المملكة العربية السعودية'}
                   className="sm:col-span-2"
                 />
               </div>
 
-              {emailTouched ?
+              {!isVolunteerLocked && emailTouched ?
                 <p className="mt-4 rounded-xl border border-sky-200/80 bg-sky-50 px-4 py-2.5 text-xs font-semibold text-sky-900">
                   عند تغيير البريد الإلكتروني، قد تُرسَل رسالة تأكيد إلى العنوان الجديد.
                 </p>
               : null}
 
-              <div className="mt-6 flex gap-3">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  disabled={saving || !emailValid}
-                  onClick={() => void onSaveProfile()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-navy px-6 py-2.5 text-sm font-black text-white shadow-md shadow-navy/20 transition hover:bg-[#0077B6] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {saving ?
-                    <><Loader2 className="h-4 w-4 animate-spin" /> جاري الحفظ…</>
-                  : 'حفظ التعديلات'}
-                </motion.button>
-              </div>
+              {!isVolunteerLocked ?
+                <div className="mt-6 flex gap-3">
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    disabled={saving || !emailValid}
+                    onClick={() => void onSaveProfile()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-navy px-6 py-2.5 text-sm font-black text-white shadow-md shadow-navy/20 transition hover:bg-[#0077B6] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {saving ?
+                      <><Loader2 className="h-4 w-4 animate-spin" /> جاري الحفظ…</>
+                    : 'حفظ التعديلات'}
+                  </motion.button>
+                </div>
+              : null}
             </div>
           </motion.section>
 
@@ -514,11 +575,12 @@ export default function ProfilePage() {
                 <label className="block space-y-2">
                   <textarea
                     value={instructorBio}
+                    disabled={isVolunteerLocked}
                     onChange={(e) => setInstructorBio(e.target.value)}
                     rows={5}
                     maxLength={2000}
                     placeholder="اكتب نبذة قصيرة عن خبرتك ومجالاتك التعليمية..."
-                    className="w-full resize-y rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 py-3 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10"
+                    className="w-full resize-y rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 py-3 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-80"
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-medium text-slate-400">
@@ -730,6 +792,8 @@ function ProfileInput({
   type = 'text',
   dir,
   className,
+  disabled = false,
+  locked = false,
 }: {
   label: string
   value: string
@@ -738,19 +802,24 @@ function ProfileInput({
   type?: string
   dir?: 'rtl' | 'ltr'
   className?: string
+  disabled?: boolean
+  locked?: boolean
 }) {
   return (
     <label className={`block space-y-1.5 ${className ?? ''}`}>
-      <span className="block text-[11px] font-black uppercase tracking-wide text-slate-500">
-        {label}
+      <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-slate-500">
+        <span>{label}</span>
+        {locked ? <Lock className="h-3 w-3 text-amber-600" /> : null}
       </span>
       <input
         type={type}
         dir={dir}
         value={value}
+        disabled={disabled}
+        readOnly={disabled}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={`h-11 w-full rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10 ${dir === 'ltr' ? 'text-right' : ''}`}
+        className={`h-11 w-full rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-80 ${dir === 'ltr' ? 'text-right' : ''}`}
       />
     </label>
   )
