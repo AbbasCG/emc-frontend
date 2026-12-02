@@ -63,7 +63,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     : t('workshopsPage.card.hybrid')
 
   const price = workshop.price ?? 0
-  const priceLabel = workshop.is_free ? t('workshopsPage.card.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'en'))
+  const priceLabel = workshop.is_free ? t('workshopsPage.card.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'nl-NL'))
 
   /**
    * §17 `workshop_register`.

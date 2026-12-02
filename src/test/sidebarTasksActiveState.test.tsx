@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { EffectivePageAccessRow } from '@/api/accessControlApi'
 import DashboardLayout from '@/layouts/DashboardLayout'
+import { LanguageProvider } from '@/i18n/LanguageProvider'
 import { getSidebarByRole, isSidebarItemActive } from '@/layouts/dashboardSidebar'
 import { TASK_ROLES_WITH_BOTH_ENTRIES } from './fixtures/tasksSidebarRoles'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
@@ -49,13 +50,15 @@ function renderAt(role: string, path: string) {
   access.pages = [row('operations.tasks'), row('operations.my_tasks')]
 
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<DashboardLayout />}>
-          <Route path="*" element={<p>الصفحة</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <LanguageProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<DashboardLayout />}>
+            <Route path="*" element={<p>الصفحة</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </LanguageProvider>,
   )
 }
 

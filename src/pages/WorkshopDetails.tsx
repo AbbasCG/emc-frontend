@@ -313,7 +313,7 @@ export default function WorkshopDetailsPage() {
   const w = workshop
   const price = w.price ?? 0
   const isFree = w.is_free
-  const priceLabel = isFree ? t('workshopDetailsPage.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'en'))
+  const priceLabel = isFree ? t('workshopDetailsPage.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'nl-NL'))
   const instructorAvatarUrl = resolvePublicAssetUrl(w.instructor_avatar)
  const seoDesc = w.short_description ?? (w.description ? w.description.slice(0, 160): t('workshopDetailsPage.seoFallbackDesc', { title: w.title }))
 
