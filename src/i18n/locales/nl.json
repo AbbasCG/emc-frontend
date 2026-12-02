@@ -951,6 +951,7 @@
       "workshopCta": "Workshopdetails & Aanmelden",
       "programCta": "Programmadetails & Inschrijven",
       "startsPrefix": "Start {{date}}",
+      "seatsLeft": "Nog {{n}} plaatsen in de volgende groep",
       "tiers": {
         "workshopFree": "Interactieve workshop · Gratis",
         "workshopPaid": "Praktijkworkshop",

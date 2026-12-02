@@ -18,7 +18,8 @@ import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { resolveCourseSeatMetrics } from '@/utils/courseDetailPageData'
-import { seatsLine } from '@/data/webSpec'
+import { toLatinDigits } from '@/utils/publicDetailFormat'
+import { useLanguage } from '@/i18n/useLanguage'
 import { staggerItem } from '@/utils/animations'
 import { useNow } from '@/hooks/useNow'
 import { useTranslation } from 'react-i18next'
@@ -109,7 +110,8 @@ function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'cours
 }
 
 function HomeCourseCard({ course }: Props) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const { lang } = useLanguage()
   const nowMs = useNow()
   const rawImg =
     course.course_image ||
@@ -141,12 +143,14 @@ function HomeCourseCard({ course }: Props) {
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course, t)
-  const formattedDate = formatArabicDate(course.start_date, i18n.language)
+  const formattedDate = formatArabicDate(course.start_date, lang)
   const outcomeHook = resolveOutcomeHook(course, t)
   const levelText = resolveLevelText(course, tier.kind, t)
 
   const seatMetrics = resolveCourseSeatMetrics(course)
-  const seatsUrgency = isEnded ? null : seatsLine(seatMetrics.remaining)
+  // Never invent scarcity: nothing is shown unless a real remaining-seats number exists (same rule as webSpec's seatsLine, now translated).
+  const remainingSeats = seatMetrics.remaining
+  const seatsUrgency = isEnded || remainingSeats == null || !Number.isFinite(remainingSeats) ? null : t('home.card.seatsLeft', { n: toLatinDigits(Math.round(remainingSeats)) })
   const isHighDemand = !isEnded && seatMetrics.remaining != null && seatMetrics.remaining <= 5 && seatMetrics.remaining > 0
   const isFullCapacity = !isEnded && seatMetrics.remaining === 0
 

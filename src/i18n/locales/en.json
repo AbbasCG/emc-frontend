@@ -950,6 +950,7 @@
       "workshopCta": "Workshop Details & Register",
       "programCta": "Program Details & Enroll",
       "startsPrefix": "Starts {{date}}",
+      "seatsLeft": "{{n}} seats left in the next cohort",
       "tiers": {
         "workshopFree": "Interactive Workshop · Free",
         "workshopPaid": "Applied Workshop",

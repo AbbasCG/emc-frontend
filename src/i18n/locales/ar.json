@@ -945,6 +945,7 @@
       "workshopCta": "تفاصيل الورشة والتسجيل",
       "programCta": "تفاصيل البرنامج والتسجيل",
       "startsPrefix": "يبدأ {{date}}",
+      "seatsLeft": "متبقي {{n}} مقاعد في الدفعة القادمة",
       "tiers": {
         "workshopFree": "ورشة عمل تفاعلية · مجانية",
         "workshopPaid": "ورشة عمل تطبيقية",

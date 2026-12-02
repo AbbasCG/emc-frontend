@@ -48,7 +48,9 @@ export default function AssessmentSparkWidget() {
     }
   }, [muted, hooksCount])
 
-  if (pathname.startsWith('/ai-level') || pathname.startsWith('/dashboard')) return null
+  // Not on the assessment itself, the dashboards, or the volunteer wizard: its sticky «السابق / التالي» bar sits exactly where the
+  // floating pill is on a phone, and the pill (z-50) would take the tap and leave the form.
+  if (pathname.startsWith('/ai-level') || pathname.startsWith('/dashboard') || pathname.startsWith('/volunteer/apply')) return null
 
   function mute() {
     setHookIndex(null)
@@ -74,7 +76,7 @@ export default function AssessmentSparkWidget() {
         {!shouldReduce && !muted && (
           <span
             aria-hidden
-            className="absolute -inset-0.5 animate-ping rounded-full bg-customOrange/30"
+            className="pointer-events-none absolute -inset-0.5 animate-ping rounded-full bg-customOrange/30"
             style={{ animationDuration: '3.2s' }}
           />
         )}
