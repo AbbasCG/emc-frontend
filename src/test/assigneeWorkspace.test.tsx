@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { OpsTask } from '@/types/operations'
 import { canAccessDashboardPath, EMC_DASHBOARD_ROLES } from '@/utils/dashboardAccess'
 import { getSidebarByRole } from '@/layouts/dashboardSidebar'
@@ -33,6 +33,8 @@ vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), war
 
 import toast from 'react-hot-toast'
 import AssignedTasksSection from '@/components/tickets/AssignedTasksSection'
+import LegacyWorkspaceRedirect from '@/components/routing/LegacyWorkspaceRedirect'
+import workspacePageSource from '@/components/tickets/AssigneeWorkspacePage.tsx?raw'
 
 const task = (over: Partial<OpsTask> = {}): OpsTask => ({
   id: 12, title: 'تصميم منشور', department_id: '3', department_name: 'الإعلام', assignee_id: 7, assignee_name: 'سلمى',
@@ -90,6 +92,18 @@ describe('the member\'s tasks inside the assignee workspace', () => {
     expect(await screen.findByTestId('assigned-tasks-error')).toBeInTheDocument()
   })
 
+  it('a failed quiet refresh keeps the tasks on screen and says so, instead of blanking the list', async () => {
+    const user = userEvent.setup()
+    mount()
+    await screen.findByText('تصميم منشور')
+
+    mocks.fetchMyTasks.mockRejectedValue(new Error('network'))
+    await user.click(screen.getByRole('button', { name: 'تحديث المهام' }))
+
+    expect(await screen.findByTestId('assigned-tasks-error')).toHaveTextContent('تعذّر تحديث المهام')
+    expect(screen.getByText('تصميم منشور')).toBeInTheDocument()
+  })
+
   it('links to the operations board only for someone who may open it', async () => {
     mount()
     expect(await screen.findByTestId('workspace-board-link')).toHaveAttribute('href', '/dashboard/operations/board')
@@ -132,7 +146,7 @@ describe('who can open the workspace, and where it sits in the menu', () => {
   it('is in every non-learner menu exactly once, never under the old address', () => {
     for (const role of EMC_DASHBOARD_ROLES.filter((r) => r !== 'student' && r !== 'instructor')) {
       const all = getSidebarByRole(role).flatMap((g) => g.items.map((i) => i.href))
-      expect(all.filter((h) => h === ASSIGNEE_WORKSPACE_PATH).length, role).toBeLessThanOrEqual(1)
+      expect(all.filter((h) => h === ASSIGNEE_WORKSPACE_PATH).length, role).toBe(1)
       expect(all, role).not.toContain(LEGACY_ASSIGNEE_WORKSPACE_PATH)
     }
     // the roles that already had the entry in the tickets group keep it
@@ -145,5 +159,29 @@ describe('who can open the workspace, and where it sits in the menu', () => {
     for (const role of ['student', 'instructor']) {
       expect(getSidebarByRole(role).flatMap((g) => g.items).map((i) => i.href), role).not.toContain(ASSIGNEE_WORKSPACE_PATH)
     }
+  })
+})
+
+describe('the page and the old address', () => {
+  it('the workspace page renders the tasks section next to the tickets', () => {
+    expect(workspacePageSource).toContain('<AssignedTasksSection />')
+  })
+
+  it('the old tickets-only address lands on the new one and keeps the query string and hash', async () => {
+    function Probe() {
+      const loc = useLocation()
+
+      return <p data-testid="where">{loc.pathname}{loc.search}{loc.hash}</p>
+    }
+    render(
+      <MemoryRouter initialEntries={['/dashboard/tickets/workspace?from=mail#top']}>
+        <Routes>
+          <Route path="/dashboard/tickets/workspace" element={<LegacyWorkspaceRedirect />} />
+          <Route path="/dashboard/workspace" element={<Probe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('where')).toHaveTextContent('/dashboard/workspace?from=mail#top')
   })
 })

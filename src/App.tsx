@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router'
+import LegacyWorkspaceRedirect from '@/components/routing/LegacyWorkspaceRedirect'
 import { lazy, Suspense, useEffect } from 'react'
 import ScrollToTop from './components/ScrollToTop'
 import AnalyticsListener from './components/AnalyticsListener'
@@ -821,7 +822,7 @@ function App() {
                   <Route path="/dashboard/tickets/new" element={<Suspense fallback={<RouteFallback />}><TicketSubmitPage /></Suspense>} />
                   <Route path="/dashboard/workspace" element={<Suspense fallback={<RouteFallback />}><AssigneeWorkspacePage /></Suspense>} />
                   {/* the old, tickets-only address: e-mails, bells and bookmarks sent before the rename still land on the page */}
-                  <Route path="/dashboard/tickets/workspace" element={<Navigate to="/dashboard/workspace" replace />} />
+                  <Route path="/dashboard/tickets/workspace" element={<LegacyWorkspaceRedirect />} />
                   <Route path="/dashboard/tickets/admin" element={<Suspense fallback={<RouteFallback />}><TicketTechAdminDashboardPage /></Suspense>} />
                   <Route path="/dashboard/tickets/:id" element={<Suspense fallback={<RouteFallback />}><TicketDetailPage /></Suspense>} />
                   <Route path="/dashboard/admin/department-units" element={<Suspense fallback={<RouteFallback />}><DepartmentUnitsPage /></Suspense>} />

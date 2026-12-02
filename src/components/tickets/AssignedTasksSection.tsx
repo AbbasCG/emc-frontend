@@ -96,9 +96,11 @@ export default function AssignedTasksSection() {
 
       {ws.error ? (
         <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700" data-testid="assigned-tasks-error">
-          تعذّر تحميل المهام المسندة إليك. تحقق من الاتصال ثم أعد المحاولة.
+          {items.length > 0 ? 'تعذّر تحديث المهام؛ المعروض آخر ما وصلنا. تحقق من الاتصال ثم أعد المحاولة.' : 'تعذّر تحميل المهام المسندة إليك. تحقق من الاتصال ثم أعد المحاولة.'}
         </p>
-      ) : ws.loading && items.length === 0 ? (
+      ) : null}
+
+      {ws.error && items.length === 0 ? null : ws.loading && items.length === 0 ? (
         <p role="status" className="text-xs font-semibold text-muted-500">جاري تحميل المهام…</p>
       ) : items.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-center text-xs font-bold text-muted-500" data-testid="assigned-tasks-empty">

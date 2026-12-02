@@ -33,7 +33,7 @@ import {
 } from '@/lib/myWork'
 import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints'
 import { useTasksWorkspace } from '../hooks/useTasksWorkspace'
-import { ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
+import { ASSIGNEE_WORKSPACE_LABEL, ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
 
 const TICKETS_ADMIN = '/dashboard/tickets/admin'
 const TICKETS_WORKSPACE = ASSIGNEE_WORKSPACE_PATH
@@ -170,7 +170,7 @@ export default function OpsTasksMyPage() {
           <span>
             يوجد المزيد من التذاكر — {allTicketsHref ? 'اعرضها من ' : 'المعروض أحدثها فقط؛ أنجز ما انتهى لتظهر الأقدم.'}
           </span>
-          {allTicketsHref ? <Link to={allTicketsHref} className="font-black underline" data-testid="all-tickets-link">{allTicketsHref === TICKETS_ADMIN ? 'إدارة تذاكر العمليات' : 'مساحة العضو المكلّف'}</Link> : null}
+          {allTicketsHref ? <Link to={allTicketsHref} className="font-black underline" data-testid="all-tickets-link">{allTicketsHref === TICKETS_ADMIN ? 'إدارة تذاكر العمليات' : ASSIGNEE_WORKSPACE_LABEL}</Link> : null}
         </p>
       ) : null}
 
