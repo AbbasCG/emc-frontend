@@ -760,7 +760,8 @@
       "description": "Submit your application via the dedicated form enter your details, choose your department, and share your experience. We will review your application and contact you soon.",
       "primary": "Apply to Volunteer",
       "secondary": "Meet the Team"
-    }
+    },
+    "browseOpportunities": "Browse Available Volunteer Opportunities"
   },
   "platform": {
     "header": {
@@ -1472,7 +1473,29 @@
     }
   },
   "seo": {
-    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development."
+    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development.",
+    "pages": {
+      "login": {
+        "title": "Log In",
+        "description": "Sign in to your Educational Mastar Central (EMC) account to access your courses, dashboard, and learning journey anytime, anywhere."
+      },
+      "about": {
+        "title": "About EMC",
+        "description": "An educational and development platform bridging knowledge, skills, and opportunities with international standards."
+      },
+      "platform": {
+        "title": "The Platform",
+        "description": "An integrated digital learning environment combining online and on-site training with certified instructors, certificates, and personal support."
+      },
+      "partnerships": {
+        "title": "Partnerships",
+        "description": "Institutional partnerships with universities, schools, companies, and community initiatives with clear roles and measurable outcomes."
+      },
+      "volunteer": {
+        "title": "Volunteering & Join the Team",
+        "description": "Join the EMC volunteer team and contribute to high-quality educational programs with practical experience and clear commitments."
+      }
+    }
   },
   "pwa": {
     "ariaLabel": "Install Educational Mastar Central App",
@@ -1856,5 +1879,69 @@
     ],
     "inquiryTitle": "Request a Proposal for Your Team",
     "inquiryIntro": "Five fields are enough to start the right conversation. We respond within two business days."
+  },
+  "shared": {
+    "searchPlaceholder": "Search…",
+    "status": {
+      "ended": "Ended",
+      "published": "Published",
+      "archived": "Archived",
+      "draft": "Draft"
+    }
+  },
+  "commandPalette": {
+    "placeholder": "Search courses, knowledge domains, learning paths, or services...",
+    "escClose": "ESC to close",
+    "emptyTitle": "No results match your search",
+    "emptySubtitle": "Try different keywords or browse the main sections",
+    "hintNavigate": "to navigate",
+    "hintSelect": "to select",
+    "brandFooter": "EMC · Netherlands",
+    "courseFallbackSubtitle": "Training program in the EMC ecosystem",
+    "courseHoursBadge": "{{hours}} hrs",
+    "courseBadge": "Course",
+    "themeBadge": "Domain #{{num}}",
+    "static": {
+      "courses": {
+        "title": "All Available Courses & Workshops",
+        "subtitle": "Explore active programs and live sessions for instant enrollment",
+        "badge": "Catalog"
+      },
+      "tracks": {
+        "title": "Academic & Professional Tracks",
+        "subtitle": "Comprehensive roadmap of specialized tracks and diplomas",
+        "badge": "Tracks"
+      },
+      "pathFinder": {
+        "title": "Smart Interactive Path Finder",
+        "subtitle": "Answer 3 quick questions to find your best-fit program",
+        "badge": "Interactive"
+      },
+      "dashboard": {
+        "title": "Learner Portal & Progress Hub",
+        "subtitle": "Access your account, lessons, assignments, and certificates",
+        "badge": "My Account"
+      },
+      "trainerApply": {
+        "title": "Join EMC as a Trainer",
+        "subtitle": "Application form for instructors and academic experts",
+        "badge": "Opportunities"
+      },
+      "fellowship": {
+        "title": "EMC Professional Fellowship",
+        "subtitle": "Selective fellowship program preparing future leaders",
+        "badge": "Special"
+      },
+      "partnerships": {
+        "title": "Institutional Partnerships",
+        "subtitle": "Collaborations with universities, companies, and organizations",
+        "badge": "Partnerships"
+      },
+      "contact": {
+        "title": "Support & Direct Contact",
+        "subtitle": "Advising and support team via WhatsApp and email",
+        "badge": "Support"
+      }
+    }
   }
 }

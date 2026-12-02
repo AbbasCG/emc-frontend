@@ -7,13 +7,15 @@ import {
   BookOpen,
   Compass,
   Sparkles,
-  ArrowRight,
   Zap,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { fetchCoursesFromApi } from '@/api/coursesApi.public'
 import type { Course } from '@/types'
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
+import { useLanguage } from '@/i18n/useLanguage'
 
 interface PaletteItem {
   id: string
@@ -25,83 +27,16 @@ interface PaletteItem {
   badge?: string
 }
 
-const STATIC_PLATFORM_ITEMS: PaletteItem[] = [
-  // Themes
-  ...THEMES_BENTO_DATA.map((t) => ({
-    id: `theme-${t.id}`,
-    title: t.title,
-    subtitle: t.desc,
-    category: 'themes' as const,
-    href: t.link,
-    badge: `محور #${t.num}`,
-  })),
-
-  // Core Pages
-  {
-    id: 'page-courses',
-    title: 'جميع الدورات والورش المتاحة',
-    subtitle: 'استكشف الجدول التدريبي والبرامج النشطة للتسجيل الفوري',
-    category: 'pages',
-    href: '/courses',
-    badge: 'الكتالوج',
-  },
-  {
-    id: 'page-tracks',
-    title: 'المسارات الأكاديمية والمهنية',
-    subtitle: 'خارطة المسارات الشاملة ونظام الدبلومات المتخصصة',
-    category: 'pages',
-    href: '/tracks',
-    badge: 'المسارات',
-  },
-  {
-    id: 'page-path-finder',
-    title: 'محدد المسار التفاعلي الذكي',
-    subtitle: 'أجب عن 3 أسئلة سريعة لاكتشاف البرنامج الأنسب لك',
-    category: 'actions',
-    href: '/#path-finder',
-    badge: 'تفاعلي',
-  },
-  {
-    id: 'page-dashboard',
-    title: 'بوابة المتعلّم ومساحة الإنجاز',
-    subtitle: 'الدخول إلى حسابك، متابعة الدروس، الواجبات، والشهادات',
-    category: 'pages',
-    href: '/dashboard',
-    badge: 'حسابي',
-  },
-  {
-    id: 'page-trainer-apply',
-    title: 'انضم كمدرب في المركز',
-    subtitle: 'استمارة تقديم المدربين والخبراء الأكاديميين',
-    category: 'actions',
-    href: '/trainer-apply',
-    badge: 'فرص',
-  },
-  {
-    id: 'page-fellowship',
-    title: 'زمالة مركز EMC المهنية',
-    subtitle: 'برنامج الزمالة المتخصص لإعداد قادة التطوير',
-    category: 'pages',
-    href: '/fellowship',
-    badge: 'برامج خاصة',
-  },
-  {
-    id: 'page-partnerships',
-    title: 'الشراكات المؤسسية والتحالفات',
-    subtitle: 'التعاون مع الجامعات والشركات والجهات الدولية',
-    category: 'pages',
-    href: '/partnerships',
-    badge: 'شراكات',
-  },
-  {
-    id: 'page-contact',
-    title: 'مركز الدعم والتواصل المباشر',
-    subtitle: 'فريق الاستشارات والمساعدة عبر واتساب والبريد',
-    category: 'pages',
-    href: '/contact',
-    badge: 'مساعدة',
-  },
-]
+const STATIC_PAGE_DEFS = [
+  { id: 'page-courses', key: 'courses', category: 'pages' as const, href: '/courses' },
+  { id: 'page-tracks', key: 'tracks', category: 'pages' as const, href: '/tracks' },
+  { id: 'page-path-finder', key: 'pathFinder', category: 'actions' as const, href: '/#path-finder' },
+  { id: 'page-dashboard', key: 'dashboard', category: 'pages' as const, href: '/dashboard' },
+  { id: 'page-trainer-apply', key: 'trainerApply', category: 'actions' as const, href: '/trainer-apply' },
+  { id: 'page-fellowship', key: 'fellowship', category: 'pages' as const, href: '/fellowship' },
+  { id: 'page-partnerships', key: 'partnerships', category: 'pages' as const, href: '/partnerships' },
+  { id: 'page-contact', key: 'contact', category: 'pages' as const, href: '/contact' },
+] as const
 
 interface Props {
   open?: boolean
@@ -110,6 +45,8 @@ interface Props {
 }
 
 export default function GlobalCommandPalette({ open: controlledOpen, onClose: controlledClose }: Props = {}) {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const [internalOpen, setInternalOpen] = useState(false)
   const isControlled = controlledOpen !== undefined
   const isOpen = isControlled ? controlledOpen : internalOpen
@@ -131,8 +68,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
 
-  // A freshly opened palette starts empty. Adjusted during render (React's documented pattern for state that follows a prop)
-  // rather than in an effect, which would render the stale query once first.
   const [wasOpen, setWasOpen] = useState(isOpen)
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
@@ -146,7 +81,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsContainerRef = useRef<HTMLDivElement>(null)
 
-  // Fetch courses once for search index
   useEffect(() => {
     let active = true
     fetchCoursesFromApi()
@@ -159,7 +93,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
     }
   }, [])
 
-  // Listen for Ctrl+K / Cmd+K and custom event
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -182,9 +115,8 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('open-command-palette', handleCustomOpen)
     }
-  }, [isOpen])
+  }, [isOpen, setIsOpen])
 
-  // Focus input when opened
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden'
@@ -197,25 +129,42 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
     }
   }, [isOpen])
 
-  // Combine courses into index
   const allItems = useMemo<PaletteItem[]>(() => {
     const courseItems: PaletteItem[] = courses.map((c) => ({
       id: `course-${c.id}`,
       title: c.title,
-      subtitle: c.target_audience || c.description || 'برنامج تدريبي في المنظومة',
+      subtitle: c.target_audience || c.description || t('commandPalette.courseFallbackSubtitle'),
       category: 'courses',
       href: `/courses/${c.slug}`,
-      badge: c.training_hours ? `${c.training_hours} ساعة` : 'دورة',
+      badge: c.training_hours
+        ? t('commandPalette.courseHoursBadge', { hours: c.training_hours })
+        : t('commandPalette.courseBadge'),
     }))
 
-    return [...courseItems, ...STATIC_PLATFORM_ITEMS]
-  }, [courses])
+    const themeItems: PaletteItem[] = THEMES_BENTO_DATA.map((th) => ({
+      id: `theme-${th.id}`,
+      title: t(`home.themesBento.items.${th.id}.title`, th.title),
+      subtitle: t(`home.themesBento.items.${th.id}.desc`, th.desc),
+      category: 'themes',
+      href: th.link,
+      badge: t('commandPalette.themeBadge', { num: th.num }),
+    }))
 
-  // Filter items based on query
+    const staticItems: PaletteItem[] = STATIC_PAGE_DEFS.map((item) => ({
+      id: item.id,
+      title: t(`commandPalette.static.${item.key}.title`),
+      subtitle: t(`commandPalette.static.${item.key}.subtitle`),
+      category: item.category,
+      href: item.href,
+      badge: t(`commandPalette.static.${item.key}.badge`),
+    }))
+
+    return [...courseItems, ...themeItems, ...staticItems]
+  }, [courses, t])
+
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) {
-      // Default view: curated mix of top actions and courses
       return allItems.slice(0, 10)
     }
 
@@ -229,7 +178,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
       .slice(0, 16)
   }, [allItems, query])
 
-  // Handle keyboard navigation
   const handleItemSelect = useCallback(
     (item: PaletteItem) => {
       setIsOpen(false)
@@ -239,7 +187,7 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
         navigate(item.href)
       }
     },
-    [navigate],
+    [navigate, setIsOpen],
   )
 
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
@@ -257,7 +205,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
     }
   }
 
-  // Auto-scroll to selected element
   useEffect(() => {
     const el = resultsContainerRef.current?.querySelector(`[data-index="${selectedIndex}"]`)
     if (el) {
@@ -271,12 +218,11 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
     <AnimatePresence>
       {isOpen && (
         <div
-          dir="rtl"
+          dir={dir}
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-[100] flex items-start justify-center p-3 sm:p-6 md:pt-20 overflow-y-auto"
         >
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -285,7 +231,6 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
             className="fixed inset-0 bg-navy/60 backdrop-blur-md"
           />
 
-          {/* Dialog Container */}
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -293,9 +238,8 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
             transition={{ duration: 0.2 }}
             className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl z-10"
           >
-            {/* Search Input Bar */}
             <div className="relative flex items-center border-b border-slate-200 px-5 py-4">
-              <Search size={20} className="text-customBlue shrink-0 ml-3" />
+              <Search size={20} className="text-customBlue shrink-0 me-3" />
               <input
                 ref={inputRef}
                 type="text"
@@ -305,7 +249,7 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                   setSelectedIndex(0)
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="ابحث في الدورات، المحاور المعرفية، المسارات، أو الخدمات..."
+                placeholder={t('commandPalette.placeholder')}
                 className="w-full text-base font-bold text-deepBlue placeholder:text-slate-400 focus:outline-none"
               />
               {query && (
@@ -320,12 +264,11 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                   <X size={16} />
                 </button>
               )}
-              <kbd className="hidden sm:inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 mr-2 border border-slate-200">
-                ESC للإغلاق
+              <kbd className="hidden sm:inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 ms-2 border border-slate-200 whitespace-nowrap">
+                {t('commandPalette.escClose')}
               </kbd>
             </div>
 
-            {/* Results List */}
             <div
               ref={resultsContainerRef}
               className="max-h-[60vh] overflow-y-auto p-3 space-y-1 divide-y divide-slate-100"
@@ -359,7 +302,7 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                           {item.category === 'actions' && <Zap size={18} />}
                         </div>
 
-                        <div className="min-w-0 flex-1 text-right">
+                        <div className="min-w-0 flex-1 text-start">
                           <div className="flex items-center gap-2">
                             <span
                               className={`text-sm font-black truncate ${
@@ -390,12 +333,12 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                         </div>
                       </div>
 
-                      <div className="mr-3 shrink-0 flex items-center">
-                        <ArrowRight
+                      <div className="ms-3 shrink-0 flex items-center">
+                        <ArrowLeftIcon
                           size={16}
                           className={`transition transform ${
                             isSelected
-                              ? 'text-customOrange translate-x-1'
+                              ? 'text-customOrange'
                               : 'text-slate-300 group-hover:text-slate-500'
                           }`}
                         />
@@ -406,28 +349,27 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
               ) : (
                 <div className="py-12 text-center">
                   <Search size={32} className="mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-bold text-deepBlue">لم يتم العثور على نتائج تطابق بحثك</p>
-                  <p className="text-xs text-slate-400 mt-1">جرّب البحث بكلمات أخرى أو تصفح الأقسام العامة</p>
+                  <p className="text-sm font-bold text-deepBlue">{t('commandPalette.emptyTitle')}</p>
+                  <p className="text-xs text-slate-400 mt-1">{t('commandPalette.emptySubtitle')}</p>
                 </div>
               )}
             </div>
 
-            {/* Bottom Keyboard Hints Bar */}
             <div className="flex items-center justify-between border-t border-slate-100 bg-paper px-5 py-3 text-xs text-slate-500 font-bold">
               <div className="flex items-center gap-4">
                 <span className="flex items-center gap-1.5">
                   <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">↑</kbd>
                   <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">↓</kbd>
-                  <span>للتنقل</span>
+                  <span>{t('commandPalette.hintNavigate')}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">↵</kbd>
-                  <span>للاختيار</span>
+                  <span>{t('commandPalette.hintSelect')}</span>
                 </span>
               </div>
 
               <span className="text-[11px] text-customBlue font-black">
-                مركز EMC التعليمي · هولندا
+                {t('commandPalette.brandFooter')}
               </span>
             </div>
           </motion.div>

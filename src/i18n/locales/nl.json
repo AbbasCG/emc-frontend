@@ -761,7 +761,8 @@
       "description": "Dien je sollicitatie in via het speciale formulier: vul je gegevens in, kies je afdeling en deel je ervaring. Wij bekijken je sollicitatie en nemen binnenkort contact met je op.",
       "primary": "Solliciteer als vrijwilliger",
       "secondary": "Maak kennis met het team"
-    }
+    },
+    "browseOpportunities": "Bekijk beschikbare vrijwilligerskansen"
   },
   "platform": {
     "header": {
@@ -1473,7 +1474,29 @@
     }
   },
   "seo": {
-    "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland."
+    "defaultDescription": "Het EMC-leerplatform: cursussen, workshops en Arabischtalige leertrajecten voor professioneel onderwijs en vaardigheidsontwikkeling in Nederland.",
+    "pages": {
+      "login": {
+        "title": "Inloggen",
+        "description": "Log in op je Educational Mastar Central (EMC)-account voor toegang tot je cursussen, dashboard en leerreis."
+      },
+      "about": {
+        "title": "Over EMC",
+        "description": "Een onderwijs- en ontwikkelplatform dat bruggen slaat tussen kennis, vaardigheden en kansen volgens internationale normen."
+      },
+      "platform": {
+        "title": "Het Platform",
+        "description": "Een geïntegreerde digitale leeromgeving voor online en fysieke trainingen met gecertificeerde docenten en persoonlijke begeleiding."
+      },
+      "partnerships": {
+        "title": "Partnerschappen",
+        "description": "Institutionele samenwerkingen met universiteiten, scholen, bedrijven en maatschappelijke initiatieven met meetbare resultaten."
+      },
+      "volunteer": {
+        "title": "Vrijwilligerswerk & Team",
+        "description": "Sluit je aan bij het EMC-vrijwilligersteam en draag bij aan hoogwaardige onderwijsprogramma’s met duidelijke afspraken."
+      }
+    }
   },
   "pwa": {
     "ariaLabel": "Installeer de Educational Mastar Central-app",
@@ -1857,5 +1880,69 @@
     ],
     "inquiryTitle": "Vraag een voorstel aan voor jouw team",
     "inquiryIntro": "Vijf velden volstaan om het juiste gesprek te starten. Wij reageren binnen twee werkdagen."
+  },
+  "shared": {
+    "searchPlaceholder": "Zoeken…",
+    "status": {
+      "ended": "Afgerond",
+      "published": "Gepubliceerd",
+      "archived": "Gearchiveerd",
+      "draft": "Concept"
+    }
+  },
+  "commandPalette": {
+    "placeholder": "Zoek cursussen, kennisdomeinen, leerpaden of diensten...",
+    "escClose": "ESC om te sluiten",
+    "emptyTitle": "Geen resultaten gevonden voor je zoekopdracht",
+    "emptySubtitle": "Probeer andere trefwoorden of bekijk de hoofdsecties",
+    "hintNavigate": "om te navigeren",
+    "hintSelect": "om te selecteren",
+    "brandFooter": "EMC · Nederland",
+    "courseFallbackSubtitle": "Trainingsprogramma binnen het EMC-ecosysteem",
+    "courseHoursBadge": "{{hours}} uur",
+    "courseBadge": "Cursus",
+    "themeBadge": "Domein #{{num}}",
+    "static": {
+      "courses": {
+        "title": "Alle beschikbare cursussen & workshops",
+        "subtitle": "Ontdek actieve programma’s en live sessies voor directe inschrijving",
+        "badge": "Catalogus"
+      },
+      "tracks": {
+        "title": "Academische & professionele leerpaden",
+        "subtitle": "Volledig overzicht van gespecialiseerde leerpaden en diploma’s",
+        "badge": "Leerpaden"
+      },
+      "pathFinder": {
+        "title": "Slimme interactieve padkiezer",
+        "subtitle": "Beantwoord 3 korte vragen om jouw ideale programma te vinden",
+        "badge": "Interactief"
+      },
+      "dashboard": {
+        "title": "Studentenportaal & voortgang",
+        "subtitle": "Toegang tot je account, lessen, opdrachten en certificaten",
+        "badge": "Mijn account"
+      },
+      "trainerApply": {
+        "title": "Word trainer bij EMC",
+        "subtitle": "Aanmeldformulier voor docenten en vakexperts",
+        "badge": "Kansen"
+      },
+      "fellowship": {
+        "title": "EMC Professioneel Fellowship",
+        "subtitle": "Selectief fellowshipprogramma voor toekomstige leiders",
+        "badge": "Speciaal"
+      },
+      "partnerships": {
+        "title": "Institutionele partnerschappen",
+        "subtitle": "Samenwerking met universiteiten, bedrijven en organisaties",
+        "badge": "Partners"
+      },
+      "contact": {
+        "title": "Ondersteuning & direct contact",
+        "subtitle": "Advies- en supportteam via WhatsApp en e-mail",
+        "badge": "Hulp"
+      }
+    }
   }
 }

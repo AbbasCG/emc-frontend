@@ -1,5 +1,6 @@
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { ENDED_COURSE_LABEL_AR, resolveCourseComputedStatus, resolveCourseIsEnded } from '@/utils/courseEnded'
+import { resolveCourseComputedStatus, resolveCourseIsEnded } from '@/utils/courseEnded'
 
 type Props = {
   /** When true, show the ended badge (top-left overlay style). */
@@ -29,14 +30,15 @@ export default function CourseStatusBadge({
   placement = 'overlay',
   className,
 }: Props) {
+  const { t } = useTranslation()
   const ended = isEnded ?? resolveCourseIsEnded({ is_ended: isEnded, computed_status: computedStatus, status })
   const resolved = variant ?? (ended ? 'ended' : resolveCourseComputedStatus({ computed_status: computedStatus, status }))
 
   const label =
-    resolved === 'ended' ? ENDED_COURSE_LABEL_AR
-    : resolved === 'published' ? 'منشورة'
-    : resolved === 'archived' ? 'مؤرشفة'
-    : resolved === 'draft' ? 'مسودة'
+    resolved === 'ended' ? t('shared.status.ended')
+    : resolved === 'published' ? t('shared.status.published')
+    : resolved === 'archived' ? t('shared.status.archived')
+    : resolved === 'draft' ? t('shared.status.draft')
     : null
 
   if (!label) return null

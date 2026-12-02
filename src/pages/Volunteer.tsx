@@ -122,8 +122,8 @@ export default function Volunteer() {
   return (
     <main className="bg-paper pt-20">
       <PublicSeo
-        title="التطوع والانضمام للفريق"
-        description="انضم لفريق EMC التطوعي وساهم في برامج تعليمية بجودة عالية تعلم عملي، خبرة مهنية في تنظيم البرامج، ومجتمع داعم بحدود واضحة للوقت والمهام."
+        title={t('seo.pages.volunteer.title')}
+        description={t('seo.pages.volunteer.description')}
         path="/volunteer"
       />
       <PublicPageHero
@@ -385,7 +385,7 @@ export default function Volunteer() {
                 to="/volunteer-opportunities"
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/[0.08] px-7 py-4 text-sm font-extrabold text-white backdrop-blur-sm transition hover:border-white/40 hover:bg-white/[0.14]"
               >
-                تصفح فرص التطوع المتاحة
+                {t('volunteer.browseOpportunities')}
               </Link>
               <Link
                 to="/team"

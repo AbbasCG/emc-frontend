@@ -54,8 +54,8 @@ export default function Platform() {
   return (
     <main className="bg-slate-50 pt-20">
       <PublicSeo
-        title="المنصة"
-        description="بيئة تعليمية رقمية متكاملة تجمع التعلم الأونلاين والحضوري مع مدربين معتمدين وشهادات ودعم شخصي في كل خطوة من رحلتك التعليمية."
+        title={t('seo.pages.platform.title')}
+        description={t('seo.pages.platform.description')}
         path="/platform"
       />
       <PageHeader

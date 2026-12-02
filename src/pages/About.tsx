@@ -91,8 +91,8 @@ export default function About() {
   return (
     <main className="bg-[#f4f7fb] pt-20">
       <PublicSeo
-        title="عن المركز"
-        description="منصة تعليمية وتطويرية تبني جسوراً بين المعرفة والمهارة والفرص رؤية ورسالة وخارطة طريق مؤسسية بلغة عربية احترافية ومعايير عالمية."
+        title={t('seo.pages.about.title')}
+        description={t('seo.pages.about.description')}
         path="/about"
       />
       <PublicPageHero
