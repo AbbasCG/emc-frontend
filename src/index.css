@@ -3,7 +3,7 @@
    Serif Display for headings, Sans for body/UI/ALL numerals.
    ONE provisioning layer: the committed woff2 below (families "Thmanyah" and
    "ThmanyahDisplay", public/fonts/) — the same typefaces, and the only ones that ship.
-   IBM Plex (via <link> in index.html) is the sanctioned institutional fallback.
+   IBM Plex (self-hosted, imported in main.tsx from @fontsource) is the sanctioned institutional fallback.
 
    The local OTF set (public/fonts/thmanyah/, gitignored) used to be declared here as a
    second layer. It was removed: those files are never deployed, so in production all ten

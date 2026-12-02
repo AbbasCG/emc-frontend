@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   BookOpen,
   Camera,
+  Download,
   Loader2,
   Lock,
   Shield,
@@ -15,6 +16,7 @@ import {
 import toast, { loadingToast, successToast, errorToast } from '@/lib/toast'
 import {
   deleteOwnProfile,
+  downloadOwnData,
   deleteProfileAvatar,
   fetchProfileUser,
   updateProfile,
@@ -110,7 +112,9 @@ export default function ProfilePage() {
 
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePhrase, setDeletePhrase] = useState('')
+  const [deletePassword, setDeletePassword] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -251,19 +255,39 @@ export default function ProfilePage() {
     }
   }
 
+  async function onExportData() {
+    setExportBusy(true)
+    try {
+      await downloadOwnData()
+      toast.success('تم تنزيل نسخة من بياناتك')
+    } catch (e) {
+      toast.error(getApiErrorMessage(e))
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   async function onConfirmDelete() {
     if (deletePhrase.trim() !== 'تأكيد الحذف') {
       toast.warning('اكتب عبارة التأكيد بالضبط')
       return
     }
+    if (!deletePassword) {
+      toast.warning('أدخل كلمة المرور الحالية للتأكيد')
+      return
+    }
     setDeleteBusy(true)
     try {
-      await deleteOwnProfile()
+      await deleteOwnProfile(deletePassword)
       toast.success('تم حذف الحساب')
       setDeleteOpen(false)
+      setDeletePassword('')
       logout()
     } catch (e) {
-      if (axios.isAxiosError(e) && (e.response?.status === 403 || e.response?.status === 405)) {
+      if (axios.isAxiosError(e) && e.response?.status === 422) {
+        // wrong current password: the dialog stays open and nothing was changed
+        toast.error(getApiErrorMessage(e))
+      } else if (axios.isAxiosError(e) && (e.response?.status === 403 || e.response?.status === 405)) {
         toast.error(
           typeof e.response?.data === 'object' &&
           e.response.data &&
@@ -530,6 +554,35 @@ export default function ProfilePage() {
             </div>
           </motion.section>
 
+          {/* بياناتي: الوصول إلى البيانات ونقلها (AVG/GDPR) */}
+          <motion.section
+            layout
+            data-testid="profile-data-export"
+            className="rounded-2xl border border-[#0C2A4B]/[0.08] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.08)]"
+          >
+            <div className="flex items-center gap-3 border-b border-[#0C2A4B]/[0.06] px-6 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#0C2A4B]/10 bg-slate-50">
+                <Download className="h-4 w-4 text-[#0C2A4B]" />
+              </span>
+              <h2 className="text-sm font-black text-[#0C2A4B]">بياناتي</h2>
+            </div>
+            <div className="p-6">
+              <p className="text-sm font-medium leading-relaxed text-slate-600">
+                نزّل نسخة منظّمة (ملف JSON) من بياناتك لدى EMC: بيانات الحساب، والتسجيلات، والطلبات والفواتير والمدفوعات، والشهادات، والتقييمات، والتسليمات، وتذاكر الدعم، وتفضيلات الإشعارات، وسجلّ نشاط حسابك.
+              </p>
+              <button
+                type="button"
+                data-testid="export-my-data"
+                disabled={exportBusy}
+                onClick={() => void onExportData()}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#0C2A4B]/15 bg-slate-50 px-5 py-2.5 text-sm font-black text-[#0C2A4B] transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                {exportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                تصدير بياناتي
+              </button>
+            </div>
+          </motion.section>
+
           {/* حذف الحساب */}
           <motion.section
             layout
@@ -544,7 +597,7 @@ export default function ProfilePage() {
 
             <div className="p-6">
               <p className="text-sm font-medium leading-relaxed text-red-900/80">
-                يمكنك طلب حذف حسابك وبياناتك الشخصية. هذا الإجراء قد يكون نهائيًا وفق سياسة الخصوصية.
+                يمكنك حذف حسابك بنفسك. يُزال اسمك وبريدك وهاتفك وصورتك وتفضيلاتك ويُسجَّل خروجك من كل الأجهزة، ولا يمكن التراجع عن ذلك. السجلات المالية (الطلبات والفواتير والمدفوعات) يُلزمنا القانون الهولندي بحفظها سبع سنوات، فتبقى طوال هذه المدة دون ربطها بهويتك. الشهادات الصادرة تبقى سجلًّا قابلًا للتحقق منه (يتضمن اسم المتخرّج) وفق سياسة الخصوصية.
               </p>
 
               {hideSelfDeleteSuper ?
@@ -556,6 +609,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={() => {
                     setDeletePhrase('')
+                    setDeletePassword('')
                     setDeleteOpen(true)
                   }}
                   className="mt-5 inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-black text-red-800 transition hover:bg-red-100"
@@ -589,7 +643,7 @@ export default function ProfilePage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.22 }}
-              className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#0C2A4B]/[0.08] bg-white shadow-2xl"
+              className="w-full max-w-md overflow-hidden rounded-2xl border border-[#0C2A4B]/[0.08] bg-white shadow-2xl"
             >
               <div className="border-b border-[#0C2A4B]/[0.06] px-6 py-5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-100 bg-red-50">
@@ -610,6 +664,17 @@ export default function ProfilePage() {
                   className="w-full rounded-xl border border-[#0C2A4B]/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
                   autoComplete="off"
                 />
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-black text-[#0C2A4B]">كلمة المرور الحالية</span>
+                  <input
+                    type="password"
+                    data-testid="delete-account-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="w-full rounded-xl border border-[#0C2A4B]/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-red-300"
+                  />
+                </label>
                 <div className="flex flex-wrap justify-end gap-2">
                   <button
                     type="button"
@@ -621,7 +686,7 @@ export default function ProfilePage() {
                   </button>
                   <button
                     type="button"
-                    disabled={deleteBusy || deletePhrase.trim() !== 'تأكيد الحذف'}
+                    disabled={deleteBusy || deletePhrase.trim() !== 'تأكيد الحذف' || !deletePassword}
                     onClick={() => void onConfirmDelete()}
                     className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-black text-white transition hover:bg-red-700 disabled:opacity-40"
                   >

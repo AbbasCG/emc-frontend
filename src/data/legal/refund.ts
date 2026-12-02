@@ -1,4 +1,5 @@
 import type { LegalDocument } from './types'
+import { LEGAL_ENTITY, optionalParagraph } from './entity'
 import { LEGAL_CONTACT } from './types'
 
 export const refundPolicyDoc: LegalDocument = {
@@ -7,7 +8,7 @@ export const refundPolicyDoc: LegalDocument = {
   title: 'سياسة الإلغاء والاسترداد',
   subtitle: 'إطار واضح لإلغاء الدورات والورش وطلبات استرداد الرسوم في EMC.',
   eyebrow: 'القانونية · EMC',
-  lastUpdated: '12 يونيو 2026',
+  lastUpdated: '2 ديسمبر 2026',
   contactEmail: LEGAL_CONTACT.general,
   sections: [
     {
@@ -33,7 +34,7 @@ export const refundPolicyDoc: LegalDocument = {
             'إلغاء EMC للدورة: استرداد كامل أو إعادة جدولة',
           ],
         },
-        { type: 'placeholder', label: '[PLACEHOLDER: أي فترة سماح قانونية هولندية للمستهلكين B2C إن انطبقت]' },
+        ...optionalParagraph('فترة السماح القانونية للمستهلكين', LEGAL_ENTITY.withdrawalNote),
       ],
     },
     {

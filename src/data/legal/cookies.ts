@@ -8,7 +8,7 @@ export const cookiePolicyDoc: LegalDocument = {
   subtitle: 'شرح أنواع ملفات تعريف الارتباط التي تستخدمها EMC وكيف تتحكم بموافقتك.',
   eyebrow: 'القانونية والخصوصية · EMC',
   badge: 'Cookie Policy',
-  lastUpdated: '12 يونيو 2026',
+  lastUpdated: '2 ديسمبر 2026',
   contactEmail: LEGAL_CONTACT.general,
   sections: [
     {
@@ -29,13 +29,13 @@ export const cookiePolicyDoc: LegalDocument = {
           type: 'callout',
           variant: 'trust',
           title: 'ضرورية Always On',
-          text: 'مطلوبة لتسجيل الدخول، الأمان، موازنة الحمل، وتخزين اختيار الموافقة على ملفات تعريف الارتباط. لا يمكن تعطيلها من لوحة التفضيلات.',
+          text: 'مطلوبة لتسجيل الدخول، الأمان، موازنة الحمل، وتخزين اختيار الموافقة على ملفات تعريف الارتباط. تشمل رصد الأعطال (Sentry) دون محتوى حسابك. لا يمكن تعطيلها من لوحة التفضيلات.',
         },
         {
           type: 'callout',
           variant: 'info',
           title: 'تحليلات Analytics',
-          text: 'تساعدنا على فهم الصفحات الأكثر زيارة وتحسين تجربة التعلم. تُحمَّل فقط بعد موافقتك. قد تشمل Google Analytics عند تفعيل معرّف القياس في الإعدادات.',
+          text: 'تساعدنا على فهم الصفحات الأكثر زيارة وتحسين تجربة التعلم. وتشمل تسجيل جلسات الاستخدام (Replay) لفهم الأعطال. تُحمَّل فقط بعد موافقتك. قد تشمل Google Analytics عند تفعيل معرّف القياس في الإعدادات.',
         },
         {
           type: 'callout',

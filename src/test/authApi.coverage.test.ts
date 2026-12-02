@@ -109,6 +109,8 @@ describe('registerAccount', () => {
       city: 'القاهرة',
       gender: 'female',
       how_did_you_hear_about_us: 'صديق',
+      accept_terms: true,
+      age_confirmed: true,
     }
     const out = await registerAccount(input)
     expect(mockedApi.post).toHaveBeenCalledWith('/auth/register', input, {

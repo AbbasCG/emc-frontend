@@ -11,6 +11,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import CountrySelector, { type Country, COUNTRIES } from '../components/ui/CountrySelector'
 import { countryFromPhone } from '@/lib/countryFromPhone'
+import RegistrationConsent, { type RegistrationConsentValue } from '@/components/auth/RegistrationConsent'
 import PhoneInput from '@/components/forms/PhoneInput'
 import { buildE164Phone } from '@/components/forms/phoneUtils'
 
@@ -29,6 +30,7 @@ export default function Signup() {
   const [city, setCity] = useState('')
   const [gender, setGender] = useState('')
   const [howHeard, setHowHeard] = useState('')
+  const [consent, setConsent] = useState<RegistrationConsentValue>({ acceptTerms: false, ageConfirmed: false })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -87,6 +89,8 @@ export default function Signup() {
     if (!localPhone.trim()) newErrors.phone = t('auth.signup.validation.phoneRequired')
     if (!city.trim()) newErrors.city = t('auth.signup.validation.cityRequired')
     if (!gender) newErrors.gender = t('auth.signup.validation.genderRequired')
+    if (!consent.acceptTerms) newErrors.accept_terms = t('registrationConsent.acceptRequired')
+    if (!consent.ageConfirmed) newErrors.age_confirmed = t('registrationConsent.ageRequired')
 
     if (Object.keys(newErrors).length > 0) {
       setFieldErrors(newErrors)
@@ -109,6 +113,8 @@ export default function Signup() {
         city: city.trim(),
         gender,
         ...(howHeard.trim() ? { how_did_you_hear_about_us: howHeard.trim() } : {}),
+        accept_terms: true,
+        age_confirmed: true,
       }
 
       if (import.meta.env.DEV) {
@@ -334,6 +340,16 @@ export default function Signup() {
                   </select>
                 </span>
               </label>
+
+              <RegistrationConsent
+                value={consent}
+                onChange={(next) => {
+                  setConsent(next)
+                  clearField('accept_terms')
+                  clearField('age_confirmed')
+                }}
+                errors={{ accept_terms: fieldErrors.accept_terms, age_confirmed: fieldErrors.age_confirmed }}
+              />
 
               <motion.button
                 type="submit"

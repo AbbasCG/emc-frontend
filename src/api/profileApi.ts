@@ -115,7 +115,21 @@ export async function deleteProfileAvatar(): Promise<User> {
   throw lastErr ?? new Error('AVATAR_DELETE_FAILED')
 }
 
-/** GDPR / account deletion — caller should clear session after success. */
-export async function deleteOwnProfile(): Promise<void> {
-  await apiClient.delete('/profile', { skipErrorToast: true })
+/**
+ * GDPR / account erasure — caller should clear the session after success. The server needs the CURRENT password, and anonymizes the
+ * account (the 7-year financial records stay, without the person's identity).
+ */
+export async function deleteOwnProfile(password: string): Promise<void> {
+  await apiClient.delete('/profile', { data: { password }, skipErrorToast: true })
+}
+
+/** «تصدير بياناتي» (GDPR access / portability): downloads a JSON copy of the personal data held about the signed-in person. */
+export async function downloadOwnData(): Promise<void> {
+  const res = await apiClient.get<Blob>('/profile/export', { responseType: 'blob', skipErrorToast: true })
+  const url = URL.createObjectURL(res.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `emc-my-data-${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  URL.revokeObjectURL(url)
 }

@@ -2164,5 +2164,12 @@
       "Don’t learn everything blindly — know your level and pick the right path.",
       "Challenge your friends: who scores highest in AI?"
     ]
+  },
+  "registrationConsent": {
+    "legend": "Confirmations required to create an account",
+    "accept": "I agree to the <terms>Terms and Conditions</terms> and the <privacy>Privacy Policy</privacy>.",
+    "age": "I confirm that I am 16 or older, or that I am a parent or guardian registering on behalf of someone younger.",
+    "acceptRequired": "You need to agree to the terms and the privacy policy to create an account.",
+    "ageRequired": "Please confirm your age (16 or older) or that you are a parent or guardian."
   }
 }

@@ -1,4 +1,5 @@
 import type { LegalDocument } from './types'
+import { LEGAL_ENTITY, optionalParagraph } from './entity'
 import { LEGAL_CONTACT } from './types'
 
 export const accessibilityDoc: LegalDocument = {
@@ -88,7 +89,7 @@ export const accessibilityDoc: LegalDocument = {
       id: 'status',
       title: '7. حالة الامتثال',
       blocks: [
-        { type: 'placeholder', label: '[PLACEHOLDER: تاريخ آخر تدقيق إمكانية وصول خارجي إن وُجد]' },
+        ...optionalParagraph('تاريخ آخر تدقيق إمكانية وصول خارجي', LEGAL_ENTITY.accessibilityAudit),
         {
           type: 'p',
           text: 'هذا البيان يُحدَّث عند إنجاز تحسينات جوهرية أو تغييرات تنظيمية.',
