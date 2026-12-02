@@ -115,7 +115,42 @@ export async function deleteProfileAvatar(): Promise<User> {
   throw lastErr ?? new Error('AVATAR_DELETE_FAILED')
 }
 
-/** GDPR / account deletion — caller should clear session after success. */
-export async function deleteOwnProfile(): Promise<void> {
-  await apiClient.delete('/profile', { skipErrorToast: true })
+/**
+ * GDPR / account erasure — caller should clear the session after success. The server needs the CURRENT password, and anonymizes the
+ * account (the 7-year financial records stay, without the person's identity).
+ */
+export async function deleteOwnProfile(password: string): Promise<void> {
+  await apiClient.delete('/profile', { data: { password }, skipErrorToast: true })
+}
+
+/**
+ * «تصدير بياناتي» (GDPR access / portability): downloads a JSON copy of the personal data held about the signed-in person.
+ * A POST with the CURRENT password (the copy holds everything about the person, so a stolen session alone must not be enough).
+ */
+export async function downloadOwnData(password: string): Promise<void> {
+  let blob: Blob
+  try {
+    const res = await apiClient.post<Blob>('/profile/export', { password }, { responseType: 'blob', skipErrorToast: true })
+    blob = res.data
+  } catch (e) {
+    // with responseType 'blob' an error body arrives as a Blob too: read it so the server's own message reaches the person
+    if (axios.isAxiosError(e) && e.response?.data instanceof Blob) {
+      try {
+        e.response.data = JSON.parse(await e.response.data.text())
+      } catch {
+        /* keep the original error */
+      }
+    }
+    throw e
+  }
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `emc-my-data-${new Date().toISOString().slice(0, 10)}.json`
+  a.style.display = 'none'
+  document.body.appendChild(a)   // Firefox and Safari ignore a click on a detached link
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

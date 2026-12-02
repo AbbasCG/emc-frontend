@@ -1,3 +1,5 @@
+import { setSentryReplayConsent } from '@/utils/sentry'
+
 const STORAGE_KEY = 'emc_cookie_consent_v1'
 
 export const CONSENT_VERSION = 1
@@ -79,6 +81,7 @@ export function teardownTrackingScripts(): void {
 /** Load analytics/marketing only after explicit consent — never on first paint. */
 export function applyConsentScripts(prefs: CookiePreferences): void {
   teardownTrackingScripts()
+  setSentryReplayConsent(prefs.analytics)   // Sentry session replay only while analytics is accepted
   if (prefs.analytics) loadAnalyticsScript()
   if (prefs.marketing) loadMarketingScript()
 }

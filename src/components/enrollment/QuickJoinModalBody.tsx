@@ -17,6 +17,7 @@ import { getApiErrorMessage, getInstructorConflictMessage, getLaravelFieldErrors
 import { checkoutLearningPath, enrollInLearningPath } from '@/api/learningPathsApi'
 import { submitCourseRegistration } from '@/api/registrationsApi'
 import CountrySelector, { COUNTRIES, type Country } from '@/components/ui/CountrySelector'
+import RegistrationConsent, { type RegistrationConsentValue } from '@/components/auth/RegistrationConsent'
 import PhoneInput from '@/components/forms/PhoneInput'
 import { buildE164Phone } from '@/components/forms/phoneUtils'
 import { useAuth } from '@/contexts/AuthContext'
@@ -80,6 +81,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [consent, setConsent] = useState<RegistrationConsentValue>({ acceptTerms: false, ageConfirmed: false })
   const [partialHref, setPartialHref] = useState<string | null>(null)
   const [conflictMessage, setConflictMessage] = useState('')
 
@@ -245,6 +247,8 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
     }
     if (reveal.city && !city.trim()) errs.city = t('quickJoin.validation.cityRequired')
     if (reveal.gender && !gender) errs.gender = t('quickJoin.validation.genderRequired')
+    if (!consent.acceptTerms) errs.accept_terms = t('registrationConsent.acceptRequired')
+    if (!consent.ageConfirmed) errs.age_confirmed = t('registrationConsent.ageRequired')
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs)
       return
@@ -268,6 +272,8 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
           : {}),
         ...(city.trim() ? { city: city.trim() } : {}),
         ...(gender ? { gender } : {}),
+        accept_terms: true,
+        age_confirmed: true,
       })
       await executeIntent(newUser)
     } catch (err) {
@@ -580,6 +586,16 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
                   )}
                 </label>
               )}
+
+              <RegistrationConsent
+                value={consent}
+                onChange={(next) => {
+                  setConsent(next)
+                  clearField('accept_terms')
+                  clearField('age_confirmed')
+                }}
+                errors={{ accept_terms: fieldErrors.accept_terms, age_confirmed: fieldErrors.age_confirmed }}
+              />
 
               <button type="submit" disabled={submitting} aria-busy={submitting} className={PRIMARY_BTN_CLS}>
                 {submitting ? (

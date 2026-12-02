@@ -1,5 +1,6 @@
 import type { LegalDocument } from './types'
 import { LEGAL_CONTACT } from './types'
+import { LEGAL_ENTITY, optionalParagraph } from './entity'
 
 export const termsDoc: LegalDocument = {
   slug: 'terms',
@@ -7,7 +8,7 @@ export const termsDoc: LegalDocument = {
   title: 'الشروط والأحكام',
   subtitle: 'شروط استخدام منصة EMC والخدمات التعليمية والإدارية المرتبطة بها.',
   eyebrow: 'القانونية · EMC',
-  lastUpdated: '12 يونيو 2026',
+  lastUpdated: '2 ديسمبر 2026',
   contactEmail: LEGAL_CONTACT.general,
   sections: [
     {
@@ -27,6 +28,7 @@ export const termsDoc: LegalDocument = {
         {
           type: 'ul',
           items: [
+            'يجب أن يكون عمرك 16 سنة فأكثر لإنشاء حساب بنفسك؛ ودون ذلك يسجّل وليّ الأمر باسم القاصر ويتحمل مسؤولية الحساب',
             'يجب أن تكون المعلومات التي تقدّمها دقيقة ومحدّثة',
             'أنت مسؤول عن سرية بيانات الدخول',
             'لا تشارك حسابك مع آخرين دون إذن EMC',
@@ -132,7 +134,7 @@ export const termsDoc: LegalDocument = {
           type: 'p',
           text: 'تخضع هذه الشروط للقانون الهولندي ما لم ينص قانون إلزامي محلي على غير ذلك. النزاعات تُحاول حلها ودياً أولاً.',
         },
-        { type: 'placeholder', label: '[PLACEHOLDER: اختصاص المحكمة / آلية التحكيم إن وُجدت]' },
+        ...optionalParagraph('اختصاص المحكمة / آلية التحكيم', LEGAL_ENTITY.jurisdiction),
       ],
     },
   ],

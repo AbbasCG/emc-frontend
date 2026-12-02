@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   BookOpen,
   Camera,
+  Download,
   Loader2,
   Lock,
   Shield,
@@ -15,6 +16,7 @@ import {
 import toast, { loadingToast, successToast, errorToast } from '@/lib/toast'
 import {
   deleteOwnProfile,
+  downloadOwnData,
   deleteProfileAvatar,
   fetchProfileUser,
   updateProfile,
@@ -110,7 +112,10 @@ export default function ProfilePage() {
 
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePhrase, setDeletePhrase] = useState('')
+  const [deletePassword, setDeletePassword] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportPassword, setExportPassword] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -174,7 +179,8 @@ export default function ProfilePage() {
 
   const roleSlug = normalizeRole(authUser?.role ?? null)
   const isInstructorUser = isInstructor(authUser?.role ?? merged.role)
-  const hideSelfDeleteSuper = roleSlug === 'super_admin'
+  // only a plain student account can erase itself; every other role asks the administration (the export stays open to everyone)
+  const hideSelfDelete = roleSlug !== 'student'
   const displayTitle = getUserDisplayName(merged)
   const emailValid = emailPattern.test(email.trim())
   const initials = getUserInitials(merged)
@@ -251,19 +257,44 @@ export default function ProfilePage() {
     }
   }
 
+  async function onExportData() {
+    if (!exportPassword) {
+      toast.warning('أدخل كلمة المرور الحالية للتنزيل')
+      return
+    }
+    setExportBusy(true)
+    try {
+      await downloadOwnData(exportPassword)
+      setExportPassword('')
+      toast.success('تم تنزيل نسخة من بياناتك')
+    } catch (e) {
+      toast.error(getApiErrorMessage(e))
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   async function onConfirmDelete() {
     if (deletePhrase.trim() !== 'تأكيد الحذف') {
       toast.warning('اكتب عبارة التأكيد بالضبط')
       return
     }
+    if (!deletePassword) {
+      toast.warning('أدخل كلمة المرور الحالية للتأكيد')
+      return
+    }
     setDeleteBusy(true)
     try {
-      await deleteOwnProfile()
+      await deleteOwnProfile(deletePassword)
       toast.success('تم حذف الحساب')
       setDeleteOpen(false)
+      setDeletePassword('')
       logout()
     } catch (e) {
-      if (axios.isAxiosError(e) && (e.response?.status === 403 || e.response?.status === 405)) {
+      if (axios.isAxiosError(e) && e.response?.status === 422) {
+        // wrong current password: the dialog stays open and nothing was changed
+        toast.error(getApiErrorMessage(e))
+      } else if (axios.isAxiosError(e) && (e.response?.status === 403 || e.response?.status === 405)) {
         toast.error(
           typeof e.response?.data === 'object' &&
           e.response.data &&
@@ -281,11 +312,11 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className="flex min-h-[20rem] items-center justify-center" dir="rtl">
-        <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#0C2A4B]/[0.06] bg-white px-12 py-14 shadow-xl">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-navy/[0.06] bg-white px-12 py-14 shadow-xl">
           <div className="relative">
             <div className="h-14 w-14 rounded-full border-4 border-[#0077B6]/20 border-t-[#0077B6] animate-spin" />
           </div>
-          <p className="text-sm font-bold text-[#0C2A4B]/70">جاري تجهيز ملفّك الشخصي…</p>
+          <p className="text-sm font-bold text-navy/70">جاري تجهيز ملفّك الشخصي…</p>
         </div>
       </div>
     )
@@ -307,9 +338,9 @@ export default function ProfilePage() {
       : null}
 
       {/* Page header */}
-      <div className="border-b border-[#0C2A4B]/[0.07] pb-5">
+      <div className="border-b border-navy/[0.07] pb-5">
         <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#0077B6]">EMC مركز التعلم</p>
-        <h1 className="mt-2 text-[1.75rem] font-black leading-tight tracking-tight text-[#0C2A4B]">
+        <h1 className="mt-2 text-[1.75rem] font-black leading-tight tracking-tight text-navy">
           الملف الشخصي
         </h1>
         <p className="mt-1.5 text-sm font-medium text-slate-500">
@@ -320,19 +351,19 @@ export default function ProfilePage() {
       <div className="grid gap-6 lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr]">
         {/* ── Sidebar: Avatar card ── */}
         <aside>
-          <div className="sticky top-6 overflow-hidden rounded-2xl border border-[#0C2A4B]/[0.07] bg-white shadow-[0_8px_32px_-8px_rgba(12,42,75,0.12)]">
+          <div className="sticky top-6 overflow-hidden rounded-2xl border border-navy/[0.07] bg-white shadow-[0_8px_32px_-8px_rgba(12,42,75,0.12)]">
             {/* Header strip */}
-            <div className="h-20 bg-gradient-to-l from-[#0C2A4B] to-[#0077B6]" />
+            <div className="h-20 bg-gradient-to-l from-navy to-[#0077B6]" />
 
             {/* Avatar */}
             <div className="-mt-10 flex flex-col items-center px-6 pb-6">
               <div className="relative">
                 <UserAvatar
                   user={merged.id > 0 ? merged : null}
-                  className="relative h-20 w-20 rounded-full border-[3px] border-white bg-[#0C2A4B] shadow-lg text-white"
+                  className="relative h-20 w-20 rounded-full border-[3px] border-white bg-navy shadow-lg text-white"
                   textClassName="text-xl font-black text-white"
                 />
-                <label className="absolute -bottom-1 -left-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0077B6] shadow-md transition hover:bg-[#0C2A4B] disabled:pointer-events-none">
+                <label className="absolute -bottom-1 -left-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0077B6] shadow-md transition hover:bg-navy disabled:pointer-events-none">
                   <Camera className="h-3.5 w-3.5 text-white" />
                   <input
                     type="file"
@@ -345,12 +376,12 @@ export default function ProfilePage() {
               </div>
 
               <div className="mt-4 text-center">
-                <p className="text-base font-black text-[#0C2A4B]">{displayTitle}</p>
+                <p className="text-base font-black text-navy">{displayTitle}</p>
                 <p className="mt-0.5 truncate text-xs font-medium text-slate-500 font-latin" dir="ltr">
                   {getUserDisplayEmail(merged) || initials}
                 </p>
                 {merged.role ?
-                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#0C2A4B]/[0.06] px-3 py-1 text-[11px] font-black text-[#0C2A4B]">
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-navy/[0.06] px-3 py-1 text-[11px] font-black text-navy">
                     <Shield className="h-3 w-3 text-[#F28C00]" />
                     {roleLabel || String(merged.role)}
                   </span>
@@ -378,9 +409,9 @@ export default function ProfilePage() {
                 : null}
               </div>
 
-              <div className="mt-5 w-full rounded-xl border border-[#0C2A4B]/[0.06] bg-slate-50/80 px-3 py-2.5">
+              <div className="mt-5 w-full rounded-xl border border-navy/[0.06] bg-slate-50/80 px-3 py-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">معرّف الحساب</p>
-                <p className="mt-0.5 font-mono text-sm font-black text-[#0C2A4B]">
+                <p className="mt-0.5 font-mono text-sm font-black text-navy">
                   {merged.id > 0 ? `#${merged.id}` : AR_UNSPECIFIED}
                 </p>
               </div>
@@ -394,13 +425,13 @@ export default function ProfilePage() {
           {/* البيانات الأساسية */}
           <motion.section
             layout
-            className="rounded-2xl border border-[#0C2A4B]/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
+            className="rounded-2xl border border-navy/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
           >
-            <div className="flex items-center gap-3 border-b border-[#0C2A4B]/[0.06] px-6 py-4">
+            <div className="flex items-center gap-3 border-b border-navy/[0.06] px-6 py-4">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0077B6]/10">
                 <BadgeCheck className="h-4 w-4 text-[#0077B6]" />
               </span>
-              <h2 className="text-sm font-black text-[#0C2A4B]">البيانات الأساسية</h2>
+              <h2 className="text-sm font-black text-navy">البيانات الأساسية</h2>
             </div>
 
             <div className="p-6">
@@ -453,7 +484,7 @@ export default function ProfilePage() {
                   whileTap={{ scale: 0.99 }}
                   disabled={saving || !emailValid}
                   onClick={() => void onSaveProfile()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#0C2A4B] px-6 py-2.5 text-sm font-black text-white shadow-md shadow-[#0C2A4B]/20 transition hover:bg-[#0077B6] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-xl bg-navy px-6 py-2.5 text-sm font-black text-white shadow-md shadow-navy/20 transition hover:bg-[#0077B6] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {saving ?
                     <><Loader2 className="h-4 w-4 animate-spin" /> جاري الحفظ…</>
@@ -467,14 +498,14 @@ export default function ProfilePage() {
           {isInstructorUser ?
             <motion.section
               layout
-              className="rounded-2xl border border-[#0C2A4B]/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
+              className="rounded-2xl border border-navy/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
             >
-              <div className="flex items-center gap-3 border-b border-[#0C2A4B]/[0.06] px-6 py-4">
+              <div className="flex items-center gap-3 border-b border-navy/[0.06] px-6 py-4">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F28C00]/10">
                   <BookOpen className="h-4 w-4 text-[#F28C00]" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-black text-[#0C2A4B]">نبذة عني</h2>
+                  <h2 className="text-sm font-black text-navy">نبذة عني</h2>
                   <p className="text-[11px] font-medium text-slate-400">تظهر هذه النبذة للطلاب في صفحة تفاصيل الدورة.</p>
                 </div>
               </div>
@@ -487,7 +518,7 @@ export default function ProfilePage() {
                     rows={5}
                     maxLength={2000}
                     placeholder="اكتب نبذة قصيرة عن خبرتك ومجالاتك التعليمية..."
-                    className="w-full resize-y rounded-xl border border-[#0C2A4B]/[0.08] bg-slate-50/80 px-4 py-3 text-sm font-semibold text-[#0C2A4B] outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10"
+                    className="w-full resize-y rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 py-3 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10"
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-medium text-slate-400">
@@ -507,13 +538,13 @@ export default function ProfilePage() {
           {/* حالة الحساب والأمان */}
           <motion.section
             layout
-            className="rounded-2xl border border-[#0C2A4B]/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
+            className="rounded-2xl border border-navy/[0.07] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.10)]"
           >
-            <div className="flex items-center gap-3 border-b border-[#0C2A4B]/[0.06] px-6 py-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0C2A4B]/[0.06]">
-                <Lock className="h-4 w-4 text-[#0C2A4B]/60" />
+            <div className="flex items-center gap-3 border-b border-navy/[0.06] px-6 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy/[0.06]">
+                <Lock className="h-4 w-4 text-navy/60" />
               </span>
-              <h2 className="text-sm font-black text-[#0C2A4B]">حالة الحساب والأمان</h2>
+              <h2 className="text-sm font-black text-navy">حالة الحساب والأمان</h2>
             </div>
 
             <div className="p-6">
@@ -527,6 +558,46 @@ export default function ProfilePage() {
                 <InfoCell label="رقم الحساب" value={merged.id > 0 ? `#${merged.id}` : AR_UNSPECIFIED} mono />
                 <InfoCell label="نوع الحساب" value={roleLabel || dispAr(merged.role as string | undefined)} />
               </dl>
+            </div>
+          </motion.section>
+
+          {/* بياناتي: الوصول إلى البيانات ونقلها (AVG/GDPR) */}
+          <motion.section
+            layout
+            data-testid="profile-data-export"
+            className="rounded-2xl border border-navy/[0.08] bg-white shadow-[0_4px_24px_-6px_rgba(12,42,75,0.08)]"
+          >
+            <div className="flex items-center gap-3 border-b border-navy/[0.06] px-6 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-navy/10 bg-slate-50">
+                <Download className="h-4 w-4 text-navy" />
+              </span>
+              <h2 className="text-sm font-black text-navy">بياناتي</h2>
+            </div>
+            <div className="p-6">
+              <p className="text-sm font-medium leading-relaxed text-slate-600">
+                نزّل نسخة منظّمة (ملف JSON) من بياناتك لدى EMC: بيانات الحساب، والتسجيلات، والطلبات والفواتير والمدفوعات، والشهادات، والتقييمات، والتسليمات، وتذاكر الدعم، وتفضيلات الإشعارات، وسجلّ نشاط حسابك.
+              </p>
+              <label className="mt-4 block max-w-sm">
+                <span className="mb-1.5 block text-xs font-black text-navy">كلمة المرور الحالية</span>
+                <input
+                  type="password"
+                  data-testid="export-password"
+                  value={exportPassword}
+                  onChange={(e) => setExportPassword(e.target.value)}
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-navy/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-customBlue"
+                />
+              </label>
+              <button
+                type="button"
+                data-testid="export-my-data"
+                disabled={exportBusy || !exportPassword}
+                onClick={() => void onExportData()}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-navy/15 bg-slate-50 px-5 py-2.5 text-sm font-black text-navy transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                {exportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                تصدير بياناتي
+              </button>
             </div>
           </motion.section>
 
@@ -544,18 +615,19 @@ export default function ProfilePage() {
 
             <div className="p-6">
               <p className="text-sm font-medium leading-relaxed text-red-900/80">
-                يمكنك طلب حذف حسابك وبياناتك الشخصية. هذا الإجراء قد يكون نهائيًا وفق سياسة الخصوصية.
+                يمكنك حذف حسابك بنفسك. يُزال اسمك وبريدك وهاتفك وصورتك وتفضيلاتك ويُسجَّل خروجك من كل الأجهزة، ولا يمكن التراجع عن ذلك. السجلات المالية (الطلبات والفواتير والمدفوعات) يُلزمنا القانون الهولندي بحفظها سبع سنوات، فيبقى فيها اسم المشتري وبريده كما في الفاتورة فقط؛ أما حسابك فيصير مجهول الهوية. الشهادات الصادرة تبقى قابلة للتحقق منها باسم المتخرّج دون بريده. وما سوى ذلك (مثل طلبات الانضمام المرسلة بالبريد) يُحذف بطلب إلى info@edumc.nl.
               </p>
 
-              {hideSelfDeleteSuper ?
+              {hideSelfDelete ?
                 <p className="mt-4 rounded-xl border border-red-100 bg-red-50/80 px-4 py-3 text-xs font-semibold text-red-900">
-                  يُدار حذف الحسابات ذات دور المشرف الأعلى وفق آليات مختلفة خارج هذه الشاشة.
+                  حسابات المدربين والفريق والشركاء والمتطوعين والسفراء والإدارة تُحذف بطلب إلى الإدارة على info@edumc.nl، لنسلّم أولًا ما يرتبط بالحساب من مسؤوليات. يمكنك تنزيل نسخة من بياناتك من القسم أعلاه في أي وقت.
                 </p>
               :
                 <button
                   type="button"
                   onClick={() => {
                     setDeletePhrase('')
+                    setDeletePassword('')
                     setDeleteOpen(true)
                   }}
                   className="mt-5 inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-black text-red-800 transition hover:bg-red-100"
@@ -589,16 +661,16 @@ export default function ProfilePage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.22 }}
-              className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#0C2A4B]/[0.08] bg-white shadow-2xl"
+              className="w-full max-w-md overflow-hidden rounded-2xl border border-navy/[0.08] bg-white shadow-2xl"
             >
-              <div className="border-b border-[#0C2A4B]/[0.06] px-6 py-5">
+              <div className="border-b border-navy/[0.06] px-6 py-5">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-100 bg-red-50">
                   <UserRound className="h-5 w-5 text-red-600" />
                 </div>
-                <h3 className="mt-3 text-base font-black text-[#0C2A4B]">تأكيد حذف الحساب</h3>
+                <h3 className="mt-3 text-base font-black text-navy">تأكيد حذف الحساب</h3>
                 <p className="mt-2 text-sm font-medium leading-relaxed text-slate-600">
                   اكتب حرفًا بحرف للتأكيد:&nbsp;
-                  <span className="font-black text-[#0C2A4B]">تأكيد الحذف</span>
+                  <span className="font-black text-navy">تأكيد الحذف</span>
                 </p>
               </div>
 
@@ -607,13 +679,24 @@ export default function ProfilePage() {
                   value={deletePhrase}
                   onChange={(e) => setDeletePhrase(e.target.value)}
                   placeholder="تأكيد الحذف"
-                  className="w-full rounded-xl border border-[#0C2A4B]/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
+                  className="w-full rounded-xl border border-navy/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-red-300 focus:bg-white focus:ring-2 focus:ring-red-100"
                   autoComplete="off"
                 />
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-black text-navy">كلمة المرور الحالية</span>
+                  <input
+                    type="password"
+                    data-testid="delete-account-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="w-full rounded-xl border border-navy/[0.08] bg-slate-50 px-4 py-3 text-sm font-bold outline-none transition focus:border-red-300"
+                  />
+                </label>
                 <div className="flex flex-wrap justify-end gap-2">
                   <button
                     type="button"
-                    className="rounded-xl border border-[#0C2A4B]/10 bg-slate-50 px-5 py-2.5 text-sm font-black text-[#0C2A4B] transition hover:bg-slate-100"
+                    className="rounded-xl border border-navy/10 bg-slate-50 px-5 py-2.5 text-sm font-black text-navy transition hover:bg-slate-100"
                     disabled={deleteBusy}
                     onClick={() => setDeleteOpen(false)}
                   >
@@ -621,7 +704,7 @@ export default function ProfilePage() {
                   </button>
                   <button
                     type="button"
-                    disabled={deleteBusy || deletePhrase.trim() !== 'تأكيد الحذف'}
+                    disabled={deleteBusy || deletePhrase.trim() !== 'تأكيد الحذف' || !deletePassword}
                     onClick={() => void onConfirmDelete()}
                     className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-black text-white transition hover:bg-red-700 disabled:opacity-40"
                   >
@@ -667,7 +750,7 @@ function ProfileInput({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={`h-11 w-full rounded-xl border border-[#0C2A4B]/[0.08] bg-slate-50/80 px-4 text-sm font-semibold text-[#0C2A4B] outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10 ${dir === 'ltr' ? 'text-right' : ''}`}
+        className={`h-11 w-full rounded-xl border border-navy/[0.08] bg-slate-50/80 px-4 text-sm font-semibold text-navy outline-none ring-2 ring-transparent transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#0077B6]/40 focus:bg-white focus:ring-[#0077B6]/10 ${dir === 'ltr' ? 'text-right' : ''}`}
       />
     </label>
   )
@@ -689,10 +772,10 @@ function InfoCell({
   const textColor =
     accent === 'green' ? 'text-emerald-700'
     : accent === 'amber' ? 'text-amber-700'
-    : 'text-[#0C2A4B]'
+    : 'text-navy'
 
   return (
-    <div className="rounded-xl border border-[#0C2A4B]/[0.05] bg-slate-50/70 px-4 py-3">
+    <div className="rounded-xl border border-navy/[0.05] bg-slate-50/70 px-4 py-3">
       <dt className="text-[10px] font-black uppercase tracking-wide text-slate-400">{label}</dt>
       <dd className={`mt-1 break-all text-sm font-bold ${mono ? 'font-mono' : ''} ${textColor}`} dir={dir}>
         {value}

@@ -44,6 +44,10 @@ export type RegisterAccountInput = {
   city?: string
   gender?: string
   how_did_you_hear_about_us?: string
+  /** The terms + privacy policy were accepted (explicit tick, never pre-ticked). The server refuses a registration without it. */
+  accept_terms: boolean
+  /** The person is 16 or older, or a parent / guardian registering for someone younger. */
+  age_confirmed: boolean
 }
 
 export async function login(email: string, password: string): Promise<AuthPayload> {

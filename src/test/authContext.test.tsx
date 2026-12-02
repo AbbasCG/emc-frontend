@@ -55,6 +55,8 @@ const REGISTER_INPUT = {
   phone: '500000000',
   city: 'الرياض',
   gender: 'male',
+  accept_terms: true,
+  age_confirmed: true,
 }
 
 /** Reads the persisted `emc_user` blob back as an object (null when absent/unparsable). */

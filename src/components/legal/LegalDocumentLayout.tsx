@@ -230,6 +230,9 @@ function BlockRenderer({ block }: { block: LegalBlock }) {
         </div>
       )
     case 'placeholder':
+      // a reminder for developers only: a public legal page never shows an unfilled «[PLACEHOLDER]» to visitors
+      if (!import.meta.env.DEV) return null
+
       return (
         <p className="rounded-xl border border-dashed border-amber-300/80 bg-amber-50/50 px-4 py-3 text-[12px] font-bold text-amber-900">
           {block.label}

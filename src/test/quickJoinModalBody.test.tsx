@@ -13,6 +13,7 @@ import type { EnrollIntent } from '@/lib/enrollIntent'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }))
 
 const navigate = vi.fn()
@@ -61,10 +62,14 @@ function open(intent: EnrollIntent = FREE_COURSE, onClose = vi.fn()) {
   return onClose
 }
 
-async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, { name = 'Mona', email = 'mona@example.test', password = 'longenough1' } = {}) {
+async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>, { name = 'Mona', email = 'mona@example.test', password = 'longenough1', consent = true } = {}) {
   if (name) await user.type(screen.getByLabelText(/quickJoin\.form\.name/), name)
   if (email) await user.type(screen.getByLabelText(/quickJoin\.form\.email/), email)
   if (password) await user.type(screen.getByLabelText(/quickJoin\.form\.password/), password)
+  if (consent) {
+    await user.click(screen.getByTestId('consent-accept-terms'))
+    await user.click(screen.getByTestId('consent-age-confirmed'))
+  }
   await user.click(screen.getByRole('button', { name: /quickJoin\.form\.registerSubmit$/ }))
 }
 
@@ -118,6 +123,8 @@ describe('QuickJoinModalBody — validation', () => {
     expect(screen.getByText('quickJoin.validation.nameRequired')).toBeInTheDocument()
     expect(screen.getByText('quickJoin.validation.emailRequired')).toBeInTheDocument()
     expect(screen.getByText('quickJoin.validation.passwordRequired')).toBeInTheDocument()
+    expect(screen.getByText('registrationConsent.acceptRequired')).toBeInTheDocument()
+    expect(screen.getByText('registrationConsent.ageRequired')).toBeInTheDocument()
     expect(registerAccount).not.toHaveBeenCalled()
     expect(trackFunnelEvent).toHaveBeenCalledWith('quickjoin_submit', expect.objectContaining({ slug: 'python-101', free: true }))
   })
@@ -129,6 +136,35 @@ describe('QuickJoinModalBody — validation', () => {
 
     expect(screen.getByText('quickJoin.validation.emailInvalid')).toBeInTheDocument()
     expect(screen.getByText('quickJoin.validation.passwordMin')).toBeInTheDocument()
+    expect(registerAccount).not.toHaveBeenCalled()
+  })
+})
+
+describe('QuickJoinModalBody — consent', () => {
+  it('never registers without the two explicit confirmations, which start unticked', async () => {
+    const user = userEvent.setup()
+    open()
+    expect(screen.getByTestId('consent-accept-terms')).not.toBeChecked()
+    expect(screen.getByTestId('consent-age-confirmed')).not.toBeChecked()
+
+    await fillAndSubmit(user, { consent: false })
+
+    expect(screen.getByText('registrationConsent.acceptRequired')).toBeInTheDocument()
+    expect(screen.getByText('registrationConsent.ageRequired')).toBeInTheDocument()
+    expect(registerAccount).not.toHaveBeenCalled()
+  })
+
+  it('needs both: the terms alone are not enough', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.type(screen.getByLabelText(/quickJoin\.form\.name/), 'Mona')
+    await user.type(screen.getByLabelText(/quickJoin\.form\.email/), 'mona@example.test')
+    await user.type(screen.getByLabelText(/quickJoin\.form\.password/), 'longenough1')
+    await user.click(screen.getByTestId('consent-accept-terms'))
+    await user.click(screen.getByRole('button', { name: /quickJoin\.form\.registerSubmit$/ }))
+
+    expect(screen.queryByText('registrationConsent.acceptRequired')).not.toBeInTheDocument()
+    expect(screen.getByText('registrationConsent.ageRequired')).toBeInTheDocument()
     expect(registerAccount).not.toHaveBeenCalled()
   })
 })
@@ -145,6 +181,8 @@ describe('QuickJoinModalBody — free course', () => {
       email: 'mona@example.test',
       password: 'longenough1',
       password_confirmation: 'longenough1',
+      accept_terms: true,
+      age_confirmed: true,
     })
     expect(submitCourseRegistration).toHaveBeenCalledWith(expect.objectContaining({ course_id: 7, full_name: 'Mona', email: 'mona@example.test' }))
     expect(trackFunnelEvent).toHaveBeenCalledWith('quickjoin_success', { kind: 'course', slug: 'python-101' })

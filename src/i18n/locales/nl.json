@@ -2165,5 +2165,12 @@
       "Leer niet zomaar alles — ken je niveau en kies de juiste stap.",
       "Daag je vrienden uit: wie scoort het hoogst in AI?"
     ]
+  },
+  "registrationConsent": {
+    "legend": "Bevestigingen die nodig zijn om een account aan te maken",
+    "accept": "Ik ga akkoord met de <terms>Algemene voorwaarden</terms> en het <privacy>Privacybeleid</privacy>.",
+    "age": "Ik bevestig dat ik 16 jaar of ouder ben, of dat ik als ouder of voogd registreer namens iemand die jonger is.",
+    "acceptRequired": "Je moet akkoord gaan met de voorwaarden en het privacybeleid om een account aan te maken.",
+    "ageRequired": "Bevestig je leeftijd (16 jaar of ouder) of dat je ouder of voogd bent."
   }
 }
