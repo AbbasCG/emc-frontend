@@ -1,29 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Gauge, X } from 'lucide-react'
-
-/**
- * ومضة الاختبار — أيقونة عائمة على الموقع العام تُخرج كل فترة جملة خاطفة
- * تدعو الزائر إلى «اختبر مستواك في AI» وتقوده إليه بنقرة. تختفي داخل صفحات
- * الاختبار ولوحة التحكم، وتُكتم للجلسة بنقرة.
- */
-
-const HOOKS = [
-  'أين أنت في عالم AI؟ 15 سؤالاً تكشف مستواك.',
-  '3 دقائق تعرف بعدها خطوتك التالية في الذكاء الاصطناعي.',
-  'هل أنت مستكشف أم مهندس أنظمة؟ اكتشف مستواك الآن.',
-  'نتيجة فورية + خطة شخصية + مكافأة 7% على برامجك المقترحة.',
-  'لا تتعلم كل شيء — اعرف مستواك واختر الخطوة الصحيحة.',
-  'تحدَّ أصدقاءك: من منكم أعلى مستوى في AI؟',
-] as const
+import { Gauge, Sparkles, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 
 const MUTE_KEY = 'emc_assessment_spark_muted'
 const SHOW_AFTER_MS = 9_000
-const VISIBLE_MS = 8_000
+const VISIBLE_MS = 9_000
 const INTERVAL_MS = 50_000
 
 export default function AssessmentSparkWidget() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { pathname } = useLocation()
   const shouldReduce = useReducedMotion()
   const [hookIndex, setHookIndex] = useState<number | null>(null)
@@ -36,12 +26,16 @@ export default function AssessmentSparkWidget() {
   })
   const counter = useRef(-1)
 
+  const rawHooks = t('assessmentSpark.hooks', { returnObjects: true })
+  const hooks: string[] = Array.isArray(rawHooks) ? (rawHooks as string[]) : []
+  const hooksCount = hooks.length || 1
+
   useEffect(() => {
     if (muted) return
     if (counter.current === -1) counter.current = 0
     let hideTimer: number | undefined
     const show = () => {
-      counter.current = (counter.current + 1) % HOOKS.length
+      counter.current = (counter.current + 1) % hooksCount
       setHookIndex(counter.current)
       hideTimer = window.setTimeout(() => setHookIndex(null), VISIBLE_MS)
     }
@@ -52,9 +46,8 @@ export default function AssessmentSparkWidget() {
       window.clearInterval(loop)
       if (hideTimer) window.clearTimeout(hideTimer)
     }
-  }, [muted])
+  }, [muted, hooksCount])
 
-  // لا تظهر على الاختبار نفسه ولا داخل لوحة التحكم (لها ومضتها الخاصة).
   if (pathname.startsWith('/ai-level') || pathname.startsWith('/dashboard')) return null
 
   function mute() {
@@ -68,40 +61,61 @@ export default function AssessmentSparkWidget() {
   }
 
   return (
-    <div dir="rtl" className="fixed bottom-5 start-5 z-40 flex items-end gap-3">
+    <div
+      dir={dir}
+      className="fixed bottom-[5.25rem] start-3.5 z-50 flex items-end gap-2.5 sm:bottom-6 sm:start-5 pointer-events-none"
+    >
+      {/* Floating high-contrast trigger pill/button — always above MobileBottomNav */}
       <Link
         to="/ai-level"
-        aria-label="اختبر مستواك في الذكاء الاصطناعي"
-        className="group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-deepBlue text-white ring-1 ring-white/20 transition-colors hover:bg-customBlue"
+        aria-label={t('assessmentSpark.ariaOpen')}
+        className="pointer-events-auto group relative inline-flex h-12 items-center gap-2 rounded-full border border-white/20 bg-deepBlue px-3.5 sm:px-4 text-white shadow-xl shadow-deepBlue/30 ring-2 ring-white/90 transition-all duration-200 hover:bg-customBlue hover:scale-[1.03] active:scale-[0.98]"
       >
         {!shouldReduce && !muted && (
-          <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-customBlue/30" style={{ animationDuration: '3.5s' }} />
+          <span
+            aria-hidden
+            className="absolute -inset-0.5 animate-ping rounded-full bg-customOrange/30"
+            style={{ animationDuration: '3.2s' }}
+          />
         )}
-        <Gauge size={20} aria-hidden className="relative transition-transform duration-300 group-hover:scale-110" />
+        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-customOrange text-white shadow-xs">
+          <Gauge size={16} aria-hidden className="transition-transform duration-300 group-hover:scale-110" />
+        </span>
+        <span className="relative whitespace-nowrap text-xs font-black tracking-tight">
+          {t('assessmentSpark.buttonLabel')}
+        </span>
       </Link>
 
+      {/* High-contrast notification bubble */}
       <AnimatePresence>
-        {hookIndex != null && (
+        {hookIndex != null && hooks[hookIndex] && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            initial={{ opacity: 0, y: 10, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.97 }}
-            transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-            className="relative max-w-[16rem] rounded-2xl rounded-es-md border border-line bg-white p-3.5 pe-8 ring-1 ring-deepBlue/[0.04] sm:max-w-xs"
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            className="pointer-events-auto relative max-w-[15.5rem] sm:max-w-xs rounded-2xl border border-white/15 bg-deepBlue p-4 pe-9 text-start text-white shadow-2xl shadow-deepBlue/35 ring-1 ring-customOrange/40"
           >
             <button
               type="button"
               onClick={mute}
-              aria-label="إخفاء دعوة الاختبار لهذه الجلسة"
-              className="absolute end-2 top-2 rounded-lg p-1 text-ink-300 transition hover:text-ink-500"
+              aria-label={t('assessmentSpark.ariaDismiss')}
+              className="absolute end-2 top-2 rounded-lg p-1 text-white/60 transition hover:bg-white/10 hover:text-white"
             >
-              <X size={13} />
+              <X size={14} />
             </button>
-            <p className="text-[10px] font-black tracking-[0.14em] text-customBlue">اختبر مستواك في AI</p>
-            <Link to="/ai-level" className="mt-1 block">
-              <p className="text-[13px] font-bold leading-6 text-deepBlue transition-colors hover:text-customBlue">
-                {HOOKS[hookIndex]}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-customOrange/20 px-2.5 py-0.5 text-[10px] font-black text-amber-300">
+              <Sparkles size={11} aria-hidden />
+              {t('assessmentSpark.badge')}
+            </span>
+            <Link to="/ai-level" className="mt-2 block group/link">
+              <p className="text-[13px] font-bold leading-relaxed text-white/95 group-hover/link:text-amber-200 transition-colors">
+                {hooks[hookIndex]}
               </p>
+              <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-black text-customOrange group-hover/link:text-white transition-colors">
+                <span>{t('assessmentSpark.cta')}</span>
+                <ArrowLeftIcon size={12} />
+              </span>
             </Link>
           </motion.div>
         )}

@@ -9,9 +9,9 @@ import {
   Calendar,
   Sparkles,
   Target,
-  ArrowLeft,
   CheckCircle2,
 } from 'lucide-react'
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import type { Course } from '../../types'
 import { formatPrice } from '../../utils/course'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
@@ -22,6 +22,7 @@ import { seatsLine } from '@/data/webSpec'
 import { staggerItem } from '@/utils/animations'
 import { useNow } from '@/hooks/useNow'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 type Props = { course: Course; index?: number }
 
@@ -37,7 +38,7 @@ function formatArabicDate(dateStr?: string | null, lang = 'ar'): string | null {
   }
 }
 
-function resolveProgramTier(course: Course): { label: string; badgeCls: string; isFree: boolean } {
+function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 'path' | 'course'; label: string; badgeCls: string; isFree: boolean } {
   const isFree = course.type === 'free' || Boolean(course.is_free) || Number(course.price) === 0
   const title = (course.title || '').toLowerCase()
   const rawCatalogType = (course as Record<string, unknown>).catalog_type as string | undefined
@@ -46,7 +47,8 @@ function resolveProgramTier(course: Course): { label: string; badgeCls: string; 
 
   if (kind === 'workshop' || title.includes('ورشة') || title.includes('ندوة') || (hours > 0 && hours <= 6)) {
     return {
-      label: isFree ? 'ورشة عمل تفاعلية · مجانية' : 'ورشة عمل تطبيقية',
+      kind: 'workshop',
+      label: isFree ? t('home.card.tiers.workshopFree') : t('home.card.tiers.workshopPaid'),
       badgeCls: 'bg-amber-500/10 text-amber-800 border-amber-300/60',
       isFree,
     }
@@ -61,47 +63,49 @@ function resolveProgramTier(course: Course): { label: string; badgeCls: string; 
     hours >= 40
   ) {
     return {
-      label: 'مسار تأهيل شامل متقدم',
+      kind: 'path',
+      label: t('home.card.tiers.path'),
       badgeCls: 'bg-customBlue/10 text-customBlue border-customBlue/30',
       isFree,
     }
   }
 
   return {
-    label: 'دورة تدريبية متخصصة',
+    kind: 'course',
+    label: t('home.card.tiers.course'),
     badgeCls: 'bg-deepBlue/10 text-deepBlue border-deepBlue/20',
     isFree,
   }
 }
 
-function resolveOutcomeHook(course: Course): string {
+function resolveOutcomeHook(course: Course, t: TFunction): string {
   if (course.short_description && course.short_description.trim().length > 0) {
     return course.short_description.trim()
   }
   const title = (course.title || '').toLowerCase()
   if (title.includes('برمج') || title.includes('كود') || title.includes('ويب') || title.includes('مطور')) {
-    return 'ستبني بنهاية المحتوى: مشاريع وتطبيقات ويب حقيقية جاهزة للعمل'
+    return t('home.card.outcomes.dev')
   }
   if (title.includes('ذكاء') || title.includes('بيان') || title.includes('آل') || title.includes('ai')) {
-    return 'ستبني بنهاية المحتوى: نماذج وتطبيقات ذكاء اصطناعي وأتمتة عملية معتمدة'
+    return t('home.card.outcomes.ai')
   }
   if (title.includes('إدارة') || title.includes('قياد') || title.includes('مشروع')) {
-    return 'ستبني بنهاية المحتوى: خطة تشغيلية وتنفيذية لإدارة المشاريع باحترافية'
+    return t('home.card.outcomes.mgmt')
   }
   if (title.includes('تصميم') || title.includes('واجه')) {
-    return 'ستبني بنهاية المحتوى: نظام تصميم وتجربة مستخدم (UI/UX) قابلة للإطلاق'
+    return t('home.card.outcomes.design')
   }
   if (title.includes('لغ') || title.includes('إنجليز') || title.includes('هولند')) {
-    return 'ستكتسب بنهاية المحتوى: طلاقة لغوية وتواصلاً احترافياً معتمداً'
+    return t('home.card.outcomes.lang')
   }
-  return 'ستبني بنهاية المحتوى: مهارات تطبيقية حقيقية ومشروع تخرج عملي معتمد'
+  return t('home.card.outcomes.default')
 }
 
-function resolveLevelText(course: Course, tierLabel: string): string {
+function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'course', t: TFunction): string {
   if (course.level && course.level.trim().length > 0) return course.level
-  if (tierLabel.includes('ورشة')) return 'مبتدئ إلى متوسط'
-  if (tierLabel.includes('مسار')) return 'متوسط إلى متقدم'
-  return 'جميع المستويات'
+  if (tierKind === 'workshop') return t('home.card.levels.beginnerToInter')
+  if (tierKind === 'path') return t('home.card.levels.interToAdv')
+  return t('home.card.levels.all')
 }
 
 function HomeCourseCard({ course }: Props) {
@@ -136,10 +140,10 @@ function HomeCourseCard({ course }: Props) {
   const detailHref = isWorkshop ? `/workshops/${course.slug}` : `/courses/${course.slug}`
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
-  const tier = resolveProgramTier(course)
+  const tier = resolveProgramTier(course, t)
   const formattedDate = formatArabicDate(course.start_date, i18n.language)
-  const outcomeHook = resolveOutcomeHook(course)
-  const levelText = resolveLevelText(course, tier.label)
+  const outcomeHook = resolveOutcomeHook(course, t)
+  const levelText = resolveLevelText(course, tier.kind, t)
 
   const seatMetrics = resolveCourseSeatMetrics(course)
   const seatsUrgency = isEnded ? null : seatsLine(seatMetrics.remaining)
@@ -174,7 +178,7 @@ function HomeCourseCard({ course }: Props) {
             ) : formattedDate ? (
               <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
                 <Calendar size={11} className="text-emerald-600" />
-                <span>يبدأ {formattedDate}</span>
+                <span>{t('home.card.startsPrefix', { date: formattedDate })}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-lg border border-sky-300/70 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800">
@@ -222,7 +226,7 @@ function HomeCourseCard({ course }: Props) {
             )}
           </div>
 
-          <div className="min-w-0 flex-1 text-right">
+          <div className="min-w-0 flex-1 text-start">
             {instructorName && (
               <p className="text-[11px] font-bold text-customBlue mb-1">
                 {t('home.card.presentedBy', { name: instructorName })}
@@ -262,7 +266,7 @@ function HomeCourseCard({ course }: Props) {
         </div>
 
         {/* 2. Practical Outcome Hook (مؤشر القيمة التطبيقية) */}
-        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-right">
+        <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-start">
           <div className="flex items-start gap-2">
             <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
             <p className="text-xs font-bold leading-relaxed text-slate-700">
@@ -304,7 +308,7 @@ function HomeCourseCard({ course }: Props) {
           className="flex h-11 sm:h-12 w-full items-center justify-center gap-2 rounded-xl bg-customOrange px-4 text-xs sm:text-sm font-black text-white shadow-md shadow-customOrange/20 transition-all duration-200 hover:bg-customOrange/90 hover:shadow-lg active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-customOrange focus:ring-offset-2"
         >
           <span>{detailLabel}</span>
-          <ArrowLeft size={16} />
+          <ArrowLeftIcon size={16} />
         </Link>
       </div>
     </motion.article>

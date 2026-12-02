@@ -187,10 +187,10 @@ export default function HomeLearningTracks() {
                 <EditorialRow
                   key={track.id}
                   icon={track.icon}
-                  title={lang === 'ar' ? track.title : track.titleEn || track.title}
+                  title={t(`home.tracksSection.catalog.professional.${track.id}.title`, lang === 'ar' ? track.title : track.titleEn || track.title)}
                   titleEn={lang === 'ar' ? track.titleEn : undefined}
-                  desc={track.focus}
-                  duration={track.duration}
+                  desc={t(`home.tracksSection.catalog.professional.${track.id}.focus`, track.focus)}
+                  duration={t(`home.tracksSection.catalog.professional.${track.id}.duration`, track.duration)}
                   href={track.landingSlug ? `/tracks/${track.landingSlug}` : undefined}
                   index={i}
                   exploreLabel={exploreLabel}
@@ -209,7 +209,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {ACADEMIC_UNITS.map((unit, i) => (
-                <EditorialRow key={unit.title} icon={unit.icon} title={unit.title} desc={unit.desc} index={i} exploreLabel={exploreLabel} />
+                <EditorialRow key={unit.title} icon={unit.icon} title={t(`home.tracksSection.catalog.academic.${i}.title`, unit.title)} desc={t(`home.tracksSection.catalog.academic.${i}.desc`, unit.desc)} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
@@ -224,7 +224,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {LANGUAGE_PROGRAMS.map((lang, i) => (
-                <EditorialRow key={lang.title} icon={lang.icon} title={lang.title} desc={lang.desc} index={i} exploreLabel={exploreLabel} />
+                <EditorialRow key={lang.title} icon={lang.icon} title={t(`home.tracksSection.catalog.languages.${i}.title`, lang.title)} desc={t(`home.tracksSection.catalog.languages.${i}.desc`, lang.desc)} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
@@ -239,7 +239,7 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {CHILDREN_PROGRAMS.map((prog, i) => (
-                <EditorialRow key={prog.title} icon={prog.icon} title={prog.title} desc={prog.desc} index={i} exploreLabel={exploreLabel} />
+                <EditorialRow key={prog.title} icon={prog.icon} title={t(`home.tracksSection.catalog.children.${i}.title`, prog.title)} desc={t(`home.tracksSection.catalog.children.${i}.desc`, prog.desc)} index={i} exploreLabel={exploreLabel} />
               ))}
             </motion.div>
           )}
