@@ -334,6 +334,9 @@ describe('the review window', () => {
       await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
       await userEvent.clear(within(dialog()).getByTestId('score-input'))
       expect(within(dialog()).getByTestId('grade-kept-note')).toHaveTextContent('تبقى هذه الدرجة كما هي حتى يعيد الطالب التسليم')
+      // the hint no longer suggests that clearing the box removes the grade
+      expect(within(dialog()).getByTestId('grade-not-cleared-hint')).toHaveTextContent('حذف الرقم لا يمسح الدرجة المحفوظة؛ لتغييرها أدخل درجة جديدة.')
+      expect(within(dialog()).queryByText('يمكنك طلب إعادة التسليم دون درجة.')).not.toBeInTheDocument()
       await userEvent.click(within(dialog()).getByTestId('save-review'))
       await waitFor(() => expect(api.reviewInstructorSubmission).toHaveBeenLastCalledWith(4, { feedback: undefined, status: 'needs_revision' }))
 
@@ -350,6 +353,8 @@ describe('the review window', () => {
 
       await userEvent.click(within(dialog()).getByRole('radio', { name: 'إعادة التسليم' }))
       expect(within(dialog()).queryByTestId('grade-kept-note')).not.toBeInTheDocument()
+      expect(within(dialog()).queryByTestId('grade-not-cleared-hint')).not.toBeInTheDocument()
+      expect(within(dialog()).getByText('يمكنك طلب إعادة التسليم دون درجة.')).toBeInTheDocument()
     })
   })
 
