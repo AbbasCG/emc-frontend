@@ -318,7 +318,12 @@ export default function SubmissionReviewDialog({
                       className={`${inputCls} text-start tabular-nums`}
                     />
                     <span className="mt-1.5 block text-[11px] font-semibold leading-5 text-slate-500">
-                      {form.status === 'reviewed' ? 'إن تركتها فارغة تُسجَّل الدرجة 0.' : 'يمكنك طلب إعادة التسليم دون درجة.'}
+                      {form.status === 'reviewed'
+                        ? 'إن تركتها فارغة تُسجَّل الدرجة 0.'
+                        : current.state === 'ungraded'
+                          ? 'يمكنك طلب إعادة التسليم دون درجة.'
+                          // A blank box sends no score, so the server keeps the saved grade: say it plainly.
+                          : <span data-testid="grade-not-cleared-hint">حذف الرقم لا يمسح الدرجة المحفوظة؛ لتغييرها أدخل درجة جديدة.</span>}
                       {current.state !== 'ungraded' ? <span> الدرجة المحفوظة: <bdi dir="ltr" className="font-black tabular-nums">{current.text}</bdi>.</span> : null}
                       {form.status === 'needs_revision' && current.state !== 'ungraded' ?
                         <span data-testid="grade-kept-note"> تبقى هذه الدرجة كما هي حتى يعيد الطالب التسليم، وعندها تُمسح وتُحفظ في سجل المحاولات.</span>
