@@ -1,18 +1,32 @@
 import { ticketActionLabel } from '@/components/tickets/ops/ticketOpsUi';
 import { Link } from 'react-router';
 import { TICKET_STAGE_CARD } from '@/lib/myWork';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ticketService } from '@/services/ticketService';
 import { apiErrorCode, apiMessage, httpStatus } from '@/services/ticketOpsService';
 import { getLaravelFieldErrors } from '@/api/apiErrors';
 import { SUBMIT_DURATION_REQUIRED_MESSAGE, SubmitDurationSection } from '@/components/tickets/modals/SubmitDurationSection';
 import { actualDraftToMinutes, actualDurationMessage, emptyActualDuration, type ActualDurationDraft } from '@/lib/taskEstimate';
 import { useAuth } from '@/contexts/AuthContext';
-import type { Ticket, TicketAttachment, TicketPriority, TicketStatus } from '@/types/ticket';
+import { usePageAccess } from '@/contexts/PageAccessContext';
+import { useMyWorkspace } from '@/hooks/useMyWorkspace';
+import { useNow } from '@/hooks/useNow';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { acceptMyTask, rejectMyTask } from '@/api/tasksApi';
+import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints';
+import { TASK_STATUS_AR } from '@/data/operationsLabels';
+import { taskApiMessage } from '@/api/taskErrors';
+import TaskRejectModal from '@/components/operations/TaskRejectModal';
+import { buildWorkspaceRows, countWorkspace } from '@/lib/workspaceRows';
+import type { OpsTask, TaskStatus } from '@/types/operations';
+import type { Ticket, TicketAttachment } from '@/types/ticket';
 import TicketStatusBadge from './TicketStatusBadge';
 import SlaCountdownTimer from './SlaCountdownTimer';
 import { TicketAttachmentCard } from './TicketAttachmentCard';
-import AssignedTasksSection from './AssignedTasksSection';
+import WorkspaceTaskCard from './WorkspaceTaskCard';
+import WorkspaceTaskDetail, { WorkspaceTaskSidePanel } from './WorkspaceTaskDetail';
+import { InfoRow, SectionTitle, StatCard, WorkspaceKindBadge } from './WorkspaceParts';
+import { PRIORITY_META } from './workspacePriority';
 import { ASSIGNEE_WORKSPACE_LABEL } from '@/utils/assigneeWorkspace';
 import {
   UserCheck,
@@ -36,6 +50,8 @@ import {
   ListChecks,
   WifiOff,
   Video,
+  KanbanSquare,
+  ExternalLink,
 } from 'lucide-react';
 import toast from '@/lib/toast';
 import { fetchMeetings } from '@/api/meetingsApi';
@@ -53,6 +69,8 @@ type ActiveModal =
   | null;
 
 type ListTab = 'active' | 'closed';
+
+const BOARD_PATH = '/dashboard/operations/board';
 
 const ACTION_LABEL: Record<string, string> = {
   SUBMITTED:         'إدخال التذكرة',
@@ -75,16 +93,6 @@ const ACTION_LABEL: Record<string, string> = {
   VERIFICATION_FAILED:  'فشل الاختبار الحي',
 };
 
-const PRIORITY_META: Record<TicketPriority, { label: string; className: string }> = {
-  LOW:      { label: 'أولوية منخفضة', className: 'bg-slate-100 text-slate-600 border-slate-200' },
-  MEDIUM:   { label: 'أولوية متوسطة', className: 'bg-sky-50 text-sky-700 border-sky-200' },
-  HIGH:     { label: 'أولوية عالية',  className: 'bg-orange-50 text-orange-700 border-orange-200' },
-  CRITICAL: { label: 'أولوية حرجة',   className: 'bg-rose-50 text-rose-700 border-rose-200' },
-};
-
-const ACTIVE_STATUSES: TicketStatus[] = ['ASSIGNED', 'IN_PROGRESS', 'PENDING_REVIEW', 'APPROVED_FOR_DEPLOY', 'PENDING_VERIFICATION'];
-const CLOSED_STATUSES: TicketStatus[] = ['RESOLVED', 'UNRESOLVED', 'REJECTED_BY_ASSIGNEE'];
-
 function formatDateTime(str?: string | null): string {
   if (!str) return '';
   const text = formatDateTime24(str, { locale: 'ar-EG' });
@@ -92,50 +100,6 @@ function formatDateTime(str?: string | null): string {
 }
 
 // ── Small presentational pieces ─────────────────────────────────────────────
-function StatCard({
-  label,
-  value,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  tone: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-2xl font-extrabold leading-none text-navy">{value}</p>
-        <p className="mt-1 truncate text-[11px] text-muted-500">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-function SectionTitle({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <h3 className="mb-3 flex items-center gap-2 text-xs font-bold text-navy">
-      <span className="text-brand-500">{icon}</span>
-      {children}
-    </h3>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value?: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-2 text-xs">
-      <dt className="shrink-0 text-muted-500">{label}</dt>
-      <dd className="min-w-0 break-words text-left font-semibold text-navy">
-        {value || <span className="font-normal text-slate-300">—</span>}
-      </dd>
-    </div>
-  );
-}
-
 function AttachmentGrid({ items }: { items: TicketAttachment[] }) {
   return (
     <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
@@ -149,49 +113,40 @@ function AttachmentGrid({ items }: { items: TicketAttachment[] }) {
 // ── Component ────────────────────────────────────────────────────────────────
 const AssigneeWorkspacePage: React.FC = () => {
   const { user, isLoading: authLoading } = useAuth();
+  const { canAccessPath } = usePageAccess();
+  // ONE own-only read carries the tasks, the tickets (technology members only: the server's word) and so every counter.
+  const { data: workspace, loading, error: loadError, reload: fetchTasks, refresh, patchTask } = useMyWorkspace();
+  const includesTickets = workspace?.includesTickets === true;
+  const now = useNow(60_000);
 
-  const [tickets, setTickets]             = useState<Ticket[]>([]);
-  const [loading, setLoading]             = useState(true);
-  const [loadError, setLoadError]         = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [modal, setModal]                 = useState<ActiveModal>(null);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  // The selected ticket is an id: the ticket itself is derived from the rows of the latest read (never a stale snapshot) plus its loaded record.
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [ticketFull, setTicketFull]       = useState<Ticket | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [internalNote, setInternalNote]   = useState('');
   const [savingNote, setSavingNote]       = useState(false);
   const [tab, setTab]                     = useState<ListTab>('active');
   const [upcomingMeetings, setUpcomingMeetings] = useState<OpsMeeting[]>([]);
+  // A task opens in the SAME detail column as a ticket: the row it came from (kept fresh by every read) plus the full record.
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [taskFull, setTaskFull]           = useState<OpsTask | null>(null);
+  const [taskDetailLoading, setTaskDetailLoading] = useState(false);
+  const [taskActing, setTaskActing]       = useState(false);
+  const [declining, setDeclining]         = useState<{ id: number; title: string } | null>(null);
+  /** What the last task action did, spoken to screen readers (the accept block unmounts, so the result needs a voice). */
+  const [liveMessage, setLiveMessage]     = useState('');
 
   const detailRef = useRef<HTMLDivElement>(null);
-  const detailRequest = useRef(0);
+  // A response is applied only while its object is still the selected one, and only if it is the latest request for it.
+  const selectedTicketRef = useRef<number | null>(null);
+  const selectedTaskRef = useRef<number | null>(null);
+  const ticketRequests = useRef<Record<number, number>>({});
+  const taskRequests = useRef<Record<number, number>>({});
 
-  // Load assigned tasks for the current user
-  const fetchTasks = useCallback(async () => {
-    if (authLoading) return;
-    if (!user) {
-      // No signed-in user means nothing to load; never leave the spinner up.
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError(false);
-    try {
-      const res = await ticketService.getTickets({
-        assigned_to_id: user.id,
-        per_page: 50,
-      });
-      if (res.success) {
-        setTickets(res.data.data ?? []);
-      } else {
-        setLoadError(true);
-      }
-    } catch {
-      setLoadError(true);
-      toast.error('تعذر تحميل تذاكرك المكلف بها');
-    } finally {
-      setLoading(false);
-    }
-  }, [user, authLoading]);
+  // Stay current when the tab regains focus (an acceptance or reassignment elsewhere): a quiet read, the list never blanks.
+  useAutoRefresh(() => void refresh());
 
   // Load upcoming meetings where the member is invited
   const fetchMyMeetings = useCallback(async () => {
@@ -205,36 +160,164 @@ const AssigneeWorkspacePage: React.FC = () => {
   }, [user, authLoading]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount / user change; the loading flag must reset before the request
-    fetchTasks();
     fetchMyMeetings();
-  }, [fetchTasks, fetchMyMeetings]);
+  }, [fetchMyMeetings]);
 
   // The list payload has no activity log; the single-ticket payload does.
   // A failed detail fetch keeps the list data on screen instead of blanking it.
   const loadDetail = useCallback(async (ticketId: number) => {
-    const request = ++detailRequest.current;
+    if (selectedTicketRef.current !== ticketId) return;
+    const request = (ticketRequests.current[ticketId] = (ticketRequests.current[ticketId] ?? 0) + 1);
+    const current = () => selectedTicketRef.current === ticketId && ticketRequests.current[ticketId] === request;
     setDetailLoading(true);
     try {
       const res = await ticketService.getTicket(ticketId);
-      if (request !== detailRequest.current) return;
-      if (res.success && res.data) {
-        setSelectedTicket((prev) => (prev && prev.id === ticketId ? { ...prev, ...res.data } : prev));
-      }
+      if (!current()) return;
+      if (res.success && res.data) setTicketFull(res.data);
     } catch {
       /* list data stays */
     } finally {
-      if (request === detailRequest.current) setDetailLoading(false);
+      if (current()) setDetailLoading(false);
     }
   }, []);
 
-  const openTicket = (ticket: Ticket) => {
-    setSelectedTicket(ticket);
-    setInternalNote('');
-    loadDetail(ticket.id);
-
+  const scrollDetailIntoView = () => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
       detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  /** A result message belongs to the action that made it: selecting another item or starting another action clears it. */
+  const clearResultMessages = () => {
+    toast.dismiss();
+    setLiveMessage('');
+  };
+
+  const openTicket = (ticket: Ticket) => {
+    clearResultMessages();
+    selectedTaskRef.current = null;
+    selectedTicketRef.current = ticket.id;
+    setSelectedTaskId(null);
+    setTaskFull(null);
+    setSelectedTicketId(ticket.id);
+    setTicketFull(null);
+    setInternalNote('');
+    // the detail record is (re)loaded by the effect below, which also re-runs when the ticket's status changes
+    scrollDetailIntoView();
+  };
+
+  // ── Tasks: the same column, the member endpoints, in-place updates ─────────
+  const loadTaskDetail = useCallback(async (taskId: number) => {
+    // Only the open task is ever loaded, and only its newest request is applied: another task's answer can never land here.
+    if (selectedTaskRef.current !== taskId) return;
+    const request = (taskRequests.current[taskId] = (taskRequests.current[taskId] ?? 0) + 1);
+    const current = () => selectedTaskRef.current === taskId && taskRequests.current[taskId] === request;
+    setTaskDetailLoading(true);
+    try {
+      const full = await MEMBER_ENDPOINTS.fetchOne(taskId);
+      if (!current()) return;
+      setTaskFull(full);
+    } catch (e) {
+      // The row snapshot stays on screen, and the reason is said (in Arabic), not swallowed.
+      if (current()) toast.error(taskApiMessage(e, 'تعذّر تحميل تفاصيل المهمة.'));
+    } finally {
+      if (current()) setTaskDetailLoading(false);
+    }
+  }, []);
+
+  const openTask = (task: OpsTask) => {
+    clearResultMessages();
+    selectedTicketRef.current = null;
+    selectedTaskRef.current = task.id;
+    setSelectedTicketId(null);
+    setTicketFull(null);
+    setSelectedTaskId(task.id);
+    setTaskFull(null);
+    void loadTaskDetail(task.id);
+    scrollDetailIntoView();
+  };
+
+  /** After an action the accept block (or the control that was pressed) unmounts: focus goes to the detail heading, never to the body. */
+  const focusDetailHeading = (taskId: number) => {
+    if (selectedTaskRef.current !== taskId) return;
+    detailRef.current?.querySelector<HTMLElement>('h2')?.focus();
+  };
+
+  /** A change the server just confirmed, shown on the card AND in the detail at once (the next read confirms it). */
+  const applyTaskPatch = (taskId: number, patch: Partial<OpsTask>) => {
+    patchTask(taskId, patch);
+    setTaskFull((cur) => (cur && cur.id === taskId ? { ...cur, ...patch } : cur));
+  };
+
+  const handleAcceptTaskItem = async (task: OpsTask) => {
+    if (taskActing) return;
+    clearResultMessages();
+    setTaskActing(true);
+    try {
+      // the server moves an idea / under-review task to planning when it is accepted; show that at once
+      const movesToPlanning = task.status === 'idea' || task.status === 'under_review';
+      await acceptMyTask(task.id);
+      const done = movesToPlanning ? 'تم قبول المهمة ونُقلت إلى مهامك' : 'تم قبول المهمة';
+      toast.success(done);
+      setLiveMessage(`${done}: ${task.title}`);
+      applyTaskPatch(task.id, { acceptance_status: 'accepted', ...(movesToPlanning ? { status: 'planning' as const } : {}) });
+      focusDetailHeading(task.id);
+      await Promise.all([refresh(), loadTaskDetail(task.id)]);
+    } catch (e) {
+      const message = taskApiMessage(e, 'تعذّر قبول المهمة');
+      toast.error(message);
+      setLiveMessage(message);
+      // the server may have changed anyway (someone reassigned it): never keep a stale card
+      void refresh();
+    } finally {
+      setTaskActing(false);
+    }
+  };
+
+  const handleTaskStatus = async (task: OpsTask, status: TaskStatus) => {
+    if (taskActing || status === task.status) return;
+    const before = task.status;
+    clearResultMessages();
+    setTaskActing(true);
+    applyTaskPatch(task.id, { status });
+    try {
+      await MEMBER_ENDPOINTS.patch(task.id, { status });
+      setLiveMessage(`تم تغيير مرحلة المهمة إلى «${TASK_STATUS_AR[status]}»`);
+      await Promise.all([refresh(), loadTaskDetail(task.id)]);
+    } catch (e) {
+      const message = taskApiMessage(e, 'تعذّر تغيير مرحلة المهمة.');
+      toast.error(message);
+      setLiveMessage(message);
+      applyTaskPatch(task.id, { status: before });
+      void refresh();
+    } finally {
+      setTaskActing(false);
+    }
+  };
+
+  const handleTaskChecklist = async (task: OpsTask, itemId: number, done: boolean) => {
+    const before = task.checklist ?? [];
+    const checklist = before.map((c) => (c.id === itemId ? { ...c, done } : c));
+    applyTaskPatch(task.id, { checklist, checklist_done: checklist.filter((c) => c.done).length, checklist_total: checklist.length });
+    try {
+      await MEMBER_ENDPOINTS.setChecklistItem(task.id, itemId, done, checklist.map((c) => ({ id: c.id, done: c.done })));
+      // the card's done/total comes from the list: read it again
+      void refresh();
+    } catch (e) {
+      toast.error(taskApiMessage(e, 'تعذّر تحديث بند القائمة.'));
+      applyTaskPatch(task.id, { checklist: before, checklist_done: before.filter((c) => c.done).length, checklist_total: before.length });
+      void refresh();
+    }
+  };
+
+  const handleTaskComment = async (task: OpsTask, text: string) => {
+    try {
+      await MEMBER_ENDPOINTS.comment(task.id, text);
+      const full = await MEMBER_ENDPOINTS.fetchOne(task.id);
+      if (selectedTaskRef.current === task.id) setTaskFull(full);
+    } catch (e) {
+      // Never pretend the comment was saved: say what went wrong and leave the thread as the server has it.
+      toast.error(taskApiMessage(e, 'تعذّر إضافة التعليق.'));
     }
   };
 
@@ -245,6 +328,7 @@ const AssigneeWorkspacePage: React.FC = () => {
 
   // ── Accept task ──────────────────────────────────────────────────────────
   const handleAccept = async (ticketId: number) => {
+    clearResultMessages();
     setActionLoading(true);
     try {
       await ticketService.acceptTask(ticketId);
@@ -267,6 +351,7 @@ const AssigneeWorkspacePage: React.FC = () => {
       return;
     }
     const { ticketId } = modal;
+    clearResultMessages();
     setActionLoading(true);
     try {
       await ticketService.rejectTask(ticketId, modal.reason.trim());
@@ -301,6 +386,7 @@ const AssigneeWorkspacePage: React.FC = () => {
       return;
     }
 
+    clearResultMessages();
     setActionLoading(true);
     try {
       const formData = new FormData();
@@ -344,16 +430,67 @@ const AssigneeWorkspacePage: React.FC = () => {
   };
 
   // ── Derived data ──────────────────────────────────────────────────────────
-  const pendingAccept   = tickets.filter((t) => t.status === 'ASSIGNED').length;
-  const inProgress      = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
-  const resolvedCount   = tickets.filter((t) => t.status === 'RESOLVED').length;
-  const unresolvedCount = tickets.filter((t) => t.status === 'UNRESOLVED').length;
+  // EVERY counter (tab counts, the four cards, the header total) comes from the rows the member can see, and nothing else.
+  const rows = useMemo(() => buildWorkspaceRows(workspace?.tasks ?? [], workspace?.tickets ?? []), [workspace]);
+  const counts = useMemo(() => countWorkspace(rows), [rows]);
+  const visibleRows = rows.filter((r) => r.closed === (tab === 'closed'));
 
-  const activeTasks = tickets.filter((t) => ACTIVE_STATUSES.includes(t.status));
-  const closedTasks = tickets.filter((t) => CLOSED_STATUSES.includes(t.status));
-  const visibleTasks = tab === 'active' ? activeTasks : closedTasks;
+  const selectedTicketRow = selectedTicketId == null ? undefined : rows.find((r) => r.kind === 'ticket' && r.id === selectedTicketId);
+  const rowTicket = selectedTicketRow?.kind === 'ticket' ? selectedTicketRow.ticket : null;
+  // A ticket missing from the latest read (or a scope that no longer carries tickets) is simply not selected: no stale ticket UI.
+  const ticket: Ticket | null = useMemo(() => {
+    if (!rowTicket) return null;
+    if (!ticketFull || ticketFull.id !== rowTicket.id) return rowTicket;
+    // the record has the activity log and review context; the list read is the freshest word on the state
+    return { ...rowTicket, ...ticketFull, status: rowTicket.status, updated_at: rowTicket.updated_at };
+  }, [rowTicket, ticketFull]);
+  const ticketStatus = rowTicket?.status;
+  const ticketUpdatedAt = rowTicket?.updated_at;
 
-  const ticket = selectedTicket;
+  useEffect(() => {
+    if (selectedTicketId == null || ticketStatus === undefined) return;
+    // the open ticket changed (or was just opened): read its full record
+    void loadDetail(selectedTicketId);
+  }, [selectedTicketId, ticketStatus, ticketUpdatedAt, loadDetail]);
+
+  const selectedTaskRow = selectedTaskId == null ? undefined : rows.find((r) => r.kind === 'task' && r.id === selectedTaskId);
+  const selectedTask: OpsTask | null = useMemo(() => {
+    if (!selectedTaskRow || selectedTaskRow.kind !== 'task') return null;
+    const row = selectedTaskRow.task;
+    if (!taskFull || taskFull.id !== row.id) return row;
+    // the full record has the checklist and the thread; the list read is the freshest word on the stage
+    return {
+      ...taskFull,
+      status: row.status,
+      acceptance_status: row.acceptance_status,
+      accepted_at: row.accepted_at,
+      rejected_at: row.rejected_at,
+      manager_approved_at: row.manager_approved_at,
+      hr_approved_at: row.hr_approved_at,
+    };
+  }, [selectedTaskRow, taskFull]);
+
+  // More exists than the read carried (the server capped it, or its totals are above what it sent): say so, never pass it off as everything.
+  const tasksCut = !!workspace && (workspace.tasksTruncated || workspace.tasksTotal > workspace.tasks.length);
+  const ticketsCut = !!workspace && includesTickets && (workspace.ticketsTruncated || workspace.ticketsTotal > workspace.tickets.length);
+  // the server only said «cut» without saying which list: name the kind the page shows
+  const unspecifiedCut = !!workspace && workspace.truncated && !tasksCut && !ticketsCut;
+  const truncated = tasksCut || ticketsCut || unspecifiedCut;
+  const truncatedNote = !includesTickets
+    ? 'يوجد المزيد من المهام — المعروض أحدث المهام المسندة إليك فقط. باقيها في «مهامي ومسؤولياتي».'
+    : tasksCut && !ticketsCut
+      ? 'يوجد المزيد من المهام — المعروض أحدث المهام المسندة إليك فقط.'
+      : ticketsCut && !tasksCut
+        ? 'يوجد المزيد من التذاكر — المعروض أحدث التذاكر المسندة إليك فقط.'
+        : 'يوجد المزيد من العناصر — المعروض أحدث العناصر المسندة إليك فقط.';
+
+  const tabLabels = includesTickets
+    ? { active: 'العناصر النشطة', closed: 'العناصر المغلقة' }
+    : { active: 'المهام النشطة', closed: 'المهام المغلقة' };
+  const emptyLabels = includesTickets
+    ? { active: 'لا عناصر نشطة حالياً', closed: 'لا عناصر مغلقة' }
+    : { active: 'لا مهام نشطة حالياً', closed: 'لا مهام مغلقة' };
+
   const caps = ticket?.capabilities;
   const canAccept   = !!caps?.accept_task;
   const canReject   = !!caps?.reject_task;
@@ -386,36 +523,46 @@ const AssigneeWorkspacePage: React.FC = () => {
               {ASSIGNEE_WORKSPACE_LABEL}
             </h1>
             <p className="mt-1.5 text-xs text-muted-500">
-              مهامك وتذاكرك المسندة إليك في مكان واحد{user?.name ? ` — ${user.name}` : ''}
+              {includesTickets ? 'مهامك وتذاكرك المسندة إليك في مكان واحد' : 'مهامك المسندة إليك في مكان واحد'}{user?.name ? ` — ${user.name}` : ''}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-muted-500">
-              إجمالي التذاكر: <span className="text-navy">{tickets.length}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-muted-500" data-testid="workspace-total">
+              {includesTickets ? 'إجمالي العناصر' : 'إجمالي المهام'}: <span className="text-navy">{counts.total}</span>
             </span>
+            {canAccessPath(BOARD_PATH) && (
+              <Link
+                to={BOARD_PATH}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-xs font-bold text-white transition hover:opacity-90"
+                data-testid="workspace-board-link"
+              >
+                <KanbanSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                لوحة العمليات
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            )}
             <button
               type="button"
-              onClick={fetchTasks}
+              onClick={() => void fetchTasks()}
               disabled={loading}
               className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              تحديث التذاكر
+              تحديث
             </button>
           </div>
         </header>
 
+        <p role="status" aria-live="polite" className="sr-only" data-testid="workspace-live">{liveMessage}</p>
+
         {/* ── Status summary ── */}
         <section aria-label="ملخص الحالات" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="تنتظر قبولك" value={pendingAccept} tone="bg-accent-500/15 text-accent-600" icon={<Clock className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label="قيد التنفيذ" value={inProgress} tone="bg-brand-500/10 text-brand-500" icon={<Flag className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label="تم الحل" value={resolvedCount} tone="bg-emerald-50 text-emerald-600" icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label="تعذر الحل" value={unresolvedCount} tone="bg-orange-50 text-orange-600" icon={<AlertTriangle className="h-5 w-5" aria-hidden="true" />} />
+          <StatCard label="تنتظر قبولك" value={counts.pendingAccept} tone="bg-accent-500/15 text-accent-600" icon={<Clock className="h-5 w-5" aria-hidden="true" />} />
+          <StatCard label="قيد التنفيذ" value={counts.inProgress} tone="bg-brand-500/10 text-brand-500" icon={<Flag className="h-5 w-5" aria-hidden="true" />} />
+          <StatCard label={includesTickets ? 'تم الحل' : 'مكتملة'} value={counts.resolved} tone="bg-emerald-50 text-emerald-600" icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />} />
+          <StatCard label={includesTickets ? 'تعذر الحل' : 'معتذر عنها'} value={counts.unresolved} tone="bg-orange-50 text-orange-600" icon={<AlertTriangle className="h-5 w-5" aria-hidden="true" />} />
         </section>
-
-        {/* ── The member's own tasks, next to the tickets below ── */}
-        <AssignedTasksSection />
 
         {/* ── Upcoming Meetings Section for Assignee ── */}
         {upcomingMeetings.length > 0 && (
@@ -465,19 +612,19 @@ const AssigneeWorkspacePage: React.FC = () => {
           </section>
         )}
 
-        {loading ? (
+        {loading && !workspace ? (
           <div role="status" className="rounded-3xl border border-slate-200 bg-white p-16 text-center shadow-sm">
             <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
-            <p className="text-sm text-muted-500">جاري تحميل تذاكرك...</p>
+            <p className="text-sm text-muted-500">جاري تحميل مساحة العمل...</p>
           </div>
-        ) : loadError ? (
+        ) : loadError && !workspace ? (
           <div className="rounded-3xl border border-rose-200 bg-white p-14 text-center shadow-sm">
             <WifiOff className="mx-auto mb-3 h-10 w-10 text-rose-400" aria-hidden="true" />
-            <p className="font-bold text-navy">تعذر تحميل التذاكر</p>
+            <p className="font-bold text-navy">تعذر تحميل مساحة العمل</p>
             <p className="mt-1 text-xs text-muted-500">تحقق من الاتصال ثم أعد المحاولة.</p>
             <button
               type="button"
-              onClick={fetchTasks}
+              onClick={() => void fetchTasks()}
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -487,12 +634,12 @@ const AssigneeWorkspacePage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_300px]">
 
-            {/* ── Task list ── */}
-            <aside className="space-y-3 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto lg:pl-1" aria-label="قائمة التذاكر">
+            {/* ── Work list: tasks and (technology members only) tickets, one list ── */}
+            <aside className="space-y-3 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto lg:pl-1" aria-label={includesTickets ? 'قائمة العناصر' : 'قائمة المهام'}>
               <div role="tablist" className="flex gap-1 rounded-xl bg-slate-200/60 p-1">
                 {([
-                  ['active', `التذاكر النشطة (${activeTasks.length})`],
-                  ['closed', `المغلقة (${closedTasks.length})`],
+                  ['active', `${tabLabels.active} (${counts.active})`],
+                  ['closed', `${tabLabels.closed} (${counts.closed})`],
                 ] as const).map(([key, label]) => (
                   <button
                     key={key}
@@ -509,17 +656,29 @@ const AssigneeWorkspacePage: React.FC = () => {
                 ))}
               </div>
 
-              {visibleTasks.length === 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-400">
+              {visibleRows.length === 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-400" data-testid={`workspace-empty-${tab}`}>
                   <Inbox className="mx-auto mb-2 h-10 w-10 text-slate-300" aria-hidden="true" />
-                  <p className="text-sm font-semibold">
-                    {tab === 'active' ? 'لا مهام نشطة حالياً' : 'لا مهام مغلقة'}
-                  </p>
+                  <p className="text-sm font-semibold">{emptyLabels[tab]}</p>
                 </div>
               )}
 
-              {visibleTasks.map((item) => {
-                const isSelected = selectedTicket?.id === item.id;
+              {visibleRows.map((row) => {
+                if (row.kind === 'task') {
+                  return (
+                    <WorkspaceTaskCard
+                      key={row.key}
+                      task={row.task}
+                      selected={selectedTaskId === row.id}
+                      closedTab={tab === 'closed'}
+                      includesTickets={includesTickets}
+                      now={now}
+                      onOpen={openTask}
+                    />
+                  );
+                }
+                const item = row.ticket;
+                const isSelected = selectedTicketId === item.id;
                 const awaitingAccept = item.status === 'ASSIGNED';
                 const isLate = !!item.expected_resolution_time &&
                   new Date() > new Date(item.expected_resolution_time) &&
@@ -529,7 +688,7 @@ const AssigneeWorkspacePage: React.FC = () => {
 
                 return (
                   <button
-                    key={item.id}
+                    key={row.key}
                     type="button"
                     onClick={() => openTicket(item)}
                     aria-pressed={isSelected}
@@ -544,7 +703,10 @@ const AssigneeWorkspacePage: React.FC = () => {
                     } ${tab === 'closed' ? 'opacity-80' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold text-muted-500">{item.ticket_number}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {includesTickets && <WorkspaceKindBadge kind="ticket" />}
+                        <span className="font-mono text-[10px] font-bold text-muted-500">{item.ticket_number}</span>
+                      </span>
                       <TicketStatusBadge status={item.status} />
                     </div>
 
@@ -583,14 +745,35 @@ const AssigneeWorkspacePage: React.FC = () => {
                   </button>
                 );
               })}
+
+              {truncated && (
+                <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-700" data-testid="workspace-truncated">
+                  {truncatedNote}
+                </p>
+              )}
             </aside>
 
-            {/* ── Task detail ── */}
+            {/* ── Detail column: a task or a ticket opens here, never anywhere else ── */}
             <div ref={detailRef} className="min-w-0 scroll-mt-4">
-              {!ticket ? (
+              {selectedTask ? (
+                <WorkspaceTaskDetail
+                  task={selectedTask}
+                  includesTickets={includesTickets}
+                  acting={taskActing}
+                  detailLoading={taskDetailLoading}
+                  now={now}
+                  onAccept={() => void handleAcceptTaskItem(selectedTask)}
+                  onDecline={() => setDeclining({ id: selectedTask.id, title: selectedTask.title })}
+                  onStatus={(status) => void handleTaskStatus(selectedTask, status)}
+                  onToggleChecklist={(id, done) => handleTaskChecklist(selectedTask, id, done)}
+                  onComment={(text) => handleTaskComment(selectedTask, text)}
+                />
+              ) : !ticket ? (
                 <div className="flex h-full min-h-[320px] flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400 shadow-sm">
                   <ListChecks className="mb-3 h-12 w-12 text-slate-300" aria-hidden="true" />
-                  <p className="font-bold text-muted-500">اختر مهمة من القائمة لعرض تفاصيلها والإجراءات المتاحة</p>
+                  <p className="font-bold text-muted-500">
+                    {includesTickets ? 'اختر مهمة أو تذكرة من القائمة لعرض تفاصيلها والإجراءات المتاحة' : 'اختر مهمة من القائمة لعرض تفاصيلها والإجراءات المتاحة'}
+                  </p>
                 </div>
               ) : (
                 <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -598,6 +781,7 @@ const AssigneeWorkspacePage: React.FC = () => {
                   <div className="bg-navy p-6 text-white">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
+                        {includesTickets && <span className="me-2 align-middle"><WorkspaceKindBadge kind="ticket" onDark /></span>}
                         <span className="font-mono text-[11px] text-white/60">{ticket.ticket_number}</span>
                         <h2 className="mt-1 break-words text-xl font-extrabold leading-snug">{ticket.title}</h2>
                       </div>
@@ -826,7 +1010,12 @@ const AssigneeWorkspacePage: React.FC = () => {
             </div>
 
             {/* ── Side panel ── */}
-            {ticket && (
+            {selectedTask && (
+              <aside className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1" aria-label="تفاصيل المهمة">
+                <WorkspaceTaskSidePanel task={selectedTask} now={now} />
+              </aside>
+            )}
+            {ticket && !selectedTask && (
               <aside className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1" aria-label="تفاصيل التذكرة">
                 <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                   <SectionTitle icon={<UserIcon className="h-3.5 w-3.5" />}>بيانات التذكرة</SectionTitle>
@@ -878,7 +1067,25 @@ const AssigneeWorkspacePage: React.FC = () => {
         )}
       </div>
 
-      {/* ═══════════════ REJECT TASK MODAL ═══════════════ */}
+      {/* ═══════════════ DECLINE A TASK (the member endpoint, with its reason) ═══════════════ */}
+      <TaskRejectModal
+        task={declining}
+        open={declining !== null}
+        onClose={() => setDeclining(null)}
+        onRejected={() => {
+          if (declining) {
+            applyTaskPatch(declining.id, { acceptance_status: 'rejected' });
+            setLiveMessage(`تم تسجيل اعتذارك عن المهمة: ${declining.title}`);
+            focusDetailHeading(declining.id);
+            void loadTaskDetail(declining.id);
+          }
+          void refresh();
+        }}
+        reject={rejectMyTask}
+        onFailed={() => void refresh()}
+      />
+
+      {/* ═══════════════ REJECT TASK MODAL (tickets) ═══════════════ */}
       {modal?.type === 'reject' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-sm">
           <div
