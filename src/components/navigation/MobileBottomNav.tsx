@@ -1,33 +1,37 @@
 import { memo } from 'react'
 import { NavLink } from 'react-router'
 import { Home, Compass, User, MessageCircle, LogIn } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/i18n/useLanguage'
 
 function MobileBottomNav() {
+  const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { isAuthenticated } = useAuth()
 
   const navItems = [
     {
       to: '/',
-      label: 'الرئيسية',
+      label: t('mobileNav.home'),
       icon: Home,
       end: true,
     },
     {
       to: '/tracks',
-      label: 'المسارات',
+      label: t('mobileNav.tracks'),
       icon: Compass,
       end: false,
     },
     {
       to: isAuthenticated ? '/dashboard' : '/login',
-      label: isAuthenticated ? 'حسابي' : 'دخول',
+      label: isAuthenticated ? t('mobileNav.account') : t('mobileNav.login'),
       icon: isAuthenticated ? User : LogIn,
       end: false,
     },
     {
       to: '/contact',
-      label: 'تواصل',
+      label: t('mobileNav.contact'),
       icon: MessageCircle,
       end: false,
     },
@@ -35,8 +39,8 @@ function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="شريط التنقل السفلي للهاتف"
-      dir="rtl"
+      aria-label={t('mobileNav.ariaLabel')}
+      dir={dir}
       className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom,0px)]"
     >
       <div className="grid grid-cols-4 h-16 items-center px-1">
@@ -68,7 +72,7 @@ function MobileBottomNav() {
                       <span className="absolute -bottom-1 h-1 w-1 rounded-full bg-customOrange" />
                     )}
                   </div>
-                  <span className="text-[11px] leading-tight mt-1">
+                  <span className="text-[11px] leading-tight mt-1 truncate max-w-full">
                     {item.label}
                   </span>
                 </>
