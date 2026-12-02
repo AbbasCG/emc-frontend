@@ -506,6 +506,35 @@
         "techDetails": "For technical support, mention your browser, device, and when the issue occurred if possible.",
         "noSensitive": "Do not share passwords or sensitive information via a general form."
       }
+    },
+    "seo": {
+      "title": "Contact Us",
+      "description": "Contact the EMC team: general inquiry form with a tracking ticket number, phone, email, working hours, and dedicated channels for partnerships, volunteering, and technical support."
+    },
+    "validation": {
+      "nameRequired": "Name is required.",
+      "nameMin": "Name must be at least 2 characters.",
+      "nameMax": "Name must not exceed 100 characters.",
+      "nameLettersOnly": "Name must contain letters only.",
+      "emailRequired": "Email address is required.",
+      "emailInvalid": "Please enter a valid email address.",
+      "emailMax": "Email address is too long.",
+      "phoneDigitsOnly": "Phone number must contain digits only.",
+      "phoneInvalid": "Please enter a valid phone number.",
+      "phoneMax": "Phone number is too long.",
+      "subjectRequired": "Subject is required.",
+      "subjectMin": "Subject must be at least 3 characters.",
+      "subjectMax": "Subject must not exceed 150 characters.",
+      "messageRequired": "Message is required.",
+      "messageMin": "Message must be at least 10 characters.",
+      "messageMax": "Message must not exceed 2000 characters."
+    },
+    "toast": {
+      "sending": "Sending your message...",
+      "sentSuccess": "Your message has been sent. Our team will get back to you soon.",
+      "checkInputs": "Please check the entered information.",
+      "sendFailedServer": "Could not send message. Check your connection or try again later.",
+      "sendFailedRetry": "Could not send message. Please try again."
     }
   },
   "tracks": {
@@ -516,7 +545,11 @@
     },
     "eyebrow": "Tracks",
     "intro": "A modern, organized tracks experience: the same twelve-part system, with cards designed for easy reading and quick access to the programs. Pick the track that starts from your current need; every card links you directly to the programs and courses catalog without leaving EMC's institutional style.",
-    "exploreCta": "Explore Programs"
+    "exploreCta": "Explore Programs",
+    "seo": {
+      "title": "The Twelve Knowledge Domains",
+      "description": "EMC’s twelve knowledge domains: a comprehensive matrix combining academic, digital, professional, and future-readiness education."
+    }
   },
   "departments": {
     "hero": {
@@ -1734,5 +1767,94 @@
     "afterPathTitle": "After Completing the Track",
     "faqTitle": "Frequently Asked Questions",
     "readyTitle": "Ready to Start Your Journey?"
+  },
+  "registerPage": {
+    "seoTitle": "Course Registration",
+    "seoDesc": "Register for EMC courses, workshops, and training programs: choose your program and complete your details in simple steps.",
+    "headerTitle": "Register Now",
+    "breadcrumbHome": "Home",
+    "badgeForm": "Registration Form",
+    "defaultCourseHeading": "Course Registration",
+    "priceLabel": "Price",
+    "freeLabel": "Free",
+    "selectCourseLabel": "Select a Course",
+    "selectedWorkshopLabel": "Selected Workshop",
+    "selectedProgramLabel": "Selected Program",
+    "selectedCourseLabel": "Selected Course",
+    "selectPrompt": "Select a course above to display the registration form.",
+    "backToCourses": "Back to Courses",
+    "loadError": "Could not load course data. Please try again.",
+    "errorTitle": "Something Went Wrong"
+  },
+  "fellowshipPage": {
+    "seoTitle": "EMC Professional AI Fellowship",
+    "seoDesc": "EMC Professional AI Fellowship: 16 weeks of real-world applied work mentored by experts — admission only.",
+    "eyebrow": "Fellowship",
+    "title": "EMC Professional AI Fellowship",
+    "subtitle": "{{weeks}} weeks of real-world work mentored by experts — admission only",
+    "applyCta": "Submit Your Application",
+    "diffTitle": "The Difference",
+    "diffLead": "A track teaches you how to work. The Fellowship puts you to work.",
+    "whoTitle": "Who We Accept",
+    "whoIntro": "Admission is selective, and three backgrounds enter evaluation:",
+    "groups": {
+      "graduates": {
+        "title": "EMC Track Graduates",
+        "note": "Fast-track admission"
+      },
+      "engineers": {
+        "title": "Engineers & Developers with a Portfolio"
+      },
+      "researchers": {
+        "title": "Graduate Students & Researchers"
+      }
+    },
+    "commitmentPrefix": "The required commitment is clear before you apply:",
+    "commitmentHours": "{{hours}} hours per week",
+    "cohortSpecsTitle": "First Cohort Specialisations",
+    "demoDayTitle": "Demo Day",
+    "demoDayP1": "The fellowship concludes with a single Demo Day where you present what you built to invited companies and universities: a concise showcase followed by direct questions on your engineering decisions and verified results—not just slides.",
+    "demoDayP2": "We never announce any company or university before their participation is signed. Once signed, it appears here.",
+    "ethicsEyebrow": "Ethical Standard",
+    "ethicsStatement": "Whenever fellows work on a real commercial project, they receive documented compensation — learning by doing, never unpaid labor.",
+    "foundingPriceTitle": "Founding Tuition",
+    "sponsoredSeatsNote": "Limited sponsored seats available",
+    "applyTitle": "Submit Your Application",
+    "applyDesc": "Seven fields open your file. Write concisely and accurately: we read every application ourselves, starting with what you have built rather than what you plan to build."
+  },
+  "businessPage": {
+    "seoTitle": "EMC for Organizations",
+    "seoDesc": "EMC institutional programs for companies, universities, and government entities: tailored to your team, with a proposal within two business days.",
+    "eyebrow": "EMC for Organizations",
+    "title": "Institutional Training Built Around Your Team",
+    "subtitle": "Share your organization’s context and needs, and we will respond with a tailored proposal — never a generic brochure.",
+    "audiencesTitle": "Organizations We Partner With",
+    "audiences": {
+      "company": {
+        "title": "Companies",
+        "body": "Upskill your teams with practical capabilities scheduled around work hours, with measurable post-training impact."
+      },
+      "university": {
+        "title": "Universities",
+        "body": "Complement academic curricula with job-market-ready skills and open a clear post-graduation pathway for students."
+      },
+      "government": {
+        "title": "Government Entities",
+        "body": "Build staff capabilities in digital transformation, data analytics, and artificial intelligence with professional standards."
+      }
+    },
+    "productsTitle": "Institutional Programs",
+    "productsIntro": "Six institutional programs. Scope and pricing are defined after understanding your team’s needs, so no fixed numbers are listed beforehand.",
+    "cataloguePendingNote": "Completed from the approved institutional catalog",
+    "productSlots": [
+      "Institutional Program 01",
+      "Institutional Program 02",
+      "Institutional Program 03",
+      "Institutional Program 04",
+      "Institutional Program 05",
+      "Institutional Program 06"
+    ],
+    "inquiryTitle": "Request a Proposal for Your Team",
+    "inquiryIntro": "Five fields are enough to start the right conversation. We respond within two business days."
   }
 }

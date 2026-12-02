@@ -507,6 +507,35 @@
         "techDetails": "Vermeld bij technische ondersteuning, indien mogelijk, uw browser, apparaat en het moment waarop het probleem zich voordeed.",
         "noSensitive": "Deel geen wachtwoorden of gevoelige informatie via een algemeen formulier."
       }
+    },
+    "seo": {
+      "title": "Contact opnemen",
+      "description": "Neem contact op met het EMC-team: contactformulier met ticketnummer, telefoon, e-mail, openingstijden en kanalen voor partnerschappen, vrijwilligerswerk en ondersteuning."
+    },
+    "validation": {
+      "nameRequired": "Naam is verplicht.",
+      "nameMin": "Naam moet minimaal 2 tekens bevatten.",
+      "nameMax": "Naam mag maximaal 100 tekens bevatten.",
+      "nameLettersOnly": "Naam mag alleen letters bevatten.",
+      "emailRequired": "E-mailadres is verplicht.",
+      "emailInvalid": "Voer een geldig e-mailadres in.",
+      "emailMax": "E-mailadres is te lang.",
+      "phoneDigitsOnly": "Telefoonnummer mag alleen cijfers bevatten.",
+      "phoneInvalid": "Voer een geldig telefoonnummer in.",
+      "phoneMax": "Telefoonnummer is te lang.",
+      "subjectRequired": "Onderwerp is verplicht.",
+      "subjectMin": "Onderwerp moet minimaal 3 tekens bevatten.",
+      "subjectMax": "Onderwerp mag maximaal 150 tekens bevatten.",
+      "messageRequired": "Bericht is verplicht.",
+      "messageMin": "Bericht moet minimaal 10 tekens bevatten.",
+      "messageMax": "Bericht mag maximaal 2000 tekens bevatten."
+    },
+    "toast": {
+      "sending": "Je bericht wordt verzonden...",
+      "sentSuccess": "Je bericht is verzonden. Ons team neemt snel contact met je op.",
+      "checkInputs": "Controleer de ingevoerde gegevens.",
+      "sendFailedServer": "Bericht verzenden mislukt. Controleer je verbinding of probeer het later opnieuw.",
+      "sendFailedRetry": "Bericht verzenden mislukt. Probeer het opnieuw."
     }
   },
   "tracks": {
@@ -517,7 +546,11 @@
     },
     "eyebrow": "Trajecten",
     "intro": "Een modern en overzichtelijk trajectenaanbod: hetzelfde twaalfdelige systeem, met kaarten die zijn ontworpen voor eenvoudig lezen en snelle toegang tot de programma's. Kies het traject dat aansluit bij uw huidige behoefte; elke kaart brengt u direct naar de catalogus van programma's en cursussen, zonder de institutionele stijl van EMC te verlaten.",
-    "exploreCta": "Ontdek de Programma's"
+    "exploreCta": "Ontdek de Programma's",
+    "seo": {
+      "title": "De Twaalf Kennisdomeinen",
+      "description": "De twaalf kennisdomeinen van EMC: een complete matrix voor academisch, digitaal en professioneel onderwijs."
+    }
   },
   "departments": {
     "hero": {
@@ -1735,5 +1768,94 @@
     "afterPathTitle": "Na het leerpad",
     "faqTitle": "Veelgestelde vragen",
     "readyTitle": "Klaar om je leerreis te starten?"
+  },
+  "registerPage": {
+    "seoTitle": "Cursusinschrijving",
+    "seoDesc": "Schrijf je in voor EMC-cursussen, workshops en trainingsprogramma’s: kies je programma en vul je gegevens in enkele stappen in.",
+    "headerTitle": "Schrijf je nu in",
+    "breadcrumbHome": "Home",
+    "badgeForm": "Inschrijfformulier",
+    "defaultCourseHeading": "Inschrijven voor cursus",
+    "priceLabel": "Prijs",
+    "freeLabel": "Gratis",
+    "selectCourseLabel": "Kies een cursus",
+    "selectedWorkshopLabel": "Gekozen workshop",
+    "selectedProgramLabel": "Gekozen programma",
+    "selectedCourseLabel": "Gekozen cursus",
+    "selectPrompt": "Selecteer hierboven een cursus om het inschrijfformulier te openen.",
+    "backToCourses": "Terug naar cursussen",
+    "loadError": "Kon cursusgegevens niet laden. Probeer het opnieuw.",
+    "errorTitle": "Er ging iets mis"
+  },
+  "fellowshipPage": {
+    "seoTitle": "EMC Professioneel AI Fellowship",
+    "seoDesc": "EMC Professioneel AI Fellowship: 16 weken echt praktijkwerk onder begeleiding van experts — alleen op selectie.",
+    "eyebrow": "Fellowship",
+    "title": "EMC Professioneel AI Fellowship",
+    "subtitle": "{{weeks}} weken echt praktijkwerk onder begeleiding van experts — alleen op selectie",
+    "applyCta": "Dien je aanmelding in",
+    "diffTitle": "Het verschil",
+    "diffLead": "Een leerpad leert je hoe je werkt. Het Fellowship laat je daadwerkelijk werken.",
+    "whoTitle": "Wie wij toelaten",
+    "whoIntro": "Toelating is op basis van selectie; drie profielen komen in aanmerking:",
+    "groups": {
+      "graduates": {
+        "title": "Afgestudeerden van EMC-leerpaden",
+        "note": "Versnelde toelating"
+      },
+      "engineers": {
+        "title": "Ingenieurs & ontwikkelaars met portfolio"
+      },
+      "researchers": {
+        "title": "Masterstudenten & onderzoekers"
+      }
+    },
+    "commitmentPrefix": "De vereiste inzet is vooraf duidelijk:",
+    "commitmentHours": "{{hours}} uur per week",
+    "cohortSpecsTitle": "Specialisaties eerste lichting",
+    "demoDayTitle": "Demo Day",
+    "demoDayP1": "Het fellowship sluit af met een Demo Day waarop je presenteert wat je hebt gebouwd aan uitgenodigde bedrijven en universiteiten: een korte presentatie gevolgd door directe vragen over je keuzes en aantoonbare resultaten.",
+    "demoDayP2": "We vermelden geen enkel bedrijf of universiteit voordat hun deelname formeel is bevestigd.",
+    "ethicsEyebrow": "Ethische norm",
+    "ethicsStatement": "Wanneer fellows werken aan een echt commercieel project, ontvangen zij een vastgelegde vergoeding — leren door te doen, nooit onbetaalde arbeid.",
+    "foundingPriceTitle": "Starttarief",
+    "sponsoredSeatsNote": "Beperkt aantal gesponsorde plaatsen",
+    "applyTitle": "Dien je aanmelding in",
+    "applyDesc": "Zeven velden openen je dossier. Schrijf bondig en precies: wij lezen elke aanmelding zelf, te beginnen bij wat je al hebt gebouwd."
+  },
+  "businessPage": {
+    "seoTitle": "EMC voor Organisaties",
+    "seoDesc": "Institutionele EMC-programma’s voor bedrijven, universiteiten en overheden: training op maat met een voorstel binnen twee werkdagen.",
+    "eyebrow": "EMC voor Organisaties",
+    "title": "Bedrijfstraining op maat van jouw team",
+    "subtitle": "Deel de context en doelen van jouw organisatie en wij komen terug met een voorstel op maat — geen standaardbrochure.",
+    "audiencesTitle": "Organisaties waarmee wij werken",
+    "audiences": {
+      "company": {
+        "title": "Bedrijven",
+        "body": "Versterk de praktijkvaardigheden van je teams binnen werktijden en meet het concrete resultaat na afloop."
+      },
+      "university": {
+        "title": "Universiteiten",
+        "body": "Vul academische opleidingen aan met arbeidsmarktrelevante vaardigheden en een helder traject na afstuderen."
+      },
+      "government": {
+        "title": "Overheidsinstellingen",
+        "body": "Bouw expertise op in digitale transformatie, data-analyse en AI volgens professionele standaarden."
+      }
+    },
+    "productsTitle": "Institutionele programma’s",
+    "productsIntro": "Zes institutionele programma’s. Omvang en tarief worden bepaald na inzicht in de behoefte van jouw team.",
+    "cataloguePendingNote": "Wordt aangevuld vanuit de goedgekeurde catalogus",
+    "productSlots": [
+      "Institutioneel programma 01",
+      "Institutioneel programma 02",
+      "Institutioneel programma 03",
+      "Institutioneel programma 04",
+      "Institutioneel programma 05",
+      "Institutioneel programma 06"
+    ],
+    "inquiryTitle": "Vraag een voorstel aan voor jouw team",
+    "inquiryIntro": "Vijf velden volstaan om het juiste gesprek te starten. Wij reageren binnen twee werkdagen."
   }
 }

@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { motion } from 'framer-motion'
 import {
-  ArrowLeft,
   Baby,
   Brain,
   Briefcase,
@@ -17,6 +16,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 import PageHeader from '@/components/PageHeader'
 import PublicSeo from '@/components/public/PublicSeo'
 import TracksPageContinued from '@/components/tracks/TracksPageContinued'
@@ -56,6 +57,7 @@ function accentForIndex(i: number) {
 
 export default function Tracks() {
   const { t } = useTranslation()
+  const { dir } = useLanguage()
   const { hash } = useLocation()
 
   useEffect(() => {
@@ -68,10 +70,10 @@ export default function Tracks() {
   }, [hash])
 
   return (
-    <main dir="rtl" className="bg-white pt-[4.75rem] lg:pt-[5rem]">
+    <main dir={dir} className="bg-white pt-[4.75rem] lg:pt-[5rem]">
       <PublicSeo
-        title="المجالات والمحاور المعرفية الاثنا عشر"
-        description="مجالات ومحاور EMC المعرفية الاثنا عشر: مصفوفة شاملة تجمع التعليم الأكاديمي والرقمي والمهني وتمكين المستقبل."
+        title={t('tracks.seo.title')}
+        description={t('tracks.seo.description')}
         path="/tracks"
       />
       <PageHeader
@@ -95,7 +97,7 @@ export default function Tracks() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.45 }}
-            className="mb-12 max-w-3xl text-right"
+            className="mb-12 max-w-3xl text-start"
           >
             <span className="emc-eyebrow mb-4">{t('tracks.eyebrow')}</span>
             <p className="mt-3 text-[1.05rem] font-medium leading-8 text-foreground/73">
@@ -125,7 +127,7 @@ export default function Tracks() {
                     y: -6,
                     transition: { type: 'spring', stiffness: 420, damping: 28 },
                   }}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.065] bg-white text-right ring-1 ring-line transition-colors hover:border-customBlue/[0.18] scroll-mt-28"
+                  className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.065] bg-white text-start ring-1 ring-line transition-colors hover:border-customBlue/[0.18] scroll-mt-28"
                 >
                   <span
                     aria-hidden
@@ -170,7 +172,7 @@ export default function Tracks() {
                         className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-customBlue to-ocean py-3.5 text-sm font-black text-white ring-1 ring-white/15 transition-[filter] hover:brightness-[1.05]"
                       >
                         {t('tracks.exploreCta')}
-                        <ArrowLeft size={17} aria-hidden />
+                        <ArrowLeftIcon size={17} />
                       </Link>
                     </motion.div>
                   </div>
