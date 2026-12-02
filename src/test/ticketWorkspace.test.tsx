@@ -25,7 +25,12 @@ vi.mock('@/api/ticketAttachmentsApi', () => ({
   downloadTicketAttachment: (...args: unknown[]) => download(...args),
 }))
 
-const mockGetTickets = vi.fn()
+// the page reads ONE own-only workspace list (tasks + tickets); this file exercises the TICKET half of it (a technology member)
+const mockWorkspace = vi.fn()
+vi.mock('@/api/myWorkspaceApi', () => ({ fetchMyWorkspace: (...a: unknown[]) => mockWorkspace(...a) }))
+const workspaceOf = (tickets: Ticket[]) => ({
+  includesTickets: true, tasks: [], tickets, tasksTotal: 0, ticketsTotal: tickets.length, truncated: false, tasksTruncated: false, ticketsTruncated: false,
+})
 const mockGetTicket = vi.fn()
 const mockAcceptTask = vi.fn()
 const mockRejectTask = vi.fn()
@@ -33,7 +38,6 @@ const mockCompleteTask = vi.fn()
 const mockAddComment = vi.fn()
 vi.mock('@/services/ticketService', () => ({
   ticketService: {
-    getTickets: (...a: unknown[]) => mockGetTickets(...a),
     getTicket: (...a: unknown[]) => mockGetTicket(...a),
     acceptTask: (...a: unknown[]) => mockAcceptTask(...a),
     rejectTask: (...a: unknown[]) => mockRejectTask(...a),
@@ -50,11 +54,10 @@ vi.mock('@/contexts/AuthContext', () => ({
 const toastError = vi.fn()
 const toastSuccess = vi.fn()
 vi.mock('@/lib/toast', () => ({
-  default: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) },
+  default: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m), dismiss: () => undefined },
 }))
 
-// the member's tasks section has its own test (assignedTasksSection.test.tsx); here only the tickets half is exercised
-vi.mock('@/components/tickets/AssignedTasksSection', () => ({ default: () => null }))
+vi.mock('@/contexts/PageAccessContext', () => ({ usePageAccess: () => ({ canAccessPath: () => false }) }))
 
 const { default: AssigneeWorkspacePage } = await import('@/components/tickets/AssigneeWorkspacePage')
 
@@ -108,7 +111,7 @@ function makeTicket(over: Partial<Ticket> = {}): Ticket {
 }
 
 async function renderWorkspace(ticket: Ticket, detail?: Partial<Ticket>) {
-  mockGetTickets.mockResolvedValue({ success: true, data: { data: [ticket] } })
+  mockWorkspace.mockResolvedValue(workspaceOf([ticket]))
   mockGetTicket.mockResolvedValue({ success: true, data: { ...ticket, ...detail } })
 
   const user = userEvent.setup()
@@ -125,7 +128,7 @@ beforeEach(() => {
   revoked.length = 0
   seq = 0
   mockUser = { id: 7, name: 'موظف الدعم' }
-  ;[fetchBlob, download, mockGetTickets, mockGetTicket, mockAcceptTask, mockRejectTask,
+  ;[fetchBlob, download, mockWorkspace, mockGetTicket, mockAcceptTask, mockRejectTask,
     mockCompleteTask, mockAddComment, toastError, toastSuccess].forEach((m) => m.mockReset())
 
   URL.createObjectURL = vi.fn(() => {
@@ -390,32 +393,32 @@ describe('internal notes', () => {
 describe('loading and error states', () => {
   it('does not spin forever when there is no signed-in user', async () => {
     mockUser = null
-    render(<AssigneeWorkspacePage />)
+    render(<MemoryRouter><AssigneeWorkspacePage /></MemoryRouter>)
 
-    await waitFor(() => expect(screen.queryByText('جاري تحميل تذاكرك...')).not.toBeInTheDocument())
-    expect(mockGetTickets).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByText('جاري تحميل مساحة العمل...')).not.toBeInTheDocument())
+    expect(mockWorkspace).not.toHaveBeenCalled()
   })
 
   it('offers a retry when the list fails to load', async () => {
-    mockGetTickets.mockRejectedValueOnce(new Error('network'))
+    mockWorkspace.mockRejectedValueOnce(new Error('network'))
     const user = userEvent.setup()
-    render(<AssigneeWorkspacePage />)
+    render(<MemoryRouter><AssigneeWorkspacePage /></MemoryRouter>)
 
-    expect(await screen.findByText('تعذر تحميل التذاكر')).toBeInTheDocument()
+    expect(await screen.findByText('تعذر تحميل مساحة العمل')).toBeInTheDocument()
 
-    mockGetTickets.mockResolvedValueOnce({ success: true, data: { data: [makeTicket()] } })
+    mockWorkspace.mockResolvedValueOnce(workspaceOf([makeTicket()]))
     await user.click(screen.getByRole('button', { name: /إعادة المحاولة/ }))
 
     expect(await screen.findByText('عطل في الطابعة')).toBeInTheDocument()
-    expect(mockGetTickets).toHaveBeenCalledTimes(2)
+    expect(mockWorkspace).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the list data on screen when the detail request fails', async () => {
     const ticket = makeTicket()
-    mockGetTickets.mockResolvedValue({ success: true, data: { data: [ticket] } })
+    mockWorkspace.mockResolvedValue(workspaceOf([ticket]))
     mockGetTicket.mockRejectedValue(new Error('500'))
     const user = userEvent.setup()
-    render(<AssigneeWorkspacePage />)
+    render(<MemoryRouter><AssigneeWorkspacePage /></MemoryRouter>)
 
     await user.click(await screen.findByRole('button', { name: /عطل في الطابعة/ }))
 
@@ -424,10 +427,10 @@ describe('loading and error states', () => {
   })
 
   it('shows the empty state when nothing is assigned', async () => {
-    mockGetTickets.mockResolvedValue({ success: true, data: { data: [] } })
-    render(<AssigneeWorkspacePage />)
+    mockWorkspace.mockResolvedValue(workspaceOf([]))
+    render(<MemoryRouter><AssigneeWorkspacePage /></MemoryRouter>)
 
-    expect(await screen.findByText('لا مهام نشطة حالياً')).toBeInTheDocument()
+    expect(await screen.findByText('لا عناصر نشطة حالياً')).toBeInTheDocument()
   })
 
   it('shows the activity timeline from the detail payload', async () => {
@@ -443,17 +446,12 @@ describe('loading and error states', () => {
 
 describe('layout basics', () => {
   it('is right-to-left and summarises each status', async () => {
-    mockGetTickets.mockResolvedValue({
-      success: true,
-      data: {
-        data: [
-          makeTicket({ id: 1, title: 'أ', status: 'ASSIGNED' }),
-          makeTicket({ id: 2, title: 'ب', status: 'RESOLVED' }),
-          makeTicket({ id: 3, title: 'ج', status: 'UNRESOLVED' }),
-        ],
-      },
-    })
-    render(<AssigneeWorkspacePage />)
+    mockWorkspace.mockResolvedValue(workspaceOf([
+      makeTicket({ id: 1, title: 'أ', status: 'ASSIGNED' }),
+      makeTicket({ id: 2, title: 'ب', status: 'RESOLVED' }),
+      makeTicket({ id: 3, title: 'ج', status: 'UNRESOLVED' }),
+    ]))
+    render(<MemoryRouter><AssigneeWorkspacePage /></MemoryRouter>)
 
     await screen.findByText('تنتظر قبولك')
     expect(document.querySelector('[dir="rtl"]')).not.toBeNull()
