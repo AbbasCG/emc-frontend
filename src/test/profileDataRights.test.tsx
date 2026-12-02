@@ -16,9 +16,10 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/profileApi', () => api)
 
 const logout = vi.fn()
-const USER = { id: 12, name: 'منى', email: 'mona@example.test', role: 'student', email_verified_at: '2026-10-01T00:00:00Z' }
+const session = vi.hoisted(() => ({ user: { id: 12, name: 'منى', email: 'mona@example.test', role: 'student', email_verified_at: '2026-10-01T00:00:00Z' } }))
+const USER = session.user
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: USER, refreshUser: vi.fn(), logout }),
+  useAuth: () => ({ user: session.user, refreshUser: vi.fn(), logout }),
 }))
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
@@ -43,19 +44,23 @@ async function openDeleteDialog(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  api.fetchProfileUser.mockResolvedValue(USER)
+  session.user = { ...USER, role: 'student' }
+  api.fetchProfileUser.mockResolvedValue(session.user)
 })
 
 describe('«تصدير بياناتي»', () => {
-  it('downloads the copy of one\'s own data and says so', async () => {
+  it('needs the current password, then downloads the copy and says so', async () => {
     api.downloadOwnData.mockResolvedValue(undefined)
     const user = userEvent.setup()
     await open()
+    expect(screen.getByTestId('export-my-data')).toBeDisabled()
 
+    await user.type(screen.getByTestId('export-password'), 'Secret-Pass-1')
     await user.click(screen.getByTestId('export-my-data'))
 
-    await waitFor(() => expect(api.downloadOwnData).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.downloadOwnData).toHaveBeenCalledWith('Secret-Pass-1'))
     expect(toast.success).toHaveBeenCalledWith('تم تنزيل نسخة من بياناتك')
+    expect(screen.getByTestId('export-password')).toHaveValue('')
   })
 
   it('lists what the copy contains, and shows a failure instead of failing silently', async () => {
@@ -65,6 +70,7 @@ describe('«تصدير بياناتي»', () => {
     expect(screen.getByTestId('profile-data-export')).toHaveTextContent('الفواتير')
     expect(screen.getByTestId('profile-data-export')).toHaveTextContent('سجلّ نشاط حسابك')
 
+    await user.type(screen.getByTestId('export-password'), 'wrong')
     await user.click(screen.getByTestId('export-my-data'))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
@@ -77,8 +83,18 @@ describe('«حذف حسابي»', () => {
     await open()
 
     expect(document.body).toHaveTextContent('سبع سنوات')
-    expect(document.body).toHaveTextContent('دون ربطها بهويتك')
+    expect(document.body).toHaveTextContent('اسم المشتري وبريده كما في الفاتورة')
     expect(document.body).toHaveTextContent('لا يمكن التراجع')
+  })
+
+  it('is offered only to a student account; every other role is told to ask the administration, and can still export', async () => {
+    session.user = { ...USER, role: 'teacher' }
+    api.fetchProfileUser.mockResolvedValue(session.user)
+    await open()
+
+    expect(screen.queryByRole('button', { name: /حذف حسابي/ })).not.toBeInTheDocument()
+    expect(document.body).toHaveTextContent('info@edumc.nl')
+    expect(screen.getByTestId('export-my-data')).toBeInTheDocument()
   })
 
   it('needs BOTH the typed phrase and the current password before it can be confirmed', async () => {

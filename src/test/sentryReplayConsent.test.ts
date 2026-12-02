@@ -72,9 +72,11 @@ describe('Sentry session replay', () => {
 
     setSentryReplayConsent(false)
     expect(stop).toHaveBeenCalledTimes(1)
+    expect(stop).toHaveBeenCalledWith({ forceFlush: false })   // no last batch after the withdrawal
 
+    // switching it back on within the same page load must NOT restart it (a restart records at 100%)
     setSentryReplayConsent(true)
-    expect(start).toHaveBeenCalledTimes(1)
+    expect(start).not.toHaveBeenCalled()
     expect(addIntegration).toHaveBeenCalledTimes(1)
   })
 

@@ -123,13 +123,34 @@ export async function deleteOwnProfile(password: string): Promise<void> {
   await apiClient.delete('/profile', { data: { password }, skipErrorToast: true })
 }
 
-/** «تصدير بياناتي» (GDPR access / portability): downloads a JSON copy of the personal data held about the signed-in person. */
-export async function downloadOwnData(): Promise<void> {
-  const res = await apiClient.get<Blob>('/profile/export', { responseType: 'blob', skipErrorToast: true })
-  const url = URL.createObjectURL(res.data)
+/**
+ * «تصدير بياناتي» (GDPR access / portability): downloads a JSON copy of the personal data held about the signed-in person.
+ * A POST with the CURRENT password (the copy holds everything about the person, so a stolen session alone must not be enough).
+ */
+export async function downloadOwnData(password: string): Promise<void> {
+  let blob: Blob
+  try {
+    const res = await apiClient.post<Blob>('/profile/export', { password }, { responseType: 'blob', skipErrorToast: true })
+    blob = res.data
+  } catch (e) {
+    // with responseType 'blob' an error body arrives as a Blob too: read it so the server's own message reaches the person
+    if (axios.isAxiosError(e) && e.response?.data instanceof Blob) {
+      try {
+        e.response.data = JSON.parse(await e.response.data.text())
+      } catch {
+        /* keep the original error */
+      }
+    }
+    throw e
+  }
+
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = `emc-my-data-${new Date().toISOString().slice(0, 10)}.json`
+  a.style.display = 'none'
+  document.body.appendChild(a)   // Firefox and Safari ignore a click on a detached link
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
