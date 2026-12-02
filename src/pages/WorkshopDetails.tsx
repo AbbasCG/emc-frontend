@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { useLanguage } from '@/i18n/useLanguage'
 import { UNDER_REVIEW_LABEL } from '@/utils/publicCourseDetailCta'
 import { motion } from 'framer-motion'
 import {
@@ -45,7 +48,7 @@ const AVATAR_PLACEHOLDER =
     `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="40" fill="#0077B6"/><circle cx="40" cy="30" r="13" fill="rgba(255,255,255,0.35)"/><path fill="rgba(255,255,255,0.25)" d="M10 74c7-18 17-26 30-26s23 8 30 26"/></svg>`,
   )
 
-function buildMetrics(workshop: PublicWorkshop): MetricWidget[] {
+function buildMetrics(workshop: PublicWorkshop, t: TFunction): MetricWidget[] {
   const items: MetricWidget[] = []
 
   const startDate = formatPublicDate(workshop.start_date)
@@ -55,43 +58,45 @@ function buildMetrics(workshop: PublicWorkshop): MetricWidget[] {
  startTime && endTime ? `${startTime} – ${endTime}`: startTime || endTime || ''
 
   const deliveryMode = workshop.is_online
-    ? 'عن بُعد'
+    ? t('workshopDetailsPage.metrics.online')
     : workshop.location_type === 'offline'
-      ? 'حضوري'
-      : 'مختلط'
+      ? t('workshopDetailsPage.metrics.offline')
+      : t('workshopDetailsPage.metrics.hybrid')
 
-  items.push({ id: 'delivery', icon: workshop.is_online ? Wifi : MapPin, label: 'نمط الحضور', value: deliveryMode, accent: 'blue' })
+  items.push({ id: 'delivery', icon: workshop.is_online ? Wifi : MapPin, label: t('workshopDetailsPage.metrics.deliveryLabel'), value: deliveryMode, accent: 'blue' })
 
   if (workshop.duration_hours != null && workshop.duration_hours > 0) {
-    items.push({ id: 'duration', icon: Clock3, label: 'المدة', value: `${workshop.duration_hours} ساعة`, accent: 'navy' })
+    items.push({ id: 'duration', icon: Clock3, label: t('workshopDetailsPage.metrics.durationLabel'), value: t('workshopDetailsPage.metrics.hoursValue', { hours: workshop.duration_hours }), accent: 'navy' })
   }
   if (startDate) {
-    items.push({ id: 'start', icon: CalendarDays, label: 'تاريخ البداية', value: startDate, accent: 'blue' })
+    items.push({ id: 'start', icon: CalendarDays, label: t('workshopDetailsPage.metrics.startLabel'), value: startDate, accent: 'blue' })
   }
   if (clockRange) {
-    items.push({ id: 'time', icon: Clock3, label: 'الوقت', value: `${clockRange} ${WORKSHOP_TZ_LABEL}`, accent: 'blue' })
+    items.push({ id: 'time', icon: Clock3, label: t('workshopDetailsPage.metrics.timeLabel'), value: `${clockRange} ${WORKSHOP_TZ_LABEL}`, accent: 'blue' })
   }
   if (workshop.seats_total != null && workshop.seats_total > 0) {
-    items.push({ id: 'seats', icon: Users, label: 'إجمالي المقاعد', value: `${workshop.seats_total} مقعد`, accent: 'green' })
+    items.push({ id: 'seats', icon: Users, label: t('workshopDetailsPage.metrics.seatsTotalLabel'), value: t('workshopDetailsPage.metrics.seatsValue', { count: workshop.seats_total }), accent: 'green' })
   }
   if (workshop.seats_remaining != null) {
-    items.push({ id: 'remaining', icon: Users, label: 'المقاعد المتبقية', value: `${workshop.seats_remaining} مقعد`, accent: 'green' })
+    items.push({ id: 'remaining', icon: Users, label: t('workshopDetailsPage.metrics.seatsRemainingLabel'), value: t('workshopDetailsPage.metrics.seatsValue', { count: workshop.seats_remaining }), accent: 'green' })
   }
   const cert = resolveCertificateAvailability(workshop)
   if (cert.hasCertificate && cert.label) {
-    items.push({ id: 'cert', icon: BadgeCheck, label: 'الشهادة', value: cert.label, accent: 'orange' })
+    items.push({ id: 'cert', icon: BadgeCheck, label: t('workshopDetailsPage.metrics.certLabel'), value: cert.label, accent: 'orange' })
   }
   if (!workshop.is_online && workshop.location_type) {
-    items.push({ id: 'location', icon: MapPin, label: 'المكان', value: workshop.location_type === 'offline' ? 'حضوري' : 'مختلط', accent: 'navy' })
+    items.push({ id: 'location', icon: MapPin, label: t('workshopDetailsPage.metrics.locationLabel'), value: workshop.location_type === 'offline' ? t('workshopDetailsPage.metrics.offline') : t('workshopDetailsPage.metrics.hybrid'), accent: 'navy' })
   }
   if (workshop.is_online && workshop.meeting_link) {
-    items.push({ id: 'mode', icon: Monitor, label: 'طريقة التقديم', value: 'أونلاين', accent: 'blue' })
+    items.push({ id: 'mode', icon: Monitor, label: t('workshopDetailsPage.metrics.modeLabel'), value: t('workshopDetailsPage.metrics.onlineShort'), accent: 'blue' })
   }
 
   return items
 }
 
 export default function WorkshopDetailsPage() {
+  const { t } = useTranslation()
+  const { lang, dir } = useLanguage()
   const { slug } = useParams()
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
@@ -181,7 +186,7 @@ export default function WorkshopDetailsPage() {
   const registrationOpen = !isEnded && workshop?.registration_open !== false
   const seatsFull = (workshop?.seats_remaining ?? 1) <= 0 && (workshop?.seats_total ?? 0) > 0
 
-  const metrics = useMemo(() => (workshop ? buildMetrics(workshop) : []), [workshop])
+  const metrics = useMemo(() => (workshop ? buildMetrics(workshop, t) : []), [workshop, t])
   const certificateAvailability = useMemo(
     () => (workshop ? resolveCertificateAvailability(workshop) : null),
     [workshop],
@@ -189,15 +194,15 @@ export default function WorkshopDetailsPage() {
 
   async function handleShare() {
     const url = window.location.href
-    const title = workshop?.title ?? 'ورشة من EMC'
+    const title = workshop?.title ?? t('workshopDetailsPage.shareFallbackTitle')
     if (navigator.share) {
       try { await navigator.share({ title, url }); return } catch { /* fallback */ }
     }
     try {
       await navigator.clipboard.writeText(url)
-      toast.success('تم نسخ الرابط')
+      toast.success(t('workshopDetailsPage.linkCopied'))
     } catch {
-      toast.error('تعذّر نسخ الرابط')
+      toast.error(t('workshopDetailsPage.linkCopyError'))
     }
   }
 
@@ -221,14 +226,14 @@ export default function WorkshopDetailsPage() {
     if (isEnded) {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
-          الورشة منتهية
+          {t('workshopDetailsPage.statusEnded')}
         </span>
       )
     }
     if (!registrationOpen || seatsFull) {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
-          {seatsFull ? 'اكتمل العدد' : 'التسجيل مغلق'}
+          {seatsFull ? t('workshopDetailsPage.statusFull') : t('workshopDetailsPage.statusClosedLong')}
         </span>
       )
     }
@@ -236,7 +241,7 @@ export default function WorkshopDetailsPage() {
       return (
         <a href={externalUrl} target="_blank" rel="noopener noreferrer" className={`${base} bg-[#F28C00]`}>
           <ExternalLink size={18} />
-          التسجيل الخارجي
+          {t('workshopDetailsPage.ctaExternal')}
         </a>
       )
     }
@@ -250,7 +255,7 @@ export default function WorkshopDetailsPage() {
     if (alreadyEnrolled) {
       return (
         <Link to="/dashboard/student/courses" className={`${base} bg-emerald-600`}>
-          عرض تسجيلي
+          {t('workshopDetailsPage.ctaViewEnrollment')}
         </Link>
       )
     }
@@ -258,7 +263,7 @@ export default function WorkshopDetailsPage() {
       return (
         <Link to={buildPublicLoginHref(redirectPath)} className={`${base} bg-[#F28C00]`}>
           <GraduationCap size={18} />
-          سجّل الدخول للتسجيل
+          {t('workshopDetailsPage.ctaLoginToRegister')}
         </Link>
       )
     }
@@ -266,14 +271,14 @@ export default function WorkshopDetailsPage() {
       return (
         <Link to={buildWorkshopDetailEnrollHref(workshop.course_slug)} className={`${base} bg-[#F28C00]`}>
           <GraduationCap size={18} />
-          سجّل في الورشة
+          {t('workshopDetailsPage.ctaRegister')}
         </Link>
       )
     }
     return (
       <button type="button" onClick={scrollToEnroll} className={`${base} bg-[#F28C00]`}>
         <GraduationCap size={18} />
-        سجّل في الورشة
+        {t('workshopDetailsPage.ctaRegister')}
       </button>
     )
   }
@@ -281,7 +286,7 @@ export default function WorkshopDetailsPage() {
   // ── Loading / error states ───────────────────────────────────────────────────
   if (loading) {
     return (
-      <main className={`relative overflow-x-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6] ${PAGE_TOP}`} dir="rtl">
+      <main className={`relative overflow-x-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6] ${PAGE_TOP}`} dir={dir}>
         <div className="flex min-h-[280px] items-center justify-center py-12">
           <Loader2 className="h-10 w-10 animate-spin text-white/80" />
         </div>
@@ -291,16 +296,16 @@ export default function WorkshopDetailsPage() {
 
   if (loadError && !workshop) {
     return (
-      <main className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`} dir="rtl">
-        <StateMessage type="error" title="تعذّر التحميل" message="لم نتمكن من تحميل تفاصيل الورشة. حاول مجدداً." />
+      <main className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`} dir={dir}>
+        <StateMessage type="error" title={t('workshopDetailsPage.errorTitle')} message={t('workshopDetailsPage.errorMessage')} />
       </main>
     )
   }
 
   if (notFound || !workshop) {
     return (
-      <main className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`} dir="rtl">
-        <StateMessage type="empty" title="الورشة غير موجودة" message="لم نتمكن من العثور على هذه الورشة." />
+      <main className={`overflow-x-hidden bg-[#f8fafc] px-4 pb-20 ${PAGE_TOP} sm:px-6 lg:px-8`} dir={dir}>
+        <StateMessage type="empty" title={t('workshopDetailsPage.notFoundTitle')} message={t('workshopDetailsPage.notFoundMessage')} />
       </main>
     )
   }
@@ -308,16 +313,16 @@ export default function WorkshopDetailsPage() {
   const w = workshop
   const price = w.price ?? 0
   const isFree = w.is_free
-  const priceLabel = isFree ? 'مجانية' : toLatinDigits(formatEuroInteger(price, 'ar'))
+  const priceLabel = isFree ? t('workshopDetailsPage.free') : toLatinDigits(formatEuroInteger(price, lang === 'ar' ? 'ar' : 'en'))
   const instructorAvatarUrl = resolvePublicAssetUrl(w.instructor_avatar)
- const seoDesc = w.short_description ?? (w.description ? w.description.slice(0, 160): `ورشة ${w.title} EMC`)
+ const seoDesc = w.short_description ?? (w.description ? w.description.slice(0, 160): t('workshopDetailsPage.seoFallbackDesc', { title: w.title }))
 
   // ── Sidebar enrollment panel (matches CourseDetails enrollSidebar) ───────────
   const enrollSidebar = (
-    <div className="overflow-hidden text-right">
+    <div className="overflow-hidden text-start">
       <div className="border-b border-navy/[0.06] bg-gradient-to-l from-customBlue/[0.08] to-white px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-black text-navy">سجّل في الورشة</h3>
+          <h3 className="text-base font-black text-navy">{t('workshopDetailsPage.sidebarTitle')}</h3>
           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ring-1 ${
             isEnded
               ? 'bg-slate-100 text-slate-700 ring-slate-200'
@@ -325,16 +330,16 @@ export default function WorkshopDetailsPage() {
               ? 'bg-orange-50 text-orange-800 ring-orange-100'
               : 'bg-emerald-50 text-emerald-800 ring-emerald-100'
           }`}>
-            {isEnded ? 'الورشة منتهية' : seatsFull ? 'اكتمل العدد' : registrationOpen ? 'متاح للتسجيل' : 'مغلق'}
+            {isEnded ? t('workshopDetailsPage.statusEnded') : seatsFull ? t('workshopDetailsPage.statusFull') : registrationOpen ? t('workshopDetailsPage.statusAvailable') : t('workshopDetailsPage.statusClosed')}
           </span>
         </div>
       </div>
       <div className="border-b border-[#0C2A4B]/6 px-5 py-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-black text-slate-400">الرسوم</span>
+          <span className="text-[11px] font-black text-slate-400">{t('workshopDetailsPage.fees')}</span>
           <div className="text-left">
             <span className={`text-xl font-black tabular-nums ${isFree ? 'text-[#0077B6]' : 'text-[#F28C00]'}`}>
-              {isFree ? 'مجانية' : priceLabel}
+              {isFree ? t('workshopDetailsPage.free') : priceLabel}
             </span>
           </div>
         </div>
@@ -344,8 +349,8 @@ export default function WorkshopDetailsPage() {
       </div>
       {/* Instructor in sidebar */}
       {w.instructor_name && (
-        <div className="border-t border-[#0C2A4B]/6 bg-gradient-to-br from-[#0077B6]/6 to-white px-4 py-3.5 text-right">
-          <p className="mb-2 text-[10px] font-black text-[#0C2A4B]/45">المدرب</p>
+        <div className="border-t border-[#0C2A4B]/6 bg-gradient-to-br from-[#0077B6]/6 to-white px-4 py-3.5 text-start">
+          <p className="mb-2 text-[10px] font-black text-[#0C2A4B]/45">{t('workshopDetailsPage.instructorLabel')}</p>
           <div className="flex items-start gap-2.5">
             <img
               src={instructorAvatarUrl ?? AVATAR_PLACEHOLDER}
@@ -363,7 +368,7 @@ export default function WorkshopDetailsPage() {
   )
 
   return (
-    <main className={`relative overflow-x-hidden bg-[#0C2A4B] pb-20 ${PAGE_TOP} lg:pb-8`} dir="rtl">
+    <main className={`relative overflow-x-hidden bg-[#0C2A4B] pb-20 ${PAGE_TOP} lg:pb-8`} dir={dir}>
       <PublicSeo
         title={w.title}
         description={seoDesc}
@@ -391,13 +396,13 @@ export default function WorkshopDetailsPage() {
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-1 flex-col gap-3.5 text-right"
+            className="flex flex-1 flex-col gap-3.5 text-start"
           >
             {/* Breadcrumbs */}
             <nav className="flex items-center gap-1.5 text-[11px] font-semibold text-white/85">
-              <Link to="/" className="transition-colors hover:text-white">الرئيسية</Link>
+              <Link to="/" className="transition-colors hover:text-white">{t('workshopDetailsPage.breadcrumbHome')}</Link>
               <span className="text-white/50">/</span>
-              <Link to="/workshops" className="transition-colors hover:text-white">الورش</Link>
+              <Link to="/workshops" className="transition-colors hover:text-white">{t('workshopDetailsPage.breadcrumbWorkshops')}</Link>
               <span className="text-white/50">/</span>
               <span className="max-w-[160px] truncate text-white/90">{w.title}</span>
             </nav>
@@ -405,7 +410,7 @@ export default function WorkshopDetailsPage() {
             {/* Badges */}
             <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center rounded-full border border-white/35 bg-white/20 px-3 py-1 text-[11px] font-black text-white backdrop-blur-sm">
-                ورشة تدريبية
+                {t('workshopDetailsPage.badgeWorkshop')}
               </span>
               {certificateAvailability?.hasCertificate && certificateAvailability.badgeLabel && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/45 bg-emerald-300/22 px-3 py-1 text-[11px] font-black text-white">
@@ -415,12 +420,12 @@ export default function WorkshopDetailsPage() {
               )}
               {isEnded ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/45 bg-rose-500/22 px-3 py-1 text-[11px] font-black text-white">
-                  الورشة منتهية
+                  {t('workshopDetailsPage.statusEnded')}
                 </span>
               ) : registrationOpen && !seatsFull ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/45 bg-emerald-300/22 px-3 py-1 text-[11px] font-black text-white">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-100" />
-                  التسجيل مفتوح
+                  {t('workshopDetailsPage.statusOpen')}
                 </span>
               ) : null}
             </div>
@@ -446,8 +451,8 @@ export default function WorkshopDetailsPage() {
                   loading="eager"
                   className="h-9 w-9 shrink-0 rounded-full border border-white/35 object-cover"
                 />
-                <div className="text-right">
-                  <p className="text-[10px] font-semibold text-white/80">المدرب</p>
+                <div className="text-start">
+                  <p className="text-[10px] font-semibold text-white/80">{t('workshopDetailsPage.instructorLabel')}</p>
                   <p className="text-sm font-black text-white">{w.instructor_name}</p>
                 </div>
               </div>
@@ -462,7 +467,7 @@ export default function WorkshopDetailsPage() {
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/30 bg-white/18 px-3.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/28"
               >
                 <Share2 className="h-4 w-4" />
-                مشاركة
+                {t('workshopDetailsPage.shareBtn')}
               </button>
             </div>
           </motion.div>
@@ -503,13 +508,13 @@ export default function WorkshopDetailsPage() {
               {/* Description same style as PremiumDescription */}
               {(w.description || w.short_description) && (
                 <section
-                  aria-label="وصف الورشة"
-                  dir="rtl"
+                  aria-label={t('workshopDetailsPage.aboutAria')}
+                  dir={dir}
                   className="rounded-2xl border border-line bg-white/90 p-3.5 sm:p-4"
                 >
                   <h2 className="mb-3 flex items-center gap-2 text-sm font-black text-[#0C2A4B]">
                     <span className="h-4 w-1 rounded-full bg-[#0077B6]" aria-hidden />
-                    عن الورشة
+                    {t('workshopDetailsPage.aboutTitle')}
                   </h2>
                   <div className="space-y-3">
                     {w.description && w.description !== w.short_description ? (
@@ -546,15 +551,15 @@ export default function WorkshopDetailsPage() {
       {/* ── Mobile floating enroll bar ── */}
       <PublicMobileEnrollBar
         visible
-        priceHint={isFree ? 'مجانية' : priceLabel}
+        priceHint={isFree ? t('workshopDetailsPage.free') : priceLabel}
         actionLabel={
           !isAuthenticated
-            ? 'تسجيل الدخول للالتحاق'
+            ? t('workshopDetailsPage.ctaLoginToJoin')
             : paymentUnderReview
               ? UNDER_REVIEW_LABEL
               : alreadyEnrolled
-                ? 'عرض تسجيلي'
-              : 'سجّل في الورشة'
+                ? t('workshopDetailsPage.ctaViewEnrollment')
+              : t('workshopDetailsPage.ctaRegister')
         }
         disabled={!registrationOpen || seatsFull || paymentUnderReview}
         onAction={scrollToEnroll}
@@ -564,7 +569,7 @@ export default function WorkshopDetailsPage() {
               to={buildPublicLoginHref(redirectPath)}
               className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#F28C00] px-4 text-sm font-black text-white"
             >
-              تسجيل الدخول للالتحاق
+              {t('workshopDetailsPage.ctaLoginToJoin')}
             </Link>
           ) : externalUrl ? (
             <a
@@ -573,7 +578,7 @@ export default function WorkshopDetailsPage() {
               rel="noopener noreferrer"
               className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#F28C00] px-4 text-sm font-black text-white"
             >
-              التسجيل الخارجي
+              {t('workshopDetailsPage.ctaExternal')}
             </a>
           ) : undefined
         }
