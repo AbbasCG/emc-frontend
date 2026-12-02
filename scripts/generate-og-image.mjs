@@ -1,22 +1,23 @@
 #!/usr/bin/env node
 /**
- * M6.b — default Open Graph image (1200x630) from V3 brand primitives:
+ * M6.b — default Open Graph images from V3 brand primitives:
  * dawn gradient + official white logo + the tricolor signature bar.
- * Deterministic build artifact: `node scripts/generate-og-image.mjs`
- * writes public/brand/og-default.png (committed, referenced by PublicSeo).
+ *   public/brand/og-default.png  1200x630 (JSON-LD logo, legacy references)
+ *   public/brand/og-banner.png   1200x360 (the link-preview card: PublicSeo + index.html)
+ * Deterministic build artifacts: `node scripts/generate-og-image.mjs` (committed).
  */
 import sharp from 'sharp'
+import { statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const W = 1200
-const H = 630
 const BAR = 8
+const logoPath = join(root, 'public/brand/logos/logo_full_white.png')
 
 // V3 dawn gradient (152deg approximated vertically for the flat OG canvas) +
 // subtle cyan glow + ghost grid. Tricolor bar: orange 0-22% / cyan 22-58% / ice 58-100%.
-const svg = `
+const cardSvg = (W, H) => `
 <svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="dawn" x1="0" y1="0" x2="0.35" y2="1">
@@ -41,24 +42,24 @@ const svg = `
   <rect y="${H - BAR}" x="${W * 0.58}" width="${W * 0.42}" height="${BAR}" fill="#A6D6F2"/>
 </svg>`
 
-const logoPath = join(root, 'public/brand/logos/logo_full_white.png')
-const outPath = join(root, 'public/brand/og-default.png')
+async function card({ W, H, logoWidth, file }) {
+  const outPath = join(root, 'public/brand', file)
+  const logo = await sharp(logoPath).resize({ width: logoWidth, fit: 'inside' }).toBuffer()
+  const logoMeta = await sharp(logo).metadata()
 
-const logo = await sharp(logoPath)
-  .resize({ width: 520, fit: 'inside' })
-  .toBuffer()
-const logoMeta = await sharp(logo).metadata()
+  await sharp(Buffer.from(cardSvg(W, H)))
+    .composite([
+      {
+        input: logo,
+        left: Math.round((W - (logoMeta.width ?? logoWidth)) / 2),
+        top: Math.round((H - BAR - (logoMeta.height ?? 200)) / 2),
+      },
+    ])
+    .png({ compressionLevel: 9 })
+    .toFile(outPath)
 
-await sharp(Buffer.from(svg))
-  .composite([
-    {
-      input: logo,
-      left: Math.round((W - (logoMeta.width ?? 520)) / 2),
-      top: Math.round((H - BAR - (logoMeta.height ?? 200)) / 2),
-    },
-  ])
-  .png({ compressionLevel: 9 })
-  .toFile(outPath)
+  console.log(`✓ wrote public/brand/${file} (${W}x${H}, ${(statSync(outPath).size / 1024).toFixed(0)}KB)`)
+}
 
-const { size } = await sharp(outPath).metadata().then(async (m) => ({ size: (await import('node:fs')).statSync(outPath).size, ...m }))
-console.log(`✓ wrote public/brand/og-default.png (${W}x${H}, ${(size / 1024).toFixed(0)}KB)`)
+await card({ W: 1200, H: 630, logoWidth: 520, file: 'og-default.png' })
+await card({ W: 1200, H: 360, logoWidth: 440, file: 'og-banner.png' })
