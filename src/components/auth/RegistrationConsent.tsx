@@ -31,6 +31,7 @@ export default function RegistrationConsent({ value, onChange, errors = {} }: Pr
             data-testid="consent-accept-terms"
             className={BOX}
             checked={value.acceptTerms}
+            aria-required="true"
             aria-invalid={Boolean(errors.accept_terms)}
             aria-describedby={errors.accept_terms ? 'consent-accept-terms-error' : undefined}
             onChange={(e) => onChange({ ...value, acceptTerms: e.target.checked })}
@@ -59,6 +60,7 @@ export default function RegistrationConsent({ value, onChange, errors = {} }: Pr
             data-testid="consent-age-confirmed"
             className={BOX}
             checked={value.ageConfirmed}
+            aria-required="true"
             aria-invalid={Boolean(errors.age_confirmed)}
             aria-describedby={errors.age_confirmed ? 'consent-age-error' : undefined}
             onChange={(e) => onChange({ ...value, ageConfirmed: e.target.checked })}

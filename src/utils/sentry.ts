@@ -11,7 +11,7 @@ import { funnelTrackingAllowed } from '@/lib/funnelEvents'
  * category, and it stops again when that consent is withdrawn (see `setSentryReplayConsent`, called from `applyConsentScripts`).
  */
 type SentryModule = typeof import('@sentry/react')
-type ReplayControl = { stop?: (options?: { forceFlush?: boolean }) => Promise<void> | void } | undefined
+type ReplayControl = { stop?: (options?: { flush?: boolean }) => Promise<void> | void } | undefined
 
 let sentry: SentryModule | null = null
 let replayAllowed: boolean | null = null
@@ -55,7 +55,7 @@ function syncReplay(allowed: boolean): void {
       // A page reload with the consent in place starts it again at the normal sampling rate.
       if (!replay) Sentry.addIntegration(Sentry.replayIntegration())
     } else if (replay) {
-      void replay.stop?.({ forceFlush: false })   // no last batch after the visitor withdrew
+      void replay.stop?.({ flush: false })   // no last batch after the visitor withdrew
     }
   } catch {
     /* monitoring must never take the app down */

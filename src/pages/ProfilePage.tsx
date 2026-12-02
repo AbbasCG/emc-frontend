@@ -180,7 +180,7 @@ export default function ProfilePage() {
   const roleSlug = normalizeRole(authUser?.role ?? null)
   const isInstructorUser = isInstructor(authUser?.role ?? merged.role)
   // only a plain student account can erase itself; every other role asks the administration (the export stays open to everyone)
-  const hideSelfDeleteSuper = roleSlug !== 'student'
+  const hideSelfDelete = roleSlug !== 'student'
   const displayTitle = getUserDisplayName(merged)
   const emailValid = emailPattern.test(email.trim())
   const initials = getUserInitials(merged)
@@ -618,7 +618,7 @@ export default function ProfilePage() {
                 يمكنك حذف حسابك بنفسك. يُزال اسمك وبريدك وهاتفك وصورتك وتفضيلاتك ويُسجَّل خروجك من كل الأجهزة، ولا يمكن التراجع عن ذلك. السجلات المالية (الطلبات والفواتير والمدفوعات) يُلزمنا القانون الهولندي بحفظها سبع سنوات، فيبقى فيها اسم المشتري وبريده كما في الفاتورة فقط؛ أما حسابك فيصير مجهول الهوية. الشهادات الصادرة تبقى قابلة للتحقق منها باسم المتخرّج دون بريده. وما سوى ذلك (مثل طلبات الانضمام المرسلة بالبريد) يُحذف بطلب إلى info@edumc.nl.
               </p>
 
-              {hideSelfDeleteSuper ?
+              {hideSelfDelete ?
                 <p className="mt-4 rounded-xl border border-red-100 bg-red-50/80 px-4 py-3 text-xs font-semibold text-red-900">
                   حسابات المدربين والفريق والشركاء والمتطوعين والسفراء والإدارة تُحذف بطلب إلى الإدارة على info@edumc.nl، لنسلّم أولًا ما يرتبط بالحساب من مسؤوليات. يمكنك تنزيل نسخة من بياناتك من القسم أعلاه في أي وقت.
                 </p>

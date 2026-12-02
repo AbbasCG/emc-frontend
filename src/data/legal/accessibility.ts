@@ -9,7 +9,7 @@ export const accessibilityDoc: LegalDocument = {
   subtitle: 'التزام EMC بجعل التعلم الرقمي أكثر شمولاً أهدافنا ومسار التحسين.',
   eyebrow: 'الشمولية · EMC',
   badge: 'Accessibility',
-  lastUpdated: '12 يونيو 2026',
+  lastUpdated: '2 ديسمبر 2026',
   contactEmail: LEGAL_CONTACT.general,
   sections: [
     {
