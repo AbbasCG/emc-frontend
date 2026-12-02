@@ -982,7 +982,28 @@
       "onsite": "In-Person",
       "modulesCount": "{{count}} modules",
       "workshopCta": "Workshop Details & Register",
-      "programCta": "Program Details & Enroll"
+      "programCta": "Program Details & Enroll",
+      "startsPrefix": "Starts {{date}}",
+      "seatsLeft": "{{n}} seats left in the next cohort",
+      "tiers": {
+        "workshopFree": "Interactive Workshop · Free",
+        "workshopPaid": "Applied Workshop",
+        "path": "Comprehensive Career Track",
+        "course": "Specialized Course"
+      },
+      "levels": {
+        "beginnerToInter": "Beginner to Intermediate",
+        "interToAdv": "Intermediate to Advanced",
+        "all": "All Levels"
+      },
+      "outcomes": {
+        "dev": "By completion you will build: real-world web apps ready for production",
+        "ai": "By completion you will build: practical AI models and automation workflows",
+        "mgmt": "By completion you will build: an operational plan for professional project delivery",
+        "design": "By completion you will build: a launch-ready UI/UX design system",
+        "lang": "By completion you will gain: confident fluency and professional communication",
+        "default": "By completion you will build: applied practical skills and a verified capstone project"
+      }
     },
     "journey": {
       "eyebrow": "Learning Journey",
@@ -1095,7 +1116,110 @@
         "languages": "Language Institute",
         "children": "Kids & Future Minds"
       },
-      "viewAllCta": "Explore All Professional & Qualification Tracks"
+      "viewAllCta": "Explore All Professional & Qualification Tracks",
+      "catalog": {
+        "professional": {
+          "ai-engineer": {
+            "title": "AI Engineer Path",
+            "duration": "6 – 8 months",
+            "focus": "AI foundations, Python, data fundamentals, machine & deep learning, and production project workflows."
+          },
+          "data-scientist": {
+            "title": "Data Scientist Path",
+            "duration": "6 – 8 months",
+            "focus": "Data analysis, statistics, visualization, predictive modeling, and actionable decision insights."
+          },
+          "data-engineer": {
+            "title": "Data Engineer Path",
+            "duration": "6 – 8 months",
+            "focus": "SQL & databases, data pipelines, ETL workflows, cloud warehousing, and AI-ready data prep."
+          },
+          "data-analyst": {
+            "title": "Data Analyst Path",
+            "duration": "4 – 6 months",
+            "focus": "Advanced Excel, SQL, Power BI or Tableau, executive reporting, dashboards, and KPIs."
+          },
+          "generative-ai": {
+            "title": "Generative AI Specialist Path",
+            "duration": "4 – 6 months",
+            "focus": "Prompt engineering, AI tools, productivity, content creation, automation, and AI agents."
+          },
+          "ai-business": {
+            "title": "AI for Business Path",
+            "duration": "4 – 6 months",
+            "focus": "Applying AI across marketing, management, operations, customer experience, and digital transformation."
+          },
+          "entrepreneurship": {
+            "title": "Entrepreneurship Path",
+            "duration": "4 – 6 months",
+            "focus": "Turning ideas into ventures, business models, market research, branding, funding, and MVP launch."
+          },
+          "professional-advancement": {
+            "title": "Professional Advancement Path",
+            "duration": "8 – 12 weeks",
+            "focus": "CV & portfolio, LinkedIn mastery, interviews, job search strategy, and personal branding."
+          },
+          "academic-advancement": {
+            "title": "Academic Advancement Path",
+            "duration": "6 – 8 months",
+            "focus": "Major selection, study skills, academic writing, research methods, university & scholarship apps."
+          }
+        },
+        "academic": [
+          {
+            "title": "Medical & Health Sciences Unit",
+            "desc": "Specialized skill development programs for medical and allied health disciplines."
+          },
+          {
+            "title": "Engineering Unit",
+            "desc": "Modern engineering foundations, technical design, and software engineering."
+          },
+          {
+            "title": "Business & Finance Unit",
+            "desc": "Business administration, financial planning, accounting, and management sciences."
+          },
+          {
+            "title": "Law & Policy Unit",
+            "desc": "Legal frameworks, governance, public policy, and political science."
+          },
+          {
+            "title": "Humanities & Social Sciences Unit",
+            "desc": "Human behavior, sociology, psychology, and educational studies."
+          }
+        ],
+        "languages": [
+          {
+            "title": "English Language Tracks",
+            "desc": "From fundamentals to full fluency for academic and professional goals."
+          },
+          {
+            "title": "Dutch Language Tracks",
+            "desc": "Structured Dutch learning for integration, work, and study in the Netherlands."
+          },
+          {
+            "title": "Arabic Language Tracks",
+            "desc": "High-standard Arabic programs for native and non-native speakers."
+          },
+          {
+            "title": "IELTS & NT2 Exam Prep",
+            "desc": "Intensive courses and mock exams to pass international language tests."
+          }
+        ],
+        "children": [
+          {
+            "title": "Coding & Game Development",
+            "desc": "Teaching programming logic, Scratch, and Python for kids in a fun way."
+          },
+          {
+            "title": "AI & Robotics for Kids",
+            "desc": "Exploring smart technology, robotics control, and future applications."
+          },
+          {
+            "title": "Mental Math & Digital Safety",
+            "desc": "Building rapid mathematical thinking and essential online safety habits."
+          }
+        ]
+      }
     },
     "pathFinder": {
       "badge": "Smart Interactive Path Finder",
@@ -1212,7 +1336,81 @@
       "browse": "Browse",
       "showLess": "Hide remaining domains (Show top 5)",
       "showMore": "Show all 12 knowledge domains",
-      "viewAllCta": "Explore All 12 Knowledge Domains in Detail"
+      "viewAllCta": "Explore All 12 Knowledge Domains in Detail",
+      "items": {
+        "ai": {
+          "title": "AI & Digital Empowerment",
+          "desc": "Build capabilities in generative AI, data analytics, and practical automation to lead in the tech era.",
+          "badge": "Launchpad ⭐",
+          "stat": "8+ Programs & Bootcamps",
+          "tag": "Future of Work"
+        },
+        "career": {
+          "title": "Skills & Career Development",
+          "desc": "Sharpen professional competencies and bridge the gap with modern job market demands.",
+          "badge": "Job Market Ready",
+          "stat": "1,200+ Graduates",
+          "tag": "Career Growth"
+        },
+        "academic": {
+          "title": "Academic Tracks & Research",
+          "desc": "Structured guidance from high school through higher education and rigorous academic research.",
+          "badge": "Guided Academia",
+          "stat": "15+ Disciplines",
+          "tag": "Academic Guidance"
+        },
+        "leadership": {
+          "title": "Leadership & Project Management",
+          "desc": "Empower founders and team leaders with strategic planning and decision-making frameworks.",
+          "badge": "Immediate Impact",
+          "stat": "Young Leaders Program",
+          "tag": "Strategy & Management"
+        },
+        "children": {
+          "title": "Future Minds for Kids & Youth",
+          "desc": "A creative environment sparking curiosity in coding, science, and innovative thinking for youth.",
+          "badge": "Future Minds",
+          "stat": "5+ Interactive Tracks",
+          "tag": "Next Generation"
+        },
+        "language": {
+          "title": "Language Institute & Global Communication",
+          "desc": "Master English and Dutch through interactive learning and international exam prep.",
+          "badge": "International Prep",
+          "stat": "Speaking & IELTS Prep",
+          "tag": "Global Communication"
+        },
+        "global": {
+          "title": "Global Learning & Cultural Exchange",
+          "desc": "Cross-border programs opening horizons for international experiences and joint projects.",
+          "tag": "Global Horizons"
+        },
+        "experiential": {
+          "title": "Experiential Learning & Live Projects",
+          "desc": "Live workshops and applied labs turning theory into real hands-on expertise.",
+          "tag": "Hands-on Practice"
+        },
+        "finance": {
+          "title": "Financial Literacy & Smart Investing",
+          "desc": "Establish personal financial planning, smart cashflow management, and investment skills.",
+          "tag": "Financial Mastery"
+        },
+        "awareness": {
+          "title": "Knowledge & Community Awareness",
+          "desc": "Thought-provoking talks and sessions that broaden perspective and critical thinking.",
+          "tag": "Critical Thinking"
+        },
+        "wellbeing": {
+          "title": "Wellbeing & Work-Life Balance",
+          "desc": "Practical skills for mental resilience, stress management, and sustainable productivity.",
+          "tag": "Mental Wellbeing"
+        },
+        "partnerships": {
+          "title": "Institutional Partnerships & Alliances",
+          "desc": "Connecting knowledge with organizations through tailored training and impact initiatives.",
+          "tag": "Strategic Alliances"
+        }
+      }
     },
     "ecosystem": {
       "eyebrow": "Platform Capabilities",
@@ -1943,5 +2141,28 @@
         "badge": "Support"
       }
     }
+  },
+  "mobileNav": {
+    "ariaLabel": "Mobile bottom navigation",
+    "home": "Home",
+    "tracks": "Tracks",
+    "account": "Account",
+    "login": "Log In",
+    "contact": "Contact"
+  },
+  "assessmentSpark": {
+    "ariaOpen": "Test your AI level",
+    "ariaDismiss": "Dismiss AI quiz prompt for this session",
+    "badge": "AI Level Test",
+    "cta": "Start Quiz Now",
+    "buttonLabel": "AI Level",
+    "hooks": [
+      "Where do you stand in AI? 15 questions reveal your level.",
+      "3 minutes to discover your next step in Artificial Intelligence.",
+      "Are you an Explorer or Systems Architect? Find out now.",
+      "Instant result + personal roadmap + 7% reward on recommended programs.",
+      "Don’t learn everything blindly — know your level and pick the right path.",
+      "Challenge your friends: who scores highest in AI?"
+    ]
   }
 }

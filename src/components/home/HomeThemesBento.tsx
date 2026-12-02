@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bot,
-  ArrowLeft,
   Compass,
   Star,
   Layers,
@@ -13,6 +12,7 @@ import { staggerContainer, staggerItem } from '@/utils/animations'
 import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 
+import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
 
 function HomeThemesBento() {
@@ -21,9 +21,17 @@ function HomeThemesBento() {
   const rawAiPills = t('home.themesBento.aiPills', { returnObjects: true })
   const aiPills: string[] = Array.isArray(rawAiPills) ? (rawAiPills as string[]) : []
   const [showAllThemes, setShowAllThemes] = useState(false)
-  const aiTheme = THEMES_BENTO_DATA[0]
-  const mediumThemes = THEMES_BENTO_DATA.slice(1, 5)
-  const compactThemes = THEMES_BENTO_DATA.slice(5)
+  const localizedThemes = THEMES_BENTO_DATA.map((item) => ({
+    ...item,
+    title: t(`home.themesBento.items.${item.id}.title`, item.title),
+    desc: t(`home.themesBento.items.${item.id}.desc`, item.desc),
+    tag: t(`home.themesBento.items.${item.id}.tag`, item.tag),
+    badge: item.badge ? t(`home.themesBento.items.${item.id}.badge`, item.badge) : undefined,
+    stat: item.stat ? t(`home.themesBento.items.${item.id}.stat`, item.stat) : undefined,
+  }))
+  const aiTheme = localizedThemes[0]
+  const mediumThemes = localizedThemes.slice(1, 5)
+  const compactThemes = localizedThemes.slice(5)
 
   return (
     <section
@@ -130,7 +138,7 @@ function HomeThemesBento() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-customOrange px-5 py-3 text-xs sm:text-sm font-black text-white shadow-md shadow-customOrange/30 transition-all duration-200 hover:bg-customOrange/90 hover:scale-[1.02]"
               >
                 <span>{t('home.themesBento.explorePillar')}</span>
-                <ArrowLeft size={16} />
+                <ArrowLeftIcon size={16} />
               </Link>
             </div>
           </motion.div>
@@ -176,7 +184,7 @@ function HomeThemesBento() {
                     className="inline-flex items-center gap-1 text-xs font-black text-deepBlue hover:text-customOrange transition"
                   >
                     <span>{t('home.themesBento.details')}</span>
-                    <ArrowLeft size={13} />
+                    <ArrowLeftIcon size={13} />
                   </Link>
                 </div>
               </motion.div>
@@ -250,7 +258,7 @@ function HomeThemesBento() {
                           className="font-black text-customBlue hover:text-customOrange inline-flex items-center gap-1 transition"
                         >
                           <span>{t('home.themesBento.browse')}</span>
-                          <ArrowLeft size={11} />
+                          <ArrowLeftIcon size={11} />
                         </Link>
                       </div>
                     </motion.div>
@@ -269,7 +277,7 @@ function HomeThemesBento() {
           >
             <Layers size={17} className="text-customOrange" />
             <span>{t('home.themesBento.viewAllCta')}</span>
-            <ArrowLeft size={16} />
+            <ArrowLeftIcon size={16} />
           </Link>
         </div>
       </div>

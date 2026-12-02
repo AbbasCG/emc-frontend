@@ -983,7 +983,28 @@
       "onsite": "Op locatie",
       "modulesCount": "{{count}} modules",
       "workshopCta": "Workshopdetails & Aanmelden",
-      "programCta": "Programmadetails & Inschrijven"
+      "programCta": "Programmadetails & Inschrijven",
+      "startsPrefix": "Start {{date}}",
+      "seatsLeft": "Nog {{n}} plaatsen in de volgende groep",
+      "tiers": {
+        "workshopFree": "Interactieve workshop · Gratis",
+        "workshopPaid": "Praktijkworkshop",
+        "path": "Volledig loopbaantraject",
+        "course": "Gespecialiseerde cursus"
+      },
+      "levels": {
+        "beginnerToInter": "Beginner tot gemiddeld",
+        "interToAdv": "Gemiddeld tot gevorderd",
+        "all": "Alle niveaus"
+      },
+      "outcomes": {
+        "dev": "Aan het einde bouw je: echte webapplicaties klaar voor de praktijk",
+        "ai": "Aan het einde bouw je: praktische AI-modellen en automatiseringen",
+        "mgmt": "Aan het einde maak je: een concreet uitvoeringsplan voor projectmanagement",
+        "design": "Aan het einde ontwerp je: een compleet UI/UX-designsysteem",
+        "lang": "Aan het einde bereik je: vlotte en professionele taalvaardigheid",
+        "default": "Aan het einde bouw je: direct toepasbare vaardigheden en een eindproject"
+      }
     },
     "journey": {
       "eyebrow": "Leerreis",
@@ -1096,7 +1117,110 @@
         "languages": "Taleninstituut",
         "children": "Kinderen & Future Minds"
       },
-      "viewAllCta": "Bekijk alle professionele leerpaden"
+      "viewAllCta": "Bekijk alle professionele leerpaden",
+      "catalog": {
+        "professional": {
+          "ai-engineer": {
+            "title": "AI Engineer Leerpad",
+            "duration": "6 – 8 maanden",
+            "focus": "AI-basis, Python, datafundamenten, machine & deep learning en echte praktijkprojecten."
+          },
+          "data-scientist": {
+            "title": "Data Scientist Leerpad",
+            "duration": "6 – 8 maanden",
+            "focus": "Data-analyse, statistiek, datavisualisatie, voorspellende modellen en datagedreven inzichten."
+          },
+          "data-engineer": {
+            "title": "Data Engineer Leerpad",
+            "duration": "6 – 8 maanden",
+            "focus": "SQL & databases, datapijplijnen, ETL-processen, cloudopslag en AI-klaar maken van data."
+          },
+          "data-analyst": {
+            "title": "Data Analyst Leerpad",
+            "duration": "4 – 6 maanden",
+            "focus": "Geavanceerd Excel, SQL, Power BI of Tableau, rapportages, dashboards en KPI’s."
+          },
+          "generative-ai": {
+            "title": "Generative AI Specialist Leerpad",
+            "duration": "4 – 6 maanden",
+            "focus": "Prompt engineering, AI-tools, productiviteit, contentcreatie, automatisering en AI-agents."
+          },
+          "ai-business": {
+            "title": "AI voor Bedrijven Leerpad",
+            "duration": "4 – 6 maanden",
+            "focus": "AI inzetten voor marketing, management, operatie, klantenservice en digitale transformatie."
+          },
+          "entrepreneurship": {
+            "title": "Ondernemerschap Leerpad",
+            "duration": "4 – 6 maanden",
+            "focus": "Ideeën omzetten in ondernemingen, businessmodel, marktonderzoek, financiering en MVP."
+          },
+          "professional-advancement": {
+            "title": "Professionele Groei Leerpad",
+            "duration": "8 – 12 weken",
+            "focus": "CV & portfolio, LinkedIn, sollicitatiegesprekken, arbeidsmarktstrategie en personal branding."
+          },
+          "academic-advancement": {
+            "title": "Academische Groei Leerpad",
+            "duration": "6 – 8 maanden",
+            "focus": "Studiekeuze, studievaardigheden, academisch schrijven, onderzoek en universiteitsaanmelding."
+          }
+        },
+        "academic": [
+          {
+            "title": "Medische & Gezondheidsunit",
+            "desc": "Programma’s voor medische vakgebieden en aanverwante gezondheidswetenschappen."
+          },
+          {
+            "title": "Technische & Ingenieursunit",
+            "desc": "Moderne ingenieursvaardigheden, technisch ontwerp en software-engineering."
+          },
+          {
+            "title": "Bedrijfskunde & Financiën",
+            "desc": "Bedrijfskunde, financiële planning, boekhouding en managementwetenschappen."
+          },
+          {
+            "title": "Recht & Beleid",
+            "desc": "Juridische kaders, governance, publiek beleid en politicologie."
+          },
+          {
+            "title": "Geestes- & Sociale Wetenschappen",
+            "desc": "Menselijk gedrag, sociologie, psychologie en onderwijskunde."
+          }
+        ],
+        "languages": [
+          {
+            "title": "Engels Leerpaden",
+            "desc": "Van basis tot volledige taalbeheersing voor studie en carrière."
+          },
+          {
+            "title": "Nederlands Leerpaden",
+            "desc": "Gestructureerd Nederlands leren voor integratie, werk en studie in Nederland."
+          },
+          {
+            "title": "Arabisch Leerpaden",
+            "desc": "Hoogwaardige cursussen Arabisch voor moedertaalsprekers en anderstaligen."
+          },
+          {
+            "title": "IELTS & NT2 Examenvoorbereiding",
+            "desc": "Intensieve cursussen en oefenexamens voor internationale taalcertificaten."
+          }
+        ],
+        "children": [
+          {
+            "title": "Programmeren & Game-ontwikkeling",
+            "desc": "Speels leren programmeren met logica, Scratch en Python voor kinderen."
+          },
+          {
+            "title": "AI & Robotica voor Jeugd",
+            "desc": "Slimme technologie, robotica en toepassingen van de toekomst ontdekken."
+          },
+          {
+            "title": "Hoofdrekenen & Digitale Veiligheid",
+            "desc": "Snel wiskundig denken en veilige digitale gewoonten opbouwen."
+          }
+        ]
+      }
     },
     "pathFinder": {
       "badge": "Slimme Interactieve Padkiezer",
@@ -1213,7 +1337,81 @@
       "browse": "Bekijken",
       "showLess": "Overige domeinen verbergen (Toon top 5)",
       "showMore": "Toon alle 12 kennisdomeinen",
-      "viewAllCta": "Bekijk alle 12 kennisdomeinen in detail"
+      "viewAllCta": "Bekijk alle 12 kennisdomeinen in detail",
+      "items": {
+        "ai": {
+          "title": "AI & Digitale Versterking",
+          "desc": "Bouw vaardigheden in generatieve AI, data-analyse en praktische automatisering voor de digitale toekomst.",
+          "badge": "Startpunt ⭐",
+          "stat": "8+ Programma’s & Bootcamps",
+          "tag": "Toekomst van werk"
+        },
+        "career": {
+          "title": "Vaardigheden & Loopbaanontwikkeling",
+          "desc": "Versterk professionele competenties en sluit aan op de moderne arbeidsmarkt.",
+          "badge": "Arbeidsmarktklaar",
+          "stat": "1.200+ Afgestudeerden",
+          "tag": "Loopbaan"
+        },
+        "academic": {
+          "title": "Academische Trajecten & Onderzoek",
+          "desc": "Gestructureerde begeleiding van middelbare school tot hoger onderwijs en onderzoek.",
+          "badge": "Academische begeleiding",
+          "stat": "15+ Vakgebieden",
+          "tag": "Academisch"
+        },
+        "leadership": {
+          "title": "Leiderschap & Projectmanagement",
+          "desc": "Versterk ondernemers en teamleiders met strategische planning en besluitvorming.",
+          "badge": "Direct toepasbaar",
+          "stat": "Young Leaders-programma",
+          "tag": "Strategie & Beheer"
+        },
+        "children": {
+          "title": "Future Minds voor Kinderen & Jeugd",
+          "desc": "Een creatieve omgeving die nieuwsgierigheid in programmeren, wetenschap en innovatie stimuleert.",
+          "badge": "Future Minds",
+          "stat": "5+ Interactieve paden",
+          "tag": "Nieuwe generatie"
+        },
+        "language": {
+          "title": "Taleninstituut & Internationale Communicatie",
+          "desc": "Beheers Engels en Nederlands via interactieve lessen en examenvoorbereiding.",
+          "badge": "Internationaal",
+          "stat": "Conversatie & IELTS/NT2",
+          "tag": "Wereldwijd contact"
+        },
+        "global": {
+          "title": "Wereldwijd Leren & Culturele Uitwisseling",
+          "desc": "Grensoverschrijdende programma’s voor internationale ervaringen en gezamenlijke projecten.",
+          "tag": "Internationaal"
+        },
+        "experiential": {
+          "title": "Ervaringsleren & Praktijkprojecten",
+          "desc": "Live workshops en praktijklabs waarin ervaring ontstaat door direct doen.",
+          "tag": "Praktijkervaring"
+        },
+        "finance": {
+          "title": "Financiële Geletterdheid & Slim Investeren",
+          "desc": "Persoonlijke financiële planning, slim kasbeheer en verantwoord investeren.",
+          "tag": "Financieel inzicht"
+        },
+        "awareness": {
+          "title": "Kennis- & Maatschappelijk Bewustzijn",
+          "desc": "Inhoudelijke gesprekken en lezingen die kritisch denken en visie versterken.",
+          "tag": "Kritisch denken"
+        },
+        "wellbeing": {
+          "title": "Welzijn & Werk-Privébalans",
+          "desc": "Vaardigheden voor mentale veerkracht, stressbeheersing en gezonde productiviteit.",
+          "tag": "Mentaal welzijn"
+        },
+        "partnerships": {
+          "title": "Institutionele Partnerschappen & Allianties",
+          "desc": "Kennis verbinden met organisaties via maatwerktrainingen en maatschappelijke projecten.",
+          "tag": "Strategische allianties"
+        }
+      }
     },
     "ecosystem": {
       "eyebrow": "Platformmogelijkheden",
@@ -1944,5 +2142,28 @@
         "badge": "Hulp"
       }
     }
+  },
+  "mobileNav": {
+    "ariaLabel": "Mobiele navigatiebalk onderaan",
+    "home": "Home",
+    "tracks": "Leerpaden",
+    "account": "Account",
+    "login": "Inloggen",
+    "contact": "Contact"
+  },
+  "assessmentSpark": {
+    "ariaOpen": "Test je AI-niveau",
+    "ariaDismiss": "Verberg AI-testmelding voor deze sessie",
+    "badge": "AI-niveautest",
+    "cta": "Start de test",
+    "buttonLabel": "AI-test",
+    "hooks": [
+      "Waar sta jij op AI-gebied? 15 vragen onthullen je niveau.",
+      "In 3 minuten ontdek je jouw volgende stap in AI.",
+      "Ben je Verkenner of Systeemarchitect? Ontdek het nu.",
+      "Direct resultaat + persoonlijk plan + 7% voordeel op aanbevolen programma’s.",
+      "Leer niet zomaar alles — ken je niveau en kies de juiste stap.",
+      "Daag je vrienden uit: wie scoort het hoogst in AI?"
+    ]
   }
 }

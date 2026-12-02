@@ -26,6 +26,7 @@ import PublicSeo from '@/components/public/PublicSeo'
 import { submitContactMessage } from '@/api/contactApi'
 import type { ContactTicketData } from '@/api/contactApi'
 import { siteContact } from '@/data/publicPages'
+import { useLanguage } from '@/i18n/useLanguage'
 import { fadeUp, staggerContainer, staggerItem } from '@/utils/motion'
 import { loadingToast, successToast, errorToast } from '@/lib/toast'
 import { ContactFaqSection } from '@/components/contact/ContactFaqSection'
@@ -88,6 +89,8 @@ const CONTACT_SCROLL_OFFSET = 100
 
 export default function Contact() {
   const { t } = useTranslation()
+  const { lang } = useLanguage()
+  const byLang = (v: Record<string, string>) => v[lang] ?? v.ar
   const optionCards = useMemo(() => buildOptionCards(t), [t])
   const location = useLocation()
   const highlightTimeoutRef = useRef<number | null>(null)
@@ -409,11 +412,11 @@ export default function Contact() {
                 </li>
                 <li className="flex items-start gap-3">
                   <MapPin size={18} className="mt-0.5 shrink-0 text-customBlue" />
-                  <span className="leading-7">{siteContact.location.ar}</span>
+                  <span className="leading-7">{byLang(siteContact.location)}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <Clock3 size={18} className="mt-0.5 shrink-0 text-customBlue" />
-                  <span className="leading-7">{siteContact.hours.ar}</span>
+                  <span className="leading-7">{byLang(siteContact.hours)}</span>
                 </li>
               </ul>
             </motion.article>
@@ -472,7 +475,7 @@ export default function Contact() {
         <div className="mx-auto max-w-7xl">
           <SectionHeader
             title={t('contact.location.title')}
-            description={siteContact.location.ar}
+            description={byLang(siteContact.location)}
           />
           <motion.div
             variants={fadeUp}

@@ -426,8 +426,16 @@ export const siteContact = {
   telLink: 'tel:+31686443340',
   email: 'info@edumc.nl',
   supportEmail: 'support@edumc.nl',
-  location: { ar: 'أمستردام، هولندا خدمة أونلاين ومجتمعات عربية وهولندية' },
-  hours: { ar: 'الأحد الخميس، 9:00 18:00 (بتوقيت أوروبا الوسطى)' },
+  location: {
+    ar: 'أمستردام، هولندا — خدمة أونلاين ومجتمعات عربية وهولندية',
+    en: 'Amsterdam, Netherlands — Online & Arabic/Dutch Communities',
+    nl: 'Amsterdam, Nederland — Online & Arabisch-Nederlandse gemeenschappen',
+  },
+  hours: {
+    ar: 'الأحد – الخميس، 9:00 – 18:00 (بتوقيت أوروبا الوسطى)',
+    en: 'Sun – Thu, 9:00 – 18:00 (CET)',
+    nl: 'Zo – Do, 9:00 – 18:00 (CET)',
+  },
   social: {
     website: 'https://edumc.nl',
     linkedin: 'https://www.linkedin.com/company/edumastarcentral/',
