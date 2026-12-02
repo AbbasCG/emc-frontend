@@ -677,7 +677,7 @@ export default function CourseDetails() {
                       </span>{' '}
                       {t('courseDetailsPage.upsell.saveSuffix')}
                     </>
-                  : 'شهادة مسار معتمدة {t('courseDetailsPage.upsell.saveSuffix')}'}
+                  : t('courseDetailsPage.upsell.certifiedFallback')}
                 </p>
                 <p className="mt-1.5 text-sm font-semibold text-ink-400">
                   <span dir="ltr" className="tabular-nums">{upsellStations}</span> {t('courseDetailsPage.upsell.stationUnit')}

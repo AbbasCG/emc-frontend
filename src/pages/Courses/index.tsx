@@ -221,6 +221,7 @@ export default function CoursesPage() {
     activeProgramType,
     activeAvailability,
     sortBy,
+    lang,
   ])
 
   return (
