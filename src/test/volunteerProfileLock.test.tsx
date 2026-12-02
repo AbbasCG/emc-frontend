@@ -32,8 +32,8 @@ vi.mock('@/lib/toast', () => ({
 
 const FIELDS = ['الاسم الكامل', 'البريد الإلكتروني', 'رقم الجوال', 'المدينة', 'الدولة']
 
-async function open(role: string) {
-  session.user = { ...BASE, role }
+async function open(role: string, extra: Record<string, unknown> = {}) {
+  session.user = { ...BASE, ...extra, role }
   api.fetchProfileUser.mockResolvedValue(session.user)
   const view = render(<MemoryRouter><ProfilePage /></MemoryRouter>)
   await screen.findByTestId('profile-data-export')
@@ -53,7 +53,7 @@ describe('a volunteer\'s profile is locked, except the picture', () => {
       expect(input, label).toBeDisabled()
       expect(input, label).toHaveAttribute('readonly')
     }
-    expect(screen.getByTestId('volunteer-profile-locked-note')).toHaveTextContent('الموارد البشرية')
+    expect(screen.getByTestId('volunteer-profile-locked-note')).toHaveTextContent('تواصل مع الإدارة')
     expect(screen.queryByRole('button', { name: 'حفظ التعديلات' })).not.toBeInTheDocument()
     expect(api.updateProfile).not.toHaveBeenCalled()
   })
@@ -69,6 +69,13 @@ describe('a volunteer\'s profile is locked, except the picture', () => {
     await user.upload(file, new File(['x'], 'me.png', { type: 'image/png' }))
 
     expect(api.uploadProfileAvatar).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no e-mail validation or e-mail-changed notice: nothing can be edited', async () => {
+    await open('volunteer', { email: '' })
+
+    expect(screen.queryByText('البريد الإلكتروني مطلوب.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/عند تغيير البريد الإلكتروني/)).not.toBeInTheDocument()
   })
 
   it('treats the role case-insensitively', async () => {
