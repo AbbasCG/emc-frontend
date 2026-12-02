@@ -3,6 +3,8 @@
  * Compare using normalized role strings from the backend (see normalizeRole aliases).
  */
 
+import { ASSIGNEE_WORKSPACE_EXCLUDED_ROLES } from './assigneeWorkspace'
+
 export const EMC_DASHBOARD_ROLES = [
   'student',
   'instructor',
@@ -347,8 +349,13 @@ export function getAllowedRolesForPath(pathname: string): string[] | 'authentica
   if (path === '/dashboard/admin/team-members' || path.startsWith('/dashboard/admin/team-members/')) {
     return ['super_admin', 'tech_admin', 'admin']
   }
-  if (path === '/dashboard/tickets/workspace' || path.startsWith('/dashboard/tickets/workspace/')) {
-    return ['super_admin', 'tech_admin', 'admin', 'support_agent']
+  /* «مساحة العمل المكلّف بها»: every account except learners and teaching staff (the page lists only the viewer's OWN assignments;
+     the ticket/task endpoints it calls authorize each object themselves). The old /tickets/workspace address redirects here. */
+  if (
+    path === '/dashboard/workspace' || path.startsWith('/dashboard/workspace/') ||
+    path === '/dashboard/tickets/workspace' || path.startsWith('/dashboard/tickets/workspace/')
+  ) {
+    return EMC_DASHBOARD_ROLES.filter((r) => !(ASSIGNEE_WORKSPACE_EXCLUDED_ROLES as readonly string[]).includes(r))
   }
   if (path === '/dashboard/tickets' || path.startsWith('/dashboard/tickets/')) {
     return 'authenticated'

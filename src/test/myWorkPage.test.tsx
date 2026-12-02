@@ -354,9 +354,9 @@ describe('never silently empty', () => {
 
   it('falls back to the assignee workspace, and to plain text when neither page is open to the user', async () => {
     mocks.getMyWork.mockResolvedValue(tickets([ticket({ id: 5 })], { truncated: true }))
-    mocks.canAccess.mockImplementation((p: string) => p === '/dashboard/tickets/workspace')
+    mocks.canAccess.mockImplementation((p: string) => p === '/dashboard/workspace')
     const first = mount()
-    expect(await screen.findByTestId('all-tickets-link')).toHaveAttribute('href', '/dashboard/tickets/workspace')
+    expect(await screen.findByTestId('all-tickets-link')).toHaveAttribute('href', '/dashboard/workspace')
     first.unmount()
     mocks.canAccess.mockReturnValue(false)
     mount()

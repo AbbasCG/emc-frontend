@@ -7,6 +7,7 @@
  * exactly rather than resetting the list. This module resolves that origin
  * safely when it exists, and picks a safe fallback when it doesn't.
  */
+import { ASSIGNEE_WORKSPACE_PATH } from './assigneeWorkspace';
 
 /**
  * Same-feature paths only — never trust an arbitrary state value blindly. «مهامي ومسؤولياتي» is the one page
@@ -19,6 +20,7 @@ export function isSafeTicketOrigin(path: unknown): path is string {
     (path.startsWith('/dashboard/tickets') ||
       path === '/dashboard/admin/tasks/my' ||
       path.startsWith('/dashboard/admin/tasks/my?') ||
+      path === ASSIGNEE_WORKSPACE_PATH ||
       path === '/dashboard/operations/board')
   );
 }
@@ -59,6 +61,6 @@ export function resolveTicketBackDestination({
   }
 
   if (canAccessAdmin) return '/dashboard/tickets/admin';
-  if (canAccessWorkspace) return '/dashboard/tickets/workspace';
+  if (canAccessWorkspace) return ASSIGNEE_WORKSPACE_PATH;
   return '/dashboard/tickets/new';
 }

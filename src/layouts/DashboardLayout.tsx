@@ -146,6 +146,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard/admin/tasks/kanban': 'كانبان المهام',
   '/dashboard/admin/tasks/my': 'مهامي ومسؤولياتي',
   '/dashboard/tickets/admin': 'إدارة تذاكر العمليات',
+  '/dashboard/workspace': 'مساحة العمل المكلّف بها',
   '/dashboard/admin/tasks/overdue': 'المهام المتأخرة',
   '/dashboard/admin/meetings': 'الاجتماعات',
   '/dashboard/admin/forms': 'النماذج',

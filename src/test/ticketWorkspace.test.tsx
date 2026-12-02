@@ -53,6 +53,9 @@ vi.mock('@/lib/toast', () => ({
   default: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) },
 }))
 
+// the member's tasks section has its own test (assignedTasksSection.test.tsx); here only the tickets half is exercised
+vi.mock('@/components/tickets/AssignedTasksSection', () => ({ default: () => null }))
+
 const { default: AssigneeWorkspacePage } = await import('@/components/tickets/AssigneeWorkspacePage')
 
 const NO_CAPS: TicketCapabilities = {
@@ -389,7 +392,7 @@ describe('loading and error states', () => {
     mockUser = null
     render(<AssigneeWorkspacePage />)
 
-    await waitFor(() => expect(screen.queryByText('جاري تحميل مهامك...')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('جاري تحميل تذاكرك...')).not.toBeInTheDocument())
     expect(mockGetTickets).not.toHaveBeenCalled()
   })
 
@@ -398,7 +401,7 @@ describe('loading and error states', () => {
     const user = userEvent.setup()
     render(<AssigneeWorkspacePage />)
 
-    expect(await screen.findByText('تعذر تحميل المهام')).toBeInTheDocument()
+    expect(await screen.findByText('تعذر تحميل التذاكر')).toBeInTheDocument()
 
     mockGetTickets.mockResolvedValueOnce({ success: true, data: { data: [makeTicket()] } })
     await user.click(screen.getByRole('button', { name: /إعادة المحاولة/ }))

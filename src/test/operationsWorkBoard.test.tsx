@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   editable: vi.fn(),
   patch: vi.fn(),
   role: { current: 'operations_manager' as string },
+  canWorkspace: { current: true },
 }))
 vi.mock('@/api/axios', () => ({ default: { get: mocks.get, post: mocks.post, patch: mocks.patch, put: vi.fn() } }))
 vi.mock('@/services/ticketService', () => ({ ticketService: { acceptTask: mocks.acceptTicket, rejectTask: mocks.rejectTicket } }))
@@ -50,6 +51,7 @@ vi.mock('@/api/taskScopeApi', async (orig) => ({
   fetchEditableTask: mocks.editable,
 }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 7, name: 'سلمى', role: mocks.role.current } }) }))
+vi.mock('@/contexts/PageAccessContext', () => ({ usePageAccess: () => ({ canAccessPath: () => mocks.canWorkspace.current }) }))
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() } }))
 
@@ -151,6 +153,18 @@ describe('the global board: the same columns as «مهامي ومسؤوليات�
     const headings = within(screen.getByTestId('operations-board')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings).toEqual(MY_WORK_COLUMNS.map((c) => c.label))
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('لوحة التشغيل والأجايل العامة')
+  })
+
+  it('links to the assignee workspace (the same assignments from the other side) only when the viewer may open it', async () => {
+    mount()
+    expect(await screen.findByTestId('board-workspace-link')).toHaveAttribute('href', '/dashboard/workspace')
+
+    cleanup()
+    mocks.canWorkspace.current = false
+    mount()
+    await screen.findByTestId('operations-board')
+    expect(screen.queryByTestId('board-workspace-link')).not.toBeInTheDocument()
+    mocks.canWorkspace.current = true
   })
 
   it('is right-to-left', async () => {

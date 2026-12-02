@@ -54,6 +54,7 @@ import {
   Presentation,
 } from 'lucide-react'
 import { normalizeRole } from '@/utils/dashboardAccess'
+import { ASSIGNEE_WORKSPACE_EXCLUDED_ROLES, ASSIGNEE_WORKSPACE_LABEL, ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
 import { isHidden } from '@/lib/featureFlags'
 
 export type SidebarNavItem = { label: string; href: string; icon: ElementType }
@@ -150,7 +151,6 @@ function resourceCenterBlock(opts: { collapsible?: boolean } = {}): SidebarNavGr
 
 function emcTicketsBlock(role: string, opts: { collapsible?: boolean } = {}): SidebarNavGroup[] {
   const isLeader = role === 'tech_admin' || role === 'super_admin' || role === 'admin';
-  const isTechStaff = role === 'tech_admin' || role === 'super_admin' || role === 'admin' || role === 'support_agent';
 
   return [
     {
@@ -159,7 +159,6 @@ function emcTicketsBlock(role: string, opts: { collapsible?: boolean } = {}): Si
       items: [
         { label: 'إدخال تذكرة / مقترح جديد', href: '/dashboard/tickets/new', icon: ShieldQuestion },
         ...(isLeader ? [{ label: 'إدارة تذاكر العمليات', href: '/dashboard/tickets/admin', icon: Building2 }] : []),
-        ...(isTechStaff ? [{ label: 'مساحة العضو المكلف', href: '/dashboard/tickets/workspace', icon: UserCheck }] : []),
         ...(isLeader ? [{ label: 'أعضاء الإدارات', href: '/dashboard/admin/team-members', icon: UserCog }] : []),
         ...(isLeader ? [{ label: 'الوحدات التقنية وأعضاؤها', href: '/dashboard/admin/department-units', icon: Users }] : []),
       ],
@@ -632,8 +631,34 @@ export const AMBASSADOR_PROFILE_HREF = '/dashboard/ambassador/profile'
  * is left exactly as it is. The role's own menu is never replaced or reordered, and the entry only reuses the existing learner
  * route; whether the page opens is still decided by the access manifest, which grants it to every authenticated account.
  */
+/**
+ * «مساحة العمل المكلّف بها» sits right under the operations board (the same section) for every account except learners and teaching
+ * staff; without a board in the menu it follows «مهامي ومسؤولياتي». Whether the item is SHOWN is still decided by page access.
+ */
+function withAssigneeWorkspace(groups: SidebarNavGroup[], roleRaw?: string | null): SidebarNavGroup[] {
+  const role = normalizeRole(roleRaw ?? null)
+  if (!role || (ASSIGNEE_WORKSPACE_EXCLUDED_ROLES as readonly string[]).includes(role)) return groups
+  if (groups.some((g) => g.items.some((item) => item.href === ASSIGNEE_WORKSPACE_PATH))) return groups
+
+  const item: SidebarNavItem = { label: ASSIGNEE_WORKSPACE_LABEL, href: ASSIGNEE_WORKSPACE_PATH, icon: UserCheck }
+  for (const anchor of ['/dashboard/operations/board', '/dashboard/admin/tasks/my']) {
+    const at = groups.findIndex((g) => g.items.some((i) => i.href === anchor))
+    if (at === -1) continue
+    const group = groups[at]
+    const index = group.items.findIndex((i) => i.href === anchor)
+
+    return groups.map((g, i) => (i === at ? { ...group, items: [...group.items.slice(0, index + 1), item, ...group.items.slice(index + 1)] } : g))
+  }
+
+  // no board and no «مهامي» in this menu: it joins the tickets group, where it always lived
+  const at = groups.findIndex((g) => g.items.some((i) => i.href === '/dashboard/tickets/new'))
+  if (at === -1) return groups
+
+  return groups.map((g, i) => (i === at ? { ...g, items: [...g.items, item] } : g))
+}
+
 export function getSidebarByRole(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavGroup[] {
-  let groups = roleSidebar(roleRaw, ctx)
+  let groups = withAssigneeWorkspace(roleSidebar(roleRaw, ctx), roleRaw)
 
   // «ملف السفير» for an account linked to an ambassador record, whatever its role: a separate «السفراء» group that never replaces or
   // reorders the role's own menu (an account whose role is «سفير» already has it). A trailing «الحساب» group stays last.
