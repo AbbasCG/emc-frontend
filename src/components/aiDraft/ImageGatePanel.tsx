@@ -7,10 +7,10 @@ import { SectionHeading, ToggleRow } from './parts'
 import { countByCategory, IMAGE_ALERT_AR } from './privateData'
 import type { ImageGate } from './useImageGate'
 
-export const IMAGE_SEND_SENTENCE_AR = 'سيُرسل الوصف والصورة المختارة إلى Claude لتحسين الصياغة'
+export const IMAGE_SEND_SENTENCE_AR = 'سيُرسل الوصف والصورة المختارة للذكاء الاصطناعي لتحسين الصياغة'
 
 export const PRIVACY_WARNING_AR =
-  'راجع الصورة قبل الإرسال. قد تحتوي لقطة الشاشة على بيانات خاصة، مثل أسماء الطلاب أو عناوين البريد أو أرقام الهواتف. ستُرسل الصورة الظاهرة في المعاينة مع وصفك إلى Claude عند التأكيد'
+  'راجع الصورة قبل الإرسال. قد تحتوي لقطة الشاشة على بيانات خاصة، مثل أسماء الطلاب أو عناوين البريد أو أرقام الهواتف. ستُرسل الصورة الظاهرة في المعاينة مع وصفك للذكاء الاصطناعي عند التأكيد'
 
 export const OCR_FAILED_AR = 'تعذّر فحص الصورة تلقائيًا. راجعها يدويًا واطمس أي بيانات خاصة قبل الإرسال'
 
@@ -251,7 +251,7 @@ export default function ImageGatePanel({ gate, choices, disabled, onTextOnly }: 
                     </div>
                   ) : null}
                   <ToggleRow checked={gate.confirmed} disabled={disabled} onChange={gate.setConfirmed}>
-                    راجعت النسخة أعلاه وأوافق على إرسالها مع الوصف إلى Claude
+                    راجعت النسخة أعلاه وأوافق على إرسالها مع الوصف للذكاء الاصطناعي
                   </ToggleRow>
                 </div>
               ) : (

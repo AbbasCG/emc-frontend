@@ -157,7 +157,7 @@ describe('text-only mode', () => {
     const { onApply } = setup()
     await openDialog()
     expect(screen.getByLabelText('تحسين النص فقط')).toBeChecked()
-    expect(screen.getByTestId('ai-send-sentence-text')).toHaveTextContent('سيُرسل الوصف فقط إلى Claude')
+    expect(screen.getByTestId('ai-send-sentence-text')).toHaveTextContent('سيُرسل الوصف فقط للذكاء الاصطناعي')
     expect(screen.queryByTestId('ai-privacy-warning')).not.toBeInTheDocument()
 
     await userEvent.click(sendButton())
@@ -244,9 +244,9 @@ describe('image mode: nothing is sent until the user confirms', () => {
     await chooseImageMode()
 
     expect(screen.getByTestId('ai-privacy-warning')).toHaveTextContent(
-      'راجع الصورة قبل الإرسال. قد تحتوي لقطة الشاشة على بيانات خاصة، مثل أسماء الطلاب أو عناوين البريد أو أرقام الهواتف. ستُرسل الصورة الظاهرة في المعاينة مع وصفك إلى Claude عند التأكيد',
+      'راجع الصورة قبل الإرسال. قد تحتوي لقطة الشاشة على بيانات خاصة، مثل أسماء الطلاب أو عناوين البريد أو أرقام الهواتف. ستُرسل الصورة الظاهرة في المعاينة مع وصفك للذكاء الاصطناعي عند التأكيد',
     )
-    expect(screen.getByTestId('ai-send-sentence')).toHaveTextContent('سيُرسل الوصف والصورة المختارة إلى Claude لتحسين الصياغة')
+    expect(screen.getByTestId('ai-send-sentence')).toHaveTextContent('سيُرسل الوصف والصورة المختارة للذكاء الاصطناعي لتحسين الصياغة')
     expect(mocks.request).not.toHaveBeenCalled()
 
     await screen.findByTestId('nothing-detected')
@@ -276,8 +276,8 @@ describe('private data found in the screenshot', () => {
     setup()
     await openImageMode()
 
-    expect(screen.getByTestId('alert-email')).toHaveTextContent('رصدنا بريدًا إلكترونيًا في الصورة. اطمسه قبل إرسالها إلى Claude')
-    expect(screen.getByTestId('alert-phone')).toHaveTextContent('رصدنا رقم هاتف في الصورة. اطمسه قبل إرسالها إلى Claude')
+    expect(screen.getByTestId('alert-email')).toHaveTextContent('رصدنا بريدًا إلكترونيًا في الصورة. اطمسه قبل إرسالها للذكاء الاصطناعي')
+    expect(screen.getByTestId('alert-phone')).toHaveTextContent('رصدنا رقم هاتف في الصورة. اطمسه قبل إرسالها للذكاء الاصطناعي')
     expect(document.body.textContent).not.toContain('demo.student')
     expect(document.body.textContent).not.toContain('12345678')
     expect(screen.getAllByTestId('finding-box')).toHaveLength(2)

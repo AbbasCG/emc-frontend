@@ -37,7 +37,7 @@ type Mode = 'text' | 'image'
 
 type Editable = { title: string; includeTitle: boolean; sections: DraftSection[]; needsConfirmation: string[] }
 
-const TEXT_SENTENCE_AR = 'سيُرسل الوصف فقط إلى Claude لتحسين الصياغة'
+const TEXT_SENTENCE_AR = 'سيُرسل الوصف فقط للذكاء الاصطناعي لتحسين الصياغة'
 
 /**
  * The dialog is a portal, but React still bubbles its events to the form that opened it: a paste inside the dialog
@@ -219,7 +219,7 @@ export default function AiDraftDialog({ kind, text: initialText, category, image
               </button>
               <button type="button" onClick={() => void send()} disabled={blockReason !== null || busy} data-testid="ai-send" className={cn(BTN_PRIMARY, 'w-full sm:w-auto')}>
                 {sending ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
-                <span>{sending ? 'جارٍ الصياغة…' : mode === 'image' ? 'تأكيد وإرسال الصورة والوصف إلى Claude' : 'إرسال الوصف إلى Claude'}</span>
+                <span>{sending ? 'جارٍ الصياغة…' : mode === 'image' ? 'تأكيد وتعديل بالذكاء الاصطناعي' : 'تعديل بالذكاء الاصطناعي'}</span>
               </button>
             </div>
           </div>
