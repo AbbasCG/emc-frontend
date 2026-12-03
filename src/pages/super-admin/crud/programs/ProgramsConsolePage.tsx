@@ -948,6 +948,8 @@ export default function ProgramsConsolePage() {
           existingCourses={rows}
           onClose={() => setFormOpen(false)}
           onSaved={() => void load()}
+          onDraftCreated={() => void load()}
+          onCourseSavedForInvitation={() => void load()}
           onCreateAnother={() => setFormCourse(null)}
         />
       </Suspense>

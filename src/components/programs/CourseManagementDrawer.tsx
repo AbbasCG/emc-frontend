@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   ArrowRight,
@@ -359,6 +359,20 @@ export function CourseManagementDrawer({
     }
   }, [course])
 
+  // the edit form saved the course (a PUT) to send an instructor invitation: lists and details refresh when the form is LEFT,
+  // never mid-flow (the form's `initial` must not change identity while it is open)
+  const savedByInvitation = useRef(false)
+  const flushInvitationSave = useCallback(() => {
+    if (!savedByInvitation.current) return
+    savedByInvitation.current = false
+    onSaved()
+    void loadDetail()
+  }, [loadDetail, onSaved])
+  const leaveEditForm = useCallback(() => {
+    onModeChange('details')
+    flushInvitationSave()
+  }, [flushInvitationSave, onModeChange])
+
   useEffect(() => {
     if (!open || !course || (mode !== 'details' && mode !== 'edit')) return
     const courseId = course.id
@@ -640,7 +654,10 @@ export function CourseManagementDrawer({
     return (
       <EntityDetailDrawer
         open={open}
-        onClose={onClose}
+        onClose={() => {
+          flushInvitationSave()
+          onClose()
+        }}
         title="تعديل الدورة"
         subtitle={course.title}
         widthClassName="max-w-full sm:max-w-5xl lg:max-w-6xl"
@@ -656,12 +673,17 @@ export function CourseManagementDrawer({
             departments={departments}
             learningPaths={learningPaths}
             existingCourses={existingCourses}
-            onClose={() => onModeChange('details')}
-            onCancelDrawer={() => onModeChange('details')}
+            onClose={leaveEditForm}
+            onCancelDrawer={leaveEditForm}
             onSaved={() => {
+              savedByInvitation.current = false
               onSaved()
               void loadDetail()
               onModeChange('details')
+            }}
+            // the course was PUT while inviting an instructor: the lists and the details refresh when the form is LEFT, never mid-flow
+            onCourseSavedForInvitation={() => {
+              savedByInvitation.current = true
             }}
           />
         </Suspense>

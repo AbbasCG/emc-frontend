@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -21,6 +21,8 @@ import toast from '@/lib/toast'
 import { fetchAdminInstructors, type AdminInstructorOption } from '@/api/adminInstructorsApi'
 import type { CatalogTrackRow } from '@/api/superAdminCatalogApi'
 import { upsertCourse, type CourseUpsertPayload, type OpsDepartmentOption } from '@/api/adminCoursesApi'
+import { canManageInstructorInvitations } from '@/api/instructorInvitationApi'
+import InstructorInvitationSection, { type ExistingInstructor } from '@/components/programs/InstructorInvitationSection'
 import { getApiErrorMessage, getLaravelFieldErrors, withArabicValidationMessages } from '@/api/apiErrors'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -475,6 +477,10 @@ type Props = {
   presentation?: 'overlay' | 'drawer'
   /** في وضع drawer: العودة لعرض التفاصيل دون إغلاق اللوحة */
   onCancelDrawer?: () => void
+  /** حُفظت مسودة الدورة لإرسال دعوة مدرب جديد؛ النموذج يتحول إلى وضع التعديل لهذه الدورة (لتحديث القائمة). */
+  onDraftCreated?: (course: Course) => void
+  /** حُفظت بيانات دورة قائمة قبل إرسال دعوة مدرب (دون تغيير حالتها)؛ لتحديث القائمة دون إغلاق النموذج. */
+  onCourseSavedForInvitation?: (course: Course) => void
 }
 
 export function CourseProgramFormModal({
@@ -490,8 +496,15 @@ export function CourseProgramFormModal({
   programsListPath,
   presentation = 'overlay',
   onCancelDrawer,
+  onDraftCreated,
+  onCourseSavedForInvitation,
 }: Props) {
-  const editing = initial != null
+  /** The form was opened on an existing course (as opposed to a draft this form saved itself for an instructor invitation). */
+  const persistedEditing = initial != null
+  // A draft saved from «دعوة مدرب جديد» turns this create form into the edit form of that course, without re-seeding what was typed.
+  const [createdDraft, setCreatedDraft] = useState<Course | null>(null)
+  const activeCourse = initial ?? createdDraft
+  const editing = activeCourse != null
   const { user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -569,14 +582,15 @@ export function CourseProgramFormModal({
     seenTarget === null ||
     seenTarget.open !== open ||
     seenTarget.initial !== initial ||
-    seenTarget.editing !== editing
+    seenTarget.editing !== persistedEditing
   if (resetTarget) {
-    setSeenTarget({ open, initial, editing })
+    setSeenTarget({ open, initial, editing: persistedEditing })
   }
   if (resetTarget && open) {
     setCurrentStep(1)
     setSuccessOpen(false)
     setSavedCourse(null)
+    setCreatedDraft(null)
     setLastSavedAsPublished(false)
     setLocalDraftSavedAt(null)
   }
@@ -704,10 +718,10 @@ export function CourseProgramFormModal({
     setInstructorQuery('')
   }
   if (resetTarget && open) {
-    const k = draftKey(editing, initial?.id)
+    const k = draftKey(persistedEditing, initial?.id)
     try {
       const raw = localStorage.getItem(k)
-      setDraftHint(Boolean(raw && !editing))
+      setDraftHint(Boolean(raw && !persistedEditing))
     } catch {
       setDraftHint(false)
     }
@@ -742,8 +756,8 @@ export function CourseProgramFormModal({
   }, [successOpen, savedCourse?.slug, lastSavedAsPublished, navigate, onSaved, onClose])
 
   const persistDraft = useCallback(() => {
-    if (!open) return
-    const k = draftKey(editing, initial?.id)
+    if (!open || createdDraft) return
+    const k = draftKey(persistedEditing, initial?.id)
     const pack = {
       title,
       slug,
@@ -795,7 +809,8 @@ export function CourseProgramFormModal({
     }
   }, [
     open,
-    editing,
+    persistedEditing,
+    createdDraft,
     initial?.id,
     title,
     slug,
@@ -842,7 +857,7 @@ export function CourseProgramFormModal({
   }, [open, persistDraft])
 
   function restoreDraft() {
-    const k = draftKey(editing, initial?.id)
+    const k = draftKey(persistedEditing, initial?.id)
     try {
       const raw = localStorage.getItem(k)
       if (!raw) return
@@ -894,7 +909,7 @@ export function CourseProgramFormModal({
   }
 
   function clearDraft() {
-    const k = draftKey(editing, initial?.id)
+    const k = draftKey(persistedEditing, initial?.id)
     try {
       localStorage.removeItem(k)
       setDraftHint(false)
@@ -1013,10 +1028,10 @@ export function CourseProgramFormModal({
       }
       const nextSlug = slug.trim() || defaultSlugFromTitle(title)
       const nextErrors: Record<string, string> = {}
-      if (isDuplicateCourseValue(existingCourses, initial?.id, 'title', title)) {
+      if (isDuplicateCourseValue(existingCourses, activeCourse?.id, 'title', title)) {
         nextErrors.title = 'يوجد برنامج بنفس العنوان. يرجى اختيار عنوان مختلف.'
       }
-      if (isDuplicateCourseValue(existingCourses, initial?.id, 'slug', nextSlug)) {
+      if (isDuplicateCourseValue(existingCourses, activeCourse?.id, 'slug', nextSlug)) {
         nextErrors.slug = 'هذا المختصر مستخدم بالفعل. يرجى اختيار مختصر مختلف.'
       }
       if (Object.keys(nextErrors).length > 0) {
@@ -1197,17 +1212,107 @@ export function CourseProgramFormModal({
     }
   }
 
+  /**
+   * «حفظ المسودة وإرسال الدعوة»: what was typed is saved BEFORE the invitation is sent, in both modes.
+   *  - a course that does not exist yet is created as a DRAFT (step 1 must be valid) and this form becomes the edit form of that course;
+   *  - an existing course goes through the normal update (PUT) with the current form values. An invitation exists only for a draft, and a
+   *    draft needs just its first step (the same relaxed rule as the first press), so «invite again» after a cancel behaves like the first time.
+   *    A course that is not a draft (only reachable by «حفظ مسودة», never by an invitation) keeps the full rules.
+   * The course's status is never changed by this path (no publishing, no unpublishing). Returns the id, or null when it could not be
+   * saved (the form already shows why, and no invitation is created).
+   */
+  async function ensureCourseForInvitation(): Promise<number | null> {
+    setFieldErrors({})
+    const keptStatus = activeCourse ? normalizeCourseStatus(String(activeCourse.status ?? 'draft')) : 'draft'
+    const valid = keptStatus === 'draft' ? validateStep(1) : validateStep(1) && validateStep(2) && validateStep(3) && validateStep(4)
+    if (!valid) return null
+    try {
+      const course = await upsertCourse({ ...buildPayload(), status: keptStatus }, activeCourse?.id, { imageFile: imageFile ?? undefined })
+      const id = Number(course.id ?? activeCourse?.id)
+      if (!Number.isFinite(id) || id <= 0) throw new Error('تعذّر قراءة رقم الدورة بعد الحفظ.')
+      if (!activeCourse) {
+        try {
+          localStorage.removeItem(draftKey(false))
+          setLocalDraftSavedAt(null)
+          setDraftHint(false)
+        } catch {
+          /* ignore */
+        }
+      }
+      if (imageFile) {
+        const url = pickCourseImageUrl(course)
+        if (url) setCourseImage(url)
+        pickImageFile(null)
+      }
+      if (activeCourse) {
+        // the status stays what the course already has; the form shows it too
+        setStatus(keptStatus)
+        if (createdDraft) setCreatedDraft({ ...createdDraft, ...course, id })
+        onCourseSavedForInvitation?.(course)
+      } else {
+        setCreatedDraft(course)
+        // the form now describes a saved draft: a «منشور» typed in step 4 is chosen again at the end, never by an invitation
+        setStatus('draft')
+        onDraftCreated?.(course)
+      }
+
+      return id
+    } catch (e) {
+      setFieldErrors(withArabicValidationMessages(getLaravelFieldErrors(e)))
+      toast.error(getApiErrorMessage(e))
+
+      return null
+    }
+  }
+  const ensureCourseRef = useRef(ensureCourseForInvitation)
+  useLayoutEffect(() => {
+    ensureCourseRef.current = ensureCourseForInvitation
+  })
+  // one draft save at a time: a second call while the first is running gets the same answer, never a second course
+  const draftInFlight = useRef<Promise<number | null> | null>(null)
+  const ensureCourse = useCallback(() => {
+    if (!draftInFlight.current) {
+      draftInFlight.current = ensureCourseRef.current().finally(() => {
+        draftInFlight.current = null
+      })
+    }
+
+    return draftInFlight.current
+  }, [])
+
+  const canInvite = canManageInstructorInvitations(user)
+
+  /** «حفظ مسودة»: on a draft this form already saved, it is the normal update (PUT) of that draft, never a silent no-op; otherwise the local draft. */
+  const saveDraftClick = useCallback(() => {
+    if (createdDraft) {
+      void ensureCourse().then((id) => {
+        if (id != null) toast.success('حُفظت المسودة.')
+      })
+
+      return
+    }
+    persistDraft()
+  }, [createdDraft, ensureCourse, persistDraft])
+
+  /** An existing instructor found by email: chosen exactly as if picked from the list. */
+  const selectExistingInstructor = useCallback((found: ExistingInstructor) => {
+    setInstructorRows((rows) => (rows.some((r) => r.id === found.id) ? rows : [...rows, { id: found.id, name: found.name, email: found.email }]))
+    setInstructorId(String(found.id))
+    setInstructorQuery('')
+    clearField('instructor_id')
+  }, [clearField])
+
   async function submit() {
     setFieldErrors({})
     if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(4)) return
     setBusy(true)
     try {
       const payload = buildPayload()
-      const course = await upsertCourse(payload, editing ? initial?.id : undefined, {
+      const course = await upsertCourse(payload, editing ? activeCourse?.id : undefined, {
         imageFile: imageFile ?? undefined,
       })
       try {
-        localStorage.removeItem(draftKey(editing, initial?.id))
+        localStorage.removeItem(draftKey(persistedEditing, initial?.id))
         setLocalDraftSavedAt(null)
       } catch {
         /* ignore */
@@ -1637,8 +1742,10 @@ export function CourseProgramFormModal({
                 role="listbox"
               >
                 {filteredInstructors.length === 0 ?
-                  <li className="px-3 py-4 text-center text-[12px] font-semibold text-slate-500">
-                    لا يمكن عرض المدربين بعد التحميل راجع وحدة التحكم (استجابة GET /admin/instructors) أو أضِف صفًا في جدول المدربين.
+                  <li className="px-3 py-4 text-center text-[12px] font-semibold text-slate-500" data-testid="instructor-picker-empty">
+                    {instructorQuery.trim() && canInvite ?
+                      'لا يوجد مدرب مطابق لهذا البحث. يمكنك دعوة مدرب جديد.'
+                    : 'لا يمكن عرض المدربين بعد التحميل راجع وحدة التحكم (استجابة GET /admin/instructors) أو أضِف صفًا في جدول المدربين.'}
                   </li>
                 : filteredInstructors.map((u) => (
                     <li key={u.id}>
@@ -1663,6 +1770,17 @@ export function CourseProgramFormModal({
                 }
               </ul>
             : null}
+            <InstructorInvitationSection
+              courseId={activeCourse ? Number(activeCourse.id) : null}
+              courseTitle={title}
+              courseIsDraft={!activeCourse || normalizeCourseStatus(String(activeCourse.status ?? 'draft')) === 'draft'}
+              canInvite={canInvite}
+              showEntry={!selectedInstructor && filteredInstructors.length === 0}
+              searchText={instructorQuery}
+              hasChosenInstructor={instructorId.trim() !== ''}
+              ensureCourse={ensureCourse}
+              onSelectExisting={selectExistingInstructor}
+            />
             <Link
               to="/dashboard/super-admin/crud/instructors"
               target="_blank"
@@ -2127,9 +2245,14 @@ export function CourseProgramFormModal({
     trackId,
     tracks,
     instructorQuery,
+    instructorId,
     selectedInstructor,
     filteredInstructors,
     wizardInstructorSummary,
+    activeCourse,
+    canInvite,
+    ensureCourse,
+    selectExistingInstructor,
     locationText,
     locationType,
     startDate,
@@ -2244,10 +2367,10 @@ export function CourseProgramFormModal({
           >
             إلغاء
           </button>
-          {!editing ?
+          {!editing || createdDraft ?
             <button
               type="button"
-              onClick={() => persistDraft()}
+              onClick={saveDraftClick}
               className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-black text-slate-700 shadow-sm"
             >
               حفظ مسودة
@@ -2376,9 +2499,7 @@ export function CourseProgramFormModal({
               extras={
                 <button
                   type="button"
-                  onClick={() => {
-                    persistDraft()
-                  }}
+                  onClick={saveDraftClick}
                   className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-black text-slate-700 shadow-sm"
                 >
                   حفظ مسودة

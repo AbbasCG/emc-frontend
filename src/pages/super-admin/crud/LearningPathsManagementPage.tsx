@@ -1057,6 +1057,7 @@ export default function LearningPathsManagementPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailTab, setDetailTab]   = useState<'overview' | 'courses' | 'students'>('overview')
   const [editCourse, setEditCourse] = useState<Course | null>(null)
+  const savedByInvitation = useRef(false)
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -1529,10 +1530,22 @@ export default function LearningPathsManagementPage() {
           departments={[]}
           learningPaths={[]}
           existingCourses={[]}
-          onClose={() => setEditCourse(null)}
+          onClose={() => {
+            setEditCourse(null)
+            // the course was PUT while inviting an instructor: refresh when the form is left, never mid-flow
+            if (savedByInvitation.current) {
+              savedByInvitation.current = false
+              load()
+              if (detailPath) void openDetail(detailPath, detailTab)
+            }
+          }}
           onSaved={() => {
+            savedByInvitation.current = false
             setEditCourse(null)
             if (detailPath) void openDetail(detailPath, detailTab)
+          }}
+          onCourseSavedForInvitation={() => {
+            savedByInvitation.current = true
           }}
           onCreateAnother={() => {}}
         />
