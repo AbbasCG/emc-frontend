@@ -79,13 +79,13 @@ export default function RedactionCanvas({ src, width, height, findings, rects, o
       data-testid="redaction-surface"
       aria-label="معاينة الصورة. اسحب بالمؤشر لرسم مربع أسود فوق أي بيانات خاصة."
       role="group"
-      className={`relative mx-auto block w-fit max-w-full select-none touch-none overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-crosshair'}`}
+      className={`relative mx-auto block w-fit max-w-full select-none touch-none overflow-hidden rounded-lg border border-slate-300 bg-white ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-crosshair'}`}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={finish}
       onPointerCancel={cancel}
     >
-      <img src={src} alt="الصورة المحددة قبل الإرسال" draggable={false} className="pointer-events-none block h-auto max-h-[50vh] w-auto max-w-full" />
+      <img src={src} alt="الصورة المحددة قبل الإرسال" draggable={false} className="pointer-events-none block h-auto max-h-[min(40vh,22rem)] w-auto max-w-full" />
 
       {findings.map((f, i) => {
         const covered = isCovered(f, rects)
@@ -114,9 +114,9 @@ export default function RedactionCanvas({ src, width, height, findings, rects, o
               aria-label="إزالة هذا المربع"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onChange(rects.filter((_, j) => j !== i))}
-              className="absolute -top-2 -end-2 grid h-5 w-5 place-items-center rounded-full bg-white text-slate-700 shadow ring-1 ring-slate-300 hover:bg-rose-50 hover:text-rose-600"
+              className="absolute -top-2.5 -end-2.5 grid h-6 w-6 place-items-center rounded-full bg-white text-slate-700 ring-1 ring-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue motion-reduce:transition-none"
             >
-              <X size={11} aria-hidden="true" />
+              <X size={12} aria-hidden="true" />
             </button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
-import { AlertTriangle, Loader2, Sparkles } from 'lucide-react'
+import { FileText, Image as ImageIcon, ImagePlus, Info, Loader2, Lock, Sparkles, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
 import { CenteredModal } from '@/components/ui/CenteredModal'
+import { cn } from '@/lib/utils'
 import {
   AiDraftError,
   requestAiDraft,
@@ -13,6 +14,8 @@ import {
 } from '@/api/aiDraftApi'
 import { buildApplied, taskSections, ticketSections, type AppliedDraft, type DraftSection } from './compose'
 import ImageGatePanel from './ImageGatePanel'
+import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY, CARD } from './styles'
+import { ToggleRow } from './parts'
 import { detectInText, TEXT_NOTICE_AR } from './privateData'
 import { useImageGate } from './useImageGate'
 
@@ -41,6 +44,44 @@ const TEXT_SENTENCE_AR = 'سيُرسل الوصف فقط إلى Claude لتحس�
  * must never reach the form's own «paste an image as an attachment» handler.
  */
 const keepPasteInside = (e: ClipboardEvent<HTMLElement>) => e.stopPropagation()
+
+const FIELD =
+  'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium leading-relaxed text-deepBlue placeholder:text-slate-400 transition-colors focus:border-customBlue focus:outline-none focus:ring-2 focus:ring-customBlue/30 disabled:bg-slate-50 disabled:text-slate-500 motion-reduce:transition-none'
+
+/** One choice of the «what to send» group: a real radio (keyboard + screen reader) drawn as a rounded card. */
+function ModeCard({ name, checked, disabled, onSelect, icon: Icon, title, hint }: { name: string; checked: boolean; disabled: boolean; onSelect: () => void; icon: LucideIcon; title: string; hint: string }) {
+  const titleId = `ai-mode-${name}-title`
+  const hintId = `ai-mode-${name}-hint`
+
+  return (
+    <label
+      className={cn(
+        'relative flex min-h-[4.5rem] cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-customBlue/50 has-[:focus-visible]:ring-offset-2 motion-reduce:transition-none',
+        checked ? 'border-customBlue bg-customBlue/[0.06]' : 'border-slate-200 bg-white hover:border-slate-300',
+        disabled && 'cursor-not-allowed opacity-60',
+      )}
+    >
+      <input type="radio" name="ai-draft-mode" className="peer sr-only" checked={checked} disabled={disabled} onChange={onSelect} aria-labelledby={titleId} aria-describedby={hintId} />
+      <span aria-hidden="true" className={cn('grid h-10 w-10 flex-none place-items-center rounded-xl', checked ? 'bg-customBlue text-white' : 'bg-slate-100 text-slate-600')}>
+        <Icon size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span id={titleId} className="block text-sm font-black text-deepBlue">
+          {title}
+        </span>
+        <span id={hintId} className="mt-0.5 block text-[11px] font-medium leading-relaxed text-slate-600">
+          {hint}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn('mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full border-2 transition-colors motion-reduce:transition-none', checked ? 'border-customBlue bg-customBlue' : 'border-slate-300 bg-white')}
+      >
+        {checked ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
+      </span>
+    </label>
+  )
+}
 
 function toEditable(result: AiDraftResult): Editable {
   const sections = result.kind === 'ticket' ? ticketSections(result.draft as TicketDraft) : taskSections(result.draft as TaskDraft)
@@ -143,157 +184,139 @@ export default function AiDraftDialog({ kind, text: initialText, category, image
       size="lg"
       testId="ai-draft-dialog"
       title={
-        <span className="block">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-customBlue/10 px-2.5 py-1 text-[11px] font-black text-customBlue">
-            <Sparkles size={13} aria-hidden="true" />
-            مسودة مقترحة
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-customBlue/10 text-customBlue">
+            <Sparkles size={20} />
           </span>
-          <span className="mt-1.5 block text-lg font-black text-deepBlue">صياغة بالذكاء الاصطناعي</span>
+          <span className="min-w-0">صياغة بالذكاء الاصطناعي</span>
         </span>
       }
-      subtitle="المسودة اقتراح فقط: لا يتغيّر شيء في النموذج حتى تضغط «استخدام الصياغة»، ولا يُحفظ شيء إلا بزر الحفظ."
+      subtitle={<span className="font-medium text-slate-600">المسودة اقتراح فقط: لا يتغيّر شيء في النموذج حتى تضغط «استخدام الصياغة»، ولا يُحفظ شيء إلا بزر الحفظ.</span>}
       footer={(requestClose) =>
         editable ? (
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <button type="button" onClick={requestClose} className="rounded-xl px-4 py-2.5 text-xs font-bold text-slate-500 hover:bg-slate-100">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+            <button type="button" onClick={requestClose} className={BTN_QUIET}>
               إلغاء
             </button>
-            <button type="button" onClick={() => setEditable(null)} className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            <button type="button" onClick={() => setEditable(null)} className={BTN_SECONDARY}>
               رجوع وتعديل الوصف
             </button>
-            <button
-              type="button"
-              onClick={apply}
-              disabled={nothingToApply}
-              className="rounded-xl bg-deepBlue px-6 py-2.5 text-xs font-black text-white shadow-md transition hover:bg-deepBlue/90 disabled:opacity-50"
-            >
+            <button type="button" onClick={apply} disabled={nothingToApply} className={BTN_PRIMARY}>
               استخدام الصياغة
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="space-y-2.5">
             {blockReason && !sending ? (
-              <p data-testid="send-block-reason" role="status" className="me-auto text-[11px] font-bold text-slate-500">
-                {blockReason}
+              <p data-testid="send-block-reason" role="status" className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold leading-relaxed text-slate-700">
+                <Info size={15} className="mt-0.5 flex-none text-slate-500" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{blockReason}</span>
               </p>
             ) : null}
-            <button type="button" onClick={requestClose} className="rounded-xl px-4 py-2.5 text-xs font-bold text-slate-500 hover:bg-slate-100">
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={blockReason !== null || busy}
-              data-testid="ai-send"
-              className="flex items-center gap-2 rounded-xl bg-deepBlue px-6 py-2.5 text-xs font-black text-white shadow-md transition hover:bg-deepBlue/90 disabled:opacity-50"
-            >
-              {sending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
-              <span>{sending ? 'جارٍ الصياغة…' : mode === 'image' ? 'تأكيد وإرسال الصورة والوصف إلى Claude' : 'إرسال الوصف إلى Claude'}</span>
-            </button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <button type="button" onClick={requestClose} className={BTN_QUIET}>
+                إلغاء
+              </button>
+              <button type="button" onClick={() => void send()} disabled={blockReason !== null || busy} data-testid="ai-send" className={cn(BTN_PRIMARY, 'w-full sm:w-auto')}>
+                {sending ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+                <span>{sending ? 'جارٍ الصياغة…' : mode === 'image' ? 'تأكيد وإرسال الصورة والوصف إلى Claude' : 'إرسال الوصف إلى Claude'}</span>
+              </button>
+            </div>
           </div>
         )
       }
     >
       {editable ? (
-        <div className="space-y-4 text-right" data-testid="ai-draft-result" onPaste={keepPasteInside}>
+        <div className="space-y-3" data-testid="ai-draft-result" onPaste={keepPasteInside}>
           {editable.needsConfirmation.length > 0 ? (
-            <div role="note" data-testid="needs-confirmation" className="rounded-xl border border-amber-300 bg-amber-50 p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-black text-amber-900">
-                <AlertTriangle size={14} aria-hidden="true" />
+            <div role="note" data-testid="needs-confirmation" className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+              <p className="flex items-center gap-2 text-xs font-black text-amber-900">
+                <TriangleAlert size={15} className="flex-none" aria-hidden="true" />
                 نقاط تحتاج إلى تأكيدك قبل الاعتماد
               </p>
-              <ul className="list-disc space-y-0.5 pe-5 text-[12px] font-bold text-amber-900">
+              <ul className="mt-2.5 space-y-1.5">
                 {editable.needsConfirmation.map((n, i) => (
-                  <li key={i}>{n}</li>
+                  <li key={i} className="flex items-start gap-2 text-xs font-bold leading-relaxed text-amber-900">
+                    <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-amber-600" />
+                    <span className="min-w-0 flex-1">{n}</span>
+                  </li>
                 ))}
               </ul>
             </div>
           ) : null}
 
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <label className="flex items-center gap-2 text-xs font-black text-deepBlue">
-              <input type="checkbox" checked={editable.includeTitle} onChange={(e) => setEditable({ ...editable, includeTitle: e.target.checked })} className="h-4 w-4 accent-customBlue" />
+          <div className={cn(CARD, 'space-y-3')}>
+            <ToggleRow checked={editable.includeTitle} onChange={(v) => setEditable({ ...editable, includeTitle: v })}>
               استخدام العنوان
-            </label>
-            <input
-              aria-label="العنوان المقترح"
-              value={editable.title}
-              onChange={(e) => setEditable({ ...editable, title: e.target.value })}
-              className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-deepBlue focus:border-customBlue focus:ring-1 focus:ring-customBlue"
-            />
+            </ToggleRow>
+            <input aria-label="العنوان المقترح" value={editable.title} onChange={(e) => setEditable({ ...editable, title: e.target.value })} className={cn(FIELD, !editable.includeTitle && 'bg-slate-50 text-slate-500')} />
           </div>
 
           {editable.sections.map((s, idx) => (
-            <div key={s.key} className="rounded-xl border border-slate-200 bg-white p-3">
-              <label className="flex items-center gap-2 text-xs font-black text-deepBlue">
-                <input
-                  type="checkbox"
-                  checked={s.include}
-                  onChange={(e) => setEditable({ ...editable, sections: editable.sections.map((x, j) => (j === idx ? { ...x, include: e.target.checked } : x)) })}
-                  className="h-4 w-4 accent-customBlue"
-                />
+            <div key={s.key} className={cn(CARD, 'space-y-3')}>
+              <ToggleRow checked={s.include} onChange={(v) => setEditable({ ...editable, sections: editable.sections.map((x, j) => (j === idx ? { ...x, include: v } : x)) })}>
                 {s.heading}
-                {s.kind === 'list' ? <span className="text-[10px] font-bold text-slate-400">(بند في كل سطر)</span> : null}
-              </label>
+                {s.kind === 'list' ? <span className="ms-2 text-[11px] font-medium text-slate-600">(بند في كل سطر)</span> : null}
+              </ToggleRow>
               <textarea
                 aria-label={s.heading}
                 rows={s.kind === 'list' ? 4 : 3}
                 value={s.body}
                 onChange={(e) => setEditable({ ...editable, sections: editable.sections.map((x, j) => (j === idx ? { ...x, body: e.target.value } : x)) })}
-                className="mt-2 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-deepBlue focus:border-customBlue focus:ring-1 focus:ring-customBlue"
+                className={cn(FIELD, 'resize-y', !s.include && 'bg-slate-50 text-slate-500')}
               />
             </div>
           ))}
         </div>
       ) : (
-        <div className="space-y-4 text-right" data-testid="ai-draft-compose" onPaste={keepPasteInside}>
+        <div className="space-y-4" data-testid="ai-draft-compose" onPaste={keepPasteInside}>
           {error ? (
-            <p role="alert" data-testid="ai-draft-error" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-black text-rose-800">
-              {error}
-            </p>
+            <div role="alert" data-testid="ai-draft-error" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-black leading-relaxed text-rose-800">
+              <TriangleAlert size={15} className="mt-0.5 flex-none" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{error}</span>
+            </div>
           ) : null}
 
-          <fieldset disabled={busy} className="space-y-2">
-            <legend className="mb-1 text-xs font-black text-deepBlue">ماذا تريد أن يُرسل؟</legend>
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-800">
-              <input type="radio" name="ai-draft-mode" checked={mode === 'text'} onChange={() => switchMode('text')} className="accent-customBlue" />
-              تحسين النص فقط
-            </label>
-            {hasImageOption ? (
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-800">
-                <input type="radio" name="ai-draft-mode" checked={mode === 'image'} onChange={() => switchMode('image')} className="accent-customBlue" />
-                تحليل الصورة وتحسين النص
-              </label>
-            ) : (
-              <p className="text-[11px] text-slate-500">لتحليل صورة مع النص، أضف صورة (JPG أو PNG أو WebP) إلى المرفقات ثم افتح هذه النافذة من جديد.</p>
-            )}
+          <fieldset disabled={busy} role="radiogroup" className="min-w-0">
+            <legend className="mb-2 text-xs font-black text-deepBlue">ماذا تريد أن يُرسل؟</legend>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <ModeCard name="text" checked={mode === 'text'} disabled={busy} onSelect={() => switchMode('text')} icon={FileText} title="تحسين النص فقط" hint="يُرسل الوصف وحده دون أي صورة." />
+              {hasImageOption ? (
+                <ModeCard name="image" checked={mode === 'image'} disabled={busy} onSelect={() => switchMode('image')} icon={ImageIcon} title="تحليل الصورة وتحسين النص" hint="تُفحص الصورة وتُطمس بياناتها الخاصة على جهازك قبل الإرسال." />
+              ) : (
+                <div className="flex min-h-[4.5rem] items-start gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-white/60 p-3.5">
+                  <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-slate-100 text-slate-500">
+                    <ImagePlus size={19} />
+                  </span>
+                  <p className="min-w-0 flex-1 self-center text-[11px] font-medium leading-relaxed text-slate-600">لتحليل صورة مع النص، أضف صورة (JPG أو PNG أو WebP) إلى المرفقات ثم افتح هذه النافذة من جديد.</p>
+                </div>
+              )}
+            </div>
           </fieldset>
 
-          <div>
-            <label htmlFor="ai-draft-text" className="mb-1.5 block text-xs font-black text-deepBlue">
-              النص الذي سيُرسل (يمكنك تعديله هنا قبل الإرسال)
-            </label>
-            <textarea
-              id="ai-draft-text"
-              rows={5}
-              value={text}
-              disabled={sending}
-              onChange={(e) => setText(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-deepBlue focus:border-customBlue focus:ring-1 focus:ring-customBlue"
-            />
-            <p className={`mt-1 text-[11px] ${text.length > limits.maxTextChars ? 'font-black text-rose-700' : 'text-slate-400'}`}>
-              {text.length} / {limits.maxTextChars}
-            </p>
+          <div className={cn(CARD, 'space-y-3')}>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="ai-draft-text" className="flex min-w-0 items-center gap-2 text-xs font-black text-deepBlue">
+                <Type size={15} className="flex-none text-customBlue" aria-hidden="true" />
+                <span className="min-w-0">النص الذي سيُرسل (يمكنك تعديله هنا قبل الإرسال)</span>
+              </label>
+              <span dir="ltr" className={cn('flex-none rounded-lg px-2 py-0.5 text-[11px] tabular-nums', text.length > limits.maxTextChars ? 'bg-rose-50 font-black text-rose-700' : 'bg-slate-100 font-bold text-slate-600')}>
+                {text.length} / {limits.maxTextChars}
+              </span>
+            </div>
+            <textarea id="ai-draft-text" rows={5} value={text} disabled={sending} onChange={(e) => setText(e.target.value)} className={cn(FIELD, 'resize-y')} />
             {textNotices.map((c) => (
-              <p key={c} role="alert" data-testid={`text-notice-${c}`} className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[12px] font-black text-amber-900">
-                {TEXT_NOTICE_AR[c]}
-              </p>
+              <div key={c} role="alert" data-testid={`text-notice-${c}`} className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-black leading-relaxed text-amber-900">
+                <TriangleAlert size={15} className="mt-0.5 flex-none" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{TEXT_NOTICE_AR[c]}</span>
+              </div>
             ))}
           </div>
 
           {mode === 'text' ? (
-            <p className="text-[12px] font-bold text-deepBlue" data-testid="ai-send-sentence-text">
-              {TEXT_SENTENCE_AR}
+            <p className="flex items-center gap-2 px-1 text-xs font-bold text-deepBlue" data-testid="ai-send-sentence-text">
+              <Lock size={13} className="flex-none text-customBlue" aria-hidden="true" />
+              <span>{TEXT_SENTENCE_AR}</span>
             </p>
           ) : (
             <ImageGatePanel gate={gate} choices={eligible.map((i) => ({ id: i.id, name: i.file.name, thumb: thumbs[i.id] ?? '' }))} disabled={busy} onTextOnly={() => switchMode('text')} />
