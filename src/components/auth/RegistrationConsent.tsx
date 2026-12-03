@@ -8,6 +8,8 @@ type Props = {
   onChange: (next: RegistrationConsentValue) => void
   /** Server / client messages keyed by the API field names. */
   errors?: { accept_terms?: string; age_confirmed?: string }
+  /** Render in this language whatever the app language is (a page that is entirely one language, e.g. the Arabic instructor invitation). */
+  lng?: string
 }
 
 const BOX = 'mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line accent-customBlue'
@@ -16,8 +18,8 @@ const BOX = 'mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line accent-cus
  * The two explicit, unticked-by-default confirmations asked at registration: the terms + privacy policy, and being old enough
  * (16, the Dutch age of digital consent) or a parent / guardian registering. Used by every sign-up form, so none can skip it.
  */
-export default function RegistrationConsent({ value, onChange, errors = {} }: Props) {
-  const { t } = useTranslation()
+export default function RegistrationConsent({ value, onChange, errors = {}, lng }: Props) {
+  const { t } = useTranslation(undefined, lng ? { lng } : undefined)
   const link = 'font-black text-customBlue underline underline-offset-2 hover:text-deepBlue'
 
   return (
@@ -38,6 +40,7 @@ export default function RegistrationConsent({ value, onChange, errors = {} }: Pr
           />
           <span>
             <Trans
+              t={t}
               i18nKey="registrationConsent.accept"
               components={{
                 terms: <Link to="/terms" target="_blank" rel="noopener noreferrer" className={link} />,
