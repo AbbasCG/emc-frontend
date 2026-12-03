@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Calendar,
   FileUp,
@@ -23,6 +23,8 @@ import {
   type TaskScopeDepartment,
 } from '@/api/taskScopeApi'
 import { CenteredModal } from '@/components/ui/CenteredModal'
+import AiDraftButton from '@/components/aiDraft/AiDraftButton'
+import type { AppliedDraft } from '@/components/aiDraft/compose'
 import {
   EstimatePointsDuration,
   EstimateScopeCard,
@@ -278,6 +280,15 @@ export default function TaskCreateModal({ open, onClose, onCreated, defaultDepar
     }
   }
 
+  // The AI drafting dialog only READS the local files (create mode only); it works on a redacted copy of one image.
+  const aiDraftImages = useMemo(() => attachments.map((file, i) => ({ id: `file-${i}`, file })).filter((a) => a.file.type.startsWith('image/')), [attachments])
+
+  /** «استخدام الصياغة»: fill title / description with what the user chose; nothing else in the form changes. */
+  const applyAiDraft = (applied: AppliedDraft) => {
+    if (applied.title !== null) setTitle(applied.title)
+    if (applied.description !== null) setDescription(applied.description)
+  }
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       setAttachments([...attachments, ...Array.from(e.target.files)])
@@ -528,9 +539,12 @@ export default function TaskCreateModal({ open, onClose, onCreated, defaultDepar
 
             {/* تفاصيل المهمة */}
             <div>
-              <label htmlFor="task-description" className="block text-xs font-black text-deepBlue mb-1.5">
-                التفاصيل والمخرجات المطلوبة
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="task-description" className="block text-xs font-black text-deepBlue">
+                  التفاصيل والمخرجات المطلوبة
+                </label>
+                {isEdit ? null : <AiDraftButton kind="task" description={description} images={aiDraftImages} onApply={applyAiDraft} />}
+              </div>
               <textarea
                 id="task-description"
                 rows={3}
