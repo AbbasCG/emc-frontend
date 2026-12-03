@@ -69,6 +69,8 @@ function mergeFromSession(apiU: User | null, authU: User | null): User {
     avatar_url: apiU?.avatar_url ?? authU?.avatar_url,
     email_verified_at: apiU?.email_verified_at ?? authU?.email_verified_at,
     role: mergedRole,
+    // the freshest answer wins: the profile response first, then the session user
+    profile_locked: apiU?.profile_locked ?? authU?.profile_locked,
   }
 }
 
@@ -186,7 +188,10 @@ export default function ProfilePage() {
   // only a plain student account can erase itself; every other role asks the administration (the export stays open to everyone)
   const hideSelfDelete = roleSlug !== 'student'
   // EMC-TCK-2026-081: a volunteer's profile data is kept by HR (the API refuses these fields too); only the avatar stays editable
-  const isVolunteerLocked = isVolunteer(authUser?.role ?? merged.role) || roleSlug === 'volunteer'
+  // The server decides (profile_locked also covers a volunteer converted to a department member); the role check only stays as the
+  // fallback for an older backend that does not send the flag, and for a plain volunteer account even if the flag says otherwise.
+  const isVolunteerLocked =
+    merged.profile_locked === true || isVolunteer(authUser?.role ?? merged.role) || roleSlug === 'volunteer'
   const displayTitle = getUserDisplayName(merged)
   const emailValid = emailPattern.test(email.trim())
   const initials = getUserInitials(merged)

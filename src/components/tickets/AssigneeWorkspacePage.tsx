@@ -18,6 +18,7 @@ import { TASK_STATUS_AR } from '@/data/operationsLabels';
 import { taskApiMessage } from '@/api/taskErrors';
 import TaskRejectModal from '@/components/operations/TaskRejectModal';
 import { buildWorkspaceRows, countWorkspace } from '@/lib/workspaceRows';
+import { workspaceFailureText } from '@/lib/workspaceLoadFailure';
 import type { OpsTask, TaskStatus } from '@/types/operations';
 import type { Ticket, TicketAttachment } from '@/types/ticket';
 import TicketStatusBadge from './TicketStatusBadge';
@@ -115,8 +116,9 @@ const AssigneeWorkspacePage: React.FC = () => {
   const { user, isLoading: authLoading } = useAuth();
   const { canAccessPath } = usePageAccess();
   // ONE own-only read carries the tasks, the tickets (technology members only: the server's word) and so every counter.
-  const { data: workspace, loading, error: loadError, reload: fetchTasks, refresh, patchTask } = useMyWorkspace();
+  const { data: workspace, loading, error: loadError, failure: loadFailure, reload: fetchTasks, refresh, patchTask } = useMyWorkspace();
   const includesTickets = workspace?.includesTickets === true;
+  const failureText = workspaceFailureText(loadFailure);
   const now = useNow(60_000);
 
   const [actionLoading, setActionLoading] = useState(false);
@@ -523,14 +525,18 @@ const AssigneeWorkspacePage: React.FC = () => {
               {ASSIGNEE_WORKSPACE_LABEL}
             </h1>
             <p className="mt-1.5 text-xs text-muted-500">
-              {includesTickets ? 'مهامك وتذاكرك المسندة إليك في مكان واحد' : 'مهامك المسندة إليك في مكان واحد'}{user?.name ? ` — ${user.name}` : ''}
+              {/* Until the server answers the page does not know which kinds it lists, so the line names neither */}
+              {!workspace ? 'ما أُسند إليك في مكان واحد' : includesTickets ? 'مهامك وتذاكرك المسندة إليك في مكان واحد' : 'مهامك المسندة إليك في مكان واحد'}{user?.name ? ` — ${user.name}` : ''}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-muted-500" data-testid="workspace-total">
-              {includesTickets ? 'إجمالي العناصر' : 'إجمالي المهام'}: <span className="text-navy">{counts.total}</span>
-            </span>
+            {/* A total is shown only for data the server sent: never a 0 that only means «nothing loaded» */}
+            {workspace && (
+              <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-muted-500" data-testid="workspace-total">
+                {includesTickets ? 'إجمالي العناصر' : 'إجمالي المهام'}: <span className="text-navy">{counts.total}</span>
+              </span>
+            )}
             {canAccessPath(BOARD_PATH) && (
               <Link
                 to={BOARD_PATH}
@@ -557,12 +563,27 @@ const AssigneeWorkspacePage: React.FC = () => {
         <p role="status" aria-live="polite" className="sr-only" data-testid="workspace-live">{liveMessage}</p>
 
         {/* ── Status summary ── */}
-        <section aria-label="ملخص الحالات" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="تنتظر قبولك" value={counts.pendingAccept} tone="bg-accent-500/15 text-accent-600" icon={<Clock className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label="قيد التنفيذ" value={counts.inProgress} tone="bg-brand-500/10 text-brand-500" icon={<Flag className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label={includesTickets ? 'تم الحل' : 'مكتملة'} value={counts.resolved} tone="bg-emerald-50 text-emerald-600" icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />} />
-          <StatCard label={includesTickets ? 'تعذر الحل' : 'معتذر عنها'} value={counts.unresolved} tone="bg-orange-50 text-orange-600" icon={<AlertTriangle className="h-5 w-5" aria-hidden="true" />} />
-        </section>
+        {workspace ? (
+          <section aria-label="ملخص الحالات" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="تنتظر قبولك" value={counts.pendingAccept} tone="bg-accent-500/15 text-accent-600" icon={<Clock className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard label="قيد التنفيذ" value={counts.inProgress} tone="bg-brand-500/10 text-brand-500" icon={<Flag className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard label={includesTickets ? 'تم الحل' : 'مكتملة'} value={counts.resolved} tone="bg-emerald-50 text-emerald-600" icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard label={includesTickets ? 'تعذر الحل' : 'معتذر عنها'} value={counts.unresolved} tone="bg-orange-50 text-orange-600" icon={<AlertTriangle className="h-5 w-5" aria-hidden="true" />} />
+          </section>
+        ) : loading && !loadError ? (
+          // Still loading: empty placeholders in the cards' place (no number, no label that would guess the scope). After a failure the section is gone.
+          <div aria-hidden="true" data-testid="workspace-stats-placeholder" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex animate-pulse items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                <span className="h-11 w-11 shrink-0 rounded-xl bg-slate-100" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-5 w-8 rounded bg-slate-100" />
+                  <div className="h-2.5 w-20 rounded bg-slate-100" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {/* ── Upcoming Meetings Section for Assignee ── */}
         {upcomingMeetings.length > 0 && (
@@ -612,26 +633,35 @@ const AssigneeWorkspacePage: React.FC = () => {
           </section>
         )}
 
-        {loading && !workspace ? (
+        {loadError && !workspace ? (
+          // The card stays mounted while a retry runs (busy, button inert but still focused), so focus is never lost and the answer replaces it in place.
+          <div role="alert" aria-busy={loading} data-testid="workspace-load-error" className="rounded-3xl border border-rose-200 bg-white p-14 text-center shadow-sm">
+            {loadFailure?.kind === 'network' || loadFailure?.kind === 'timeout'
+              ? <WifiOff className="mx-auto mb-3 h-10 w-10 text-rose-400" aria-hidden="true" />
+              : <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-rose-400" aria-hidden="true" />}
+            <p className="font-bold text-navy">تعذر تحميل مساحة العمل</p>
+            <p className="mt-1 text-xs text-muted-500" data-testid="workspace-load-error-message">{failureText.message}</p>
+            {failureText.detail && (
+              <p className="mt-1 text-[11px] text-slate-400" dir="rtl" data-testid="workspace-load-error-detail">
+                {failureText.detail.label} <bdi dir="ltr">{failureText.detail.value}</bdi>
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => { if (!loading) void fetchTasks(); }}
+              aria-disabled={loading}
+              className={`mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-brand-600 ${loading ? 'cursor-wait opacity-60' : ''}`}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {loading ? 'جاري المحاولة…' : 'إعادة المحاولة'}
+            </button>
+          </div>
+        ) : loading && !workspace ? (
           <div role="status" className="rounded-3xl border border-slate-200 bg-white p-16 text-center shadow-sm">
             <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
             <p className="text-sm text-muted-500">جاري تحميل مساحة العمل...</p>
           </div>
-        ) : loadError && !workspace ? (
-          <div className="rounded-3xl border border-rose-200 bg-white p-14 text-center shadow-sm">
-            <WifiOff className="mx-auto mb-3 h-10 w-10 text-rose-400" aria-hidden="true" />
-            <p className="font-bold text-navy">تعذر تحميل مساحة العمل</p>
-            <p className="mt-1 text-xs text-muted-500">تحقق من الاتصال ثم أعد المحاولة.</p>
-            <button
-              type="button"
-              onClick={() => void fetchTasks()}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              إعادة المحاولة
-            </button>
-          </div>
-        ) : (
+        ) : workspace ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_300px]">
 
             {/* ── Work list: tasks and (technology members only) tickets, one list ── */}
@@ -1064,7 +1094,7 @@ const AssigneeWorkspacePage: React.FC = () => {
               </aside>
             )}
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* ═══════════════ DECLINE A TASK (the member endpoint, with its reason) ═══════════════ */}

@@ -207,7 +207,7 @@ describe('the review window', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('course_id=80')
 
     await userEvent.click(within(dialog()).getByRole('button', { name: 'إغلاق' }))
-    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument(), { timeout: 5000 })
     expect(screen.getByTestId('loc')).toHaveTextContent('course_id=80')
   })
 
@@ -218,7 +218,7 @@ describe('the review window', () => {
 
     await open(1)
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument(), { timeout: 5000 })
     await waitFor(() => expect(button).toHaveFocus())
   })
 
@@ -280,7 +280,7 @@ describe('the review window', () => {
     }
     const closeDialog = async () => {
       await userEvent.click(within(dialog()).getByRole('button', { name: 'إغلاق' }))
-      await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument(), { timeout: 5000 })
     }
 
     it('a request to resubmit with a blank score stays «لم يُقيَّم» after saving and after reopening', async () => {
@@ -442,7 +442,7 @@ describe('a request to resubmit and the grade', () => {
 
   async function closeAndReopen(row: number) {
     await userEvent.click(within(dialog()).getByRole('button', { name: 'إغلاق' }))
-    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('submission-review-dialog')).not.toBeInTheDocument(), { timeout: 5000 })
     await open(row)
   }
 

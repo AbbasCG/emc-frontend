@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { AxiosError, type AxiosResponse } from 'axios'
 import type { OpsTask } from '@/types/operations'
 import type { Ticket, TicketCapabilities } from '@/types/ticket'
 import type { MyWorkspace } from '@/api/myWorkspaceApi'
@@ -49,6 +50,7 @@ const mocks = vi.hoisted(() => ({
   canAccess: vi.fn(),
   toastSuccess: vi.fn(),
   toastDismiss: vi.fn(),
+  toastError: vi.fn(),
 }))
 
 vi.mock('@/api/myWorkspaceApi', () => ({ fetchMyWorkspace: mocks.fetchMyWorkspace }))
@@ -78,7 +80,7 @@ vi.mock('@/api/meetingsApi', () => ({ fetchMeetings: vi.fn().mockResolvedValue({
 vi.mock('@/contexts/PageAccessContext', () => ({ usePageAccess: () => ({ canAccessPath: mocks.canAccess }) }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 7, name: 'سلمى' }, isLoading: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/lib/toast', () => ({ default: { success: (...a: unknown[]) => mocks.toastSuccess(...a), error: vi.fn(), warning: vi.fn(), message: vi.fn(), dismiss: (...a: unknown[]) => mocks.toastDismiss(...a) } }))
+vi.mock('@/lib/toast', () => ({ default: { success: (...a: unknown[]) => mocks.toastSuccess(...a), error: (...a: unknown[]) => mocks.toastError(...a), warning: vi.fn(), message: vi.fn(), dismiss: (...a: unknown[]) => mocks.toastDismiss(...a) } }))
 
 import AssigneeWorkspacePage from '@/components/tickets/AssigneeWorkspacePage'
 
@@ -112,6 +114,8 @@ const statValue = (label: string): string => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // no queued or persistent rejection may leak from one test into the next
+  mocks.fetchMyWorkspace.mockReset()
   setServer('tasks', [])
   mocks.canAccess.mockReturnValue(false)
 
@@ -753,6 +757,194 @@ describe('the truncation note', () => {
   })
 })
 
+const httpFailure = (status: number, data: unknown) =>
+  new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST', undefined, undefined, { status, data, statusText: '', headers: {}, config: {} } as AxiosResponse)
+const networkFailure = () => new AxiosError('Network Error', 'ERR_NETWORK')
+const NOT_DEPLOYED = { success: false, message: 'The requested endpoint does not exist.' }
+const noStatNumbers = () => {
+  expect(screen.queryByTestId('workspace-total')).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'ملخص الحالات' })).not.toBeInTheDocument()
+  // a bare number anywhere is a count, except the HTTP status in the support line
+  expect(screen.queryAllByText(/^[0-9٠-٩]+$/).filter((el) => !el.closest('[data-testid="workspace-load-error-detail"]'))).toHaveLength(0)
+  expect(screen.queryByText(/إجمالي/)).not.toBeInTheDocument()
+}
+
+describe('no workspace data yet: nothing is presented as a real count', () => {
+  it('while the first load is in flight there is no total, no number and no scope wording', async () => {
+    mocks.fetchMyWorkspace.mockReturnValueOnce(new Promise(() => {}))
+    mount()
+
+    expect(await screen.findByText('جاري تحميل مساحة العمل...')).toBeInTheDocument()
+    noStatNumbers()
+    expect(screen.getByTestId('workspace-stats-placeholder')).toHaveAttribute('aria-hidden', 'true')
+    // the subtitle is neutral: it names neither tasks nor tickets
+    expect(screen.getByText(/ما أُسند إليك في مكان واحد/)).toBeInTheDocument()
+    expect(screen.queryByText(/مهامك/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/تذاكر/)).not.toBeInTheDocument()
+  })
+
+  it('a first load that answers 404 (endpoint not deployed) shows the honest card with its status, never a 0', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(404, NOT_DEPLOYED))
+    mount()
+
+    expect(await screen.findByText('تعذر تحميل مساحة العمل')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('workspace-load-error-message')).toHaveTextContent('الخدمة غير متاحة الآن على الخادم. أعد المحاولة بعد قليل، وإن استمر الخطأ فأبلغ الدعم')
+    expect(screen.getByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: 404')
+    expect(screen.queryByText(/تحقق من الاتصال/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /إعادة المحاولة/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('workspace-stats-placeholder')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    noStatNumbers()
+    expect(screen.getByText(/ما أُسند إليك في مكان واحد/)).toBeInTheDocument()
+    // the card is the one voice: no toast repeats it
+    expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it('shows the server code next to the status when the server sent one', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(503, { code: 'MAINTENANCE', message: 'down' }))
+    mount()
+
+    expect(await screen.findByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: 503 · MAINTENANCE')
+  })
+
+  it('retry that succeeds replaces the card with the real counters', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(404, NOT_DEPLOYED))
+    setServer('tasks', [pendingTask(), task({ id: 20, title: 'مهمة جارية' })])
+    const user = userEvent.setup()
+    mount()
+
+    await screen.findByTestId('workspace-load-error')
+    await user.click(screen.getByRole('button', { name: /إعادة المحاولة/ }))
+
+    expect(await screen.findByText('مراجعة المحتوى')).toBeInTheDocument()
+    expect(screen.queryByTestId('workspace-load-error')).not.toBeInTheDocument()
+    expect(screen.getByTestId('workspace-total')).toHaveTextContent('إجمالي المهام: 2')
+    expect(statValue('تنتظر قبولك')).toBe('1')
+    expect(statValue('قيد التنفيذ')).toBe('1')
+    expect(screen.getByText(/مهامك المسندة إليك في مكان واحد/)).toBeInTheDocument()
+  })
+
+  it('a network failure (no response) says so and offers a retry', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(networkFailure())
+    mount()
+
+    // a CORS-blocked 404/502 lands here too: the wording never claims the connection is the only cause
+    expect(await screen.findByTestId('workspace-load-error-message')).toHaveTextContent('تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد المحاولة، وإن استمر فأبلغ الدعم')
+    // no HTTP status, but axios's own code is there for support
+    expect(screen.getByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: ERR_NETWORK')
+    expect(screen.getByRole('button', { name: /إعادة المحاولة/ })).toBeInTheDocument()
+    noStatNumbers()
+  })
+
+  it('a timeout is worded as a timeout and shows its code to support', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(new AxiosError('timeout of 15000ms exceeded', 'ECONNABORTED'))
+    mount()
+
+    expect(await screen.findByTestId('workspace-load-error-message')).toHaveTextContent('انتهت مهلة الاتصال بالخادم، أعد المحاولة')
+    expect(screen.getByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: ECONNABORTED')
+    expect(screen.getByRole('button', { name: /إعادة المحاولة/ })).toBeInTheDocument()
+  })
+
+  it('a no-response error without any code has no support line', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(new AxiosError('Network Error'))
+    mount()
+
+    expect(await screen.findByTestId('workspace-load-error-message')).toHaveTextContent('تعذر الوصول إلى الخادم')
+    expect(screen.queryByTestId('workspace-load-error-detail')).not.toBeInTheDocument()
+  })
+
+  it('a retry keeps the error card mounted and busy, keeps focus on the button, and ignores a second press', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(404, NOT_DEPLOYED))
+    const user = userEvent.setup()
+    mount()
+
+    const card = await screen.findByTestId('workspace-load-error')
+    expect(card).toHaveAttribute('aria-busy', 'false')
+    const button = screen.getByRole('button', { name: /إعادة المحاولة/ })
+    let fail!: (e: unknown) => void
+    mocks.fetchMyWorkspace.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    await user.click(button)
+
+    // the same card (never swapped for the spinner), busy, its button inert but still focused
+    expect(screen.getByTestId('workspace-load-error')).toBe(card)
+    expect(card).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByText('جاري تحميل مساحة العمل...')).not.toBeInTheDocument()
+    const busy = screen.getByRole('button', { name: 'جاري المحاولة…' })
+    expect(busy).toBe(button)
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
+    expect(busy).toHaveFocus()
+    expect(screen.queryByTestId('workspace-stats-placeholder')).not.toBeInTheDocument()
+    await user.click(busy)
+    expect(mocks.fetchMyWorkspace).toHaveBeenCalledTimes(2)
+
+    // the retry fails: the same card says why, the button is back and focus never left it
+    await act(async () => { fail(httpFailure(503, { code: 'MAINTENANCE' })) })
+    await waitFor(() => expect(card).toHaveAttribute('aria-busy', 'false'))
+    expect(screen.getByTestId('workspace-load-error')).toBe(card)
+    expect(screen.getByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: 503 · MAINTENANCE')
+    const again = screen.getByRole('button', { name: /إعادة المحاولة/ })
+    expect(again).toHaveAttribute('aria-disabled', 'false')
+    expect(again).toHaveFocus()
+    noStatNumbers()
+  })
+
+  it('wraps the Latin status and code in a left-to-right isolate inside the support line', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(503, { code: 'MAINTENANCE' }))
+    mount()
+
+    const detail = await screen.findByTestId('workspace-load-error-detail')
+    const isolate = detail.querySelector('bdi')
+    expect(isolate).toHaveAttribute('dir', 'ltr')
+    expect(isolate).toHaveTextContent('503 · MAINTENANCE')
+  })
+
+  it('a 403 says the member has no permission to see the page', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(403, { success: false, message: 'Forbidden' }))
+    mount()
+
+    expect(await screen.findByTestId('workspace-load-error-message')).toHaveTextContent('ليست لديك صلاحية لعرض هذه الصفحة')
+    expect(screen.getByTestId('workspace-load-error-detail')).toHaveTextContent('رمز الخطأ: 403')
+    expect(screen.queryByText(/تحقق من الاتصال/)).not.toBeInTheDocument()
+    noStatNumbers()
+  })
+
+  it('a failed first load never shows 0 as a count, even after repeated failed retries (one toast at most per attempt)', async () => {
+    mocks.fetchMyWorkspace.mockRejectedValue(httpFailure(404, NOT_DEPLOYED))
+    const user = userEvent.setup()
+    mount()
+
+    await screen.findByTestId('workspace-load-error')
+    await user.click(screen.getByRole('button', { name: /إعادة المحاولة/ }))
+    await waitFor(() => expect(mocks.fetchMyWorkspace).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('workspace-load-error')
+    noStatNumbers()
+    // the error card is the only voice before there is data: no toast, on any failed attempt
+    expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it('success with an empty list shows the real zeros and the empty state (task-only scope)', async () => {
+    setServer('tasks', [])
+    mount()
+
+    expect(await screen.findByTestId('workspace-empty-active')).toBeInTheDocument()
+    expect(screen.getByTestId('workspace-total')).toHaveTextContent('إجمالي المهام: 0')
+    expect(statValue('تنتظر قبولك')).toBe('0')
+    expect(statValue('قيد التنفيذ')).toBe('0')
+    expect(statValue('مكتملة')).toBe('0')
+    expect(statValue('معتذر عنها')).toBe('0')
+  })
+
+  it('success with an empty list shows the real zeros and the empty state (technology scope)', async () => {
+    setServer('tasks_and_tickets', [], [])
+    mount()
+
+    expect(await screen.findByTestId('workspace-empty-active')).toBeInTheDocument()
+    expect(screen.getByTestId('workspace-total')).toHaveTextContent('إجمالي العناصر: 0')
+    expect(statValue('تم الحل')).toBe('0')
+  })
+})
+
 describe('a failed reload with data on screen', () => {
   it('keeps the list instead of replacing it with the error screen', async () => {
     setServer('tasks', [task()])
@@ -766,5 +958,23 @@ describe('a failed reload with data on screen', () => {
     await waitFor(() => expect(mocks.fetchMyWorkspace).toHaveBeenCalledTimes(2))
     expect(screen.queryByText('تعذر تحميل مساحة العمل')).not.toBeInTheDocument()
     expect(screen.getByText('تصميم منشور')).toBeInTheDocument()
+  })
+
+  it('keeps the total and the cards (not zeros) when a 404 answers the reload', async () => {
+    setServer('tasks', [pendingTask(), task()])
+    const user = userEvent.setup()
+    mount()
+
+    await screen.findByText('تصميم منشور')
+    mocks.fetchMyWorkspace.mockRejectedValueOnce(httpFailure(404, NOT_DEPLOYED))
+    await user.click(screen.getByRole('button', { name: 'تحديث' }))
+
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('تعذر تحميل مساحة العمل'))
+    expect(mocks.toastError).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('workspace-load-error')).not.toBeInTheDocument()
+    expect(screen.getByTestId('workspace-total')).toHaveTextContent('إجمالي المهام: 2')
+    expect(statValue('تنتظر قبولك')).toBe('1')
+    expect(statValue('قيد التنفيذ')).toBe('1')
+    expect(screen.getByRole('tab', { name: 'المهام النشطة (2)' })).toBeInTheDocument()
   })
 })
