@@ -123,7 +123,12 @@ export default function SubmissionReviewDialog({
   const readyId = submission && !detailLoading && !detailFailed ? submission.id : null
   useEffect(() => {
     if (readyId == null) return
-    const t = window.setTimeout(() => scoreRef.current?.focus({ preventScroll: true }), 30)
+    const t = window.setTimeout(() => {
+      // Never pull the focus away from a field the reviewer already chose (the notes box, a status radio) in the first moments.
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active !== scoreRef.current && active.matches('input, textarea, select')) return
+      scoreRef.current?.focus({ preventScroll: true })
+    }, 30)
 
     return () => window.clearTimeout(t)
   }, [readyId])
