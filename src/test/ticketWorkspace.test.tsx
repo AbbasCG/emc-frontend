@@ -397,6 +397,12 @@ describe('loading and error states', () => {
 
     await waitFor(() => expect(screen.queryByText('جاري تحميل مساحة العمل...')).not.toBeInTheDocument())
     expect(mockWorkspace).not.toHaveBeenCalled()
+    // nothing was loaded and nothing failed: no list layout, no empty state, no counts, no error card
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByText(/لا (مهام|عناصر)/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workspace-total')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'ملخص الحالات' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workspace-load-error')).not.toBeInTheDocument()
   })
 
   it('offers a retry when the list fails to load', async () => {
