@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ticketService } from '@/services/ticketService';
+import AiDraftButton from '@/components/aiDraft/AiDraftButton';
+import type { AppliedDraft } from '@/components/aiDraft/compose';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Department, TicketCategory, TicketPriority } from '@/types/ticket';
 import {
@@ -172,6 +174,18 @@ const TicketSubmitPage: React.FC = () => {
     attachmentsRef.current = attachments;
   }, [attachments]);
   useEffect(() => () => releasePreviews(attachmentsRef.current), []);
+
+  // The AI drafting dialog only READS the image attachments (it works on a redacted copy it makes itself).
+  const aiDraftImages = useMemo(
+    () => attachments.filter((a) => a.isImage).map((a) => ({ id: a.id, file: a.file })),
+    [attachments],
+  );
+
+  /** «استخدام الصياغة»: fill title / description with what the user chose; nothing else in the form changes. */
+  const applyAiDraft = useCallback((applied: AppliedDraft) => {
+    if (applied.title !== null) setTitle(applied.title);
+    if (applied.description !== null) setDescription(applied.description);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -367,9 +381,19 @@ const TicketSubmitPage: React.FC = () => {
 
             {/* ── Description ── */}
             <div>
-              <label className="block text-sm font-bold text-slate-900 mb-2">
-                الشرح والتفاصيل الدقيقة <span className="text-rose-500">*</span>
-              </label>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-sm font-bold text-slate-900">
+                  الشرح والتفاصيل الدقيقة <span className="text-rose-500">*</span>
+                </label>
+                <AiDraftButton
+                  kind="ticket"
+                  description={description}
+                  category={category}
+                  images={aiDraftImages}
+                  onApply={applyAiDraft}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                />
+              </div>
               <textarea
                 rows={6}
                 value={description}
