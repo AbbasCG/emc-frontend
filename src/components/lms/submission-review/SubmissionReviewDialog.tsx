@@ -62,7 +62,7 @@ function lateByText(due: string, sent: string): string {
 
 /**
  * The review window: a wide, centered dialog (no side drawer). The student's answer and files come first; on a wide screen the
- * grade and notes sit beside them, on a phone everything stacks. One natural scroll for the whole content (no scrollbar drawn,
+ * grade and notes sit beside them, on a phone everything stacks. One natural scroll for the whole content (a slim scrollbar is drawn and the body is a keyboard stop, so it can be scrolled with the mouse or the arrow / Page keys;
  * no scrolling box inside another), with the save and close actions pinned below it so they stay reachable at any zoom.
  *
  * The grading rules are unchanged: a score above the assignment's maximum is refused, a blank score is recorded as 0 when the
@@ -208,7 +208,8 @@ export default function SubmissionReviewDialog({
         busy={saving}
         dirty={dirty}
         returnFocusTo={returnFocusTo}
-        bodyClassName="scrollbar-hide"
+        bodyClassName="emc-scroll"
+        bodyFocusable
         scrollResetKey={submission.id}
         title={submission.student_name}
         subtitle={

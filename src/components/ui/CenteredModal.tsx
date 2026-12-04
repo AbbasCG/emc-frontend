@@ -51,6 +51,8 @@ export interface CenteredModalProps {
   testId?: string
   /** Extra classes for the scrolling body (for example `scrollbar-hide`: one natural scroll, no visible bar). */
   bodyClassName?: string
+  /** Makes the scrolling body a keyboard stop (Tab, or a click on its text) so the arrow / Page keys scroll it, which a window whose first field is a text box otherwise cannot do. */
+  bodyFocusable?: boolean
   /** When this value changes (another record shown in the same window) the body scrolls back to its top. */
   scrollResetKey?: string | number
   children: ReactNode
@@ -71,6 +73,7 @@ export function CenteredModal({
   footer,
   testId,
   bodyClassName,
+  bodyFocusable,
   scrollResetKey,
   children,
 }: CenteredModalProps) {
@@ -242,7 +245,13 @@ export function CenteredModal({
                 </button>
               </header>
 
-              <div ref={bodyRef} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-6 sm:py-5', bodyClassName)}>{children}</div>
+              <div
+                ref={bodyRef}
+                {...(bodyFocusable ? { tabIndex: 0, role: 'region', 'aria-labelledby': titleId } : {})}
+                className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-6 sm:py-5', bodyFocusable && 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-customBlue/50', bodyClassName)}
+              >
+                {children}
+              </div>
 
               {footer ? <footer className="flex-none border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
             </motion.div>

@@ -231,6 +231,16 @@ describe('the review window', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('course_id=80')
   })
 
+  it('keeps the scroll reachable: the body is a keyboard stop with a visible (slim) scrollbar, not a hidden one', async () => {
+    mount('/dashboard/instructor/submissions?course_id=80&submission=2')
+    await screen.findByTestId('submission-review-dialog')
+
+    const body = within(dialog()).getByRole('region')
+    expect(body).toHaveAttribute('tabindex', '0')
+    expect(body).toHaveClass('emc-scroll')
+    expect(body).not.toHaveClass('scrollbar-hide')
+  })
+
   it('saves a zero grade as a real 0 and reports a score above the maximum without saving', async () => {
     mount()
     await screen.findByTestId('row-1')
