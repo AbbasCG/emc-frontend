@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { AlertCircle, CheckCircle2, Clock, Loader2, MailWarning, Star } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
+import { useOptionalAuth } from '@/contexts/AuthContext'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import {
   EvaluationSubmitError,
@@ -18,16 +19,39 @@ import {
 
 /**
  * The evaluation link lives in the URL FRAGMENT (`#t=…`), exactly like the instructor invitation: a fragment is never sent to a
- * server, a proxy log or a referrer. It is read once and removed from the address bar; it is kept in module memory (not storage)
- * so React's development remount does not lose it.
+ * server, a proxy log or a referrer. It is read once and removed from the address bar, then kept in sessionStorage (this tab only,
+ * never localStorage) so a reload or a retry after a transient error still works. It is forgotten when the page is left, when the
+ * signed-in account changes and once the evaluation is sent. It is never logged and never put in a URL.
  */
+const TOKEN_STORAGE_KEY = 'emc:program-evaluation-token'
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]+$/
+
+/** Used only when sessionStorage is unavailable (private mode). */
 let remembered = ''
+
+function storeEvaluationToken(token: string) {
+  remembered = token
+  try {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
+  } catch {
+    /* storage unavailable: the in-memory copy still covers this page */
+  }
+}
+
 function readEvaluationToken(): string {
   if (typeof window === 'undefined') return remembered
   const match = /(?:^|[#&])t=([A-Za-z0-9_-]+)/.exec(window.location.hash)
   if (match) {
-    remembered = match[1]
+    storeEvaluationToken(match[1])
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
+
+    return match[1]
+  }
+  try {
+    const stored = sessionStorage.getItem(TOKEN_STORAGE_KEY)
+    if (stored && TOKEN_SHAPE.test(stored)) return stored
+  } catch {
+    /* storage unavailable */
   }
 
   return remembered
@@ -35,13 +59,18 @@ function readEvaluationToken(): string {
 
 function forgetEvaluationToken() {
   remembered = ''
+  try {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 type Unusable = Exclude<EvaluationState, 'open'>
 
 type View =
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; retry: boolean }
   | { kind: 'unusable'; state: Unusable }
   | { kind: 'form'; info: EvaluationInspection }
   | { kind: 'done' }
@@ -210,27 +239,38 @@ function QuestionBlock({
 export default function ProgramEvaluationPage() {
   const tokenRef = useRef('')
   const busy = useRef(false)
+  /** Every load takes a number; only the newest one may change the page (a slower, older response is dropped). */
+  const loadSeq = useRef(0)
+  const accountRef = useRef<string | undefined>(undefined)
+  const auth = useOptionalAuth()
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [answers, setAnswers] = useState<EvaluationAnswers>({})
   const [attempted, setAttempted] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // who is signed in; undefined until the session is known (and always when there is no auth provider)
+  const account = !auth || auth.isLoading ? undefined : auth.user ? String(auth.user.id) : 'guest'
+
+  const load = useCallback(() => {
+    const id = ++loadSeq.current
+    // the fragment wins (a new link), then the stored copy; the ref also survives React's development remount
+    const token = readEvaluationToken() || tokenRef.current
+    tokenRef.current = token
+    if (token) storeEvaluationToken(token)
+    void (async () => {
+      try {
+        const info = await inspectProgramEvaluation(token)
+        if (id !== loadSeq.current) return
+        setView(info.state === 'open' ? { kind: 'form', info } : { kind: 'unusable', state: info.state })
+      } catch (e) {
+        if (id !== loadSeq.current) return
+        setView({ kind: 'error', message: getApiErrorMessage(e), retry: true })
+      }
+    })()
+  }, [])
 
   useEffect(() => {
-    let alive = true
-    const load = () => {
-      tokenRef.current = readEvaluationToken()
-      void (async () => {
-        try {
-          const info = await inspectProgramEvaluation(tokenRef.current)
-          if (!alive) return
-          setView(info.state === 'open' ? { kind: 'form', info } : { kind: 'unusable', state: info.state })
-        } catch (e) {
-          if (alive) setView({ kind: 'error', message: getApiErrorMessage(e) })
-        }
-      })()
-    }
     load()
 
     // a second link opened in the SAME page (a hash-only navigation does not remount) must start over
@@ -246,10 +286,29 @@ export default function ProgramEvaluationPage() {
     window.addEventListener('hashchange', onHash)
 
     return () => {
-      alive = false
+      loadSeq.current += 1
       window.removeEventListener('hashchange', onHash)
+      // leaving the page ends the link's life in this browser
+      forgetEvaluationToken()
     }
-  }, [])
+  }, [load])
+
+  // another account signed in (or this one signed out) while the page is open: the link no longer belongs to this session
+  useEffect(() => {
+    if (account === undefined) return
+    if (accountRef.current === undefined) {
+      accountRef.current = account
+
+      return
+    }
+    if (accountRef.current === account) return
+    accountRef.current = account
+    loadSeq.current += 1
+    tokenRef.current = ''
+    forgetEvaluationToken()
+    setAnswers({})
+    setView({ kind: 'error', message: 'تغيّر الحساب المسجَّل في هذا المتصفح، فأغلقنا رابط التقييم حمايةً لخصوصيتك. افتح الرابط من رسالتك مرة أخرى.', retry: false })
+  }, [account])
 
   const info = view.kind === 'form' ? view.info : null
   const questions = info?.questions ?? []
@@ -290,14 +349,17 @@ export default function ProgramEvaluationPage() {
     setSaving(true)
     setError('')
     setServerErrors({})
+    const id = loadSeq.current
     try {
       await submitProgramEvaluation(tokenRef.current, answers)
+      if (id !== loadSeq.current) return
       // the link is spent: nothing of it stays in memory or on the page
       tokenRef.current = ''
       forgetEvaluationToken()
       setAnswers({})
       setView({ kind: 'done' })
     } catch (err) {
+      if (id !== loadSeq.current) return
       if (err instanceof EvaluationSubmitError && err.state) {
         setView({ kind: 'unusable', state: err.state })
       } else if (err instanceof EvaluationSubmitError) {
@@ -331,6 +393,19 @@ export default function ProgramEvaluationPage() {
             </span>
             <p className="mt-6 text-lg font-black text-deepBlue">تعذّر التحقق من الرابط الآن</p>
             <p className="mt-2 text-sm font-semibold leading-7 text-slate-500">{view.message}</p>
+            {view.retry ?
+              <button
+                type="button"
+                onClick={() => {
+                  setView({ kind: 'loading' })
+                  load()
+                }}
+                data-testid="evaluation-retry"
+                className="mt-6 inline-flex rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-black text-deepBlue transition hover:bg-slate-50"
+              >
+                إعادة المحاولة
+              </button>
+            : null}
           </div>
         : view.kind === 'unusable' ?
           (() => {

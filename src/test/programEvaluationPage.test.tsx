@@ -221,3 +221,57 @@ describe('/evaluate', () => {
     expect(post).not.toHaveBeenCalled()
   })
 })
+
+describe('/evaluate: the token across retries, leaving and races', () => {
+  const STORAGE_KEY = 'emc:program-evaluation-token'
+
+  it('keeps the token out of the URL but in sessionStorage (this tab only), so «إعادة المحاولة» after a transient error works', async () => {
+    post.mockRejectedValueOnce(failed(500, { message: 'boom' }))
+    post.mockResolvedValueOnce(ok(OPEN))
+    open(`#t=${'J'.repeat(48)}`)
+
+    await screen.findByTestId('evaluation-error')
+    expect(window.location.hash).toBe('')
+    expect(window.location.href).not.toContain('J'.repeat(48))
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe('J'.repeat(48))
+    await userEvent.click(screen.getByTestId('evaluation-retry'))
+
+    expect(await screen.findByTestId('evaluation-form')).toBeInTheDocument()
+    expect(post).toHaveBeenLastCalledWith('/program-evaluations/inspect', { token: 'J'.repeat(48) }, expect.anything())
+  })
+
+  it('a page reload (no fragment any more) still finds the token in sessionStorage', async () => {
+    sessionStorage.setItem(STORAGE_KEY, 'K'.repeat(48))
+    post.mockResolvedValueOnce(ok(OPEN))
+    open('')
+
+    expect(await screen.findByTestId('evaluation-form')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledWith('/program-evaluations/inspect', { token: 'K'.repeat(48) }, expect.anything())
+  })
+
+  it('forgets the token when the page is left', async () => {
+    post.mockResolvedValueOnce(ok(OPEN))
+    const { unmount } = open(`#t=${'L'.repeat(48)}`)
+    await screen.findByTestId('evaluation-form')
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBe('L'.repeat(48))
+
+    unmount()
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('a slower, older inspection can never overwrite the answer for a newer link', async () => {
+    let finishOld!: (v: unknown) => void
+    post.mockReturnValueOnce(new Promise((res) => { finishOld = res }))
+    post.mockResolvedValueOnce(ok(OPEN))
+    open(`#t=${'M'.repeat(48)}`)
+
+    window.history.replaceState(null, '', `/evaluate#t=${'N'.repeat(48)}`)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(await screen.findByTestId('evaluation-form')).toBeInTheDocument()
+
+    finishOld(ok({ state: 'expired' }))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId('evaluation-form')).toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-unusable')).not.toBeInTheDocument()
+  })
+})

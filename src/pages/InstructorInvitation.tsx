@@ -169,15 +169,18 @@ export default function InstructorInvitation() {
 
   useEffect(() => {
     let alive = true
+    // every inspection takes a number: a slower, older answer must never overwrite the result of a newer link
+    let loadId = 0
     const load = () => {
+      const id = ++loadId
       tokenRef.current = readInvitationToken()
       void (async () => {
         try {
           const info = await inspectInstructorInvitation(tokenRef.current)
-          if (!alive) return
+          if (!alive || id !== loadId) return
           setView(info.state === 'valid' ? { kind: 'form', info } : { kind: 'unusable', state: info.state })
         } catch (e) {
-          if (alive) setView({ kind: 'error', message: getApiErrorMessage(e) })
+          if (alive && id === loadId) setView({ kind: 'error', message: getApiErrorMessage(e) })
         }
       })()
     }
