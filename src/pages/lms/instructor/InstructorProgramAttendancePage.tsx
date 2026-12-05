@@ -1,0 +1,70 @@
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router'
+import { RefreshCw } from 'lucide-react'
+import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
+import { fetchInstructorProgramMeetings, instructorAttendanceAdapter, toAttendanceError } from '@/api/programAdminApi'
+import { useFetch } from '@/hooks/useFetch'
+import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
+import AttendancePanel from '@/components/programs/details/AttendancePanel'
+import { AttendanceDeniedPanel } from '@/components/programs/details/AttendanceSheet'
+
+const BACK_HREF = '/dashboard/instructor/courses'
+const BACK_LABEL = 'العودة إلى دوراتي'
+
+/**
+ * `/dashboard/instructor/programs/:courseId/attendance`: the attendance sheets of a multi-meeting COURSE, for the instructor assigned to it.
+ * The same sheet component as the admin details page, bound to the instructor endpoints. A workshop's instructor, or another course's
+ * instructor, is refused by the server; the page says so plainly instead of showing an empty sheet.
+ */
+export default function InstructorProgramAttendancePage() {
+  const { courseId: rawId } = useParams<{ courseId: string }>()
+  const courseId = Number(rawId)
+  const validId = Number.isInteger(courseId) && courseId > 0
+  const { data, loading, error, refetch } = useFetch(() => (validId ? fetchInstructorProgramMeetings(courseId) : Promise.reject(new Error('invalid course id'))), [courseId, validId])
+  const adapter = useMemo(() => instructorAttendanceAdapter(courseId), [courseId])
+
+  const failure = error != null ? toAttendanceError(error) : null
+  const denied = failure !== null && (failure.code === 'WORKSHOP_ATTENDANCE_RESTRICTED' || failure.code === 'FORBIDDEN')
+
+  return (
+    <div className="space-y-4 pb-24 text-right" dir="rtl">
+      <DashboardBreadcrumbs items={[{ label: 'دوراتي', href: BACK_HREF }, { label: 'حضور الدورة' }]} />
+      <header className="space-y-1">
+        <h1 className="text-xl font-black text-deepBlue sm:text-2xl">{data?.courseTitle ?? 'حضور الدورة'}</h1>
+        <p className="text-[12px] font-semibold text-deepBlue/60">اختر اللقاء، حدّد حالة كل مشارك، احفظ الكشف ثم اعتمده. أوقات اللقاءات بتوقيت هولندا.</p>
+        {validId && data && data.occurrences.length === 0 ? (
+          <Link to={`/dashboard/instructor/attendance?course_id=${courseId}`} className="inline-block text-[12px] font-black text-customBlue underline">
+            فتح كشف الجلسات التقليدي لهذه الدورة
+          </Link>
+        ) : null}
+      </header>
+
+      {!validId ? (
+        <EmptyPanel title="رابط غير صحيح" subtitle="رقم الدورة غير صالح." />
+      ) : loading && !data ? (
+        <LoadingPanel label="جارٍ تحميل لقاءات الدورة…" />
+      ) : denied && failure ? (
+        <AttendanceDeniedPanel error={failure} backHref={BACK_HREF} backLabel={BACK_LABEL} />
+      ) : failure || !data ? (
+        <div className="space-y-3">
+          <ErrorPanel title="تعذّر تحميل لقاءات الدورة" hint={failure?.message ?? 'حاول مرة أخرى.'} />
+          <button type="button" onClick={() => void refetch()} className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-4 py-2 text-[12px] font-black text-white">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+            إعادة المحاولة
+          </button>
+        </div>
+      ) : (
+        <AttendancePanel
+          adapter={adapter}
+          occurrences={data.occurrences}
+          uniqueAttended={data.uniqueAttended}
+          canApprove
+          isManager={false}
+          backHref={BACK_HREF}
+          backLabel={BACK_LABEL}
+          onChanged={() => void refetch()}
+        />
+      )}
+    </div>
+  )
+}

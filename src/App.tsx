@@ -103,6 +103,7 @@ const TeacherDashboard           = lazy(() => import('./pages/TeacherDashboard')
 const InstructorAssignedCoursesPage  = lazy(() => import('./pages/lms/instructor/InstructorAssignedCoursesPage'))
 const InstructorSessionsPage     = lazy(() => import('./pages/lms/instructor/InstructorSessionsPage'))
 const InstructorAttendancePage   = lazy(() => import('./pages/lms/instructor/InstructorAttendancePage'))
+const InstructorProgramAttendancePage = lazy(() => import('./pages/lms/instructor/InstructorProgramAttendancePage'))
 const InstructorAttendanceDashboardPage = lazy(() => import('./pages/lms/instructor/InstructorAttendanceDashboardPage'))
 const InstructorAttendanceReportsPage = lazy(() => import('./pages/lms/instructor/InstructorAttendanceReportsPage'))
 const InstructorSubmissionsPage  = lazy(() => import('./pages/lms/instructor/InstructorSubmissionsPage'))
@@ -319,6 +320,7 @@ const TeamManagementPage          = lazy(() => import('./pages/super-admin/crud/
 const StudentsManagementPage      = lazy(() => import('./pages/super-admin/crud/StudentsManagementPage'))
 const InstructorsManagementPage   = lazy(() => import('./pages/super-admin/crud/InstructorsManagementPage'))
 const ProgramsManagementPage      = lazy(() => import('./pages/super-admin/crud/ProgramsManagementPage'))
+const ProgramDetailsPage         = lazy(() => import('./pages/super-admin/crud/programs/ProgramDetailsPage'))
 const WorkshopsManagementPage     = lazy(() => import('./pages/super-admin/crud/WorkshopsManagementPage'))
 const RegistrationsManagementPage = lazy(() => import('./pages/super-admin/crud/RegistrationsManagementPage'))
 const PartnersManagementPage         = lazy(() => import('./pages/super-admin/crud/PartnersManagementPage'))
@@ -587,6 +589,7 @@ function App() {
                   <Route path="/dashboard/super-admin/email-logs" element={<Suspense fallback={<RouteFallback />}><EmailLogsPage /></Suspense>} />
 
                   <Route path="/dashboard/admin/programs" element={<ProgramsManagementPage />} />
+                  <Route path="/dashboard/admin/programs/:courseId" element={<Suspense fallback={<RouteFallback />}><ProgramDetailsPage /></Suspense>} />
                   </Route>
 
                   {/* ── SectionErrorBoundary: student LMS cluster ── */}
@@ -787,6 +790,7 @@ function App() {
                   <Route element={<SectionBoundary />}>
                   <Route path="/dashboard/instructor/sessions" element={<InstructorSessionsPage />} />
                   <Route path="/dashboard/instructor/attendance" element={<InstructorAttendancePage />} />
+                  <Route path="/dashboard/instructor/programs/:courseId/attendance" element={<Suspense fallback={<RouteFallback />}><InstructorProgramAttendancePage /></Suspense>} />
                   <Route path="/dashboard/instructor/attendance/dashboard" element={<Suspense fallback={<RouteFallback />}><InstructorAttendanceDashboardPage /></Suspense>} />
                   <Route path="/dashboard/instructor/attendance/reports" element={<Suspense fallback={<RouteFallback />}><InstructorAttendanceReportsPage /></Suspense>} />
                   <Route path="/dashboard/instructor/submissions/:submissionId?" element={<InstructorSubmissionsPage />} />

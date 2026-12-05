@@ -12,6 +12,7 @@ import type { User } from '../types'
 import { asList, unwrapLms } from './lmsApi'
 import { normalizeLmsSessionRow, parseSessionsPayload } from '@/utils/lmsSession'
 import { unwrapData } from './unwrap'
+import { isWorkshopAttendanceRestricted } from './programAdminApi'
 import { normalizeAssignmentAttachments } from '@/utils/assignmentAttachments'
 import type { ClassGroup } from './placementApi'
 import {
@@ -544,7 +545,9 @@ export async function fetchInstructorAttendanceSession(sessionId: number): Promi
     }
 
     return { rows, is_locked, locked_at, locked_by }
-  } catch {
+  } catch (e) {
+    // a one-session workshop's attendance is not its instructor's: the page shows a clear message, not an empty roster
+    if (isWorkshopAttendanceRestricted(e)) throw e
     return { rows: [], is_locked: false, locked_at: null, locked_by: null }
   }
 }

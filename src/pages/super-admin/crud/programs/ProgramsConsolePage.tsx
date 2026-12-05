@@ -876,6 +876,7 @@ export default function ProgramsConsolePage() {
                           ariaLabel={c.title}
                           actions={[
                             { key: 'd',       label: 'عرض التفاصيل',       onClick: () => openDetails(c) },
+                            { key: 'full',    label: 'صفحة التفاصيل الكاملة', onClick: () => navigate(`/dashboard/admin/programs/${c.id}`) },
                             { key: 'e',       label: 'تعديل',              onClick: () => openEdit(c) },
                             { key: 'a',       label: 'تعيين مدرب',         onClick: () => setAssignCourse(c) },
                             { key: 's',       label: 'تحديد موعد',         onClick: () => setScheduleCourse(c) },

@@ -1012,6 +1012,7 @@
             "primary_route": "/dashboard/admin/programs",
             "route_patterns": [
                 "/dashboard/admin/programs",
+                "/dashboard/admin/programs/:courseId",
                 "/dashboard/super-admin/crud/programs",
                 "/dashboard/executive/programs",
                 "/dashboard/department/programs"
@@ -2089,6 +2090,7 @@
                 "/dashboard/instructor/attendance",
                 "/dashboard/instructor/attendance/dashboard",
                 "/dashboard/instructor/attendance/reports",
+                "/dashboard/instructor/programs/:courseId/attendance",
                 "/dashboard/instructor/submissions",
                 "/dashboard/instructor/submissions/:submissionId?",
                 "/dashboard/instructor/assignments/dashboard",

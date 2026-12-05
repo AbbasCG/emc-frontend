@@ -236,6 +236,10 @@ export type TeachingCourseLms = {
   track?: { id: number; title: string; name?: string } | null
   description?: string | null
   sessions_count?: number | null
+  /** What kind of program this is: `one_session` (a single-meeting workshop) or a multi-meeting course. Used to hide the attendance action of a workshop. */
+  program_type?: string | null
+  program_kind?: string | null
+  session_format?: string | null
   meeting_link?: string | null
   thumbnail?: string | null
   image?: string | null

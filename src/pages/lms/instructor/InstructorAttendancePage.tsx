@@ -7,6 +7,7 @@ import {
   Lock,
   RefreshCw,
   Save,
+  ShieldAlert,
   UserCheck,
   Users,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ import { AttendanceTable } from '@/components/lms'
 import { InstructorHero } from '@/components/instructor'
 import { formatSessionPickerLabel } from '@/utils/lmsSession'
 import toast from '@/lib/toast'
+import { WORKSHOP_RESTRICTED_AR, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
 
@@ -99,6 +101,8 @@ export default function InstructorAttendancePage() {
   const [loading,     setLoading]     = useState(true)
   const [loadingRows, setLoadingRows] = useState(false)
   const [saving,      setSaving]      = useState(false)
+  /** The server refused the roster because this is a one-session workshop (its attendance is the programs team's). */
+  const [restricted,  setRestricted]  = useState(false)
 
   // Load all sessions on mount (or for specific course if URL param present).
   // `loading` already starts as `true`, so the effect only has to settle it.
@@ -175,6 +179,7 @@ export default function InstructorAttendancePage() {
       setRows(cloneRows(merged))
       setBaseline(cloneRows(merged))
     } catch (err) {
+      if (isWorkshopAttendanceRestricted(err)) setRestricted(true)
       if (import.meta.env.DEV) console.error('[attendance] rows load failed:', err)
       setRows([])
       setBaseline([])
@@ -188,6 +193,7 @@ export default function InstructorAttendancePage() {
   const [seenSessionId, setSeenSessionId] = useState(sessionId)
   if (seenSessionId !== sessionId) {
     setSeenSessionId(sessionId)
+    setRestricted(false)
     if (sessionId === '') {
       setRows([])
       setBaseline([])
@@ -211,6 +217,7 @@ export default function InstructorAttendancePage() {
         setBaseline(cloneRows(merged))
       } catch (err) {
         if (!alive) return
+        setRestricted(isWorkshopAttendanceRestricted(err))
         if (import.meta.env.DEV) console.error('[attendance] rows load failed:', err)
         setRows([])
         setBaseline([])
@@ -263,7 +270,10 @@ export default function InstructorAttendancePage() {
       await loadAttendanceRows(Number(sessionId))
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status
-      if (status === 423) {
+      if (isWorkshopAttendanceRestricted(err)) {
+        setRestricted(true)
+        toast.error(WORKSHOP_RESTRICTED_AR)
+      } else if (status === 423) {
         toast.error('تم حفظ الحضور مسبقاً ولا يمكن تعديله.')
         setLockInfo({ is_locked: true, locked_at: null, locked_by: null })
       } else {
@@ -440,7 +450,18 @@ export default function InstructorAttendancePage() {
       </div>
 
       {/* Main content area */}
-      {sessionId === '' ? (
+      {restricted ? (
+        <div role="alert" className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-5" data-testid="workshop-attendance-restricted">
+          <p className="flex items-center gap-2 text-[14px] font-black text-amber-900">
+            <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />
+            حضور الورش لا يُدار من حساب المدرّب
+          </p>
+          <p className="text-[13px] font-semibold leading-relaxed text-amber-900/90">{WORKSHOP_RESTRICTED_AR}</p>
+          <Link to="/dashboard/instructor/courses" className="inline-flex items-center rounded-xl bg-[#0C2A4B] px-4 py-2 text-[12px] font-black text-white transition hover:bg-[#0077B6]">
+            العودة إلى دوراتي
+          </Link>
+        </div>
+      ) : sessionId === '' ? (
         courseId === '' && sessions.length === 0 && !loading ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center">
             <UserCheck className="mb-3 h-10 w-10 text-slate-300" />
