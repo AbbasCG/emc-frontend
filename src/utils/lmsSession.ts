@@ -1,6 +1,7 @@
 import type { LmsSession, LmsSessionStatus } from '@/types/lms'
 import { formatDate, formatDateTime, formatRelativeDate } from '@/utils/dateTime'
 import { unwrapData } from '@/api/unwrap'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 
 export function normalizeSessionStatus(raw: unknown): LmsSessionStatus {
   const s = String(raw ?? '').toLowerCase()
@@ -81,6 +82,7 @@ export function normalizeLmsSessionRow(raw: unknown): LmsSession | null {
       : o.meeting_url != null ? String(o.meeting_url)
       : o.zoom_link != null ? String(o.zoom_link)
       : null,
+    join_url: toProgramJoinPath(o.join_url ?? nested?.join_url),
     recording_link:
       o.recording_link != null ? String(o.recording_link)
       : o.recording_url != null ? String(o.recording_url)
@@ -203,6 +205,8 @@ export type SessionJoinState =
   | { kind: 'offline'; label: string }
   | { kind: 'no_link'; label: string }
   | { kind: 'join'; label: string; href: string }
+  /** One-session workshop: the meeting link is never sent to the student; the join button lives on the program page (`to` = its in-app route). */
+  | { kind: 'program_join'; label: string; to: string }
 
 function sessionStartMs(session: LmsSession): number {
   const raw =
@@ -245,6 +249,7 @@ export function getSessionJoinState(
   }
 
   const link = session.meeting_link?.trim()
+  if (!link && session.join_url) return { kind: 'program_join', label: joinLabel, to: session.join_url }
   const windowStart = Number.isFinite(startMs) ? startMs - JOIN_WINDOW_MS : NaN
 
   if (!link) {

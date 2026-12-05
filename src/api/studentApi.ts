@@ -2,6 +2,7 @@ import apiClient from './axios'
 import { extractCoursesList } from '@/api/coursesApi.public'
 import { unwrapData } from './unwrap'
 import { parseSessionsPayload } from '@/utils/lmsSession'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 import type {
   AssignmentAttachment,
   LmsMaterial,
@@ -134,6 +135,8 @@ export type StudentListedCourse = {
   computed_status?: string | null
   lifecycle_status?: string | null
   meeting_link?: string | null
+  /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
+  join_url?: string | null
   /** Placement fields — preserved so card can render correct CTA */
   requires_placement_test?: boolean
   placement_status?: string | null
@@ -198,7 +201,9 @@ function normalizeListedCourse(raw: unknown): StudentListedCourse | null {
   const isEndedRaw = o.is_ended ?? nested?.is_ended
   const computedStatusRaw = o.computed_status ?? nested?.computed_status
   const lifecycleStatusRaw = o.lifecycle_status ?? nested?.lifecycle_status
-  const meetRaw = o.meeting_link ?? nested?.meeting_link ?? o.join_url
+  const joinPath = toProgramJoinPath(o.join_url ?? nested?.join_url)
+  // a program-page `join_url` is not a meeting link: it goes to `join_url` only
+  const meetRaw = o.meeting_link ?? nested?.meeting_link ?? (joinPath ? null : o.join_url)
 
   // Placement fields — read from top-level, placement_progress nested object, AND nested course object
   // placement_progress is the authoritative source: backend sends placement_progress.status, never flat placement_status
@@ -292,6 +297,7 @@ function normalizeListedCourse(raw: unknown): StudentListedCourse | null {
     computed_status: computedStatusRaw != null ? String(computedStatusRaw) : null,
     lifecycle_status: lifecycleStatusRaw != null ? String(lifecycleStatusRaw) : null,
     meeting_link: meetRaw != null && String(meetRaw).trim() !== '' ? String(meetRaw) : null,
+    join_url: joinPath,
     requires_placement_test: requiresPlacementTest,
     placement_status: placementStatusStr,
     can_start_learning: canStartLearning,
@@ -462,6 +468,7 @@ function mapListedCoursesToDashboard(rawList: unknown[]): StudentLmsDashboard['c
       start_date: c.start_date ?? null,
       start_time: c.start_time ?? null,
       meeting_link: c.meeting_link ?? null,
+      join_url: c.join_url ?? null,
       cover_url: c.cover_url ?? null,
       requires_placement_test: c.requires_placement_test,
       placement_status: c.placement_status ?? null,
@@ -784,6 +791,8 @@ export type StudentRegistrationRow = {
   computed_status?: string | null
   lifecycle_status?: string | null
   meeting_link?: string | null
+  /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
+  join_url?: string | null
   instructor_name?: string | null
   /** Resolved from nested course media keys when backend sends them */
   course_cover_url?: string | null
@@ -857,6 +866,7 @@ export function normalizeRegistrationRow(raw: unknown): StudentRegistrationRow |
   const computedStatusRaw = o.computed_status ?? nested?.computed_status
   const lifecycleStatusRaw = o.lifecycle_status ?? nested?.lifecycle_status
   const link = o.meeting_link ?? nested?.meeting_link
+  const joinPathReg = toProgramJoinPath(o.join_url ?? nested?.join_url)
   let inst: string | undefined
   if (nestedInstr?.name != null) inst = String(nestedInstr.name)
   else if (nested?.instructor_name != null) inst = String(nested.instructor_name)
@@ -904,6 +914,7 @@ export function normalizeRegistrationRow(raw: unknown): StudentRegistrationRow |
     computed_status: computedStatusRaw != null ? String(computedStatusRaw) : null,
     lifecycle_status: lifecycleStatusRaw != null ? String(lifecycleStatusRaw) : null,
     meeting_link: link != null && String(link).trim() !== '' ? String(link) : null,
+    join_url: joinPathReg,
     instructor_name: inst,
     course_cover_url: cover ?? null,
     requires_placement_test: requiresPlacementTestReg || undefined,
@@ -990,6 +1001,7 @@ function normalizeLmsSessionRow(raw: unknown): LmsSession | null {
       : null,
     location: o.location != null ? String(o.location) : null,
     meeting_link: o.meeting_link != null ? String(o.meeting_link) : null,
+    join_url: toProgramJoinPath(o.join_url ?? nested?.join_url),
     recording_link: o.recording_link != null ? String(o.recording_link) : null,
     platform: o.platform != null ? String(o.platform) : null,
   }

@@ -155,6 +155,7 @@ function tryEnrollmentFromRegistrationLike(raw: unknown): Enrollment | null {
       start_date: regRow.start_date ?? undefined,
       start_time: regRow.start_time ?? undefined,
       meeting_link: regRow.meeting_link ?? undefined,
+      join_url: regRow.join_url ?? undefined,
       course_image: regRow.course_cover_url ?? undefined,
       image_url: regRow.course_cover_url ?? undefined,
       cover_image: regRow.course_cover_url ?? undefined,

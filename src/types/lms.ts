@@ -20,6 +20,8 @@ export type LmsSession = {
   location?: string | null
   meeting_link?: string | null
   meeting_url?: string | null
+  /** One-session workshop: in-app route of the program page that holds the join button (`meeting_link` is then null). */
+  join_url?: string | null
   recording_link?: string | null
   platform?: string | null
 }
@@ -140,6 +142,8 @@ export type StudentDashboardCourse = {
     start_date?: string | null
     start_time?: string | null
     meeting_link?: string | null
+    /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
+    join_url?: string | null
     cover_url?: string | null
     requires_placement_test?: boolean
     placement_status?: string | null

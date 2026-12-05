@@ -774,6 +774,17 @@ export default function StudentCourseLearnPage() {
                           </a>
                         )
                       }
+                      if (join.kind === 'program_join') {
+                        return (
+                          <Link
+                            to={join.to}
+                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-black text-[#0C2A4B] hover:bg-orange-50"
+                          >
+                            <Video className="h-3.5 w-3.5 text-[#F28C00]" />
+                            {join.label}
+                          </Link>
+                        )
+                      }
                       return (
                         <p className="mt-1.5 rounded-xl border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-bold text-white/80">
                           {join.label}

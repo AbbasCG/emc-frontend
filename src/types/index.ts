@@ -128,6 +128,8 @@ export type Course = {
   start_time?: string | null
   end_time?: string | null
   meeting_link?: string | null
+  /** One-session workshop: in-app route of the program page that holds the join button (`meeting_link` is then null). */
+  join_url?: string | null
   location_type?: string | null
   /** عرض عربي محفوظ من لوحة الإدارة — يغيّر صفحة الزائر عند وجوده */
   session_format?: string | null
