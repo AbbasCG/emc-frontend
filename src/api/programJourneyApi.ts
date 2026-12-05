@@ -54,6 +54,8 @@ export type ShareAction = {
   href: string | null
   /** UTC ISO instant when joining opens (`wait`). */
   opensAt: string | null
+  /** The meeting the server decided this action is about (the focused one, else the one in progress or next). Sent back as-is to join. */
+  targetCode: string | null
 }
 
 export type ProgramShare = {
@@ -135,6 +137,7 @@ function normalizeShare(body: unknown): ProgramShare {
       reasonAr: str(a.reason_ar),
       href: str(a.href),
       opensAt: str(a.opens_at),
+      targetCode: str(a.target_code),
     },
     registration: { isOpen: r.is_open === true, seatsLeft: num(r.seats_left) },
     links: { shareUrl: str(l.share_url), sessionUrl: str(l.session_url) },
@@ -170,9 +173,9 @@ export async function fetchProgramShare(slug: string, code?: string | null): Pro
 // Join
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type JoinErrorCode = 'NOT_ENROLLED' | 'NOT_YET_OPEN' | 'ENDED' | 'CANCELLED' | 'NO_LINK' | 'EMAIL_NOT_VERIFIED'
+export type JoinErrorCode = 'NOT_ENROLLED' | 'NOT_YET_OPEN' | 'ENDED' | 'CANCELLED' | 'NO_LINK' | 'EMAIL_NOT_VERIFIED' | 'SESSION_REQUIRED'
 
-const JOIN_CODES: readonly JoinErrorCode[] = ['NOT_ENROLLED', 'NOT_YET_OPEN', 'ENDED', 'CANCELLED', 'NO_LINK', 'EMAIL_NOT_VERIFIED']
+const JOIN_CODES: readonly JoinErrorCode[] = ['NOT_ENROLLED', 'NOT_YET_OPEN', 'ENDED', 'CANCELLED', 'NO_LINK', 'EMAIL_NOT_VERIFIED', 'SESSION_REQUIRED']
 
 /** Why the server refused a join. `code` is null for anything else (network, 5xx, an unauthenticated call). */
 export class ProgramJoinError extends Error {
@@ -196,15 +199,18 @@ export const JOIN_ERROR_AR: Record<JoinErrorCode, string> = {
   CANCELLED: 'أُلغي هذا اللقاء.',
   NO_LINK: 'لم يُضَف رابط اللقاء بعد. سيصلك إشعار حين يتوفر، أو تواصل مع فريق البرامج.',
   EMAIL_NOT_VERIFIED: 'وثّق بريدك الإلكتروني أولًا ثم عد للانضمام.',
+  SESSION_REQUIRED: 'اختر اللقاء الذي تريد الانضمام إليه من القائمة أعلاه، ثم اضغط «انضم الآن» من صفحة اللقاء.',
 }
 
 /**
- * Asks the server to let THIS account in. `code` = the meeting (`/sessions/:code/join`); omitted = the workshop shorthand (`/join`).
+ * Asks the server to let THIS account in. `code` = the meeting named by the page's own address (`/sessions/:code/join`); omitted = the
+ * program-level button (`/join`), which carries `targetCode` (the `action.target_code` the share payload named) in the body. The client
+ * never works out «the next meeting» itself. A course joined with neither is refused by the server with SESSION_REQUIRED.
  * Resolves with the external meeting URL, which the caller opens in a new tab and never renders.
  */
-export async function joinProgram(slug: string, code?: string | null): Promise<string> {
+export async function joinProgram(slug: string, code?: string | null, targetCode?: string | null): Promise<string> {
   try {
-    const res = await apiClient.post<unknown>(`${programPath(slug, code)}/join`, {}, QUIET)
+    const res = await apiClient.post<unknown>(`${programPath(slug, code)}/join`, !code && targetCode ? { code: targetCode } : {}, QUIET)
     const d = asRecord(unwrapData<unknown>(res.data)) ?? {}
     const url = str(d.url)
     if (!url) throw new ProgramJoinError(JOIN_ERROR_AR.NO_LINK, { code: 'NO_LINK' })

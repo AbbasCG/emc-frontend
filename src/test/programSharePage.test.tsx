@@ -484,3 +484,35 @@ describe('the share page after review', () => {
     if (original) Object.defineProperty(navigator, 'clipboard', original)
   })
 })
+
+describe('the program-level button follows the meeting the SERVER named', () => {
+  const OCCS = [
+    occ('AAA111', 1, '2026-12-20T20:00:00Z', '2026-12-20T21:00:00Z'),
+    occ('CCC333', 3, '2027-01-03T20:00:00Z', '2027-01-03T21:00:00Z'),
+  ]
+
+  it('sends action.target_code in the body of the program-level join, not a meeting worked out from the clock', async () => {
+    get.mockResolvedValueOnce(payload({ kind: 'course', occurrences: OCCS, action: { type: 'join', target_code: 'CCC333' } }))
+    const tab = { closed: false, opener: null, location: { href: 'about:blank' }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    post.mockResolvedValueOnce({ data: { data: { url: MEETING_URL } } })
+    renderAt('/programs/design-course')
+
+    await userEvent.click(await screen.findByTestId('action-join'))
+    expect(post).toHaveBeenCalledWith('/programs/design-course/join', { code: 'CCC333' }, expect.anything())
+    await waitFor(() => expect(tab.location.href).toBe(MEETING_URL))
+  })
+
+  it('a course the server could not point at a meeting is refused with SESSION_REQUIRED, said in Arabic', async () => {
+    get.mockResolvedValueOnce(payload({ kind: 'course', occurrences: OCCS, action: { type: 'join', target_code: null } }))
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    post.mockRejectedValueOnce(failed(422, { success: false, code: 'SESSION_REQUIRED', message: 'اختر اللقاء' }))
+    renderAt('/programs/design-course')
+
+    await userEvent.click(await screen.findByTestId('action-join'))
+    expect(post).toHaveBeenCalledWith('/programs/design-course/join', {}, expect.anything())
+    const error = await screen.findByTestId('join-error')
+    expect(error).toHaveAttribute('data-code', 'SESSION_REQUIRED')
+    expect(error).toHaveTextContent('اختر اللقاء')
+  })
+})

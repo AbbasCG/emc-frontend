@@ -162,15 +162,6 @@ function useEffectiveAction(action: ShareAction): ShareAction {
   return action.type === 'wait' && open ? { ...action, type: 'join' } : action
 }
 
-function nextOccurrenceCode(share: ProgramShare): string | null {
-  if (share.focusCode) return share.focusCode
-  const now = Date.now()
-  const live = share.occurrences.filter((o) => o.status !== 'cancelled')
-  const upcoming = live.find((o) => new Date(o.endsAtUtc).getTime() >= now)
-
-  return (upcoming ?? live[0])?.code ?? null
-}
-
 export default function ProgramSharePage() {
   const { slug = '', code } = useParams()
   const location = useLocation()
@@ -553,8 +544,9 @@ function JoinAction({ share, code, here, zoneId, onRefresh }: { share: ProgramSh
   /** Set only AFTER a join was granted and the browser refused to open the tab; never before a click. */
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
   const busyRef = useRef(false)
-  // workshop = the shorthand route; a course meeting = its own meeting route (the page's focused meeting, else the next one)
-  const target = program.kind === 'course' ? (code ?? nextOccurrenceCode(share)) : null
+  // workshop = the shorthand route; a course meeting = the meeting in the address, else the one the SERVER named (`action.target_code`)
+  const pathCode = program.kind === 'course' ? code : null
+  const targetCode = program.kind === 'course' ? share.action.targetCode : null
 
   async function join() {
     if (busyRef.current) return
@@ -570,7 +562,7 @@ function JoinAction({ share, code, here, zoneId, onRefresh }: { share: ProgramSh
       /* cross-origin hardening is best-effort */
     }
     try {
-      const url = await joinProgram(program.slug, target)
+      const url = await joinProgram(program.slug, pathCode, targetCode)
       if (!isHttpUrl(url)) throw new ProgramJoinError(JOIN_ERROR_AR.NO_LINK, { code: 'NO_LINK' })
       if (tab && !tab.closed) tab.location.href = url
       else setFallbackUrl(url)
