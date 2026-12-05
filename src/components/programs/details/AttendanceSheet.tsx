@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { Link } from 'react-router'
 import { CheckCircle2, Lock, RefreshCw, Save, ShieldAlert, UserCheck } from 'lucide-react'
 import toast from '@/lib/toast'
-import { useFetch } from '@/hooks/useFetch'
+import { useFetchRetained } from '@/hooks/useFetchRetained'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import {
   ATTENDANCE_STATUSES,
@@ -16,7 +17,8 @@ import {
   type AttendanceStatus,
 } from '@/api/programAdminApi'
 import { ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
-import { Pill, RegistrationBadge } from './detailsUi'
+import { Pill, RefreshFailedNotice, RegistrationBadge } from './detailsUi'
+import { tablistKeyDown } from './tablistKeys'
 import { NL_ZONE_NOTE, formatCount, nlStamp } from './detailsFormat'
 
 type GroupKey = 'registered' | 'triedJoin' | 'confirmed'
@@ -26,6 +28,9 @@ const GROUPS: ReadonlyArray<{ key: GroupKey; label: string; hint: string }> = [
   { key: 'triedJoin', label: 'حاولوا الانضمام', hint: 'من نقر زر الانضمام (محاولة واحدة لكل مشارك مهما كرّر). المحاولة وحدها لا تعني حضورًا.' },
   { key: 'confirmed', label: 'الحضور المؤكد', hint: 'من سجّلت له حالة حاضر أو متأخر في هذا الكشف.' },
 ]
+
+/** Unsaved status choices of one sheet, by participant. A cleared choice is never stored: it is simply removed. */
+export type AttendanceDraft = Record<number, AttendanceStatus | ''>
 
 export type AttendanceSheetProps = {
   adapter: AttendanceAdapter
@@ -41,6 +46,12 @@ export type AttendanceSheetProps = {
   backLabel?: string
   /** Called after a successful save or approval, so the page can refresh its counts. */
   onChanged?: () => void
+  /**
+   * The unsaved choices, owned by the parent so they survive switching meeting or tab. Without it the sheet keeps its own
+   * (they then last as long as the sheet).
+   */
+  draft?: AttendanceDraft
+  onDraftChange?: Dispatch<SetStateAction<AttendanceDraft>>
 }
 
 export function AttendanceDeniedPanel({ error, backHref, backLabel }: { error: ProgramAttendanceError; backHref: string; backLabel: string }) {
@@ -74,15 +85,17 @@ function JoinAttemptLine({ row }: { row: AttendanceSheetRow }) {
  * `adapter`. Three distinct groups (registered / tried to join / confirmed), a status per participant, a direct record for someone who is in
  * the meeting, «حفظ الكشف», and «اعتماد الكشف» behind a confirmation. After approval only a manager (`isManager`) may keep editing.
  */
-export default function AttendanceSheet({ adapter, occurrence, canApprove, readOnly = false, isManager = false, backHref = '/dashboard/instructor/courses', backLabel = 'العودة إلى دوراتي', onChanged }: AttendanceSheetProps) {
+export default function AttendanceSheet({ adapter, occurrence, canApprove, readOnly = false, isManager = false, backHref = '/dashboard/instructor/courses', backLabel = 'العودة إلى دوراتي', onChanged, draft: draftProp, onDraftChange }: AttendanceSheetProps) {
   const occurrenceId = occurrence.id
-  const { data: loaded, loading, error: loadFailure, refetch } = useFetch(() => adapter.load(occurrenceId), [adapter, occurrenceId])
+  const { data: loaded, loading, error: loadFailure, refreshError, refetch } = useFetchRetained(() => adapter.load(occurrenceId), [adapter, occurrenceId])
   // the answer of the last save / approval replaces what was loaded, until the sheet is read again
   const [fresh, setFresh] = useState<{ source: AttendanceSheetData | null; data: AttendanceSheetData } | null>(null)
   const data = fresh && fresh.source === loaded ? fresh.data : loaded
   const error = loadFailure != null ? toAttendanceError(loadFailure) : null
   const [group, setGroup] = useState<GroupKey>('registered')
-  const [draft, setDraft] = useState<Record<number, AttendanceStatus | ''>>({})
+  const [ownDraft, setOwnDraft] = useState<AttendanceDraft>({})
+  const draft = draftProp ?? ownDraft
+  const setDraft = onDraftChange ?? setOwnDraft
   const [busy, setBusy] = useState<'save' | 'approve' | number | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const load = useCallback(() => void refetch(), [refetch])
@@ -108,6 +121,17 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
 
     return ids.map((id) => byId.get(id)).filter((r): r is AttendanceSheetRow => r !== undefined)
   }, [data, group, byId])
+
+  /** Stores a choice only when it differs from what the server has; choosing the recorded value (or nothing) drops the draft entry. */
+  const chooseStatus = (row: AttendanceSheetRow, value: AttendanceStatus | '') => {
+    setDraft((d) => {
+      const copy = { ...d }
+      if (value === '' || value === (row.attendance?.status ?? '')) delete copy[row.userId]
+      else copy[row.userId] = value
+
+      return copy
+    })
+  }
 
   const apply = (next: AttendanceSheetData, savedIds: number[]) => {
     setFresh({ source: loaded, data: next })
@@ -191,6 +215,8 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
 
   return (
     <div className="space-y-4 text-right" data-testid="attendance-sheet">
+      {refreshError != null ? <RefreshFailedNotice onRetry={load} what="كشف الحضور" /> : null}
+
       {/* sheet state */}
       <div className="flex flex-wrap items-center gap-2">
         {approved ? (
@@ -218,7 +244,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
 
       {/* three distinct groups */}
       <div role="tablist" aria-label="مجموعات الكشف" className="grid grid-cols-3 gap-2">
-        {GROUPS.map((g) => (
+        {GROUPS.map((g, i) => (
           <button
             key={g.key}
             type="button"
@@ -226,7 +252,9 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
             id={`att-tab-${g.key}`}
             aria-selected={group === g.key}
             aria-controls="att-panel"
+            tabIndex={group === g.key ? 0 : -1}
             onClick={() => setGroup(g.key)}
+            onKeyDown={(e) => tablistKeyDown(e, i, GROUPS.length, (n) => setGroup(GROUPS[n].key), (n) => `att-tab-${GROUPS[n].key}`)}
             className={`min-w-0 rounded-2xl border px-2 py-2.5 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue ${
               group === g.key ? 'border-customBlue bg-customBlue text-white shadow-sm' : 'border-slate-200 bg-white text-deepBlue hover:bg-slate-50'
             }`}
@@ -253,7 +281,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
                 <li key={r.userId} className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3" data-testid={`att-row-${r.userId}`}>
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 space-y-1">
-                      <p className="break-words text-[13px] font-black text-deepBlue">{r.name}</p>
+                      <p id={`att-name-${r.userId}`} className="break-words text-[13px] font-black text-deepBlue">{r.name}</p>
                       {r.email ? (
                         <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50">
                           {r.email}
@@ -277,11 +305,12 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
                           <select
                             value={current}
                             disabled={locked || busy !== null}
-                            onChange={(e) => setDraft((d) => ({ ...d, [r.userId]: e.target.value as AttendanceStatus | '' }))}
+                            onChange={(e) => chooseStatus(r, e.target.value as AttendanceStatus | '')}
                             aria-label={`حالة حضور ${r.name}`}
                             className="h-10 min-w-[8.5rem] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-bold text-deepBlue outline-none focus:border-customBlue focus:ring-4 focus:ring-sky-100 disabled:bg-slate-50 disabled:opacity-70 sm:flex-none"
                           >
-                            <option value="">— اختر —</option>
+                            {/* a status that was already recorded cannot be «un-chosen» here: the empty option only exists while nothing is recorded */}
+                            <option value="" disabled={Boolean(r.attendance)}>— اختر —</option>
                             {ATTENDANCE_STATUSES.map((s) => (
                               <option key={s} value={s}>
                                 {ATTENDANCE_STATUS_AR[s]}
@@ -296,6 +325,8 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
                             type="button"
                             disabled={busy !== null}
                             onClick={() => void recordDirect(r)}
+                            aria-describedby={`att-name-${r.userId}`}
+                            aria-busy={busy === r.userId}
                             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-[12px] font-black text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
                           >
                             <UserCheck className="h-4 w-4" aria-hidden />
@@ -320,6 +351,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
           <button
             type="button"
             disabled={locked || dirty.length === 0 || busy !== null}
+            aria-busy={busy === 'save'}
             onClick={() => void save()}
             className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 text-[13px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-50 sm:flex-none"
           >
@@ -330,6 +362,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
             <button
               type="button"
               disabled={locked || dirty.length > 0 || busy !== null || data.rows.length === 0}
+              aria-busy={busy === 'approve'}
               onClick={() => setConfirmOpen(true)}
               title={dirty.length > 0 ? 'احفظ التعديلات أولًا ثم اعتمد' : undefined}
               className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-deepBlue px-5 text-[13px] font-black text-white transition hover:bg-customBlue disabled:opacity-50 sm:flex-none"

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { registrationLabel } from './detailsFormat'
 import { getRegistrationStatusBadge } from '@/utils/statusLabels'
@@ -82,4 +82,20 @@ export function SectionState({
   if (empty) return <EmptyPanel title={emptyTitle} subtitle={emptyHint} />
 
   return <>{children}</>
+}
+
+/** «تعذّر التحديث»: shown above content that is still on screen (the last good data), with a retry. Never replaces the content. */
+export function RefreshFailedNotice({ onRetry, what = 'البيانات' }: { onRetry: () => void; what?: string }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-900" data-testid="refresh-failed">
+      <span className="flex items-center gap-2">
+        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+        تعذّر تحديث {what}. المعروض آخر نسخة محمّلة، ولم يضِع شيء مما أدخلته.
+      </span>
+      <button type="button" onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-[12px] font-black text-deepBlue ring-1 ring-amber-200 transition hover:bg-amber-100">
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+        إعادة المحاولة
+      </button>
+    </div>
+  )
 }

@@ -1,15 +1,18 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import { AdminProgramNotFoundError, adminAttendanceAdapter, fetchAdminProgramOverview } from '@/api/programAdminApi'
-import { useFetch } from '@/hooks/useFetch'
+import { useFetchRetained } from '@/hooks/useFetchRetained'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
 import { SaPageRoot } from '@/pages/super-admin/crud/shared/SuperAdminPrimitives'
 import ProgramSummaryHeader from '@/components/programs/details/ProgramSummaryHeader'
 import ShareLinkCard from '@/components/programs/details/ShareLinkCard'
 import ParticipantsSection from '@/components/programs/details/ParticipantsSection'
-import AttendancePanel from '@/components/programs/details/AttendancePanel'
+import AttendancePanel, { type AttendanceDrafts } from '@/components/programs/details/AttendancePanel'
+import { RefreshFailedNotice } from '@/components/programs/details/detailsUi'
+import { tablistKeyDown } from '@/components/programs/details/tablistKeys'
 import EvaluationsSection from '@/components/programs/details/EvaluationsSection'
 import NotificationsSection from '@/components/programs/details/NotificationsSection'
 
@@ -21,6 +24,8 @@ const TABS = [
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
+
+const NO_DRAFTS: AttendanceDrafts = {}
 
 function asTab(v: string | null): TabKey {
   return TABS.some((t) => t.key === v) ? (v as TabKey) : 'participants'
@@ -37,9 +42,24 @@ export default function ProgramDetailsPage() {
   const [params, setParams] = useSearchParams()
   const tab = asTab(params.get('tab'))
 
-  const { data: overview, loading, error, refetch } = useFetch(() => (validId ? fetchAdminProgramOverview(courseId) : Promise.reject(new AdminProgramNotFoundError())), [courseId, validId])
+  const { data: overview, loading, error, refreshError, refetch } = useFetchRetained(() => (validId ? fetchAdminProgramOverview(courseId) : Promise.reject(new AdminProgramNotFoundError())), [courseId, validId])
   const adapter = useMemo(() => adminAttendanceAdapter(courseId), [courseId])
   const reload = useCallback(() => void refetch(), [refetch])
+
+  // unsaved attendance choices live here, not in the attendance panel: leaving the «الحضور» tab must not throw them away (one set per program)
+  const [draftStore, setDraftStore] = useState<{ courseId: number; drafts: AttendanceDrafts }>({ courseId, drafts: {} })
+  const drafts = draftStore.courseId === courseId ? draftStore.drafts : NO_DRAFTS
+  const setDrafts = useCallback<Dispatch<SetStateAction<AttendanceDrafts>>>(
+    (update) =>
+      setDraftStore((s) => {
+        const base = s.courseId === courseId ? s.drafts : NO_DRAFTS
+
+        return { courseId, drafts: typeof update === 'function' ? update(base) : update }
+      }),
+    [courseId],
+  )
+
+  const selectTab = (key: TabKey) => setParams((p) => { const next = new URLSearchParams(p); next.set('tab', key); return next }, { replace: true })
 
   const backLink = (
     <Link to="/dashboard/admin/programs" className="inline-flex items-center rounded-xl bg-deepBlue px-4 py-2 text-[12px] font-black text-white transition hover:bg-customBlue">
@@ -81,12 +101,13 @@ export default function ProgramDetailsPage() {
     <SaPageRoot className="space-y-5">
       <DashboardBreadcrumbs items={[{ label: 'البرامج', href: '/dashboard/admin/programs' }, { label: overview.program.title }]} />
 
+      {refreshError != null ? <RefreshFailedNotice onRetry={reload} what="بيانات البرنامج" /> : null}
       <ProgramSummaryHeader overview={overview} />
       <ShareLinkCard overview={overview} />
 
       <section aria-label="أقسام البرنامج" className="space-y-4">
         <div role="tablist" aria-label="أقسام البرنامج" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:gap-2" data-testid="program-tabs">
-          {TABS.map((t) => (
+          {TABS.map((t, i) => (
             <button
               key={t.key}
               type="button"
@@ -94,7 +115,9 @@ export default function ProgramDetailsPage() {
               id={`program-tab-${t.key}`}
               aria-selected={tab === t.key}
               aria-controls="program-tabpanel"
-              onClick={() => setParams((p) => { const next = new URLSearchParams(p); next.set('tab', t.key); return next }, { replace: true })}
+              tabIndex={tab === t.key ? 0 : -1}
+              onClick={() => selectTab(t.key)}
+              onKeyDown={(e) => tablistKeyDown(e, i, TABS.length, (n) => selectTab(TABS[n].key), (n) => `program-tab-${TABS[n].key}`)}
               className={`h-10 shrink-0 rounded-xl px-4 text-[13px] font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue ${
                 tab === t.key ? 'bg-customBlue text-white shadow-sm' : 'border border-slate-200 bg-white text-deepBlue/70 hover:bg-slate-50'
               }`}
@@ -116,6 +139,8 @@ export default function ProgramDetailsPage() {
               backHref="/dashboard/admin/programs"
               backLabel="العودة إلى البرامج"
               onChanged={reload}
+              drafts={drafts}
+              onDraftsChange={setDrafts}
             />
           ) : null}
           {tab === 'evaluations' ? <EvaluationsSection courseId={courseId} /> : null}

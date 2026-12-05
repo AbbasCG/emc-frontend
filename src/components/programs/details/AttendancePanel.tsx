@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import type { AdminOccurrence, AttendanceAdapter } from '@/api/programAdminApi'
 import { formatInZone } from '@/utils/userTimezone'
-import AttendanceSheet from './AttendanceSheet'
+import AttendanceSheet, { type AttendanceDraft } from './AttendanceSheet'
 import { Pill } from './detailsUi'
 import { NL_ZONE_NOTE, formatCount, meetingName } from './detailsFormat'
 
@@ -12,6 +13,15 @@ function defaultOccurrence(list: AdminOccurrence[]): number | null {
   const upcoming = list.find((o) => o.status !== 'cancelled' && Date.parse(o.endsAtUtc) >= now)
 
   return (upcoming ?? list[list.length - 1]).id
+}
+
+/** Unsaved choices of every meeting, by meeting id. */
+export type AttendanceDrafts = Record<number, AttendanceDraft>
+
+const NO_DRAFT: AttendanceDraft = {}
+
+function hasPending(draft: AttendanceDraft | undefined): boolean {
+  return draft !== undefined && Object.values(draft).some((v) => v !== '')
 }
 
 export type AttendancePanelProps = {
@@ -25,15 +35,32 @@ export type AttendancePanelProps = {
   backHref?: string
   backLabel?: string
   onChanged?: () => void
+  /**
+   * The unsaved choices of all meetings, owned by the page so they also survive leaving this panel (another tab). Without them the panel
+   * keeps its own: they still survive switching from one meeting to another.
+   */
+  drafts?: AttendanceDrafts
+  onDraftsChange?: Dispatch<SetStateAction<AttendanceDrafts>>
 }
 
 /**
  * «الحضور»: a meeting picker (only when there are several meetings, with the counts of each) above ONE shared attendance sheet. A course also
  * shows how many distinct people attended at least one meeting. Used by the admin details page and by the instructor's course attendance page.
  */
-export default function AttendancePanel({ adapter, occurrences, uniqueAttended, canApprove, readOnly, isManager, backHref, backLabel, onChanged }: AttendancePanelProps) {
+export default function AttendancePanel({ adapter, occurrences, uniqueAttended, canApprove, readOnly, isManager, backHref, backLabel, onChanged, drafts: draftsProp, onDraftsChange }: AttendancePanelProps) {
   const [selected, setSelected] = useState<number | null>(() => defaultOccurrence(occurrences))
   const current = occurrences.find((o) => o.id === selected) ?? occurrences[0] ?? null
+  const [ownDrafts, setOwnDrafts] = useState<AttendanceDrafts>({})
+  const drafts = draftsProp ?? ownDrafts
+  const setDrafts = onDraftsChange ?? setOwnDrafts
+  const currentId = current?.id ?? null
+  const setCurrentDraft = useCallback<Dispatch<SetStateAction<AttendanceDraft>>>(
+    (update) => {
+      if (currentId === null) return
+      setDrafts((all) => ({ ...all, [currentId]: typeof update === 'function' ? update(all[currentId] ?? NO_DRAFT) : update }))
+    },
+    [currentId, setDrafts],
+  )
 
   if (!current) {
     return <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-[13px] font-bold text-deepBlue/55">لا يوجد لقاء محدّد بعد، فلا كشف حضور.</p>
@@ -72,6 +99,7 @@ export default function AttendancePanel({ adapter, occurrences, uniqueAttended, 
                       <span className="text-[13px] font-black text-deepBlue">{meetingName(o)}</span>
                       {o.status === 'cancelled' ? <Pill tone="rose">ملغى</Pill> : o.sheetStatus === 'approved' ? <Pill tone="green">معتمد</Pill> : <Pill tone="amber">مسودة</Pill>}
                     </span>
+                    {hasPending(drafts[o.id]) ? <span className="mt-1 block text-[11px] font-black text-amber-700" data-testid={`pending-${o.id}`}>تغييرات غير محفوظة</span> : null}
                     {m ? (
                       <span className="mt-0.5 block text-[11px] font-semibold text-deepBlue/60">
                         {m.dayName} {m.dateLabel} · <span className="font-mono tabular-nums">{m.startLabel}</span>
@@ -101,6 +129,8 @@ export default function AttendancePanel({ adapter, occurrences, uniqueAttended, 
         backHref={backHref}
         backLabel={backLabel}
         onChanged={onChanged}
+        draft={drafts[current.id] ?? NO_DRAFT}
+        onDraftChange={setCurrentDraft}
       />
     </div>
   )

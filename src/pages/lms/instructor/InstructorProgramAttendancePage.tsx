@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import { fetchInstructorProgramMeetings, instructorAttendanceAdapter, toAttendanceError } from '@/api/programAdminApi'
-import { useFetch } from '@/hooks/useFetch'
+import { useFetchRetained } from '@/hooks/useFetchRetained'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
 import AttendancePanel from '@/components/programs/details/AttendancePanel'
 import { AttendanceDeniedPanel } from '@/components/programs/details/AttendanceSheet'
+import { RefreshFailedNotice } from '@/components/programs/details/detailsUi'
 
 const BACK_HREF = '/dashboard/instructor/courses'
 const BACK_LABEL = 'العودة إلى دوراتي'
@@ -20,7 +21,7 @@ export default function InstructorProgramAttendancePage() {
   const { courseId: rawId } = useParams<{ courseId: string }>()
   const courseId = Number(rawId)
   const validId = Number.isInteger(courseId) && courseId > 0
-  const { data, loading, error, refetch } = useFetch(() => (validId ? fetchInstructorProgramMeetings(courseId) : Promise.reject(new Error('invalid course id'))), [courseId, validId])
+  const { data, loading, error, refreshError, refetch } = useFetchRetained(() => (validId ? fetchInstructorProgramMeetings(courseId) : Promise.reject(new Error('invalid course id'))), [courseId, validId])
   const adapter = useMemo(() => instructorAttendanceAdapter(courseId), [courseId])
 
   const failure = error != null ? toAttendanceError(error) : null
@@ -54,16 +55,19 @@ export default function InstructorProgramAttendancePage() {
           </button>
         </div>
       ) : (
-        <AttendancePanel
-          adapter={adapter}
-          occurrences={data.occurrences}
-          uniqueAttended={data.uniqueAttended}
-          canApprove
-          isManager={false}
-          backHref={BACK_HREF}
-          backLabel={BACK_LABEL}
-          onChanged={() => void refetch()}
-        />
+        <>
+          {refreshError != null ? <RefreshFailedNotice onRetry={() => void refetch()} what="لقاءات الدورة" /> : null}
+          <AttendancePanel
+            adapter={adapter}
+            occurrences={data.occurrences}
+            uniqueAttended={data.uniqueAttended}
+            canApprove
+            isManager={false}
+            backHref={BACK_HREF}
+            backLabel={BACK_LABEL}
+            onChanged={() => void refetch()}
+          />
+        </>
       )}
     </div>
   )
