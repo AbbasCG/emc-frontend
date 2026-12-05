@@ -53,4 +53,18 @@ describe('ProfilePage — time zone row', () => {
     await userEvent.click(screen.getByTestId('profile-timezone-save'))
     expect(api.saveProfileTimezone).toHaveBeenCalledWith('Asia/Riyadh')
   })
+
+  it('after changing an existing zone the row shows the NEW zone as saved (the profile fetched earlier still says the old one)', async () => {
+    session.user = { ...session.user, timezone: 'Asia/Dubai' }
+    api.saveProfileTimezone.mockResolvedValueOnce({ timezone: 'Asia/Riyadh', timezone_confirmed_at: null })
+    const row = await open()
+
+    const input = screen.getByLabelText('المنطقة الزمنية')
+    await userEvent.click(input)
+    await userEvent.type(input, 'Asia/Riyadh{Enter}')
+    await userEvent.click(screen.getByTestId('profile-timezone-save'))
+
+    await vi.waitFor(() => expect(row).toHaveTextContent('بـتوقيت الرياض'))
+    expect(screen.getByTestId('profile-timezone-save')).toBeDisabled()
+  })
 })

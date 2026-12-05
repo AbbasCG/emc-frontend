@@ -19,6 +19,7 @@ import {
   type ProgramShare,
   type ShareAction,
 } from '@/api/programJourneyApi'
+import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
@@ -70,22 +71,22 @@ function sessionShareUrl(slug: string, code: string): string {
 }
 
 function CopyButton({ text, label = 'نسخ الرابط', testId }: { text: string; label?: string; testId?: string }) {
-  const [copied, setCopied] = useState(false)
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      /* clipboard unavailable: the link is also shown as text */
-    }
+    const ok = await copyText(text)
+    setState(ok ? 'copied' : 'failed')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setState('idle'), ok ? 2000 : 4000)
   }
 
   return (
     <button type="button" onClick={() => void copy()} data-testid={testId} className={SECONDARY}>
-      {copied ? <CheckCircle2 size={16} className="text-emerald-600" aria-hidden /> : <Copy size={16} aria-hidden />}
-      {copied ? 'تم النسخ' : label}
+      {state === 'copied' ? <CheckCircle2 size={16} className="text-emerald-600" aria-hidden /> : <Copy size={16} aria-hidden />}
+      <span aria-live="polite">{state === 'copied' ? 'تم النسخ' : state === 'failed' ? 'تعذّر النسخ، انسخه يدويًا' : label}</span>
     </button>
   )
 }
@@ -119,6 +120,46 @@ function OccurrenceTimes({ occ, timezone }: { occ: ProgramOccurrence; timezone: 
       : null}
     </div>
   )
+}
+
+/** The longest a single timer waits: long enough to be cheap, short enough that a throttled background tab catches up quickly. */
+const WAIT_RECHECK_MS = 30_000
+
+/**
+ * «wait» → «join» without a reload: the share already carries `opensAt`, so the page compares it with the clock on a timer, when the tab
+ * becomes visible again and when the window regains focus. The server still decides at the join call (a refusal is shown as such).
+ */
+function useEffectiveAction(action: ShareAction): ShareAction {
+  const opensMs = action.type === 'wait' && action.opensAt ? Date.parse(action.opensAt) : Number.NaN
+  const [now, setNow] = useState(() => Date.now())
+  const open = Number.isFinite(opensMs) && now >= opensMs
+
+  useEffect(() => {
+    if (!Number.isFinite(opensMs)) return
+    let timer: number | undefined
+    const check = () => {
+      window.clearTimeout(timer)
+      const current = Date.now()
+      setNow(current)
+      const remaining = opensMs - current
+      if (remaining > 0) timer = window.setTimeout(check, Math.min(remaining + 50, WAIT_RECHECK_MS))
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+    // first look asynchronously (a new share may carry a different opening time than the clock last saw)
+    timer = window.setTimeout(check, 0)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', check)
+
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', check)
+    }
+  }, [opensMs])
+
+  return action.type === 'wait' && open ? { ...action, type: 'join' } : action
 }
 
 function nextOccurrenceCode(share: ProgramShare): string | null {
@@ -239,15 +280,20 @@ function ReadyCard({
   onZoneSaved: (tz: string) => void
   onRefresh: () => void
 }) {
-  const { program, occurrences, viewer, action } = share
+  const { program, occurrences, viewer } = share
+  // a «wait» turns into «join» by itself once its opening time passes (decided from the data the server already returned)
+  const action = useEffectiveAction(share.action)
   const isCourse = program.kind === 'course'
   const cover = resolvePublicAssetUrl(program.coverUrl)
 
   // Whose clock: a signed-in account's saved zone, otherwise (a guest) the browser's own zone. No zone at all = Amsterdam, said out loud.
   const viewerZoneId = viewer.authenticated ? (savedZone ?? viewer.timezone) : detectBrowserTimezone()
   const zone = resolveViewerZone(viewerZoneId)
-  const showPrompt = viewer.authenticated && viewer.needsTimezone
-  const showChanger = viewer.authenticated && !viewer.needsTimezone && changingZone
+  // The change control must never be a dead end: it opens the changer whatever the server says (the prompt hides itself once dismissed
+  // or when the saved account zone is set), and a saved zone the runtime rejects is repaired in the changer, not left as a silent fallback.
+  const storedZoneRejected = viewer.authenticated && !viewer.needsTimezone && savedZone === null && !isValidTimezone(viewer.timezone)
+  const showChanger = viewer.authenticated && (changingZone || storedZoneRejected)
+  const showPrompt = viewer.authenticated && viewer.needsTimezone && !showChanger
 
   return (
     <motion.div className={CARD} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }} data-testid="program-share">
@@ -339,7 +385,7 @@ function ReadyCard({
       </div>
 
       <div className="mt-8" data-testid="program-action" data-action={action.type}>
-        <ActionArea share={share} code={code} here={here} zoneId={zone.isFallback ? null : zone.timezone} onRefresh={onRefresh} />
+        <ActionArea share={{ ...share, action }} code={code} here={here} zoneId={zone.isFallback ? null : zone.timezone} onRefresh={onRefresh} />
       </div>
     </motion.div>
   )

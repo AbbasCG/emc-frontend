@@ -800,8 +800,11 @@ export default function ProfilePage() {
  * The zone program times are shown in. Saved on its own (PUT /profile/timezone) — it is a display preference, so it stays editable even when
  * the rest of the profile is locked (volunteers). Without a saved zone the suggestion is the browser's.
  */
-function ProfileTimezoneRow({ savedTimezone, onSaved }: { savedTimezone: string | null; onSaved: (timezone: string) => void }) {
+function ProfileTimezoneRow({ savedTimezone: loadedTimezone, onSaved }: { savedTimezone: string | null; onSaved: (timezone: string) => void }) {
   const [choice, setChoice] = useState<string | null>(null)
+  // the zone just saved: the profile above was fetched before it, so its (older) zone must not be shown again as the saved one
+  const [justSaved, setJustSaved] = useState<string | null>(null)
+  const savedTimezone = justSaved ?? loadedTimezone
   const [saving, setSaving] = useState(false)
   const suggested = savedTimezone ? null : detectBrowserTimezone()
   const value = choice ?? savedTimezone ?? suggested
@@ -813,7 +816,8 @@ function ProfileTimezoneRow({ savedTimezone, onSaved }: { savedTimezone: string 
     const tid = loadingToast('جاري حفظ المنطقة الزمنية...')
     try {
       const saved = await saveProfileTimezone(value)
-      setChoice(saved.timezone)
+      setJustSaved(saved.timezone)
+      setChoice(null)
       successToast('تم حفظ المنطقة الزمنية', tid)
       onSaved(saved.timezone)
     } catch (e) {

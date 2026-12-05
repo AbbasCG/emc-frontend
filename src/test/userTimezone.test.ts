@@ -22,6 +22,13 @@ describe('userTimezone', () => {
     expect(isValidTimezone('A'.repeat(65))).toBe(false)
   })
 
+  it('is strict: no padding, no odd spellings, no offsets, no abbreviations', () => {
+    for (const bad of [' Asia/Riyadh', 'Asia/Riyadh ', 'asia/riyadh', 'ASIA/RIYADH', '+03:00', '-05:00', 'EST', 'GMT+3', 'Asia//Riyadh', 'Asia/Riyadh/', '/Asia/Riyadh', 'Asia/Riy adh', 'Asia\Riyadh', 'utc']) {
+      expect(isValidTimezone(bad), JSON.stringify(bad)).toBe(false)
+    }
+    for (const good of ['Asia/Riyadh', 'UTC', 'America/Argentina/Buenos_Aires', 'Africa/Cairo']) expect(isValidTimezone(good), good).toBe(true)
+  })
+
   it('detects a valid browser zone', () => {
     const tz = detectBrowserTimezone()
     expect(tz === null || isValidTimezone(tz)).toBe(true)

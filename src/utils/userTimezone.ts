@@ -87,42 +87,71 @@ const AR_LABELS: Record<string, string> = {
   UTC: 'التوقيت العالمي (UTC)',
 }
 
-/** True when the runtime knows `id` as an IANA zone. */
-export function isValidTimezone(id: unknown): id is string {
-  if (typeof id !== 'string') return false
-  const value = id.trim()
-  if (value === '' || value.length > 64) return false
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value })
+/** `Area/Location[/Sub]` (each part capitalised; letters, digits, `_`, `+`, `-`) or the bare `UTC`: what an IANA identifier looks like, nothing else. */
+const IANA_SHAPE = /^(?:UTC|[A-Z][A-Za-z]*(?:\/[A-Z][A-Za-z0-9_+-]*){1,2})$/
 
-    return true
+type IntlWithSupportedValues = typeof Intl & { supportedValuesOf?: (key: string) => string[] }
+
+let supportedCache: Set<string> | null | undefined
+
+/** The runtime's own list of canonical zones (null on engines without `Intl.supportedValuesOf`). */
+function supportedZones(): Set<string> | null {
+  if (supportedCache !== undefined) return supportedCache
+  try {
+    const fn = (Intl as IntlWithSupportedValues).supportedValuesOf
+    const list = typeof fn === 'function' ? fn.call(Intl, 'timeZone') : []
+    supportedCache = list.length > 0 ? new Set(list) : null
   } catch {
-    return false
+    supportedCache = null
   }
+
+  return supportedCache
 }
 
-/** The browser's own zone, or null when it is unavailable or not a valid IANA id. */
-export function detectBrowserTimezone(): string | null {
+function browserZoneId(): string | null {
   try {
-    const id = new Intl.DateTimeFormat().resolvedOptions().timeZone
-
-    return isValidTimezone(id) ? id : null
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone
   } catch {
     return null
   }
 }
 
-type IntlWithSupportedValues = typeof Intl & { supportedValuesOf?: (key: string) => string[] }
+function intlAccepts(zone: string): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
+  } catch {
+    return null
+  }
+}
+
+/**
+ * True when `id` is, exactly as written, an IANA zone the runtime knows. Intl alone is too forgiving (it accepts «asia/riyadh», padded
+ * strings, offsets such as «+03:00» and legacy abbreviations), which the server would then reject. So: no padding, an IANA-shaped
+ * capitalised id, and Intl accepts it. Where the engine lists its zones (`Intl.supportedValuesOf`) a listed zone is accepted outright;
+ * one that is not listed (an alias such as «America/Argentina/Buenos_Aires», which IANA still defines) is accepted only in its exact
+ * spelling, never as a different-case variant of a listed one.
+ */
+export function isValidTimezone(id: unknown): id is string {
+  if (typeof id !== 'string') return false
+  if (id === '' || id.length > 64 || id !== id.trim() || !IANA_SHAPE.test(id)) return false
+  const resolved = intlAccepts(id)
+  if (resolved === null) return false
+  const supported = supportedZones()
+  if (supported && (supported.has(id) || id === 'UTC' || id === browserZoneId())) return true
+  // not (or not known to be) a canonical zone: an alias resolves to ANOTHER name; the same name in a different case is just a typo
+  return resolved === id || resolved.toLowerCase() !== id.toLowerCase()
+}
+
+/** The browser's own zone, or null when it is unavailable or not a valid IANA id. */
+export function detectBrowserTimezone(): string | null {
+  const id = browserZoneId()
+
+  return isValidTimezone(id) ? id : null
+}
 
 /** Every selectable zone (sorted, UTC always present, the browser's own zone always present). */
 export function listTimezones(): string[] {
-  let all: string[] = []
-  try {
-    const fn = (Intl as IntlWithSupportedValues).supportedValuesOf
-    if (typeof fn === 'function') all = fn.call(Intl, 'timeZone').filter(isValidTimezone)
-  } catch {
-    all = []
-  }
+  let all: string[] = [...(supportedZones() ?? [])].filter(isValidTimezone)
   if (all.length === 0) all = FALLBACK_TIMEZONES.filter(isValidTimezone)
 
   const set = new Set(all)

@@ -429,3 +429,58 @@ describe('a course', () => {
     await waitFor(() => expect(tab.location.href).toBe(MEETING_URL))
   })
 })
+
+describe('the share page after review', () => {
+  it('«غير توقيتي» is never a dead end: it opens the changer even when the account still needs a zone (prompt hidden meanwhile)', async () => {
+    get.mockResolvedValueOnce(payload({ viewer: { timezone: null, needs_timezone: true } }))
+    renderAt('/programs/ws-1')
+
+    expect(await screen.findByTestId('tz-prompt')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('program-change-zone'))
+    expect(screen.getByTestId('program-zone-changer')).toBeInTheDocument()
+    expect(screen.queryByTestId('tz-prompt')).not.toBeInTheDocument()
+  })
+
+  it('a saved zone the runtime rejects opens the changer by itself instead of a silent fallback', async () => {
+    get.mockResolvedValueOnce(payload({ viewer: { timezone: 'Mars/Olympus', needs_timezone: false } }))
+    renderAt('/programs/ws-1')
+
+    expect(await screen.findByTestId('program-zone-changer')).toBeInTheDocument()
+    expect(screen.getByTestId('program-zone-label')).toHaveTextContent('بتوقيت هولندا')
+  })
+
+  it('«wait» becomes «join» by itself when the opening time passes (timer), without a reload', async () => {
+    get.mockResolvedValueOnce(payload({ action: { type: 'wait', opens_at: new Date(Date.now() + 700).toISOString() } }))
+    renderAt('/programs/ws-1')
+
+    expect(await screen.findByTestId('action-wait')).toBeInTheDocument()
+    expect(await screen.findByTestId('action-join', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByTestId('action-wait')).not.toBeInTheDocument()
+    expect(screen.getByTestId('program-action')).toHaveAttribute('data-action', 'join')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('«wait» becomes «join» when a hidden tab becomes visible again after the opening time', async () => {
+    const opens = Date.now() + 60_000
+    get.mockResolvedValueOnce(payload({ action: { type: 'wait', opens_at: new Date(opens).toISOString() } }))
+    renderAt('/programs/ws-1')
+    await screen.findByTestId('action-wait')
+
+    vi.spyOn(Date, 'now').mockReturnValue(opens + 1000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByTestId('action-join')).toBeInTheDocument()
+  })
+
+  it('a refused clipboard says so instead of failing silently', async () => {
+    get.mockResolvedValueOnce(payload({ kind: 'course', occurrences: [occ('AB12CD', 1, '2026-12-20T20:00:00Z', '2026-12-20T21:30:00Z')] }))
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    const exec = vi.fn().mockReturnValue(false)
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: exec })
+    renderAt('/programs/design-course')
+
+    await userEvent.click(await screen.findByTestId('copy-AB12CD'))
+    expect(await screen.findByText('تعذّر النسخ، انسخه يدويًا')).toBeInTheDocument()
+    if (original) Object.defineProperty(navigator, 'clipboard', original)
+  })
+})
