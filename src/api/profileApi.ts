@@ -154,3 +154,16 @@ export async function downloadOwnData(password: string): Promise<void> {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export type TimezoneSaved = { timezone: string; timezone_confirmed_at: string | null }
+
+/** `PUT /profile/timezone` — the person confirms (or changes) the IANA zone program times are shown in. */
+export async function saveProfileTimezone(timezone: string): Promise<TimezoneSaved> {
+  const res = await apiClient.put<unknown>('/profile/timezone', { timezone }, { skipErrorToast: true })
+  const inner = unwrapData(res.data)
+  const rec = (inner && typeof inner === 'object' ? inner : res.data) as { timezone?: unknown; timezone_confirmed_at?: unknown } | null
+  const tz = typeof rec?.timezone === 'string' && rec.timezone.trim() !== '' ? rec.timezone : timezone
+  const at = typeof rec?.timezone_confirmed_at === 'string' ? rec.timezone_confirmed_at : null
+
+  return { timezone: tz, timezone_confirmed_at: at }
+}

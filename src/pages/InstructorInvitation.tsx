@@ -6,6 +6,10 @@ import { AlertCircle, Ban, CheckCircle2, Clock, Eye, EyeOff, GraduationCap, Load
 import PublicSeo from '@/components/public/PublicSeo'
 import RegistrationConsent, { type RegistrationConsentValue } from '@/components/auth/RegistrationConsent'
 import AppFileUpload from '@/components/ui/AppFileUpload'
+import CountrySelect from '@/components/forms/CountrySelect'
+import TimezoneSelect from '@/components/profile/TimezoneSelect'
+import type { Country } from '@/lib/countries'
+import { detectBrowserTimezone, isValidTimezone } from '@/utils/userTimezone'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import {
   InstructorAcceptError,
@@ -18,11 +22,15 @@ import {
 
 const MIN_LENGTH = 8
 /** The fields the page always asks for; anything else the server lists in `required_fields` is rendered after them. */
-const BASE_FIELDS = new Set(['name', 'title', 'bio', 'image', 'password', 'password_confirmation', 'email', 'terms_accepted', 'age_confirmed'])
+const BASE_FIELDS = new Set(['name', 'title', 'bio', 'image', 'password', 'password_confirmation', 'email', 'terms_accepted', 'age_confirmed', 'country_code', 'city', 'timezone'])
 
 const EXTRA_FIELD_LABEL: Record<string, { label: string; type: 'text' | 'tel'; ltr: boolean }> = {
   phone: { label: 'رقم الجوال', type: 'tel', ltr: true },
   department: { label: 'القسم أو الجهة', type: 'text', ltr: false },
+  // always asked by the page itself (see BASE_FIELDS); listed here for the labels of the missing-items summary
+  country_code: { label: 'الدولة', type: 'text', ltr: false },
+  city: { label: 'المدينة', type: 'text', ltr: false },
+  timezone: { label: 'المنطقة الزمنية', type: 'text', ltr: true },
 }
 
 /**
@@ -124,6 +132,10 @@ export default function InstructorInvitation() {
   const [bio, setBio] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [extra, setExtra] = useState<Record<string, string>>({})
+  const [country, setCountry] = useState<Country | null>(null)
+  const [city, setCity] = useState('')
+  // suggested from the browser; the instructor confirms it by sending the form, or picks another
+  const [timezone, setTimezone] = useState<string>(() => detectBrowserTimezone() ?? '')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [reveal, setReveal] = useState(false)
@@ -143,6 +155,9 @@ export default function InstructorInvitation() {
     setBio('')
     setImage(null)
     setExtra({})
+    setCountry(null)
+    setCity('')
+    setTimezone(detectBrowserTimezone() ?? '')
     setPassword('')
     setConfirmation('')
     setConsent({ acceptTerms: false, ageConfirmed: false })
@@ -200,6 +215,9 @@ export default function InstructorInvitation() {
   for (const f of extraFields) {
     if ((extra[f] ?? '').trim() === '') problems.push({ key: `extra-${f}`, label: (EXTRA_FIELD_LABEL[f] ?? { label: f }).label, short: 'هذا الحقل مطلوب.', target: `#invitation-field-extra-${f}` })
   }
+  if (country === null) problems.push({ key: 'country', label: EXTRA_FIELD_LABEL.country_code.label, short: 'اختر دولتك.', target: '[data-testid="invitation-country"] input' })
+  if (!longEnough(city)) problems.push({ key: 'city', label: EXTRA_FIELD_LABEL.city.label, short: 'أدخل مدينتك.', target: '#invitation-field-city' })
+  if (!isValidTimezone(timezone)) problems.push({ key: 'timezone', label: EXTRA_FIELD_LABEL.timezone.label, short: 'اختر منطقتك الزمنية.', target: '#invitation-field-timezone' })
   if (imageRequired && image === null) problems.push({ key: 'image', label: 'صورتك الشخصية', short: 'أضف صورتك.', target: '[data-testid="invitation-image"] input, [data-testid="invitation-image"] button' })
   if (password.length < MIN_LENGTH) problems.push({ key: 'password', label: 'كلمة المرور', short: `${MIN_LENGTH} أحرف على الأقل.`, target: '#invitation-field-password' })
   if (password !== confirmation || confirmation === '') problems.push({ key: 'confirmation', label: 'تأكيد كلمة المرور', short: 'يجب أن يطابق كلمة المرور.', target: '#invitation-field-confirmation' })
@@ -238,6 +256,9 @@ export default function InstructorInvitation() {
         termsAccepted: consent.acceptTerms,
         ageConfirmed: consent.ageConfirmed,
         extra: Object.fromEntries(extraFields.map((f) => [f, (extra[f] ?? '').trim()])),
+        countryCode: country?.code ?? '',
+        city: city.trim(),
+        timezone,
       })
       // the link is spent: nothing of it (or of the password) stays in memory or on the page
       tokenRef.current = ''
@@ -416,6 +437,62 @@ export default function InstructorInvitation() {
                   </Field>
                 )
               })}
+
+              <div className="grid gap-2" data-testid="invitation-country">
+                <span id="invitation-country-label" className="text-sm font-black text-deepBlue">{EXTRA_FIELD_LABEL.country_code.label}</span>
+                <CountrySelect
+                  value={country}
+                  onChange={(c) => {
+                    setCountry(c)
+                    setFieldErrors((prev) => {
+                      const { country_code: _c, ...rest } = prev
+
+                      return rest
+                    })
+                  }}
+                  instanceId="invitation-country-select"
+                  error={fieldError('country', 'country_code')}
+                  strong
+                />
+              </div>
+
+              <Field name="city" label={EXTRA_FIELD_LABEL.city.label} error={fieldError('city')}>
+                {(a) => (
+                  <input
+                    {...a}
+                    type="text"
+                    required
+                    autoComplete="address-level2"
+                    maxLength={limit('city', 120)}
+                    data-testid="invitation-city"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    disabled={saving}
+                    className={`${inputBase} h-14 ${fieldError('city') ? badBorder : okBorder}`}
+                  />
+                )}
+              </Field>
+
+              <Field
+                name="timezone"
+                label={EXTRA_FIELD_LABEL.timezone.label}
+                error={fieldError('timezone')}
+                hint={timezone && timezone === detectBrowserTimezone() ? 'اقترحنا منطقتك الزمنية من متصفحك، أكّدها أو غيّرها. نعرض لك مواعيد الدورة بها.' : 'نعرض لك مواعيد الدورة بهذه المنطقة الزمنية.'}
+              >
+                {(a) => (
+                  <div data-testid="invitation-timezone">
+                    <TimezoneSelect
+                      value={timezone || null}
+                      onChange={setTimezone}
+                      inputId={a.id}
+                      instanceId="invitation-timezone-select"
+                      invalid={a['aria-invalid']}
+                      describedBy={a['aria-describedby']}
+                      disabled={saving}
+                    />
+                  </div>
+                )}
+              </Field>
 
               <div data-testid="invitation-image">
                 <AppFileUpload

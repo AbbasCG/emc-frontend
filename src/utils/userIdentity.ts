@@ -186,6 +186,8 @@ export function normalizeAuthUser(payload: unknown): User {
     is_ambassador,
     must_change_password,
     profile_locked,
+    timezone: trimStr(r.timezone) || undefined,
+    timezone_confirmed_at: trimStr(r.timezone_confirmed_at) || undefined,
   }
 }
 

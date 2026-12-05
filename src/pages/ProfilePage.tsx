@@ -19,6 +19,7 @@ import {
   downloadOwnData,
   deleteProfileAvatar,
   fetchProfileUser,
+  saveProfileTimezone,
   updateProfile,
   uploadProfileAvatar,
 } from '@/api/profileApi'
@@ -28,6 +29,8 @@ import { UserAvatar } from '@/components/UserAvatar'
 import type { User } from '@/types'
 import { AR_UNSPECIFIED, dispAr } from '@/utils/dispAr'
 import { normalizeRole } from '@/utils/dashboardAccess'
+import TimezoneSelect from '@/components/profile/TimezoneSelect'
+import { detectBrowserTimezone, SCHEDULE_TIMEZONE, timezoneLabelAr } from '@/utils/userTimezone'
 import { getUserDisplayEmail, getUserDisplayName, getUserInitials } from '@/utils/userIdentity'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -71,6 +74,8 @@ function mergeFromSession(apiU: User | null, authU: User | null): User {
     role: mergedRole,
     // the freshest answer wins: the profile response first, then the session user
     profile_locked: apiU?.profile_locked ?? authU?.profile_locked,
+    timezone: apiU?.timezone ?? authU?.timezone,
+    timezone_confirmed_at: apiU?.timezone_confirmed_at ?? authU?.timezone_confirmed_at,
   }
 }
 
@@ -535,6 +540,8 @@ export default function ProfilePage() {
                 />
               </div>
 
+              <ProfileTimezoneRow savedTimezone={merged.timezone ?? null} onSaved={() => void refreshUser().catch(() => undefined)} />
+
               {!isVolunteerLocked && emailTouched ?
                 <p className="mt-4 rounded-xl border border-sky-200/80 bg-sky-50 px-4 py-2.5 text-xs font-semibold text-sky-900">
                   عند تغيير البريد الإلكتروني، قد تُرسَل رسالة تأكيد إلى العنوان الجديد.
@@ -786,6 +793,61 @@ export default function ProfilePage() {
         : null}
       </AnimatePresence>
     </motion.div>
+  )
+}
+
+/**
+ * The zone program times are shown in. Saved on its own (PUT /profile/timezone) — it is a display preference, so it stays editable even when
+ * the rest of the profile is locked (volunteers). Without a saved zone the suggestion is the browser's.
+ */
+function ProfileTimezoneRow({ savedTimezone, onSaved }: { savedTimezone: string | null; onSaved: (timezone: string) => void }) {
+  const [choice, setChoice] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const suggested = savedTimezone ? null : detectBrowserTimezone()
+  const value = choice ?? savedTimezone ?? suggested
+  const dirty = value !== null && value !== savedTimezone
+
+  async function save() {
+    if (!value || saving) return
+    setSaving(true)
+    const tid = loadingToast('جاري حفظ المنطقة الزمنية...')
+    try {
+      const saved = await saveProfileTimezone(value)
+      setChoice(saved.timezone)
+      successToast('تم حفظ المنطقة الزمنية', tid)
+      onSaved(saved.timezone)
+    } catch (e) {
+      errorToast(getApiErrorMessage(e), tid)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mt-6 border-t border-navy/[0.06] pt-5" data-testid="profile-timezone">
+      <label htmlFor="profile-timezone-input" className="text-xs font-black text-navy">المنطقة الزمنية</label>
+      <p id="profile-timezone-hint" className="mb-2 mt-1 text-[11px] font-medium text-slate-500">
+        {savedTimezone ?
+          <>نعرض لك مواعيد الورش والدورات بـ{timezoneLabelAr(savedTimezone)}.</>
+        : <>اقترحنا منطقتك الزمنية من متصفحك، أكّدها أو غيّرها. إلى أن تؤكّدها نعرض المواعيد بتوقيت هولندا ({SCHEDULE_TIMEZONE}).</>}
+      </p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-[16rem] flex-1 sm:max-w-md">
+          <TimezoneSelect value={value} onChange={setChoice} inputId="profile-timezone-input" instanceId="emc-profile-timezone" describedBy="profile-timezone-hint" compact disabled={saving} />
+        </div>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving || !value || (savedTimezone !== null && !dirty)}
+          aria-busy={saving}
+          data-testid="profile-timezone-save"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-navy/15 bg-slate-50 px-4 text-xs font-black text-navy transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+          {savedTimezone ? 'حفظ المنطقة الزمنية' : 'تأكيد المنطقة الزمنية'}
+        </button>
+      </div>
+    </div>
   )
 }
 

@@ -41,6 +41,9 @@ export type User = {
    * true when the profile data is kept by HR (a volunteer, or a volunteer converted to a department member), so the page shows it read-only.
    */
   profile_locked?: boolean
+  /** IANA zone the person confirmed (e.g. Asia/Riyadh); null/absent until they confirm one. Program times are shown in it. */
+  timezone?: string | null
+  timezone_confirmed_at?: string | null
 }
 
 export type Course = {

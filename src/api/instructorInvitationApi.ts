@@ -429,6 +429,10 @@ export type InstructorAcceptInput = {
   ageConfirmed: boolean
   /** Any extra profile field the server listed in `required_fields`. */
   extra: Record<string, string>
+  /** ISO 3166-1 alpha-2 country, the city, and the IANA time zone the instructor confirmed (program times are shown to them in it). */
+  countryCode: string
+  city: string
+  timezone: string
 }
 
 export type InstructorAcceptResult = { message: string | null; loginUrl: string | null }
@@ -446,6 +450,9 @@ export async function acceptInstructorInvitation(input: InstructorAcceptInput): 
   fd.append('terms_accepted', input.termsAccepted ? '1' : '0')
   fd.append('age_confirmed', input.ageConfirmed ? '1' : '0')
   for (const [k, v] of Object.entries(input.extra)) fd.append(k, v)
+  fd.append('country_code', input.countryCode)
+  fd.append('city', input.city)
+  fd.append('timezone', input.timezone)
   if (input.image) fd.append('image', input.image)
 
   try {

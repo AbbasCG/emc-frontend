@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import InstructorInvitation from '@/pages/InstructorInvitation'
 import apiClient from '@/api/axios'
+import { detectBrowserTimezone } from '@/utils/userTimezone'
 
 /**
  * The public page behind the link in the instructor invitation message: the token is read from the URL fragment (and removed from the
@@ -41,11 +42,24 @@ async function tickConsent() {
   await userEvent.click(screen.getByTestId('consent-age-confirmed'))
 }
 
+/** The country list is a searchable react-select: type part of the English name and take the first match. */
+async function pickCountry(query = 'Yemen') {
+  const input = screen.getByLabelText('اختر الدولة')
+  await userEvent.click(input)
+  await userEvent.type(input, `${query}{Enter}`)
+}
+
+async function fillLocation() {
+  await pickCountry()
+  await userEvent.type(screen.getByTestId('invitation-city'), 'عدن')
+}
+
 async function fillProfile(extra?: Record<string, string>, consent = true) {
   await userEvent.type(screen.getByTestId('invitation-name'), 'سارة المدربة')
   await userEvent.type(screen.getByTestId('invitation-title'), 'التسويق الرقمي')
   await userEvent.type(screen.getByTestId('invitation-bio'), 'خبرة عشر سنوات في التسويق.')
   for (const [k, v] of Object.entries(extra ?? {})) await userEvent.type(screen.getByTestId(`invitation-extra-${k}`), v)
+  await fillLocation()
   await userEvent.type(screen.getByTestId('invitation-password'), 'Str0ng-Pass-9')
   await userEvent.type(screen.getByTestId('invitation-confirmation'), 'Str0ng-Pass-9')
   if (consent) await tickConsent()
@@ -117,6 +131,7 @@ describe('/instructor-invitation', () => {
     await userEvent.type(screen.getByTestId('invitation-name'), 'سارة المدربة')
     await userEvent.type(screen.getByTestId('invitation-title'), 'التسويق الرقمي')
     await userEvent.type(screen.getByTestId('invitation-bio'), 'خبرة عشر سنوات في التسويق.')
+    await fillLocation()
     await userEvent.type(screen.getByTestId('invitation-password'), 'short')
     await userEvent.click(submit)
     expect(screen.getByTestId('invitation-summary')).toHaveTextContent('كلمة المرور: 8 أحرف على الأقل.')
@@ -160,6 +175,9 @@ describe('/instructor-invitation', () => {
     expect(body.get('password_confirmation')).toBe('Str0ng-Pass-9')
     expect(body.get('terms_accepted')).toBe('1')
     expect(body.get('age_confirmed')).toBe('1')
+    expect(body.get('country_code')).toBe('YE')
+    expect(body.get('city')).toBe('عدن')
+    expect(body.get('timezone')).toBe(detectBrowserTimezone())
     expect((body.get('image') as File).name).toBe('me.webp')
     // the password and the token are not left in the page or the address bar
     expect(screen.queryByTestId('invitation-password')).not.toBeInTheDocument()
@@ -275,6 +293,61 @@ describe('/instructor-invitation', () => {
     // the reveal button is not inside a label either
     expect(screen.getByRole('button', { name: 'إظهار كلمة المرور' }).closest('label')).toBeNull()
     expect(screen.getByTestId('invitation-name')).toHaveFocus()
+  })
+
+  it('asks for country, city and a time zone suggested from the browser, lists them when missing and sends the confirmed values', async () => {
+    post.mockResolvedValueOnce(ok(VALID))
+    post.mockResolvedValueOnce({ data: { success: true, login_url: '/login' } })
+    open(`#t=${'P'.repeat(64)}`)
+    await screen.findByTestId('invitation-form')
+
+    // the zone is pre-filled from the browser, with the suggestion wording
+    const zone = screen.getByTestId('invitation-timezone')
+    expect(zone).toHaveTextContent(/\(|\//)
+    expect(screen.getByText(/اقترحنا منطقتك الزمنية من متصفحك، أكّدها أو غيّرها/)).toBeInTheDocument()
+
+    await userEvent.type(screen.getByTestId('invitation-name'), 'سارة المدربة')
+    await userEvent.type(screen.getByTestId('invitation-title'), 'التسويق الرقمي')
+    await userEvent.type(screen.getByTestId('invitation-bio'), 'خبرة عشر سنوات في التسويق.')
+    await userEvent.type(screen.getByTestId('invitation-password'), 'Str0ng-Pass-9')
+    await userEvent.type(screen.getByTestId('invitation-confirmation'), 'Str0ng-Pass-9')
+    await tickConsent()
+    await userEvent.click(screen.getByTestId('invitation-submit'))
+    const summary = screen.getByTestId('invitation-summary')
+    expect(summary).toHaveTextContent('الدولة: اختر دولتك.')
+    expect(summary).toHaveTextContent('المدينة: أدخل مدينتك.')
+    expect(summary).not.toHaveTextContent('المنطقة الزمنية')
+    expect(post).toHaveBeenCalledTimes(1)
+
+    await pickCountry('Saudi')
+    await userEvent.type(screen.getByTestId('invitation-city'), 'الرياض')
+    // change the suggested zone
+    const tzInput = document.getElementById('invitation-field-timezone') as HTMLInputElement
+    await userEvent.click(tzInput)
+    await userEvent.type(tzInput, 'Asia/Riyadh{Enter}')
+    expect(screen.getByTestId('invitation-timezone')).toHaveTextContent('توقيت الرياض (Asia/Riyadh)')
+    await userEvent.click(screen.getByTestId('invitation-submit'))
+
+    await screen.findByTestId('invitation-done')
+    const body = post.mock.calls[1][1] as FormData
+    expect(body.get('country_code')).toBe('SA')
+    expect(body.get('city')).toBe('الرياض')
+    expect(body.get('timezone')).toBe('Asia/Riyadh')
+  })
+
+  it('shows the server rejection of country / city / timezone under its field', async () => {
+    post.mockResolvedValueOnce(ok(VALID))
+    post.mockRejectedValueOnce(failed(422, { success: false, message: 'x', errors: { country_code: ['الدولة غير صالحة.'], timezone: ['المنطقة الزمنية غير صالحة.'], city: ['المدينة مطلوبة.'] } }))
+    open(`#t=${'Q'.repeat(64)}`)
+    await screen.findByTestId('invitation-form')
+    await fillProfile()
+    await userEvent.click(screen.getByTestId('invitation-submit'))
+
+    await screen.findByTestId('invitation-submit-error')
+    // the first message is also the banner at the top, so it appears twice
+    expect(screen.getAllByText('الدولة غير صالحة.')).toHaveLength(2)
+    expect(screen.getByText('المنطقة الزمنية غير صالحة.')).toBeInTheDocument()
+    expect(screen.getByText('المدينة مطلوبة.')).toBeInTheDocument()
   })
 
   it('a link that was used or cancelled between opening the page and submitting switches to that message', async () => {

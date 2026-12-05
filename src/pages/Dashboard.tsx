@@ -30,6 +30,7 @@ import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { formatDateTime } from '@/utils/dateTime'
 import { formatLmsDateTime } from '@/components/lms/lmsFormatters'
 import { getUserAvatarUrl, getUserInitials } from '@/utils/userIdentity'
+import TimezonePrompt from '@/components/profile/TimezonePrompt'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import type { LmsSession } from '@/types/lms'
 
@@ -412,6 +413,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8 text-right rtl" dir="rtl">
+      <TimezonePrompt />
       {/* ── G5: first-visit welcome band editorial paper2 strip, hairlines not a card ── */}
       {showWelcome && (
         <section aria-label="ترحيب بالطالب الجديد" className="bg-paper2">
