@@ -7,7 +7,9 @@ import { resendMyVerification } from '@/api/authApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { getDashboardPathByRole } from '@/utils/dashboardAccess'
 import toast from '@/lib/toast'
+import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { parseVerifyEmailStatus, VERIFY_EMAIL_COPY } from '@/pages/verifyEmailStatus'
+import { clearAfterVerify, peekAfterVerify } from '@/utils/afterVerifyReturn'
 
 /**
  * /verify-email — where the backend sends the browser after someone opens the link in
@@ -28,6 +30,8 @@ export default function VerifyEmail() {
   const ok = status === 'success' || status === 'already'
   const [requesting, setRequesting] = useState(false)
   const [requested, setRequested] = useState(false)
+  // where the person was heading before leaving for their inbox (an internal path only); cleared as soon as it is used
+  const [returnTo] = useState<string | null>(() => (ok ? peekAfterVerify() : null))
 
   async function requestNewLink() {
     if (requesting) return
@@ -67,11 +71,22 @@ export default function VerifyEmail() {
 
           {ok ?
             user ?
-              <Link to={getDashboardPathByRole(user.role)} className={PRIMARY_BTN}>
-                الانتقال إلى لوحة التحكم
-              </Link>
-            : <Link to="/login" className={PRIMARY_BTN}>
-                تسجيل الدخول
+              <>
+                {returnTo ?
+                  <Link to={returnTo} onClick={clearAfterVerify} className={PRIMARY_BTN} data-testid="verify-email-return">
+                    العودة إلى البرنامج
+                  </Link>
+                : null}
+                <Link
+                  to={getDashboardPathByRole(user.role)}
+                  onClick={clearAfterVerify}
+                  className={returnTo ? 'mt-3 block text-sm font-black text-customBlue hover:text-accent-700' : PRIMARY_BTN}
+                >
+                  الانتقال إلى لوحة التحكم
+                </Link>
+              </>
+            : <Link to={returnTo ? buildPublicLoginHref(returnTo) : '/login'} onClick={clearAfterVerify} className={PRIMARY_BTN} data-testid={returnTo ? 'verify-email-return' : undefined}>
+                {returnTo ? 'سجّل الدخول وعد إلى البرنامج' : 'تسجيل الدخول'}
               </Link>
           : user ?
             requested ?

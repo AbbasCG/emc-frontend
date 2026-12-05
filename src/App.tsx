@@ -51,6 +51,8 @@ const Programs           = lazy(() => import('./pages/Programs'))
 const Register           = lazy(() => import('./pages/Register'))
 const AmbassadorInvitation = lazy(() => import('./pages/AmbassadorInvitation'))
 const InstructorInvitation = lazy(() => import('./pages/InstructorInvitation'))
+const ProgramSharePage = lazy(() => import('./pages/public/ProgramSharePage'))
+const ProgramEvaluationPage = lazy(() => import('./pages/public/ProgramEvaluationPage'))
 const ChangePasswordRequired = lazy(() => import('./pages/ChangePasswordRequired'))
 const Signup             = lazy(() => import('./pages/Signup'))
 const SubmitWorkshop     = lazy(() => import('./pages/SubmitWorkshop'))
@@ -447,6 +449,11 @@ function App() {
               <Route path="/ambassador-invitation" element={<Suspense fallback={<RouteFallback />}><AmbassadorInvitation /></Suspense>} />
               {/* the page behind the link in the instructor invitation message (the token is in the URL fragment) */}
               <Route path="/instructor-invitation" element={<Suspense fallback={<RouteFallback />}><InstructorInvitation /></Suspense>} />
+              {/* the public share + join page of a program (workshop, or a course / one of its meetings) */}
+              <Route path="/programs/:slug" element={<Suspense fallback={<RouteFallback />}><ProgramSharePage /></Suspense>} />
+              <Route path="/programs/:slug/sessions/:code" element={<Suspense fallback={<RouteFallback />}><ProgramSharePage /></Suspense>} />
+              {/* the page behind the evaluation link in the message sent after a program ends (the token is in the URL fragment) */}
+              <Route path="/evaluate" element={<Suspense fallback={<RouteFallback />}><ProgramEvaluationPage /></Suspense>} />
               {import.meta.env.DEV && <Route path="/fake-payment/:paymentId" element={<Suspense fallback={<RouteFallback />}><FakePayment /></Suspense>} />}
               <Route path="/submit-workshop" element={<Suspense fallback={<RouteFallback />}><SubmitWorkshop /></Suspense>} />
               <Route path="/thank-you" element={<Suspense fallback={<RouteFallback />}><ThankYou /></Suspense>} />

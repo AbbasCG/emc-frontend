@@ -12,12 +12,8 @@ import PageHeader from '../components/PageHeader'
 import PublicSeo from '@/components/public/PublicSeo'
 import { useAuth } from '../contexts/AuthContext'
 import { getPostLoginRedirect } from '@/utils/dashboardAccess'
+import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { PASSWORD_CHANGE_PATH } from '@/lib/passwordChangeGate'
-
-function safeInternalPath(raw: string | null | undefined): string | null {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null
-  return raw
-}
 
 export default function Login() {
   const { t } = useTranslation()
@@ -29,10 +25,11 @@ export default function Login() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const stateFrom = (location.state as { from?: string } | null)?.from
+  // `redirect` is the canonical return parameter; the value keeps its own query string and hash (it is encoded whole when handed on)
   const from =
-    safeInternalPath(searchParams.get('redirect')) ??
-    safeInternalPath(searchParams.get('next')) ??
-    safeInternalPath(stateFrom) ??
+    safeEnrollmentRedirect(searchParams.get('redirect')) ??
+    safeEnrollmentRedirect(searchParams.get('next')) ??
+    safeEnrollmentRedirect(stateFrom) ??
     '/dashboard'
 
   const signupHref =
