@@ -24,7 +24,7 @@ import { AttendanceTable } from '@/components/lms'
 import { InstructorHero } from '@/components/instructor'
 import { formatSessionPickerLabel } from '@/utils/lmsSession'
 import toast from '@/lib/toast'
-import { WORKSHOP_RESTRICTED_AR, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
+import { SHEET_LOCKED_AR, WORKSHOP_RESTRICTED_AR, errorCodeOf, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
 
@@ -274,7 +274,7 @@ export default function InstructorAttendancePage() {
         setRestricted(true)
         toast.error(WORKSHOP_RESTRICTED_AR)
       } else if (status === 423) {
-        toast.error('تم حفظ الحضور مسبقاً ولا يمكن تعديله.')
+        toast.error(errorCodeOf(err) === 'ATTENDANCE_SHEET_APPROVED' ? SHEET_LOCKED_AR : 'تم حفظ الحضور مسبقاً ولا يمكن تعديله.')
         setLockInfo({ is_locked: true, locked_at: null, locked_by: null })
       } else {
         if (import.meta.env.DEV) console.error('[attendance] save failed:', err)

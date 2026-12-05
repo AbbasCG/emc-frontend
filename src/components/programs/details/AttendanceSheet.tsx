@@ -147,7 +147,8 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
   const failed = (e: unknown) => {
     const err = toAttendanceError(e)
     toast.error(err.message)
-    if (err.code === 'LOCKED') load()
+    // the sheet was approved / locked behind the screen's back: read it again so the page shows what the server holds
+    if (err.code === 'LOCKED' || err.code === 'ATTENDANCE_LOCKED') load()
   }
 
   const save = async () => {

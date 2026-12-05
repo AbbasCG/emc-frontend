@@ -37,18 +37,17 @@ function Cell({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-function Row({ row }: { row: ParticipantRow }) {
+export function Row({ row }: { row: ParticipantRow }) {
   const attempt = row.joinAttempt
 
   return (
     <li className="grid gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)] md:items-center md:gap-4 md:rounded-xl">
       <Cell label="المشارك">
         <p className="break-words text-[13px] font-black text-deepBlue">{row.name}</p>
-        {row.email ? (
-          <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50">
-            {row.email}
-          </p>
-        ) : null}
+        {/* a delegated holder gets no contact data: a dash, never an empty gap or the word «null» */}
+        <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50" data-testid="participant-email">
+          {row.email ?? '—'}
+        </p>
       </Cell>
       <Cell label="حالة التسجيل">
         <RegistrationBadge status={row.registrationStatus} label={row.registrationStatusLabel} />

@@ -85,7 +85,7 @@ describe('legacy InstructorAttendancePage', () => {
     )
 
     const panel = await screen.findByTestId('workshop-attendance-restricted')
-    expect(panel).toHaveTextContent('حضور الورشة يعتمده فريق إدارة البرامج فقط')
+    expect(panel).toHaveTextContent('تسجيل الحضور للورشة من مدير البرامج')
     expect(screen.getByRole('link', { name: 'العودة إلى دوراتي' })).toHaveAttribute('href', '/dashboard/instructor/courses')
     // no roster, no crash
     expect(screen.queryByText('لا يوجد طلاب مسجّلون في هذه الدورة')).not.toBeInTheDocument()
@@ -164,8 +164,25 @@ describe('InstructorProgramAttendancePage', () => {
     renderPage()
 
     const panel = await screen.findByTestId('attendance-denied')
-    expect(panel).toHaveTextContent('حضور الورشة يعتمده فريق إدارة البرامج فقط')
+    expect(panel).toHaveTextContent('تسجيل الحضور للورشة من مدير البرامج')
     expect(screen.getByRole('link', { name: 'العودة إلى دوراتي' })).toHaveAttribute('href', '/dashboard/instructor/courses')
+  })
+
+  it('reads attendance_restricted: true on the meetings list (even on a 200) as the same notice, with no sheet and no controls', async () => {
+    get.mockResolvedValue({ data: { data: { course: { id: 7, title: 'ورشة' }, attendance_restricted: true, occurrences: [OCC], unique_attended: 0 } } })
+    renderPage()
+
+    const panel = await screen.findByTestId('attendance-denied')
+    expect(panel).toHaveTextContent('تسجيل الحضور للورشة من مدير البرامج')
+    expect(screen.queryByTestId('attendance-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /كشف الجلسات التقليدي/ })).not.toBeInTheDocument()
+  })
+
+  it('reads the 403 body flag attendance_restricted even without a code', async () => {
+    get.mockRejectedValue(failed(403, { attendance_restricted: true }))
+    renderPage()
+
+    expect(await screen.findByTestId('attendance-denied')).toHaveAttribute('data-code', 'WORKSHOP_ATTENDANCE_RESTRICTED')
   })
 
   it('turns a plain 403 (another instructor\'s course) into the course message', async () => {

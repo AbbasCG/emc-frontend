@@ -52,11 +52,9 @@ export default function ProgramSummaryHeader({ overview }: { overview: AdminProg
             {instructor ? (
               <div className="mt-1.5 space-y-1.5">
                 <p className="text-[14px] font-black text-deepBlue">{instructor.name}</p>
-                {instructor.email ? (
-                  <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50">
-                    {instructor.email}
-                  </p>
-                ) : null}
+                <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50" data-testid="instructor-email">
+                  {instructor.email ?? '—'}
+                </p>
                 {instructor.invitation ? (
                   <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-deepBlue/60">
                     الدعوة:

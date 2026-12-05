@@ -123,7 +123,7 @@ describe('AttendanceSheet: refusals', () => {
 
     const panel = await screen.findByTestId('attendance-denied')
     expect(panel).toHaveAttribute('data-code', 'WORKSHOP_ATTENDANCE_RESTRICTED')
-    expect(panel).toHaveTextContent('حضور الورشة يعتمده فريق إدارة البرامج فقط')
+    expect(panel).toHaveTextContent('تسجيل الحضور للورشة من مدير البرامج')
     expect(screen.getByRole('link', { name: 'العودة إلى دوراتي' })).toHaveAttribute('href', '/dashboard/instructor/courses')
   })
 

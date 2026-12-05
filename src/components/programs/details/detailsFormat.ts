@@ -11,6 +11,11 @@ export function nlStamp(iso: string | null | undefined): string {
   return time ? `${formatAmsterdamDMY(iso)} ${time}` : '—'
 }
 
+/** «16/07/2026»: a date only, for an instant the server rounded to its day (an evaluation comment) so no time of day is implied. */
+export function nlDate(iso: string | null | undefined): string {
+  return iso ? formatAmsterdamDMY(iso) || '—' : '—'
+}
+
 export function formatPercent(value: number | null): string {
   return value === null ? '—' : `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value)}%`
 }

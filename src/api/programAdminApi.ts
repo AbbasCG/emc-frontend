@@ -341,9 +341,27 @@ export function normalizeAttendanceSheet(body: unknown): AttendanceSheetData {
   }
 }
 
-export type AttendanceErrorCode = 'WORKSHOP_ATTENDANCE_RESTRICTED' | 'FORBIDDEN' | 'LOCKED' | 'INVALID' | 'OTHER'
+export type AttendanceErrorCode =
+  | 'WORKSHOP_ATTENDANCE_RESTRICTED'
+  | 'FORBIDDEN'
+  /** ATTENDANCE_SHEET_APPROVED (423), or any other 423 / 409. */
+  | 'LOCKED'
+  /** ATTENDANCE_LOCKED (423): the meeting was saved once through the legacy screen. */
+  | 'ATTENDANCE_LOCKED'
+  | 'MEETING_NOT_STARTED'
+  | 'EMPTY_SHEET'
+  | 'TOO_MANY_ROWS'
+  | 'INVALID'
+  | 'OTHER'
 
-export const WORKSHOP_RESTRICTED_AR = 'حضور الورشة يعتمده فريق إدارة البرامج فقط، ولا يتاح للمدرّب. يمكنك الاطلاع على تفاصيل الورشة وموعدها من صفحة دوراتي.'
+/** The most rows the server takes in ONE save (`ProgramAttendanceService::MAX_ROWS`); a bigger sheet is saved in chunks of this size. */
+export const MAX_ATTENDANCE_ROWS_PER_SAVE = 500
+
+export const WORKSHOP_RESTRICTED_AR = 'تسجيل الحضور للورشة من مدير البرامج، ولا يتاح للمدرّب. يمكنك الاطلاع على تفاصيل الورشة وموعدها من صفحة دوراتي.'
+export const ATTENDANCE_LOCKED_AR = 'تم حفظ الحضور مسبقًا ولا يمكن تعديله إلا من فريق البرامج.'
+export const MEETING_NOT_STARTED_AR = 'لا يمكن اعتماد كشف الحضور قبل بدء اللقاء.'
+export const EMPTY_SHEET_AR = 'لا يمكن اعتماد كشف فارغ للقاء لم يبدأ بعد.'
+export const TOO_MANY_ROWS_AR = `عدد الصفوف أكبر من الحد المسموح في الحفظ الواحد (${MAX_ATTENDANCE_ROWS_PER_SAVE}). احفظ الكشف على دفعات.`
 export const COURSE_FORBIDDEN_AR = 'ليس لديك صلاحية على كشف حضور هذه الدورة: الكشف متاح للمدرّب المسند إليها ولإدارة البرامج فقط.'
 export const SHEET_LOCKED_AR = 'اعتُمد هذا الكشف ولا يمكن تعديله إلا من إدارة البرامج.'
 
@@ -368,7 +386,11 @@ export function errorCodeOf(e: unknown): string | null {
 
 /** True for the one refusal the legacy instructor attendance pages must turn into a clear message instead of an empty sheet. */
 export function isWorkshopAttendanceRestricted(e: unknown): boolean {
-  return statusOf(e) === 403 && errorCodeOf(e) === 'WORKSHOP_ATTENDANCE_RESTRICTED'
+  if (statusOf(e) !== 403) return false
+  const body = asRecord((e as { response?: { data?: unknown } })?.response?.data)
+
+  // the program-journey endpoints also say it as `attendance_restricted: true`; the legacy ones only by `code`
+  return errorCodeOf(e) === 'WORKSHOP_ATTENDANCE_RESTRICTED' || body?.attendance_restricted === true
 }
 
 export function toAttendanceError(e: unknown): ProgramAttendanceError {
@@ -377,11 +399,18 @@ export function toAttendanceError(e: unknown): ProgramAttendanceError {
   const body = asRecord((e as { response?: { data?: unknown } })?.response?.data) ?? {}
   const serverMessage = str(body.message)
 
+  const code = errorCodeOf(e)
+
   if (status === 403) {
-    return errorCodeOf(e) === 'WORKSHOP_ATTENDANCE_RESTRICTED'
+    return isWorkshopAttendanceRestricted(e)
       ? new ProgramAttendanceError(WORKSHOP_RESTRICTED_AR, 'WORKSHOP_ATTENDANCE_RESTRICTED', 403)
       : new ProgramAttendanceError(COURSE_FORBIDDEN_AR, 'FORBIDDEN', 403)
   }
+  if (code === 'ATTENDANCE_LOCKED') return new ProgramAttendanceError(ATTENDANCE_LOCKED_AR, 'ATTENDANCE_LOCKED', status)
+  if (code === 'ATTENDANCE_SHEET_APPROVED') return new ProgramAttendanceError(SHEET_LOCKED_AR, 'LOCKED', status)
+  if (code === 'MEETING_NOT_STARTED') return new ProgramAttendanceError(MEETING_NOT_STARTED_AR, 'MEETING_NOT_STARTED', status)
+  if (code === 'EMPTY_SHEET') return new ProgramAttendanceError(EMPTY_SHEET_AR, 'EMPTY_SHEET', status)
+  if (code === 'TOO_MANY_ROWS') return new ProgramAttendanceError(TOO_MANY_ROWS_AR, 'TOO_MANY_ROWS', status)
   if (status === 423 || status === 409) return new ProgramAttendanceError(SHEET_LOCKED_AR, 'LOCKED', status)
   if (status === 422) {
     const first = Object.values(asRecord(body.errors) ?? {}).map((v) => (Array.isArray(v) ? v[0] : v)).find((v): v is string => typeof v === 'string' && v !== '')
@@ -424,13 +453,14 @@ function makeAdapter(base: (occurrenceId: number) => string): AttendanceAdapter 
     load,
     async save(occurrenceId, rows) {
       try {
-        const res = await apiClient.put<unknown>(
-          base(occurrenceId),
-          { rows: rows.map((r) => ({ user_id: r.userId, status: r.status, source: r.source ?? 'sheet', ...(r.notes !== undefined ? { notes: r.notes } : {}) })) },
-          QUIET,
-        )
+        const payload = rows.map((r) => ({ user_id: r.userId, status: r.status, source: r.source ?? 'sheet', ...(r.notes !== undefined ? { notes: r.notes } : {}) }))
+        // the server takes at most MAX_ATTENDANCE_ROWS_PER_SAVE rows per save: a bigger sheet goes in chunks (a row is idempotent per participant)
+        let body: unknown = null
+        for (let i = 0; i < Math.max(payload.length, 1); i += MAX_ATTENDANCE_ROWS_PER_SAVE) {
+          body = (await apiClient.put<unknown>(base(occurrenceId), { rows: payload.slice(i, i + MAX_ATTENDANCE_ROWS_PER_SAVE) }, QUIET)).data
+        }
 
-        return await settle(occurrenceId, res.data)
+        return await settle(occurrenceId, body)
       } catch (e) {
         throw toAttendanceError(e)
       }
@@ -457,7 +487,13 @@ export function instructorAttendanceAdapter(courseId: number): AttendanceAdapter
   return makeAdapter((occ) => `/instructor/programs/${courseId}/occurrences/${occ}/attendance`)
 }
 
-export type InstructorProgramMeetings = { courseTitle: string | null; occurrences: AdminOccurrence[]; uniqueAttended: number | null }
+export type InstructorProgramMeetings = {
+  courseTitle: string | null
+  occurrences: AdminOccurrence[]
+  uniqueAttended: number | null
+  /** The server's own word that this program's attendance is not the instructor's (a one-session workshop). Only `true` restricts. */
+  attendanceRestricted: boolean
+}
 
 /** The meetings of a course the instructor teaches (the picker of the instructor attendance page). */
 export async function fetchInstructorProgramMeetings(courseId: number): Promise<InstructorProgramMeetings> {
@@ -471,6 +507,7 @@ export async function fetchInstructorProgramMeetings(courseId: number): Promise<
       courseTitle: str(course?.title) ?? str(d.title),
       occurrences: rawList.map(normalizeAdminOccurrence).filter((o): o is AdminOccurrence => o !== null),
       uniqueAttended: num(d.unique_attended),
+      attendanceRestricted: d.attendance_restricted === true,
     }
   } catch (e) {
     throw toAttendanceError(e)
@@ -568,6 +605,12 @@ export type EvaluationResults = {
   templateVersion: number | null
   perQuestion: EvaluationQuestionResult[]
   comments: EvaluationComment[]
+  /** How many comments exist, even while they are hidden. */
+  commentsTotal: number
+  /** True while there are comments but too few responses for them to be shown (anonymity): `comments` is then empty. */
+  commentsHidden: boolean
+  /** The number of responses from which comments are shown. */
+  commentsMinResponses: number | null
   completed: boolean
 }
 
@@ -648,6 +691,9 @@ export async function fetchAdminProgramEvaluations(courseId: number): Promise<Ev
         return r && text ? { key: str(r.key) ?? '', text, submittedAt: str(r.submitted_at) } : null
       })
       .filter((c): c is EvaluationComment => c !== null),
+    commentsTotal: int(d.comments_total),
+    commentsHidden: d.comments_hidden === true,
+    commentsMinResponses: num(d.comments_min_responses),
     completed: d.completed === true,
   }
 }

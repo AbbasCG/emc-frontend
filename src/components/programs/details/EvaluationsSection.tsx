@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { fetchAdminProgramEvaluations, type EvaluationComment, type EvaluationQuestionResult, type EvaluationResults } from '@/api/programAdminApi'
 import { useFetch } from '@/hooks/useFetch'
 import { StatTile, SectionState } from './detailsUi'
-import { formatCount, formatPercent, nlStamp } from './detailsFormat'
+import { formatCount, formatPercent, nlDate } from './detailsFormat'
 
 function Bar({ label, count, total, tone = 'bg-customBlue' }: { label: string; count: number; total: number; tone?: string }) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0
@@ -20,7 +20,15 @@ function Bar({ label, count, total, tone = 'bg-customBlue' }: { label: string; c
   )
 }
 
-function QuestionCard({ q, comments }: { q: EvaluationQuestionResult; comments: EvaluationComment[] }) {
+/** The note that stands in for the comments while there are too few responses for them to be shown. */
+function hiddenCommentsNote(data: EvaluationResults): string {
+  const min = data.commentsMinResponses
+  const count = data.commentsTotal > 0 ? ` (عدد التعليقات: ${formatCount(data.commentsTotal)})` : ''
+
+  return `تظهر التعليقات بعد وصول ${min !== null ? formatCount(min) : 'عدد كافٍ من'} ردود على الأقل، حفاظًا على خصوصية المشاركين${count}.`
+}
+
+function QuestionCard({ q, comments, hiddenNote }: { q: EvaluationQuestionResult; comments: EvaluationComment[]; hiddenNote?: string | null }) {
   const ratingTotal = q.distribution.reduce((s, d) => s + d.count, 0)
   const choiceTotal = q.choices.reduce((s, c) => s + c.count, 0)
 
@@ -65,14 +73,16 @@ function QuestionCard({ q, comments }: { q: EvaluationQuestionResult; comments: 
       ) : null}
 
       {q.type === 'text' ? (
-        comments.length === 0 ? (
+        hiddenNote ? (
+          <p className="text-[12px] font-semibold text-deepBlue/55" data-testid={`comments-hidden-${q.key}`}>{hiddenNote}</p>
+        ) : comments.length === 0 ? (
           <p className="text-[12px] font-semibold text-deepBlue/45">لا تعليقات بعد.</p>
         ) : (
           <ul className="space-y-2" aria-label={q.label}>
             {comments.map((c, i) => (
               <li key={`${c.key}-${i}`} className="rounded-xl bg-slate-50 px-3 py-2 text-[12px] font-semibold leading-relaxed text-deepBlue/85">
                 <p className="whitespace-pre-line break-words">{c.text}</p>
-                {c.submittedAt ? <p className="mt-1 text-[10px] font-semibold text-deepBlue/40">{nlStamp(c.submittedAt)}</p> : null}
+                {c.submittedAt ? <p className="mt-1 text-[10px] font-semibold text-deepBlue/40" data-testid="comment-date">{nlDate(c.submittedAt)}</p> : null}
               </li>
             ))}
           </ul>
@@ -122,7 +132,7 @@ export default function EvaluationsSection({ courseId }: { courseId: number }) {
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {data.perQuestion.map((q) => (
-                  <QuestionCard key={q.key} q={q} comments={q.type === 'text' ? data.comments.filter((c) => c.key === q.key) : []} />
+                  <QuestionCard key={q.key} q={q} comments={q.type === 'text' ? data.comments.filter((c) => c.key === q.key) : []} hiddenNote={q.type === 'text' && data.commentsHidden ? hiddenCommentsNote(data) : null} />
                 ))}
                 {orphanComments(data).length > 0 ? (
                   <article className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-4 lg:col-span-2">

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
-import { fetchInstructorProgramMeetings, instructorAttendanceAdapter, toAttendanceError } from '@/api/programAdminApi'
+import { ProgramAttendanceError, WORKSHOP_RESTRICTED_AR, fetchInstructorProgramMeetings, instructorAttendanceAdapter, toAttendanceError } from '@/api/programAdminApi'
 import { useFetchRetained } from '@/hooks/useFetchRetained'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
 import AttendancePanel from '@/components/programs/details/AttendancePanel'
@@ -24,7 +24,8 @@ export default function InstructorProgramAttendancePage() {
   const { data, loading, error, refreshError, refetch } = useFetchRetained(() => (validId ? fetchInstructorProgramMeetings(courseId) : Promise.reject(new Error('invalid course id'))), [courseId, validId])
   const adapter = useMemo(() => instructorAttendanceAdapter(courseId), [courseId])
 
-  const failure = error != null ? toAttendanceError(error) : null
+  // the server says it either as a 403 or as `attendance_restricted: true` on a 200: both end in the same notice, with no controls
+  const failure = error != null ? toAttendanceError(error) : data?.attendanceRestricted ? new ProgramAttendanceError(WORKSHOP_RESTRICTED_AR, 'WORKSHOP_ATTENDANCE_RESTRICTED', 403) : null
   const denied = failure !== null && (failure.code === 'WORKSHOP_ATTENDANCE_RESTRICTED' || failure.code === 'FORBIDDEN')
 
   return (
@@ -33,7 +34,7 @@ export default function InstructorProgramAttendancePage() {
       <header className="space-y-1">
         <h1 className="text-xl font-black text-deepBlue sm:text-2xl">{data?.courseTitle ?? 'حضور الدورة'}</h1>
         <p className="text-[12px] font-semibold text-deepBlue/60">اختر اللقاء، حدّد حالة كل مشارك، احفظ الكشف ثم اعتمده. أوقات اللقاءات بتوقيت هولندا.</p>
-        {validId && data && data.occurrences.length === 0 ? (
+        {validId && data && !data.attendanceRestricted && data.occurrences.length === 0 ? (
           <Link to={`/dashboard/instructor/attendance?course_id=${courseId}`} className="inline-block text-[12px] font-black text-customBlue underline">
             فتح كشف الجلسات التقليدي لهذه الدورة
           </Link>
