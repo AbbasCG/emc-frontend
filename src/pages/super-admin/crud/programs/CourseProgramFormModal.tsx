@@ -60,6 +60,14 @@ import {
   sessionFormatFromApi,
   sessionFormatToApi,
 } from '@/utils/courseDuration'
+import {
+  WORKSHOP_SAME_DAY_HINT,
+  addMinutesToTime,
+  durationBetween,
+  joinDuration,
+  splitDuration,
+  workshopEndTimeError,
+} from '@/utils/workshopSchedule'
 
 const KINDS: ProgramKind[] = ['course', 'workshop', 'program', 'track']
 
@@ -148,9 +156,13 @@ type DatePickerProps = {
   value: string
   onChange: (value: string) => void
   error?: string
+  /** Locked display (the value is derived elsewhere): no calendar, no clearing. */
+  disabled?: boolean
+  hint?: string
+  testId?: string
 }
 
-function ModernDatePicker({ label, value, onChange, error }: DatePickerProps) {
+function ModernDatePicker({ label, value, onChange, error, disabled = false, hint, testId }: DatePickerProps) {
   const [open, setOpen] = useState(false)
   const baseDate = value ? new Date(`${value}T12:00:00`) : new Date()
   const [cursor, setCursor] = useState(() => new Date(baseDate.getFullYear(), baseDate.getMonth(), 1))
@@ -173,13 +185,16 @@ function ModernDatePicker({ label, value, onChange, error }: DatePickerProps) {
       <span className="mb-1 block">{label}</span>
       <button
         type="button"
+        data-testid={testId}
+        disabled={disabled}
         onClick={() => setOpen((x) => !x)}
-        className={`${EMC_WIZARD_INPUT_BASE} flex min-h-[46px] items-center justify-between gap-3 bg-white text-right`}
+        className={`${EMC_WIZARD_INPUT_BASE} flex min-h-[46px] items-center justify-between gap-3 text-right ${disabled ? 'cursor-not-allowed bg-slate-50 opacity-80' : 'bg-white'}`}
       >
         <span className={value ? 'font-mono tabular-nums text-[#0C2A4B]' : 'text-slate-400'}>{labelText}</span>
         <Calendar className="h-4 w-4 text-[#0077B6]" aria-hidden />
       </button>
-      {open ? (
+      {hint ? <span className="mt-1 block text-[11px] font-semibold text-[#4a6278]">{hint}</span> : null}
+      {open && !disabled ? (
         <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-3xl border border-white/80 bg-white/95 p-3 shadow-[0_24px_70px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl">
           <div className="mb-3 flex items-center justify-between">
             <button type="button" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-xl bg-slate-50 text-[#0C2A4B]">
@@ -234,9 +249,10 @@ type TimePickerProps = {
   value: string
   onChange: (value: string) => void
   error?: string
+  testId?: string
 }
 
-function ModernTimePicker({ label, value, onChange, error }: TimePickerProps) {
+function ModernTimePicker({ label, value, onChange, error, testId }: TimePickerProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value || '')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -305,6 +321,7 @@ function ModernTimePicker({ label, value, onChange, error }: TimePickerProps) {
       <span className="mb-1 block">{label}</span>
       <button
         type="button"
+        data-testid={testId}
         onClick={() => { setDraft(value || ''); setOpen((x) => !x) }}
         className={`${EMC_WIZARD_INPUT_BASE} flex min-h-[46px] items-center justify-between gap-3 bg-white text-right`}
       >
@@ -549,6 +566,8 @@ export function CourseProgramFormModal({
   const [startTime, setStartTime] = useState('')
   const [endDate, setEndDate] = useState('')
   const [endTime, setEndTime] = useState('')
+  /** One-session programs only: the workshop length in minutes (local, never sent — the server forces `duration` to '1 يوم'). */
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(null)
   const [meetingLink, setMeetingLink] = useState('')
   const [durationText, setDurationText] = useState('')
   const [trainingHours, setTrainingHours] = useState('')
@@ -618,6 +637,7 @@ export function CourseProgramFormModal({
     setStartTime('')
     setEndDate('')
     setEndTime('')
+    setDurationMinutes(null)
     setMeetingLink('')
     setDurationText('')
     setTrainingHours('')
@@ -678,6 +698,13 @@ export function CourseProgramFormModal({
     setStartTime(initial.start_time ? String(initial.start_time).slice(0, 5) : initial.study_time ? String(initial.study_time).slice(0, 5) : '')
     setEndDate(initial.end_date ? String(initial.end_date).slice(0, 10) : '')
     setEndTime(initial.end_time ? String(initial.end_time).slice(0, 5) : '')
+    // the saved end time is kept as-is; the workshop length is only DERIVED from the two saved times (never the other way round)
+    setDurationMinutes(
+      durationBetween(
+        initial.start_time ? String(initial.start_time).slice(0, 5) : initial.study_time ? String(initial.study_time).slice(0, 5) : '',
+        initial.end_time ? String(initial.end_time).slice(0, 5) : '',
+      ),
+    )
     setMeetingLink(initial.meeting_link ?? '')
     setTrainingHours(initial.training_hours != null ? String(initial.training_hours) : '')
     setLanguage(initial.language ?? '')
@@ -782,6 +809,7 @@ export function CourseProgramFormModal({
       startTime,
       endDate,
       endTime,
+      durationMinutes,
       meetingLink,
       durationText,
       trainingHours,
@@ -833,6 +861,7 @@ export function CourseProgramFormModal({
     startTime,
     endDate,
     endTime,
+    durationMinutes,
     meetingLink,
     durationText,
     trainingHours,
@@ -887,6 +916,9 @@ export function CourseProgramFormModal({
       if (str(p.startTime)) setStartTime(str(p.startTime))
       if (str(p.endDate)) setEndDate(str(p.endDate))
       if (str(p.endTime)) setEndTime(str(p.endTime))
+      // restoring never runs the auto-calc: the stored end time stays; the length is the stored one, else derived from the stored times
+      if (typeof p.durationMinutes === 'number' && p.durationMinutes > 0) setDurationMinutes(Math.floor(p.durationMinutes))
+      else if (str(p.startTime) && str(p.endTime)) setDurationMinutes(durationBetween(str(p.startTime), str(p.endTime)))
       if (str(p.meetingLink)) setMeetingLink(str(p.meetingLink))
       if (str(p.durationText)) setDurationText(str(p.durationText))
       if (str(p.trainingHours)) setTrainingHours(str(p.trainingHours))
@@ -1015,8 +1047,77 @@ export function CourseProgramFormModal({
     setSeenOneSession(isOneSession)
     if (isOneSession) {
       setDurationText(ONE_SESSION_WORKSHOP_DURATION_AR)
+      // a workshop has no separate end date: a «required» error left from the multi-day form no longer applies
+      if (fieldErrors.end_date) {
+        setFieldErrors((prev) => {
+          const n = { ...prev }
+          delete n.end_date
+          return n
+        })
+      }
     }
   }
+
+  // One-session programs end the day they start: the end date is DERIVED from the start date (never asked, never stale),
+  // and the end time follows start time + length. Multi-day courses keep their own end date and times untouched.
+  const effectiveEndDate = isOneSession ? startDate : endDate
+  const workshopTimeError = isOneSession ? workshopEndTimeError(startTime, endTime, durationMinutes) : null
+
+  /** start + length → end time (24h, same day). Overflow never writes a next-day time; the field shows the message instead. */
+  const autoEndTime = useCallback(
+    (nextStart: string, nextLength: number | null) => {
+      if (!isOneSession || !nextStart || nextLength == null) return
+      const r = addMinutesToTime(nextStart, nextLength)
+      if (!r) return
+      setEndTime(r.overflow ? '' : r.time)
+      clearField('end_time')
+    },
+    [isOneSession, clearField],
+  )
+
+  const changeStartDate = useCallback(
+    (v: string) => {
+      setStartDate(v)
+      clearField('start_date')
+      if (isOneSession) {
+        setEndDate(v)
+        clearField('end_date')
+      }
+    },
+    [isOneSession, clearField],
+  )
+
+  const changeStartTime = useCallback(
+    (raw: string) => {
+      const v = toHHmm(raw)
+      setStartTime(v)
+      clearField('start_time')
+      clearField('study_time')
+      if (!isOneSession || !v) return
+      if (durationMinutes != null) autoEndTime(v, durationMinutes)
+      else if (endTime) setDurationMinutes(durationBetween(v, endTime))
+    },
+    [isOneSession, durationMinutes, endTime, autoEndTime, clearField],
+  )
+
+  const changeWorkshopLength = useCallback(
+    (next: number | null) => {
+      setDurationMinutes(next)
+      if (next != null) autoEndTime(startTime, next)
+    },
+    [startTime, autoEndTime],
+  )
+
+  const changeEndTime = useCallback(
+    (raw: string) => {
+      const v = toHHmm(raw)
+      setEndTime(v)
+      clearField('end_time')
+      // typed by hand: the length is whatever the two times say (null while the end is not after the start)
+      if (isOneSession && v) setDurationMinutes(durationBetween(startTime, v))
+    },
+    [isOneSession, startTime, clearField],
+  )
 
   const showLocationField = locationType === 'offline' || locationType === 'hybrid'
 
@@ -1050,6 +1151,14 @@ export function CourseProgramFormModal({
         setFieldErrors((prev) => ({ ...prev, start_date: 'تاريخ البداية مطلوب' }))
         toast.warning('تاريخ البداية مطلوب')
         return false
+      }
+      if (isOneSession) {
+        // a workshop ends the day it starts: the end date is derived, only the time-of-day rules apply
+        if (workshopTimeError) {
+          toast.warning(workshopTimeError)
+          return false
+        }
+        return true
       }
       if (!endDate.trim()) {
         setFieldErrors((prev) => ({ ...prev, end_date: 'تاريخ الانتهاء مطلوب' }))
@@ -1185,9 +1294,10 @@ export function CourseProgramFormModal({
       requires_registration_code: requiresRegistrationCode,
       registration_code: requiresRegistrationCode ? registrationCode.trim() || undefined : null,
       start_date: startDate.trim() || undefined,
-      end_date: endDate.trim() || null,
+      end_date: effectiveEndDate.trim() || null,
       start_time: tStart || undefined,
-      end_time: tEnd || undefined,
+      // one-session: an empty end time is sent as null so the server clears a previously saved one
+      end_time: tEnd || (isOneSession ? null : undefined),
       study_time: tStart || undefined,
       meeting_link: meetingLink.trim() || undefined,
       track_id: optionalFkId(trackId),
@@ -1226,6 +1336,11 @@ export function CourseProgramFormModal({
     const keptStatus = activeCourse ? normalizeCourseStatus(String(activeCourse.status ?? 'draft')) : 'draft'
     const valid = keptStatus === 'draft' ? validateStep(1) : validateStep(1) && validateStep(2) && validateStep(3) && validateStep(4)
     if (!valid) return null
+    // a workshop's time rules also guard the draft: a blanked (overflow) or misordered end time must never be saved over the old server value
+    if (isOneSession && workshopTimeError) {
+      toast.warning(workshopTimeError)
+      return null
+    }
     try {
       const course = await upsertCourse({ ...buildPayload(), status: keptStatus }, activeCourse?.id, { imageFile: imageFile ?? undefined })
       const id = Number(course.id ?? activeCourse?.id)
@@ -1351,7 +1466,7 @@ export function CourseProgramFormModal({
       { label: 'حالة النشر', value: STATUS_OPTIONS.find((s) => s.v === status)?.label ?? status },
       { label: 'التسجيل', value: registrationOpen ? 'مفتوح' : 'مغلق' },
       { label: 'رمز التسجيل', value: requiresRegistrationCode ? 'مطلوب' : 'غير مطلوب' },
-      { label: 'جدولة', value: `${startDate || '—'} · ${endDate || '—'}` },
+      { label: 'جدولة', value: `${startDate || '—'} · ${effectiveEndDate || '—'}` },
       { label: 'اختبار تحديد المستوى', value: requiresPlacementTest ? 'نعم' : 'لا' },
     ],
     [
@@ -1372,7 +1487,7 @@ export function CourseProgramFormModal({
       requiresRegistrationCode,
       registrationCode,
       startDate,
-      endDate,
+      effectiveEndDate,
       requiresPlacementTest,
     ],
   )
@@ -1796,39 +1911,83 @@ export function CourseProgramFormModal({
             <ModernDatePicker
               label="تاريخ البداية *"
               value={startDate}
-              onChange={(v) => {
-                setStartDate(v)
-                clearField('start_date')
-              }}
+              onChange={changeStartDate}
               error={fieldErrors.start_date}
+              testId="program-start-date"
             />
             <ModernTimePicker
               label="وقت البداية (24 ساعة، اختياري)"
               value={startTime}
-              onChange={(v) => {
-                setStartTime(toHHmm(v))
-                clearField('start_time')
-                clearField('study_time')
-              }}
+              onChange={changeStartTime}
               error={fieldErrors.start_time || fieldErrors.study_time}
+              testId="program-start-time"
             />
             <ModernDatePicker
-              label="تاريخ الانتهاء *"
-              value={endDate}
+              label={isOneSession ? 'تاريخ الانتهاء' : 'تاريخ الانتهاء *'}
+              value={effectiveEndDate}
               onChange={(v) => {
                 setEndDate(v)
                 clearField('end_date')
               }}
               error={fieldErrors.end_date}
+              disabled={isOneSession}
+              hint={isOneSession ? WORKSHOP_SAME_DAY_HINT : undefined}
+              testId="program-end-date"
             />
+            {isOneSession ?
+              <fieldset className="min-w-0 text-[11px] font-black text-[#0C2A4B]" data-testid="workshop-duration">
+                <legend className="mb-1 block">مدة الورشة</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="مدة الورشة: ساعات"
+                    data-testid="workshop-duration-hours"
+                    value={durationMinutes == null ? '' : String(splitDuration(durationMinutes).hours)}
+                    onChange={(e) => {
+                      const h = e.target.value === '' ? 0 : Number(e.target.value)
+                      changeWorkshopLength(joinDuration(h, splitDuration(durationMinutes).minutes))
+                    }}
+                    className={`${EMC_WIZARD_INPUT_BASE} min-h-[46px] bg-white`}
+                  >
+                    <option value="">ساعات</option>
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <option key={h} value={String(h)}>{`${h} ساعة`}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="مدة الورشة: دقائق"
+                    data-testid="workshop-duration-minutes"
+                    value={durationMinutes == null ? '' : String(splitDuration(durationMinutes).minutes)}
+                    onChange={(e) => {
+                      const m = e.target.value === '' ? 0 : Number(e.target.value)
+                      changeWorkshopLength(joinDuration(splitDuration(durationMinutes).hours, m))
+                    }}
+                    className={`${EMC_WIZARD_INPUT_BASE} min-h-[46px] bg-white`}
+                  >
+                    <option value="">دقائق</option>
+                    {Array.from(
+                      new Set([
+                        ...Array.from({ length: 12 }, (_, i) => i * 5),
+                        // a length derived from saved times may not be a multiple of 5
+                        splitDuration(durationMinutes).minutes,
+                      ]),
+                    )
+                      .sort((a, b) => a - b)
+                      .map((m) => (
+                        <option key={m} value={String(m)}>{`${m} دقيقة`}</option>
+                      ))}
+                  </select>
+                </div>
+                <span className="mt-1 block text-[11px] font-semibold text-[#4a6278]">
+                  يُحسب وقت الانتهاء تلقائيًا من وقت البداية والمدة.
+                </span>
+              </fieldset>
+            : null}
             <ModernTimePicker
               label="وقت الانتهاء (24 ساعة، اختياري)"
               value={endTime}
-              onChange={(v) => {
-                setEndTime(toHHmm(v))
-                clearField('end_time')
-              }}
-              error={fieldErrors.end_time}
+              onChange={changeEndTime}
+              error={fieldErrors.end_time || workshopTimeError || undefined}
+              testId="program-end-time"
             />
             <div className="hidden text-[11px] font-black text-[#0C2A4B]">
               <span className="mb-1 block">تاريخ البداية (اختياري)</span>
@@ -2258,7 +2417,15 @@ export function CourseProgramFormModal({
     startDate,
     startTime,
     endDate,
+    effectiveEndDate,
     endTime,
+    durationMinutes,
+    isOneSession,
+    workshopTimeError,
+    changeStartDate,
+    changeStartTime,
+    changeEndTime,
+    changeWorkshopLength,
     meetingLink,
     durationText,
     trainingHours,
