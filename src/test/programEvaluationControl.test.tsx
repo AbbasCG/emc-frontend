@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EvaluationControlCard from '@/components/programs/details/EvaluationControlCard'
+import EvaluationsSection from '@/components/programs/details/EvaluationsSection'
 import { validityPreview } from '@/components/programs/details/evaluationControlCopy'
 import { normalizeEvaluationControl, validityBody } from '@/api/programEvaluationControlApi'
 import { amsterdamWallClockParts, amsterdamWallClockToUtc } from '@/utils/amsterdamTime'
@@ -352,5 +353,58 @@ describe('Amsterdam wall clock helpers', () => {
     expect(amsterdamWallClockToUtc('2027-10-31T02:30')?.toISOString()).toBe('2027-10-31T00:30:00.000Z')
     expect(amsterdamWallClockToUtc('2027-13-01T10:00')).toBeNull()
     expect(amsterdamWallClockParts('2027-07-15T16:30:00Z')).toEqual({ date: '2027-07-15', time: '18:30' })
+  })
+})
+
+describe('viewer zone on the programs manager dashboard (PMD-1)', () => {
+  const results = {
+    invited: 12, responses: 3, response_rate: 25,
+    per_question: [{ key: 'notes', label_ar: 'ملاحظات', type: 'text' }],
+    comments: [{ key: 'notes', text: 'ممتاز', submitted_at: '2026-12-10T22:30:00Z' }],
+    comments_total: 1, comments_hidden: false,
+  }
+
+  function mockBoth() {
+    get.mockImplementation(async (url: string) => (url.endsWith('/evaluation-control') ? ok(control()) : ok(results)))
+  }
+
+  it('with a timezone (dashboard) the end and the comment day are in that zone, named', async () => {
+    mockBoth()
+    render(<EvaluationsSection courseId={7} kind="workshop" timezone="Asia/Riyadh" />)
+    const card = await screen.findByTestId('evaluation-control')
+    // 09:00 UTC = 12:00 in Riyadh
+    expect(within(card).getByTestId('fact-expires')).toHaveTextContent('الثلاثاء 8 ديسمبر 2026 12:00 (توقيت الرياض)')
+    expect(within(card).getByTestId('fact-expires')).not.toHaveTextContent('بتوقيت هولندا')
+    // 22:30 UTC on 10 Dec is already Friday 11 Dec in Riyadh
+    expect(await screen.findByTestId('comment-date')).toHaveTextContent('الجمعة 11 ديسمبر 2026')
+  })
+
+  it('without one (program details page) everything stays Amsterdam, exactly as before', async () => {
+    mockBoth()
+    render(<EvaluationsSection courseId={7} kind="workshop" />)
+    const card = await screen.findByTestId('evaluation-control')
+    expect(within(card).getByTestId('fact-expires')).toHaveTextContent('08/12/2026 10:00 بتوقيت هولندا')
+    expect(await screen.findByTestId('comment-date')).toHaveTextContent('10/12/2026')
+  })
+})
+
+describe('«سجل التغييرات» collapsed on the dashboard (PMD-1)', () => {
+  it('closed until opened when collapseHistory is set; open by default on the details page', async () => {
+    get.mockResolvedValueOnce(ok(control()))
+    const { unmount } = render(<EvaluationControlCard courseId={7} kind="workshop" collapseHistory />)
+    await screen.findByTestId('evaluation-control')
+    expect(screen.queryAllByTestId('history-item')).toHaveLength(0)
+    const toggle = screen.getByTestId('history-toggle')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('سجل التغييرات (2)')
+    fireEvent.click(toggle)
+    expect(screen.getAllByTestId('history-item')).toHaveLength(2)
+    unmount()
+
+    get.mockResolvedValueOnce(ok(control()))
+    render(<EvaluationControlCard courseId={7} kind="workshop" />)
+    await screen.findByTestId('evaluation-control')
+    expect(screen.getAllByTestId('history-item')).toHaveLength(2)
+    expect(screen.queryByTestId('history-toggle')).toBeNull()
   })
 })

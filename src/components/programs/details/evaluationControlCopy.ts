@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { EvaluationControl, EvaluationEffectiveState, EvaluationValidityMode } from '@/api/programEvaluationControlApi'
 import type { ProgramKind } from '@/api/programJourneyApi'
 import { amsterdamWallClockToUtc } from '@/utils/amsterdamTime'
+import { formatInZone, timezoneLabelAr } from '@/utils/userTimezone'
 import { nlStamp } from './detailsFormat'
 
 /** Copy and pure helpers of the evaluation control card («التقييمات»), kept apart so the card file exports components only. */
@@ -48,6 +49,18 @@ export function nlWithSuffix(iso: string | null, fallback = '—'): string {
   return iso ? `${nlStamp(iso)} ${NL_SUFFIX}` : fallback
 }
 
+/**
+ * An instant for the viewer: without `timezone` exactly `nlWithSuffix` (the program details page); with one (the programs manager
+ * dashboard) «الجمعة 11 ديسمبر 2026 01:30 (توقيت الرياض)» — day name, date and time in that zone, the zone named.
+ */
+export function zonedWithSuffix(iso: string | null, timezone?: string | null, fallback = '—'): string {
+  if (!timezone) return nlWithSuffix(iso, fallback)
+  if (!iso) return fallback
+  const m = formatInZone(iso, timezone)
+
+  return m ? `${m.dayName} ${m.dateLabel} ${m.startLabel} (${timezoneLabelAr(timezone)})` : nlWithSuffix(iso, fallback)
+}
+
 export const PRESET_DAYS: Partial<Record<EvaluationValidityMode, number>> = { '7d': 7, '30d': 30 }
 
 export function sendingRule(kind: ProgramKind | null | undefined): string {
@@ -57,8 +70,8 @@ export function sendingRule(kind: ProgramKind | null | undefined): string {
   return 'موعد الإرسال: بعد 30 دقيقة من نهاية البرنامج، لمن سُجّل حضوره.'
 }
 
-export function endsAtText(c: EvaluationControl): string {
-  if (c.expiresAt) return nlWithSuffix(c.expiresAt)
+export function endsAtText(c: EvaluationControl, timezone?: string | null): string {
+  if (c.expiresAt) return zonedWithSuffix(c.expiresAt, timezone)
   if (c.validityMode === 'none') return 'بدون موعد انتهاء'
   const days = PRESET_DAYS[c.validityMode]
 

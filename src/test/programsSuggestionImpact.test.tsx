@@ -132,3 +132,48 @@ describe('«أثر اقتراحات الورش»', () => {
     expect(n.definitions).toBeNull()
   })
 })
+
+describe('«أثر اقتراحات الورش» driven by the dashboard filters (PMD-1)', () => {
+  it('hides its own period inputs, sends the dashboard period + zone + instructor, and goes back to page 1 when they change', async () => {
+    get.mockResolvedValue({ data: body(1, [row(1, 5)]) })
+    const { rerender } = render(<ProgramsSuggestionImpact external={{ from: '2026-12-01', to: '2026-12-31', tz: 'Asia/Riyadh', instructorId: 7 }} />)
+    await screen.findByTestId('impact-total-viewers')
+    expect(screen.queryByTestId('impact-from')).toBeNull()
+    expect(get).toHaveBeenLastCalledWith('/admin/programs-suggestions/overview', expect.objectContaining({ params: { per_page: 10, from: '2026-12-01', to: '2026-12-31', tz: 'Asia/Riyadh', instructor_id: 7 } }))
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/admin/programs-suggestions/overview', expect.objectContaining({ params: expect.objectContaining({ page: 2 }) })))
+
+    rerender(<ProgramsSuggestionImpact external={{ from: '2026-11-01', to: '2026-11-30', tz: 'Asia/Riyadh', instructorId: null }} />)
+    await waitFor(() =>
+      expect(get).toHaveBeenLastCalledWith('/admin/programs-suggestions/overview', expect.objectContaining({ params: { per_page: 10, from: '2026-11-01', to: '2026-11-30', tz: 'Asia/Riyadh' } })),
+    )
+  })
+})
+
+describe('«أثر اقتراحات الورش» compact (dashboard)', () => {
+  it('shows the first 5 workshops with «عرض المزيد», and the definitions closed', async () => {
+    const rows = Array.from({ length: 8 }, (_, i) => row(i + 1, 5))
+    get.mockResolvedValue({ data: { data: { ...body(1, rows).data, definitions: { whatsapp: 'واتساب: رابط مُعلَّم' } } } })
+    render(<ProgramsSuggestionImpact compact external={{ from: null, to: null, tz: 'Asia/Riyadh', instructorId: null }} />)
+    await screen.findByTestId('impact-total-viewers')
+    expect(screen.getAllByTestId('impact-card')).toHaveLength(5)
+    expect(screen.getAllByTestId('impact-row')).toHaveLength(5)
+    const more = screen.getByTestId('impact-more')
+    expect(more).toHaveTextContent('عرض المزيد (3)')
+    fireEvent.click(more)
+    expect(screen.getAllByTestId('impact-card')).toHaveLength(8)
+    expect(more).toHaveTextContent('عرض أقل')
+    const defs = screen.getByTestId('impact-definitions')
+    expect(defs.tagName).toBe('DETAILS')
+    expect(defs).not.toHaveAttribute('open')
+  })
+
+  it('the standalone section keeps every row and no «عرض المزيد»', async () => {
+    get.mockResolvedValue({ data: body(1, Array.from({ length: 8 }, (_, i) => row(i + 1, 5))) })
+    render(<ProgramsSuggestionImpact />)
+    await screen.findByTestId('impact-total-viewers')
+    expect(screen.getAllByTestId('impact-card')).toHaveLength(8)
+    expect(screen.queryByTestId('impact-more')).toBeNull()
+  })
+})

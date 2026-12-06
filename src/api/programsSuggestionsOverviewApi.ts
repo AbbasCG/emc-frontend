@@ -11,6 +11,15 @@ import apiClient from './axios'
 
 export type SourceCounts = { dashboard_suggestion: number; whatsapp: number; share_link: number; other: number; unknown: number }
 
+/** The Arabic name of every acquisition source, in display order (shared by the impact section and the dashboard's performance view). */
+export const SUGGESTION_SOURCE_LABELS: readonly { key: keyof SourceCounts; label: string }[] = [
+  { key: 'dashboard_suggestion', label: 'اقتراح اللوحة' },
+  { key: 'whatsapp', label: 'واتساب' },
+  { key: 'share_link', label: 'رابط المشاركة' },
+  { key: 'other', label: 'أخرى' },
+  { key: 'unknown', label: 'غير معروف' },
+]
+
 export type SuggestionImpactRow = {
   course: { id: number; title: string; slug: string | null }
   startsAt: string | null
@@ -36,7 +45,16 @@ export type SuggestionImpact = {
   pagination: { page: number; perPage: number; total: number; lastPage: number }
 }
 
-export type SuggestionImpactFilters = { from: string | null; to: string | null; page: number; perPage: number }
+export type SuggestionImpactFilters = {
+  from: string | null
+  to: string | null
+  page: number
+  perPage: number
+  /** The viewer's IANA zone (programs manager dashboard): from/to are then local days in it. Left out = Amsterdam days. */
+  tz?: string | null
+  /** Only workshops of this instructor (same meaning as the attendance overview). */
+  instructorId?: number | null
+}
 
 function rec(v: unknown): Record<string, unknown> | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
@@ -130,6 +148,8 @@ export async function fetchSuggestionImpact(filters: SuggestionImpactFilters): P
   if (filters.from) params.from = filters.from
   if (filters.to) params.to = filters.to
   if (filters.page > 1) params.page = filters.page
+  if (filters.tz) params.tz = filters.tz
+  if (filters.instructorId !== undefined && filters.instructorId !== null && filters.instructorId > 0) params.instructor_id = filters.instructorId
   const res = await apiClient.get<unknown>('/admin/programs-suggestions/overview', { params, skipErrorToast: true })
 
   return normalizeSuggestionImpact(res.data)

@@ -76,14 +76,21 @@ export function serverFiltersKey(sp: URLSearchParams): string {
   return writeFiltersToSearchParams(new URLSearchParams(), filtersFromSearchParams(sp)).toString()
 }
 
-// ── period presets (Europe/Amsterdam calendar, ISO week starting Monday) ──────────
+// ── period presets (a calendar in one zone — Europe/Amsterdam by default — ISO week starting Monday) ──────────
 
 export type PeriodPreset = 'week' | 'month' | 'last30'
 
-const amsterdamDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit' })
+const DEFAULT_PRESET_ZONE = 'Europe/Amsterdam'
 
-function todayInAmsterdam(now: Date): Date {
-  const [y, m, d] = amsterdamDay.format(now).split('-').map(Number)
+/** Today's calendar day in `timezone` (an invalid zone falls back to Amsterdam), as a UTC-midnight Date for day arithmetic. */
+function todayIn(now: Date, timezone: string): Date {
+  let fmt: Intl.DateTimeFormat
+  try {
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  } catch {
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_PRESET_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+  }
+  const [y, m, d] = fmt.format(now).split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d))
 }
 
@@ -95,8 +102,9 @@ function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 86_400_000)
 }
 
-export function presetRange(preset: PeriodPreset, now: Date = new Date()): { from: string; to: string } {
-  const today = todayInAmsterdam(now)
+/** The preset's days on the calendar of `timezone` (the dashboard passes the viewer zone; the default stays Amsterdam). */
+export function presetRange(preset: PeriodPreset, now: Date = new Date(), timezone: string = DEFAULT_PRESET_ZONE): { from: string; to: string } {
+  const today = todayIn(now, timezone)
   if (preset === 'week') {
     const offset = (today.getUTCDay() + 6) % 7 // Monday = 0
     const monday = addDays(today, -offset)
@@ -110,10 +118,10 @@ export function presetRange(preset: PeriodPreset, now: Date = new Date()): { fro
   return { from: toYmd(addDays(today, -29)), to: toYmd(today) }
 }
 
-export function activePreset(filters: OverviewFilters, now: Date = new Date()): PeriodPreset | null {
+export function activePreset(filters: OverviewFilters, now: Date = new Date(), timezone: string = DEFAULT_PRESET_ZONE): PeriodPreset | null {
   const presets: PeriodPreset[] = ['week', 'month', 'last30']
   return presets.find((p) => {
-    const r = presetRange(p, now)
+    const r = presetRange(p, now, timezone)
     return r.from === filters.from && r.to === filters.to
   }) ?? null
 }
@@ -140,6 +148,7 @@ export function matchesFocus(p: OverviewProgram, focus: OverviewFocus): boolean 
   if (focus === 'pending') return p.sheets_pending > 0
   if (focus === 'not_joined') return p.kind === 'workshop' && (p.not_joined ?? 0) > 0
   if (focus === 'absences') return p.kind === 'course' && p.meetings.some((m) => m.absent > 0)
+  if (focus === 'upcoming') return !p.ended
   return p.evaluations.sent > 0
 }
 

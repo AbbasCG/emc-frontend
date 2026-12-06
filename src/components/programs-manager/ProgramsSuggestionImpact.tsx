@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, Lightbulb, RefreshCw } from 'lucide-react'
 import {
+  SUGGESTION_SOURCE_LABELS as SOURCE_LABELS,
   fetchSuggestionImpact,
   isSuggestionImpactForbidden,
   type SourceCounts,
@@ -9,36 +10,59 @@ import {
   type SuggestionImpactFilters,
 } from '@/api/programsSuggestionsOverviewApi'
 import { formatAmsterdamDMY } from '@/utils/amsterdamTime'
+import { formatInZone } from '@/utils/userTimezone'
 import { formatCount } from './attendanceOverviewFilters'
 
 const PER_PAGE = 10
 
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue'
 
-const SOURCE_LABELS: { key: keyof SourceCounts; label: string }[] = [
-  { key: 'dashboard_suggestion', label: 'اقتراح اللوحة' },
-  { key: 'whatsapp', label: 'واتساب' },
-  { key: 'share_link', label: 'رابط المشاركة' },
-  { key: 'other', label: 'أخرى' },
-  { key: 'unknown', label: 'غير معروف' },
-]
-
 type Load = { key: string; kind: 'ok'; data: SuggestionImpact } | { key: string; kind: 'error' } | { key: string; kind: 'forbidden' }
+
+/** The dashboard's own filters, when the section is driven by them (its date inputs are then hidden). */
+export type SuggestionImpactExternalFilters = { from: string | null; to: string | null; tz: string | null; instructorId: number | null }
+
+/** Starts at the day in the viewer's zone (dashboard) or, without one, the Amsterdam day as before. */
+function startDay(iso: string, tz: string | null | undefined): string {
+  if (!tz) return formatAmsterdamDMY(iso)
+  const m = formatInZone(iso, tz)
+  return m ? `${m.dayName} ${m.dateLabel}` : '—'
+}
 
 /**
  * «أثر اقتراحات الورش» on the programs manager dashboard: aggregate counts only (never a list of people), per workshop, with the totals
  * over every matching workshop. Optional period, server pagination. A caller without access (403) never sees the section.
+ * With `external`, the period / zone / instructor come from the dashboard filter bar and the section's own date inputs are hidden.
  */
-export default function ProgramsSuggestionImpact() {
-  const [filters, setFilters] = useState<SuggestionImpactFilters>({ from: null, to: null, page: 1, perPage: PER_PAGE })
+const COMPACT_ROWS = 5
+
+/**
+ * `compact` (inside the programs manager dashboard): the first 5 workshops of the page with «عرض المزيد», and «كيف تُحسب هذه الأرقام»
+ * closed until opened. The standalone use keeps every row and the open note.
+ */
+export default function ProgramsSuggestionImpact({ external, compact = false }: { external?: SuggestionImpactExternalFilters; compact?: boolean } = {}) {
+  const [own, setFilters] = useState<SuggestionImpactFilters>({ from: null, to: null, page: 1, perPage: PER_PAGE })
+  const externalKey = external ? `${external.from ?? ''}|${external.to ?? ''}|${external.tz ?? ''}|${external.instructorId ?? ''}` : null
+  // a change of the dashboard filters starts again on page 1 (the page is reset while rendering, keyed on the filters)
+  const [pageFor, setPageFor] = useState<string | null>(externalKey)
+  if (pageFor !== externalKey) {
+    setPageFor(externalKey)
+    setFilters((f) => ({ ...f, page: 1 }))
+  }
+  const filters: SuggestionImpactFilters = external
+    ? { ...own, from: external.from, to: external.to, tz: external.tz, instructorId: external.instructorId }
+    : own
   const [attempt, setAttempt] = useState(0)
-  const key = `${filters.from ?? ''}|${filters.to ?? ''}|${filters.page}|${attempt}`
+  const key = `${filters.from ?? ''}|${filters.to ?? ''}|${filters.page}|${filters.tz ?? ''}|${filters.instructorId ?? ''}|${attempt}`
   const [result, setResult] = useState<Load | null>(null)
   const [shown, setShown] = useState<SuggestionImpact | null>(null)
 
   useEffect(() => {
     let alive = true
-    fetchSuggestionImpact(filters).then(
+    const request: SuggestionImpactFilters = { from: filters.from, to: filters.to, page: filters.page, perPage: filters.perPage }
+    if (filters.tz) request.tz = filters.tz
+    if (filters.instructorId) request.instructorId = filters.instructorId
+    fetchSuggestionImpact(request).then(
       (data) => {
         if (!alive) return
         setResult({ key, kind: 'ok', data })
@@ -52,7 +76,9 @@ export default function ProgramsSuggestionImpact() {
     return () => {
       alive = false
     }
-  }, [filters, key])
+    // `key` carries every request field; the object itself is rebuilt each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
 
   const current = result?.key === key ? result : null
   if (result?.kind === 'forbidden') return null
@@ -86,7 +112,7 @@ export default function ProgramsSuggestionImpact() {
         </button>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-navy/6 bg-slate-50/70 p-3" role="group" aria-label="فترة أثر الاقتراحات">
+      {external ? null : <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-navy/6 bg-slate-50/70 p-3" role="group" aria-label="فترة أثر الاقتراحات">
         <label className="flex flex-col gap-1 text-[10px] font-black text-navy/55">
           من
           <input
@@ -114,7 +140,7 @@ export default function ProgramsSuggestionImpact() {
             كل الفترات
           </button>
         : null}
-      </div>
+      </div>}
 
       {failed && data === null ?
         <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-8 text-center">
@@ -146,13 +172,13 @@ export default function ProgramsSuggestionImpact() {
             {SOURCE_LABELS.map((s) => `${s.label} ${formatCount(data.totals.bySource[s.key])}`).join(' · ')}
           </p>
 
-          {data.definitions ? <DefinitionsNote definitions={data.definitions} /> : null}
+          {data.definitions ? <DefinitionsNote definitions={data.definitions} collapsed={compact} /> : null}
 
           {data.rows.length === 0 ?
             <p className="rounded-xl border border-dashed border-navy/12 bg-slate-50/80 px-5 py-6 text-center text-[13px] font-bold text-navy/65" data-testid="impact-empty">
               لا توجد في هذه الفترة ورش شوهد اقتراحها أو نُقر عليه أو سُجّل فيها عبر الاقتراح.
             </p>
-          : <ImpactList data={data} />}
+          : <ImpactList key={`${key}`} data={data} tz={filters.tz} limit={compact ? COMPACT_ROWS : null} />}
 
           {data.pagination.lastPage > 1 || filters.page > 1 ?
             <nav aria-label="صفحات أثر الاقتراحات" className="flex flex-wrap items-center justify-between gap-2">
@@ -207,12 +233,30 @@ function withoutLeadingLabel(text: string, label: string): string {
 }
 
 /** «كيف تُحسب هذه الأرقام»: the server's own definitions, only those it sent, labelled once like the source chips. */
-function DefinitionsNote({ definitions }: { definitions: SuggestionImpactDefinitions }) {
+function DefinitionsNote({ definitions, collapsed = false }: { definitions: SuggestionImpactDefinitions; collapsed?: boolean }) {
   const items = SOURCE_LABELS.flatMap((s) => {
     const raw = s.key === 'dashboard_suggestion' || s.key === 'whatsapp' || s.key === 'share_link' ? definitions[s.key] : undefined
     return raw ? [{ key: s.key, label: s.label, text: withoutLeadingLabel(raw, s.label) }] : []
   })
   if (items.length === 0) return null
+  const list = (
+    <dl className="mt-1.5 space-y-1">
+      {items.map((d) => (
+        <div key={d.key} className="text-[11px] leading-5 text-navy/70" data-testid={`impact-definition-${d.key}`}>
+          <dt className="inline font-black text-navy/80">{d.label}: </dt>
+          <dd className="inline font-medium">{d.text}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  if (collapsed) {
+    return (
+      <details className="rounded-xl border border-navy/8 bg-slate-50/70 px-3 py-2" data-testid="impact-definitions">
+        <summary className={`cursor-pointer rounded-md text-[11px] font-black text-navy/70 ${focusRing}`}>كيف تُحسب هذه الأرقام</summary>
+        {list}
+      </details>
+    )
+  }
 
   return (
     <section aria-labelledby="impact-definitions-title" className="rounded-xl border border-navy/8 bg-slate-50/70 p-3" data-testid="impact-definitions">
@@ -229,7 +273,10 @@ function DefinitionsNote({ definitions }: { definitions: SuggestionImpactDefinit
   )
 }
 
-function ImpactList({ data }: { data: SuggestionImpact }) {
+function ImpactList({ data: full, tz, limit = null }: { data: SuggestionImpact; tz?: string | null; limit?: number | null }) {
+  const [more, setMore] = useState(false)
+  const capped = limit !== null && !more && full.rows.length > limit
+  const data = capped ? { ...full, rows: full.rows.slice(0, limit) } : full
   const th = 'px-2 py-2 text-[10px] font-black text-navy/55'
   const td = 'px-2 py-2 text-[12px] font-bold tabular-nums text-navy'
   // the «نقروا» column only when the server reports it (an older server never sends `engaged`)
@@ -257,7 +304,7 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
               <tr key={r.course.id} data-testid="impact-row">
                 <th scope="row" className="px-2 py-2 text-right">
                   <span className="block text-[12px] font-black text-navy">{r.course.title}</span>
-                  {r.startsAt ? <span className="text-[10px] font-medium text-navy/50">{formatAmsterdamDMY(r.startsAt)}</span> : null}
+                  {r.startsAt ? <span className="text-[10px] font-medium text-navy/50">{startDay(r.startsAt, tz)}</span> : null}
                 </th>
                 <td className={td}>{formatCount(r.viewers)}</td>
                 {showEngaged ? <td className={td} data-testid="impact-row-engaged">{formatCount(r.engaged ?? 0)}</td> : null}
@@ -276,7 +323,7 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
         {data.rows.map((r) => (
           <li key={r.course.id} className="rounded-xl border border-navy/8 p-3" data-testid="impact-card">
             <p className="text-[13px] font-black text-navy">{r.course.title}</p>
-            {r.startsAt ? <p className="text-[10px] font-medium text-navy/50">{formatAmsterdamDMY(r.startsAt)}</p> : null}
+            {r.startsAt ? <p className="text-[10px] font-medium text-navy/50">{startDay(r.startsAt, tz)}</p> : null}
             <dl className="mt-2 grid grid-cols-2 gap-1 text-center">
               {(
                 [
@@ -297,6 +344,17 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
           </li>
         ))}
       </ul>
+      {limit !== null && full.rows.length > limit ? (
+        <button
+          type="button"
+          onClick={() => setMore((v) => !v)}
+          aria-expanded={more}
+          className={`min-h-9 rounded-md px-1 text-[12px] font-black text-customBlue hover:underline ${focusRing}`}
+          data-testid="impact-more"
+        >
+          {more ? 'عرض أقل' : `عرض المزيد (${formatCount(full.rows.length - limit)})`}
+        </button>
+      ) : null}
     </>
   )
 }

@@ -5,6 +5,7 @@ import { StatTile, SectionState } from './detailsUi'
 import { formatCount, formatPercent, nlDate } from './detailsFormat'
 import EvaluationControlCard from './EvaluationControlCard'
 import type { ProgramKind } from '@/api/programJourneyApi'
+import { formatInZone } from '@/utils/userTimezone'
 
 function Bar({ label, count, total, tone = 'bg-customBlue' }: { label: string; count: number; total: number; tone?: string }) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0
@@ -30,7 +31,15 @@ function hiddenCommentsNote(data: EvaluationResults): string {
   return `تظهر التعليقات بعد وصول ${min !== null ? formatCount(min) : 'عدد كافٍ من'} ردود على الأقل، حفاظًا على خصوصية المشاركين${count}.`
 }
 
-function QuestionCard({ q, comments, hiddenNote }: { q: EvaluationQuestionResult; comments: EvaluationComment[]; hiddenNote?: string | null }) {
+/** A comment's day: the Amsterdam date as before, or — with `timezone` (dashboard) — day name + date in that zone. */
+function commentDate(iso: string, timezone: string | null): string {
+  if (!timezone) return nlDate(iso)
+  const m = formatInZone(iso, timezone)
+
+  return m ? `${m.dayName} ${m.dateLabel}` : nlDate(iso)
+}
+
+function QuestionCard({ q, comments, hiddenNote, timezone }: { q: EvaluationQuestionResult; comments: EvaluationComment[]; hiddenNote?: string | null; timezone: string | null }) {
   const ratingTotal = q.distribution.reduce((s, d) => s + d.count, 0)
   const choiceTotal = q.choices.reduce((s, c) => s + c.count, 0)
 
@@ -84,7 +93,7 @@ function QuestionCard({ q, comments, hiddenNote }: { q: EvaluationQuestionResult
             {comments.map((c, i) => (
               <li key={`${c.key}-${i}`} className="rounded-xl bg-slate-50 px-3 py-2 text-[12px] font-semibold leading-relaxed text-deepBlue/85">
                 <p className="whitespace-pre-line break-words">{c.text}</p>
-                {c.submittedAt ? <p className="mt-1 text-[10px] font-semibold text-deepBlue/40" data-testid="comment-date">{nlDate(c.submittedAt)}</p> : null}
+                {c.submittedAt ? <p className="mt-1 text-[10px] font-semibold text-deepBlue/40" data-testid="comment-date">{commentDate(c.submittedAt, timezone)}</p> : null}
               </li>
             ))}
           </ul>
@@ -105,14 +114,26 @@ function orphanComments(data: EvaluationResults): EvaluationComment[] {
  * «التقييمات»: the control of this program's evaluation (state, validity, history, actions), then how many were invited and answered and
  * the results per question. Comments carry no names. Pausing, expiry and cancelling never hide the results.
  */
-export default function EvaluationsSection({ courseId, kind }: { courseId: number; kind?: ProgramKind | null }) {
+export default function EvaluationsSection({
+  courseId,
+  kind,
+  timezone = null,
+  collapseHistory = false,
+}: {
+  courseId: number
+  kind?: ProgramKind | null
+  /** Show the times in this zone (programs manager dashboard); absent = Amsterdam, as on the details page. */
+  timezone?: string | null
+  /** Keep the control card's «سجل التغييرات» closed until opened (dashboard). */
+  collapseHistory?: boolean
+}) {
   const { data, loading, error, refetch } = useFetch(() => fetchAdminProgramEvaluations(courseId), [courseId])
   const retry = useCallback(() => void refetch(), [refetch])
   const empty = !data || (data.responses === 0 && data.perQuestion.every((q) => q.type === 'text' || q.average === null))
 
   return (
     <div className="space-y-4" data-testid="evaluations-section">
-      <EvaluationControlCard courseId={courseId} kind={kind} />
+      <EvaluationControlCard courseId={courseId} kind={kind} timezone={timezone} collapseHistory={collapseHistory} />
       <SectionState
         loading={loading}
         error={error != null}
@@ -138,7 +159,7 @@ export default function EvaluationsSection({ courseId, kind }: { courseId: numbe
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {data.perQuestion.map((q) => (
-                  <QuestionCard key={q.key} q={q} comments={q.type === 'text' ? data.comments.filter((c) => c.key === q.key) : []} hiddenNote={q.type === 'text' && data.commentsHidden ? hiddenCommentsNote(data) : null} />
+                  <QuestionCard key={q.key} q={q} comments={q.type === 'text' ? data.comments.filter((c) => c.key === q.key) : []} hiddenNote={q.type === 'text' && data.commentsHidden ? hiddenCommentsNote(data) : null} timezone={timezone} />
                 ))}
                 {orphanComments(data).length > 0 ? (
                   <article className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-4 lg:col-span-2">
