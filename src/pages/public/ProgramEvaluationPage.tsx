@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
-import { AlertCircle, Ban, CheckCircle2, Clock, Loader2, MailWarning, Star, UserX } from 'lucide-react'
+import { AlertCircle, Ban, CheckCircle2, Clock, Eye, KeyRound, Loader2, LogIn, MailWarning, PauseCircle, Star, UserX } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
 import { useOptionalAuth } from '@/contexts/AuthContext'
 import { getApiErrorMessage } from '@/api/apiErrors'
@@ -16,14 +16,22 @@ import {
   type EvaluationQuestion,
   type EvaluationState,
 } from '@/api/programJourneyApi'
+import { nlStamp } from '@/components/programs/details/detailsFormat'
 
 /**
  * The evaluation link lives in the URL FRAGMENT (`#t=…`), exactly like the instructor invitation: a fragment is never sent to a
  * server, a proxy log or a referrer. It is read once and removed from the address bar, then kept in sessionStorage (this tab only,
- * never localStorage) so a reload or a retry after a transient error still works. It is forgotten when the page is left, when the
- * signed-in account changes and once the evaluation is sent. It is never logged and never put in a URL.
+ * never localStorage) so a reload, a retry after a transient error, or the way back from the sign-in page still works. It is
+ * forgotten when the page is left (except on the way to sign in) and once the evaluation is sent. It is never logged and never put
+ * in a URL: the sign-in page gets only `?redirect=/evaluate`.
+ *
+ * The link is bound to its invitee on the server (inspect / submit need a session, and another account gets NOT_INVITEE), so a
+ * change of account while the page is open simply asks the server again.
  */
 const TOKEN_STORAGE_KEY = 'emc:program-evaluation-token'
+/** Set when «تسجيل الدخول» is pressed: leaving the page for the sign-in page keeps the token for the way back. */
+export const SIGNIN_RETURN_KEY = 'emc:program-evaluation-signin-return'
+export const SIGNIN_HREF = `/login?redirect=${encodeURIComponent('/evaluate')}`
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]+$/
 
 /** Used only when sessionStorage is unavailable (private mode). */
@@ -57,6 +65,35 @@ function readEvaluationToken(): string {
   return remembered
 }
 
+let returning = false
+
+function markSignInReturn() {
+  returning = true
+  try {
+    sessionStorage.setItem(SIGNIN_RETURN_KEY, '1')
+  } catch {
+    /* storage unavailable: the in-memory flag still covers an in-app navigation */
+  }
+}
+
+function isReturningFromSignIn(): boolean {
+  if (returning) return true
+  try {
+    return sessionStorage.getItem(SIGNIN_RETURN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function clearSignInReturn() {
+  returning = false
+  try {
+    sessionStorage.removeItem(SIGNIN_RETURN_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function forgetEvaluationToken() {
   remembered = ''
   try {
@@ -71,7 +108,7 @@ type Unusable = Exclude<EvaluationState, 'open'>
 type View =
   | { kind: 'loading' }
   | { kind: 'error'; message: string; retry: boolean }
-  | { kind: 'unusable'; state: Unusable }
+  | { kind: 'unusable'; state: Unusable; expiredAt?: string | null }
   | { kind: 'form'; info: EvaluationInspection }
   | { kind: 'done' }
 
@@ -105,6 +142,36 @@ const UNUSABLE_COPY: Record<Unusable, { title: string; body: string; tone: strin
     body: 'تأكد من أنك فتحت الرابط كاملًا كما وصلك في الرسالة، أو تواصل مع فريق EMC.',
     tone: 'bg-red-50 text-red-500 ring-red-100',
     Icon: MailWarning,
+  },
+  paused: {
+    title: 'التقييم متوقف مؤقتًا.',
+    body: 'سيعمل الرابط نفسه عند إعادة فتحه.',
+    tone: 'bg-amber-50 text-amber-600 ring-amber-100',
+    Icon: PauseCircle,
+  },
+  cancelled: {
+    title: 'التقييم ملغى',
+    body: 'أُلغي هذا التقييم ولم يعد يقبل إجابات.',
+    tone: 'bg-slate-100 text-slate-500 ring-slate-200',
+    Icon: Ban,
+  },
+  signin_required: {
+    title: 'سجّل الدخول لتقييم البرنامج',
+    body: 'رابط التقييم مرتبط بحسابك في EMC. سجّل الدخول بالحساب الذي وصلته الدعوة، وسنعيدك إلى هذه الصفحة نفسها.',
+    tone: 'bg-sky-50 text-customBlue ring-sky-100',
+    Icon: KeyRound,
+  },
+  not_invitee: {
+    title: 'الرابط لا يخص هذا الحساب',
+    body: 'هذا الرابط مرسل إلى حساب آخر. سجّل الدخول بالحساب الذي وصلته الدعوة.',
+    tone: 'bg-red-50 text-red-500 ring-red-100',
+    Icon: UserX,
+  },
+  read_only: {
+    title: 'المعاينة لا تتيح إرسال التقييم',
+    body: 'يمكن الاطلاع على تقييم المشارك أثناء معاينة حسابه، لكن لا يمكن إرساله نيابةً عنه.',
+    tone: 'bg-slate-100 text-slate-500 ring-slate-200',
+    Icon: Eye,
   },
 }
 
@@ -261,20 +328,24 @@ export default function ProgramEvaluationPage() {
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  // who is signed in; undefined until the session is known (and always when there is no auth provider)
-  const account = !auth || auth.isLoading ? undefined : auth.user ? String(auth.user.id) : 'guest'
+  // who is signed in: undefined until the session is known; 'none' when the page runs without an auth provider (the server decides)
+  const account = !auth ? 'none' : auth.isLoading ? undefined : auth.user ? String(auth.user.id) : 'guest'
 
-  const load = useCallback(() => {
+  const load = useCallback((who: string) => {
     const id = ++loadSeq.current
-    // the fragment wins (a new link), then the stored copy; the ref also survives React's development remount
-    const token = readEvaluationToken() || tokenRef.current
-    tokenRef.current = token
-    if (token) storeEvaluationToken(token)
+    const token = tokenRef.current
+    // a visitor without a session is asked to sign in first; the token waits in this tab
+    if (who === 'guest') {
+      setView(token ? { kind: 'unusable', state: 'signin_required' } : { kind: 'unusable', state: 'invalid' })
+
+      return
+    }
+    setView({ kind: 'loading' })
     void (async () => {
       try {
         const info = await inspectProgramEvaluation(token)
         if (id !== loadSeq.current) return
-        setView(info.state === 'open' ? { kind: 'form', info } : { kind: 'unusable', state: info.state })
+        setView(info.state === 'open' ? { kind: 'form', info } : { kind: 'unusable', state: info.state, expiredAt: info.expiredAt })
       } catch (e) {
         if (id !== loadSeq.current) return
         setView({ kind: 'error', message: getApiErrorMessage(e), retry: true })
@@ -283,44 +354,46 @@ export default function ProgramEvaluationPage() {
   }, [])
 
   useEffect(() => {
-    load()
+    // the fragment wins (a new link), then the stored copy; the ref also survives React's development remount
+    const token = readEvaluationToken() || tokenRef.current
+    tokenRef.current = token
+    if (token) storeEvaluationToken(token)
+    // back from the sign-in page: the token was kept for this moment only
+    clearSignInReturn()
 
     // a second link opened in the SAME page (a hash-only navigation does not remount) must start over
     const onHash = () => {
       if (!/(?:^|[#&])t=[A-Za-z0-9_-]+/.test(window.location.hash)) return
-      setView({ kind: 'loading' })
+      tokenRef.current = readEvaluationToken()
       setAnswers({})
       setAttempted(false)
       setServerErrors({})
       setError('')
-      load()
+      if (accountRef.current !== undefined) load(accountRef.current)
     }
     window.addEventListener('hashchange', onHash)
 
     return () => {
       loadSeq.current += 1
       window.removeEventListener('hashchange', onHash)
-      // leaving the page ends the link's life in this browser
-      forgetEvaluationToken()
+      // leaving the page ends the link's life in this browser, unless the visitor went to sign in and is coming back
+      if (!isReturningFromSignIn()) forgetEvaluationToken()
     }
   }, [load])
 
-  // another account signed in (or this one signed out) while the page is open: the link no longer belongs to this session
+  // the session became known, or another account signed in / this one signed out: ask the server again (it binds the link to its invitee)
   useEffect(() => {
     if (account === undefined) return
-    if (accountRef.current === undefined) {
-      accountRef.current = account
-
-      return
-    }
-    if (accountRef.current === account) return
+    const changed = accountRef.current !== undefined && accountRef.current !== account
     accountRef.current = account
-    loadSeq.current += 1
-    tokenRef.current = ''
-    forgetEvaluationToken()
-    setAnswers({})
-    setView({ kind: 'error', message: 'تغيّر الحساب المسجَّل في هذا المتصفح، فأغلقنا رابط التقييم حمايةً لخصوصيتك. افتح الرابط من رسالتك مرة أخرى.', retry: false })
-  }, [account])
+    if (changed) {
+      setAnswers({})
+      setAttempted(false)
+      setServerErrors({})
+      setError('')
+    }
+    load(account)
+  }, [account, load])
 
   const info = view.kind === 'form' ? view.info : null
   const questions = info?.questions ?? []
@@ -373,7 +446,7 @@ export default function ProgramEvaluationPage() {
     } catch (err) {
       if (id !== loadSeq.current) return
       if (err instanceof EvaluationSubmitError && err.state) {
-        setView({ kind: 'unusable', state: err.state })
+        setView({ kind: 'unusable', state: err.state, expiredAt: err.expiredAt })
       } else if (err instanceof EvaluationSubmitError) {
         setServerErrors(err.fieldErrors)
         setError(err.message)
@@ -408,10 +481,7 @@ export default function ProgramEvaluationPage() {
             {view.retry ?
               <button
                 type="button"
-                onClick={() => {
-                  setView({ kind: 'loading' })
-                  load()
-                }}
+                onClick={() => load(accountRef.current ?? 'none')}
                 data-testid="evaluation-retry"
                 className="mt-6 inline-flex rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-black text-deepBlue transition hover:bg-slate-50"
               >
@@ -426,13 +496,31 @@ export default function ProgramEvaluationPage() {
             return (
               <div className={`${card} text-center`} role="status" data-testid="evaluation-unusable" data-status={view.state}>
                 <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full ring-1 ${copy.tone}`}>
-                  <copy.Icon size={34} />
+                  <copy.Icon size={34} aria-hidden />
                 </span>
                 <h1 className="mt-6 text-lg font-black text-deepBlue">{copy.title}</h1>
+                {view.state === 'expired' && view.expiredAt ?
+                  <p className="mt-2 text-sm font-bold text-deepBlue/80" data-testid="evaluation-expired-at">
+                    انتهت الصلاحية في <span dir="ltr" className="font-mono tabular-nums">{nlStamp(view.expiredAt)}</span> بتوقيت هولندا.
+                  </p>
+                : null}
                 <p className="mt-2 text-sm font-semibold leading-7 text-slate-500">{copy.body}</p>
-                <Link to="/" className="mt-6 inline-flex rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-black text-deepBlue transition hover:bg-slate-50">
-                  العودة إلى الرئيسية
-                </Link>
+                <div className="mt-6 flex flex-wrap justify-center gap-2">
+                  {view.state === 'signin_required' ?
+                    <Link
+                      to={SIGNIN_HREF}
+                      onClick={markSignInReturn}
+                      data-testid="evaluation-signin"
+                      className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-5 py-2.5 text-sm font-black text-white transition hover:brightness-105"
+                    >
+                      <LogIn size={16} aria-hidden />
+                      تسجيل الدخول
+                    </Link>
+                  : null}
+                  <Link to="/" className="inline-flex rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-black text-deepBlue transition hover:bg-slate-50">
+                    العودة إلى الرئيسية
+                  </Link>
+                </div>
               </div>
             )
           })()

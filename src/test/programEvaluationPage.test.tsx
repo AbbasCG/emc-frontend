@@ -357,3 +357,79 @@ describe('/evaluate: the token across retries, leaving and races', () => {
     expect(screen.queryByTestId('evaluation-unusable')).not.toBeInTheDocument()
   })
 })
+
+describe('/evaluate: paused, cancelled, expired and the shared-link refusal', () => {
+  it.each([
+    ['paused', ['التقييم متوقف مؤقتًا.', 'سيعمل الرابط نفسه عند إعادة فتحه.']],
+    ['cancelled', ['أُلغي هذا التقييم ولم يعد يقبل إجابات.']],
+  ])('inspect «%s» shows its own clear page and no form', async (state, texts) => {
+    post.mockResolvedValueOnce(ok({ state }))
+    open(`#t=${'P'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', state)
+    for (const text of texts) expect(box).toHaveTextContent(text)
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+  })
+
+  it('expired with `expired_at` shows the date in Amsterdam time', async () => {
+    post.mockResolvedValueOnce(ok({ state: 'expired', expired_at: '2026-12-08T09:00:00Z' }))
+    open(`#t=${'Q'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveTextContent('انتهت صلاحية رابط التقييم')
+    expect(screen.getByTestId('evaluation-expired-at')).toHaveTextContent('08/12/2026 10:00')
+    expect(screen.getByTestId('evaluation-expired-at')).toHaveTextContent('بتوقيت هولندا')
+  })
+
+  it('a 403 NOT_INVITEE on opening is the «another account» page, not «not eligible»', async () => {
+    post.mockRejectedValueOnce(failed(403, { success: false, code: 'NOT_INVITEE', message: 'x' }))
+    open(`#t=${'R'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', 'not_invitee')
+    expect(box).toHaveTextContent('هذا الرابط مرسل إلى حساب آخر. سجّل الدخول بالحساب الذي وصلته الدعوة.')
+  })
+
+  it.each([
+    [409, 'EVALUATION_PAUSED', 'paused', 'التقييم متوقف مؤقتًا.'],
+    [409, 'EVALUATION_CANCELLED', 'cancelled', 'أُلغي هذا التقييم ولم يعد يقبل إجابات.'],
+    [410, 'EVALUATION_EXPIRED', 'expired', 'انتهت صلاحية رابط التقييم'],
+    [403, 'NOT_INVITEE', 'not_invitee', 'هذا الرابط مرسل إلى حساب آخر.'],
+    [401, null, 'signin_required', 'سجّل الدخول لتقييم البرنامج'],
+  ])('a submit refused %s %s closes the form with the same message', async (status, code, state, text) => {
+    post.mockResolvedValueOnce(ok(OPEN))
+    post.mockRejectedValueOnce(failed(status, code ? { success: false, code, message: 'x' } : { message: 'Unauthenticated.' }))
+    open(`#t=${'S'.repeat(48)}`)
+    await screen.findByTestId('evaluation-form')
+    await answerEverything()
+    await userEvent.click(screen.getByTestId('evaluation-submit'))
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', state)
+    expect(box).toHaveTextContent(text)
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+  })
+
+  it('a preview refused on opening says it cannot SEND, not that it cannot open', async () => {
+    post.mockRejectedValueOnce(failed(403, { success: false, code: 'IMPERSONATION_READ_ONLY', message: 'x' }))
+    open(`#t=${'O'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', 'read_only')
+    expect(box).toHaveTextContent('لا يمكن إرساله نيابةً عنه')
+    expect(box).not.toHaveTextContent('لا يمكن فتح')
+  })
+
+  it('a preview session (IMPERSONATION_READ_ONLY) keeps the form with a clear message', async () => {
+    post.mockResolvedValueOnce(ok(OPEN))
+    post.mockRejectedValueOnce(failed(403, { success: false, code: 'IMPERSONATION_READ_ONLY', message: 'x' }))
+    open(`#t=${'Z'.repeat(48)}`)
+    await screen.findByTestId('evaluation-form')
+    await answerEverything()
+    await userEvent.click(screen.getByTestId('evaluation-submit'))
+
+    expect(await screen.findByTestId('evaluation-submit-error')).toHaveTextContent('أثناء المعاينة')
+    expect(screen.getByTestId('evaluation-form')).toBeInTheDocument()
+  })
+})

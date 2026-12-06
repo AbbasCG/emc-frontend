@@ -99,3 +99,53 @@ export function formatWallClockTime24(value: string | null | undefined): string 
   const bare = value.match(/^(\d{2}):(\d{2})/)
   return bare ? `${bare[1]}:${bare[2]}` : value
 }
+
+// ── Amsterdam wall clock ⇄ UTC instant (for inputs that ask for a Dutch date and time) ──────────────────────────────────────────
+
+const wallPartsFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: AMSTERDAM_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+})
+
+function wallParts(d: Date): { y: number; mo: number; d: number; h: number; mi: number; s: number } {
+  const parts = wallPartsFmt.formatToParts(d)
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0')
+
+  return { y: get('year'), mo: get('month'), d: get('day'), h: get('hour') % 24, mi: get('minute'), s: get('second') }
+}
+
+/** Milliseconds Amsterdam is ahead of UTC at that instant (+3600000 in winter, +7200000 in summer). */
+function amsterdamOffsetMs(at: Date): number {
+  const p = wallParts(at)
+
+  return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - Math.floor(at.getTime() / 1000) * 1000
+}
+
+/** ISO instant → its Amsterdam wall clock `{ date: 'YYYY-MM-DD', time: 'HH:mm' }`, for prefilling a date + time input. Null when unreadable. */
+export function amsterdamWallClockParts(value: string | Date | null | undefined): { date: string; time: string } | null {
+  const d = parse(value)
+  if (!d) return null
+  const p = wallParts(d)
+  const two = (n: number) => String(n).padStart(2, '0')
+
+  return { date: `${p.y}-${two(p.mo)}-${two(p.d)}`, time: `${two(p.h)}:${two(p.mi)}` }
+}
+
+/**
+ * Amsterdam wall time `'YYYY-MM-DDTHH:mm'` → the UTC instant it names. Null when malformed or when the time does not exist that day
+ * (the hour skipped when the clocks go forward). An hour that happens twice (clocks go back) resolves to its first occurrence.
+ */
+export function amsterdamWallClockToUtc(local: string | null | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local ?? '')
+  if (!m) return null
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number]
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi)
+  // try the earlier offset first so a repeated hour resolves to its first occurrence
+  for (const offset of [amsterdamOffsetMs(new Date(asUtc - 2 * 3600000)), amsterdamOffsetMs(new Date(asUtc + 2 * 3600000))].sort((a, b) => b - a)) {
+    const candidate = new Date(asUtc - offset)
+    const back = amsterdamWallClockParts(candidate)
+    if (back && `${back.date}T${back.time}` === local) return candidate
+  }
+
+  return null
+}

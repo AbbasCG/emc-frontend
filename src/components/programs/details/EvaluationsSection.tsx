@@ -3,6 +3,8 @@ import { fetchAdminProgramEvaluations, type EvaluationComment, type EvaluationQu
 import { useFetch } from '@/hooks/useFetch'
 import { StatTile, SectionState } from './detailsUi'
 import { formatCount, formatPercent, nlDate } from './detailsFormat'
+import EvaluationControlCard from './EvaluationControlCard'
+import type { ProgramKind } from '@/api/programJourneyApi'
 
 function Bar({ label, count, total, tone = 'bg-customBlue' }: { label: string; count: number; total: number; tone?: string }) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0
@@ -99,14 +101,18 @@ function orphanComments(data: EvaluationResults): EvaluationComment[] {
   return data.comments.filter((c) => !textKeys.has(c.key))
 }
 
-/** «التقييمات»: how many were invited and answered, and the results per question. Comments carry no names. */
-export default function EvaluationsSection({ courseId }: { courseId: number }) {
+/**
+ * «التقييمات»: the control of this program's evaluation (state, validity, history, actions), then how many were invited and answered and
+ * the results per question. Comments carry no names. Pausing, expiry and cancelling never hide the results.
+ */
+export default function EvaluationsSection({ courseId, kind }: { courseId: number; kind?: ProgramKind | null }) {
   const { data, loading, error, refetch } = useFetch(() => fetchAdminProgramEvaluations(courseId), [courseId])
   const retry = useCallback(() => void refetch(), [refetch])
   const empty = !data || (data.responses === 0 && data.perQuestion.every((q) => q.type === 'text' || q.average === null))
 
   return (
     <div className="space-y-4" data-testid="evaluations-section">
+      <EvaluationControlCard courseId={courseId} kind={kind} />
       <SectionState
         loading={loading}
         error={error != null}

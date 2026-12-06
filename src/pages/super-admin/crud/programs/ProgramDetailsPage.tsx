@@ -147,7 +147,7 @@ export default function ProgramDetailsPage() {
               initialOccurrenceId={initialOccurrenceId}
             />
           ) : null}
-          {tab === 'evaluations' ? <EvaluationsSection courseId={courseId} /> : null}
+          {tab === 'evaluations' ? <EvaluationsSection courseId={courseId} kind={overview.program.kind} /> : null}
           {tab === 'notifications' ? <NotificationsSection courseId={courseId} /> : null}
         </div>
       </section>

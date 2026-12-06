@@ -238,8 +238,25 @@ export async function joinProgram(slug: string, code?: string | null, targetCode
 /**
  * `unavailable`: the program was cancelled or is no longer published, so its evaluation is closed for good (no form, no resubmission).
  * `not_eligible`: the person no longer qualifies (not recorded present), so the form is never shown and a submit is refused (403 NOT_ELIGIBLE).
+ * `paused`: the program's evaluation is paused; the SAME link works again once it is reopened.
+ * `cancelled`: the program's evaluation was cancelled for good; the link never works again.
+ * `expired`: the evaluation's validity ended (`expiredAt` when the server says when).
+ * `signin_required`: the link is bound to its invitee, so it needs a signed-in session (401).
+ * `not_invitee`: the signed-in account is not the one the link was sent to (403 NOT_INVITEE); nothing about the program is revealed.
+ * `read_only`: a preview session (impersonation) may look at a participant's evaluation but never send it; shown when the server refuses the look too.
  */
-export type EvaluationState = 'open' | 'answered' | 'expired' | 'invalid' | 'unavailable' | 'not_eligible'
+export type EvaluationState =
+  | 'open'
+  | 'answered'
+  | 'expired'
+  | 'invalid'
+  | 'unavailable'
+  | 'not_eligible'
+  | 'paused'
+  | 'cancelled'
+  | 'signin_required'
+  | 'not_invitee'
+  | 'read_only'
 export type EvaluationQuestionType = 'rating' | 'choice' | 'text' | 'boolean'
 export type EvaluationOption = { value: string; label: string }
 
@@ -255,6 +272,8 @@ export type EvaluationInspection = {
   state: EvaluationState
   program: { title: string; kind: ProgramKind } | null
   questions: EvaluationQuestion[]
+  /** `expired` only: when the validity ended (ISO UTC), when the server says it. */
+  expiredAt: string | null
 }
 
 export type EvaluationAnswer = number | string | boolean
@@ -288,17 +307,34 @@ function normalizeQuestion(raw: unknown): EvaluationQuestion | null {
   return { key, type: type as EvaluationQuestionType, label: str(o.label_ar) ?? str(o.label) ?? key, required: o.required === true, options: normalizeOptions(o.options) }
 }
 
+const STATE_CODES: Record<string, EvaluationState> = {
+  open: 'open',
+  answered: 'answered',
+  expired: 'expired',
+  unavailable: 'unavailable',
+  not_eligible: 'not_eligible',
+  paused: 'paused',
+  cancelled: 'cancelled',
+  not_invitee: 'not_invitee',
+  impersonation_read_only: 'read_only',
+  evaluation_paused: 'paused',
+  evaluation_cancelled: 'cancelled',
+  evaluation_expired: 'expired',
+}
+
+/** A state or a refusal code (`NOT_ELIGIBLE`, `NOT_INVITEE`, `EVALUATION_PAUSED`…) → the page state, or null when it is not one. */
+function knownState(v: unknown): EvaluationState | null {
+  return typeof v === 'string' ? (STATE_CODES[v.toLowerCase()] ?? null) : null
+}
+
 function asEvaluationState(v: unknown): EvaluationState {
   // any state this client does not know degrades to the invalid screen, never to a blank page
-  if (v === 'open' || v === 'answered' || v === 'expired' || v === 'unavailable' || v === 'not_eligible') return v
-
-  // the server may also say it as the refusal code (NOT_ELIGIBLE)
-  return typeof v === 'string' && v.toLowerCase() === 'not_eligible' ? 'not_eligible' : 'invalid'
+  return knownState(v) ?? 'invalid'
 }
 
 /** The token travels in the request BODY only (never a URL), so it is in no access log. */
 export async function inspectProgramEvaluation(token: string): Promise<EvaluationInspection> {
-  const none: EvaluationInspection = { state: 'invalid', program: null, questions: [] }
+  const none: EvaluationInspection = { state: 'invalid', program: null, questions: [], expiredAt: null }
   if (!token) return none
 
   try {
@@ -309,32 +345,42 @@ export async function inspectProgramEvaluation(token: string): Promise<Evaluatio
 
     return {
       state,
-      program: p && str(p.title) ? { title: String(p.title), kind: p.kind === 'course' ? 'course' : 'workshop' } : null,
+      // a refused or closed link shows no program detail beyond its title, and a stranger's link shows none at all
+      program: state !== 'not_invitee' && p && str(p.title) ? { title: String(p.title), kind: p.kind === 'course' ? 'course' : 'workshop' } : null,
       questions: state === 'open' ? (Array.isArray(d.questions) ? d.questions : []).map(normalizeQuestion).filter((q): q is EvaluationQuestion => q !== null) : [],
+      expiredAt: state === 'expired' ? str(d.expired_at) ?? str(d.expires_at) : null,
     }
   } catch (e) {
     const response = (e as { response?: { status?: number; data?: unknown } })?.response
+    // no session (or an expired one): the link needs its invitee to sign in
+    if (response?.status === 401) return { ...none, state: 'signin_required' }
     // the server's own answer for an unusable link says which kind; a network failure or a 5xx is an error to show
     if (response?.status === 403 || response?.status === 404 || response?.status === 410 || response?.status === 409 || response?.status === 422) {
+      const body = asRecord(response.data) ?? {}
       const d = asRecord(unwrapData<unknown>(response.data)) ?? {}
+      const state = knownState(d.state) ?? knownState(body.state) ?? knownState(body.code) ?? knownState(d.code) ?? 'invalid'
 
-      return { ...none, state: asEvaluationState(d.state ?? asRecord(response.data)?.state ?? asRecord(response.data)?.code) }
+      return { ...none, state, expiredAt: state === 'expired' ? str(d.expired_at) ?? str(body.expired_at) : null }
     }
     throw e
   }
 }
 
-/** Thrown by submitProgramEvaluation. `state` is set when the link itself is no longer usable (answered / expired / invalid / unavailable). */
+/** Thrown by submitProgramEvaluation. `state` is set when the link itself is no longer usable here (answered / expired / paused / …). */
 export class EvaluationSubmitError extends Error {
   readonly state: Exclude<EvaluationState, 'open'> | null
   readonly fieldErrors: Record<string, string>
+  readonly expiredAt: string | null
 
-  constructor(message: string, opts: { state?: Exclude<EvaluationState, 'open'> | null; fieldErrors?: Record<string, string> } = {}) {
+  constructor(message: string, opts: { state?: Exclude<EvaluationState, 'open'> | null; fieldErrors?: Record<string, string>; expiredAt?: string | null } = {}) {
     super(message)
     this.state = opts.state ?? null
     this.fieldErrors = opts.fieldErrors ?? {}
+    this.expiredAt = opts.expiredAt ?? null
   }
 }
+
+export const IMPERSONATION_EVALUATION_AR = 'لا يمكن إرسال تقييم نيابةً عن مشارك أثناء المعاينة.'
 
 export async function submitProgramEvaluation(token: string, answers: EvaluationAnswers): Promise<void> {
   try {
@@ -345,12 +391,17 @@ export async function submitProgramEvaluation(token: string, answers: Evaluation
     const body = asRecord(response.data) ?? {}
     const data = asRecord(body.data) ?? {}
     const message = str(body.message) ?? str(data.message) ?? 'تعذّر إرسال التقييم الآن. حاول مرة أخرى.'
-    const hint = String(body.state ?? data.state ?? body.code ?? data.code ?? '').toLowerCase()
+    const hinted = knownState(body.state) ?? knownState(data.state) ?? knownState(body.code) ?? knownState(data.code)
+    const expiredAt = str(body.expired_at) ?? str(data.expired_at)
 
-    if (hint === 'answered' || hint === 'expired' || hint === 'invalid' || hint === 'unavailable' || hint === 'not_eligible') throw new EvaluationSubmitError(message, { state: hint })
+    if (response.status === 401) throw new EvaluationSubmitError(message, { state: 'signin_required' })
+    // a preview session may look but never answer for the participant: the form stays, with a clear message
+    if (hinted === 'read_only') throw new EvaluationSubmitError(IMPERSONATION_EVALUATION_AR)
+    if (hinted && hinted !== 'open') throw new EvaluationSubmitError(message, { state: hinted, expiredAt: hinted === 'expired' ? expiredAt : null })
+    if (String(body.code ?? data.code ?? '').toLowerCase() === 'invalid') throw new EvaluationSubmitError(message, { state: 'invalid' })
     // a 403 is the person no longer qualifying: the same final page as on opening, never a retry
     if (response.status === 403) throw new EvaluationSubmitError(message, { state: 'not_eligible' })
-    if (response.status === 410) throw new EvaluationSubmitError(message, { state: 'expired' })
+    if (response.status === 410) throw new EvaluationSubmitError(message, { state: 'expired', expiredAt })
     if (response.status === 409) throw new EvaluationSubmitError(message, { state: 'answered' })
     if (response.status === 422) {
       const fieldErrors: Record<string, string> = {}
