@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { AlertCircle, CheckCircle2, Clock, ExternalLink, Hourglass, Loader2, Radio, Sparkles } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { AlertCircle, CheckCircle2, Clock, ExternalLink, Hourglass, Loader2, MailWarning, Radio, Sparkles } from 'lucide-react'
+import { getApiErrorMessage } from '@/api/apiErrors'
+import { resendMyVerification } from '@/api/authApi'
 import { registerSignedInForCourse } from '@/api/registrationsApi'
 import { notifyStudentScopeRefresh } from '@/api/studentApi'
 import { STUDENT_SCOPE_REFRESH_EVENT } from '@/api/studentApi'
@@ -15,6 +17,7 @@ import {
 } from '@/api/studentProgramJoinApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { closeTab, useProgramJoin } from '@/hooks/useProgramJoin'
+import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { formatPrice } from '@/utils/course'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { formatParticipantInstant, formatParticipantRange } from '@/utils/programTime'
@@ -298,7 +301,53 @@ function SuggestionAction({
           </EngageLink>
         </div>
       )
+    case 'verify_email':
+      // not an engage action: nothing is reported, the card only offers the verification email
+      return <VerifyEmailSuggestion reasonAr={suggestion.reasonAr} />
   }
+}
+
+/**
+ * An unverified account with an earlier guest registration (same email) for this workshop: verification links that registration to
+ * the account. Same resend + return flow as the program page: the way back here is remembered before the email is requested, and the
+ * server's own message is shown (sent / please wait / already verified).
+ */
+function VerifyEmailSuggestion({ reasonAr }: { reasonAr: string | null }) {
+  const { pathname, search } = useLocation()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  async function resend() {
+    if (busy) return
+    setBusy(true)
+    setMessage(null)
+    rememberAfterVerify(`${pathname}${search}`)
+    try {
+      setMessage({ ok: true, text: await resendMyVerification() })
+    } catch (e) {
+      setMessage({ ok: false, text: getApiErrorMessage(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="suggestion-verify-email">
+      <p className="flex items-start gap-1.5 text-xs font-bold leading-6 text-amber-900" data-testid="suggestion-reason">
+        <MailWarning size={14} className="mt-1 shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">{reasonAr ?? 'وثّق بريدك الإلكتروني لربط تسجيلك السابق بحسابك'}</span>
+      </p>
+      <button type="button" onClick={() => void resend()} disabled={busy} aria-busy={busy} className={SECONDARY} data-testid="suggestion-resend-verification">
+        {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+        أرسل رابط التوثيق
+      </button>
+      {message ?
+        <p className={`text-xs font-bold leading-6 ${message.ok ? 'text-emerald-700' : 'text-red-600'}`} role="status" data-testid="suggestion-resend-message">
+          {message.text}
+        </p>
+      : null}
+    </div>
+  )
 }
 
 /**

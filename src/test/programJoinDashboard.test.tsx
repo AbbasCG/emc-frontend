@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JoinCards, WorkshopSuggestions } from '@/api/studentProgramJoinApi'
 
@@ -11,6 +12,7 @@ const h = vi.hoisted(() => ({
   reportEngaged: vi.fn(),
   join: vi.fn(),
   register: vi.fn(),
+  resend: vi.fn(),
   user: { id: 7 } as { id: number } | null,
   isImpersonating: false,
 }))
@@ -28,6 +30,7 @@ vi.mock('@/api/programJourneyApi', async (orig) => ({
   joinProgram: h.join,
 }))
 vi.mock('@/api/registrationsApi', () => ({ registerSignedInForCourse: h.register }))
+vi.mock('@/api/authApi', async (orig) => ({ ...(await orig<typeof import('@/api/authApi')>()), resendMyVerification: h.resend }))
 
 import { STUDENT_SCOPE_REFRESH_EVENT } from '@/api/studentApi'
 import { ProgramJoinError } from '@/api/programJourneyApi'
@@ -79,6 +82,8 @@ beforeEach(() => {
   h.isImpersonating = false
   h.join.mockReset()
   h.register.mockReset()
+  h.resend.mockReset()
+  localStorage.removeItem('emc_after_verify')
 })
 
 afterEach(() => {
@@ -653,6 +658,67 @@ describe('«ورش يمكنك الانضمام إليها» — the click is rep
     renderSuggestionsWithRoutes()
     fireEvent.click(await screen.findByTestId('suggestion-details'))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-2?src=dashboard'))
+    expect(h.reportEngaged).not.toHaveBeenCalled()
+  })
+})
+
+// ── verify_email (old account with an earlier guest registration) ─────────────────────────────────────────────────────────────────────
+
+const VERIFY_REASON = 'وثّق بريدك الإلكتروني لربط تسجيلك السابق بحسابك'
+
+function verifySuggestion(id: number) {
+  return { ...suggestion(id, 'verify_email'), reason_ar: VERIFY_REASON }
+}
+
+describe('«ورش يمكنك الانضمام إليها» — verify_email', () => {
+  it('keeps the item with its reason; every other item has none', () => {
+    const list = suggestions([verifySuggestion(8), { ...suggestion(9, 'pay'), reason_ar: null }])
+    expect(list.items.map((i) => i.cta)).toEqual(['verify_email', 'pay'])
+    expect(list.items[0].reasonAr).toBe(VERIFY_REASON)
+    expect(list.items[1].reasonAr).toBeNull()
+    // an item without the field at all is still read as «no reason»
+    expect(suggestions([suggestion(10, 'pay')]).items[0].reasonAr).toBeNull()
+  })
+
+  it('shows the reason and «أرسل رابط التوثيق»; the click resends, remembers the way back and reports no engage', async () => {
+    h.resend.mockResolvedValueOnce('تم إرسال رسالة التوثيق إلى بريدك.')
+    h.fetchSuggestions.mockResolvedValue(suggestions([verifySuggestion(8)]))
+    renderSuggestionsWithRoutes()
+
+    const card = await screen.findByTestId('suggestion-verify-email')
+    expect(within(card).getByTestId('suggestion-reason')).toHaveTextContent(VERIFY_REASON)
+    const button = within(card).getByTestId('suggestion-resend-verification')
+    expect(button).toHaveTextContent('أرسل رابط التوثيق')
+    // the only action on the card: no register / details / pay link
+    expect(screen.queryByTestId('suggestion-details')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('suggestion-register-join')).not.toBeInTheDocument()
+
+    fireEvent.click(button)
+    expect(await screen.findByTestId('suggestion-resend-message')).toHaveTextContent('تم إرسال رسالة التوثيق إلى بريدك.')
+    expect(h.resend).toHaveBeenCalledTimes(1)
+    expect(h.reportEngaged).not.toHaveBeenCalled()
+    expect(h.register).not.toHaveBeenCalled()
+    // after verifying, /verify-email brings the student back to this dashboard
+    expect(JSON.parse(sessionStorage.getItem('emc_after_verify') ?? '{}')).toMatchObject({ path: '/dashboard' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
+  })
+
+  it('shows the server message when the resend is refused (throttled / already verified)', async () => {
+    const throttled = new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: { message: 'انتظر دقيقة قبل طلب رابط جديد.' },
+    })
+    h.resend.mockRejectedValueOnce(throttled)
+    h.fetchSuggestions.mockResolvedValue(suggestions([verifySuggestion(8)]))
+    renderSuggestionsWithRoutes()
+
+    fireEvent.click(await screen.findByTestId('suggestion-resend-verification'))
+    const message = await screen.findByTestId('suggestion-resend-message')
+    expect(message).toHaveTextContent('انتظر دقيقة قبل طلب رابط جديد.')
+    expect(message).toHaveClass('text-red-600')
     expect(h.reportEngaged).not.toHaveBeenCalled()
   })
 })
