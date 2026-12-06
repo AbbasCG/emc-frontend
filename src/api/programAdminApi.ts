@@ -295,7 +295,13 @@ function sheetRow(raw: unknown): AttendanceSheetRow | null {
 
 export type AttendanceSheetData = {
   occurrence: AdminOccurrence | null
-  sheet: { status: SheetStatus; approvedAt: string | null; approvedBy: PersonRef | null }
+  sheet: {
+    status: SheetStatus
+    approvedAt: string | null
+    approvedBy: PersonRef | null
+    /** The legacy instructor screen saved and locked this meeting before it joined the program journey; the sheet still awaits approval. */
+    legacyLocked: boolean
+  }
   rows: AttendanceSheetRow[]
   /** user ids of each of the three groups (from the server when it sends them, otherwise derived from the rows). */
   groups: { registered: number[]; triedJoin: number[]; confirmed: number[] }
@@ -329,7 +335,12 @@ export function normalizeAttendanceSheet(body: unknown): AttendanceSheetData {
 
   return {
     occurrence: normalizeAdminOccurrence(d.occurrence),
-    sheet: { status: sh.status === 'approved' ? 'approved' : 'draft', approvedAt: str(sh.approved_at), approvedBy: person(sh.approved_by) },
+    sheet: {
+      status: sh.status === 'approved' ? 'approved' : 'draft',
+      approvedAt: str(sh.approved_at),
+      approvedBy: person(sh.approved_by),
+      legacyLocked: sh.legacy_locked === true,
+    },
     rows,
     groups: { registered, triedJoin, confirmed },
     summary: {

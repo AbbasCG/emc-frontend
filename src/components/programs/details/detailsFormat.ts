@@ -47,3 +47,11 @@ export function registrationLabel(status: string | null, label?: string | null):
 export function meetingName(o: { title: string | null; sequence: number }): string {
   return o.title ?? `اللقاء ${o.sequence}`
 }
+
+/** A link's `?occurrence=` value as a meeting id, or null when it is missing or not a positive whole number. */
+export function parseOccurrenceParam(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) return null
+  const n = Number(raw)
+
+  return Number.isSafeInteger(n) && n > 0 ? n : null
+}

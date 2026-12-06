@@ -13,6 +13,7 @@ import ParticipantsSection from '@/components/programs/details/ParticipantsSecti
 import AttendancePanel, { type AttendanceDrafts } from '@/components/programs/details/AttendancePanel'
 import { RefreshFailedNotice } from '@/components/programs/details/detailsUi'
 import { tablistKeyDown } from '@/components/programs/details/tablistKeys'
+import { parseOccurrenceParam } from '@/components/programs/details/detailsFormat'
 import EvaluationsSection from '@/components/programs/details/EvaluationsSection'
 import NotificationsSection from '@/components/programs/details/NotificationsSection'
 
@@ -41,6 +42,8 @@ export default function ProgramDetailsPage() {
   const validId = Number.isInteger(courseId) && courseId > 0
   const [params, setParams] = useSearchParams()
   const tab = asTab(params.get('tab'))
+  // `?occurrence=` (a link from the legacy attendance screen) opens that meeting's sheet; an unknown id falls back to the usual first meeting
+  const initialOccurrenceId = parseOccurrenceParam(params.get('occurrence'))
 
   const { data: overview, loading, error, refreshError, refetch } = useFetchRetained(() => (validId ? fetchAdminProgramOverview(courseId) : Promise.reject(new AdminProgramNotFoundError())), [courseId, validId])
   const adapter = useMemo(() => adminAttendanceAdapter(courseId), [courseId])
@@ -141,6 +144,7 @@ export default function ProgramDetailsPage() {
               onChanged={reload}
               drafts={drafts}
               onDraftsChange={setDrafts}
+              initialOccurrenceId={initialOccurrenceId}
             />
           ) : null}
           {tab === 'evaluations' ? <EvaluationsSection courseId={courseId} /> : null}

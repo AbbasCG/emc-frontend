@@ -1,8 +1,9 @@
 import axios from 'axios'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   BookOpen,
+  CheckCircle2,
   GraduationCap,
   Lock,
   RefreshCw,
@@ -13,7 +14,9 @@ import {
 } from 'lucide-react'
 import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import {
+  type AttendanceProgramSheet,
   type AttendanceSessionResult,
+  attendanceProgramSheetHref,
   fetchInstructorAttendanceSession,
   fetchInstructorCourses,
   fetchInstructorSessions,
@@ -59,6 +62,28 @@ function cloneRows(rows: AttendanceRow[]): AttendanceRow[] {
 type AttendanceSessionState = {
   lock: Pick<AttendanceSessionResult, 'is_locked' | 'locked_at' | 'locked_by'>
   rows: AttendanceRow[]
+  programSheet: AttendanceProgramSheet | null
+}
+
+/** Inside the lock banner: where the still-unapproved program sheet of this meeting is approved (on that meeting), or who approves it. */
+function ProgramSheetHint({ sheet }: { sheet: AttendanceProgramSheet | null }) {
+  if (!sheet || sheet.status !== 'draft') return null
+  const href = attendanceProgramSheetHref(sheet)
+
+  return href !== null ? (
+    <Link
+      to={href}
+      data-testid="program-sheet-approve-link"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-deepBlue px-3 py-1 text-[11px] font-black text-white transition hover:bg-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+    >
+      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+      مراجعة الكشف واعتماده
+    </Link>
+  ) : (
+    <span className="text-[11px] font-bold text-amber-800" data-testid="program-sheet-approver-note">
+      يعتمد هذا الكشف فريق البرامج.
+    </span>
+  )
 }
 
 /** Pure I/O — kept outside the component so the load effect and the post-save refresh
@@ -80,6 +105,7 @@ async function fetchAttendanceSessionState(sid: number): Promise<AttendanceSessi
       locked_by: sessionResult.locked_by,
     },
     rows: merged,
+    programSheet: sessionResult.program_sheet ?? null,
   }
 }
 
@@ -103,6 +129,8 @@ export default function InstructorAttendancePage() {
   const [lockInfo,    setLockInfo]    = useState<Pick<AttendanceSessionResult, 'is_locked' | 'locked_at' | 'locked_by'>>({
     is_locked: false, locked_at: null, locked_by: null,
   })
+  /** The program-journey sheet of the selected meeting (sent with the roster), or null. */
+  const [programSheet, setProgramSheet] = useState<AttendanceProgramSheet | null>(null)
   const [loading,     setLoading]     = useState(true)
   const [loadingRows, setLoadingRows] = useState(false)
   const [saving,      setSaving]      = useState(false)
@@ -204,22 +232,34 @@ export default function InstructorAttendancePage() {
     }
   }
 
+  /** The meeting shown right now, for async answers that must not land on another meeting (kept in step after each commit). */
+  const selectedSessionRef = useRef<number | null>(null)
+  useEffect(() => {
+    selectedSessionRef.current = sessionId === '' ? null : Number(sessionId)
+  }, [sessionId])
+
   /** Imperative reload from an event handler (post-save refresh) — outside any effect,
    *  so it may flip to the loading state synchronously. */
   const loadAttendanceRows = useCallback(async (sid: number) => {
     setLoadingRows(true)
+    // another meeting was picked while this answer was on its way: that meeting's own load owns the roster, so this answer is dropped
+    const stale = () => selectedSessionRef.current !== sid
     try {
-      const { lock, rows: merged } = await fetchAttendanceSessionState(sid)
+      const { lock, rows: merged, programSheet: sheet } = await fetchAttendanceSessionState(sid)
+      if (stale()) return
       setLockInfo(lock)
+      setProgramSheet(sheet)
       setRows(cloneRows(merged))
       setBaseline(cloneRows(merged))
     } catch (err) {
+      if (stale()) return
       if (isWorkshopAttendanceRestricted(err)) setRestricted(true)
+      setProgramSheet(null)
       if (import.meta.env.DEV) console.error('[attendance] rows load failed:', err)
       setRows([])
       setBaseline([])
     } finally {
-      setLoadingRows(false)
+      if (!stale()) setLoadingRows(false)
     }
   }, [])
 
@@ -229,6 +269,7 @@ export default function InstructorAttendancePage() {
   if (seenSessionId !== sessionId) {
     setSeenSessionId(sessionId)
     setRestricted(false)
+    setProgramSheet(null)
     if (sessionId === '') {
       setRows([])
       setBaseline([])
@@ -245,14 +286,16 @@ export default function InstructorAttendancePage() {
     let alive = true
     void (async () => {
       try {
-        const { lock, rows: merged } = await fetchAttendanceSessionState(sid)
+        const { lock, rows: merged, programSheet: sheet } = await fetchAttendanceSessionState(sid)
         if (!alive) return
         setLockInfo(lock)
+        setProgramSheet(sheet)
         setRows(cloneRows(merged))
         setBaseline(cloneRows(merged))
       } catch (err) {
         if (!alive) return
         setRestricted(isWorkshopAttendanceRestricted(err))
+        setProgramSheet(null)
         if (import.meta.env.DEV) console.error('[attendance] rows load failed:', err)
         setRows([])
         setBaseline([])
@@ -311,6 +354,8 @@ export default function InstructorAttendancePage() {
       } else if (status === 423) {
         toast.error(errorCodeOf(err) === 'ATTENDANCE_SHEET_APPROVED' ? SHEET_LOCKED_AR : 'تم حفظ الحضور مسبقاً ولا يمكن تعديله.')
         setLockInfo({ is_locked: true, locked_at: null, locked_by: null })
+        // locked behind this screen's back: read the meeting again so the rows, the lock details and the program-sheet hint are the server's
+        await loadAttendanceRows(Number(sessionId))
       } else {
         if (import.meta.env.DEV) console.error('[attendance] save failed:', err)
         toast.error('تعذّر الحفظ تحقق من صلاحياتك أو نقطة النهاية على الخادم.')
@@ -458,9 +503,12 @@ export default function InstructorAttendancePage() {
               {fmt(markedCount)} محدّد
             </span>
             {lockInfo.is_locked ? (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-200">
-                <Lock className="h-3 w-3" />
-                تم حفظ الحضور ولا يمكن تعديله
+              <span data-testid="legacy-lock-banner" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-200">
+                <span className="inline-flex items-center gap-1">
+                  <Lock className="h-3 w-3" aria-hidden />
+                  تم حفظ الحضور ولا يمكن تعديله
+                </span>
+                <ProgramSheetHint sheet={programSheet} />
               </span>
             ) : hasUnsavedChanges ? (
               <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-200">

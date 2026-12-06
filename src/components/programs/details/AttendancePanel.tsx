@@ -6,9 +6,13 @@ import AttendanceSheet, { type AttendanceDraft } from './AttendanceSheet'
 import { Pill } from './detailsUi'
 import { NL_ZONE_NOTE, formatCount, meetingName } from './detailsFormat'
 
-/** The meeting to open first: the next one that has not ended, otherwise the last one. */
-function defaultOccurrence(list: AdminOccurrence[]): number | null {
+/**
+ * The meeting to open first: the one a link asked for (`?occurrence=`) when it is one of these meetings, otherwise the next one that has
+ * not ended, otherwise the last one.
+ */
+function defaultOccurrence(list: AdminOccurrence[], requested?: number | null): number | null {
   if (list.length === 0) return null
+  if (requested != null && list.some((o) => o.id === requested)) return requested
   const now = Date.now()
   const upcoming = list.find((o) => o.status !== 'cancelled' && Date.parse(o.endsAtUtc) >= now)
 
@@ -41,14 +45,16 @@ export type AttendancePanelProps = {
    */
   drafts?: AttendanceDrafts
   onDraftsChange?: Dispatch<SetStateAction<AttendanceDrafts>>
+  /** The meeting to open first (from a link's `?occurrence=`); ignored when it is not one of `occurrences`. */
+  initialOccurrenceId?: number | null
 }
 
 /**
  * «الحضور»: a meeting picker (only when there are several meetings, with the counts of each) above ONE shared attendance sheet. A course also
  * shows how many distinct people attended at least one meeting. Used by the admin details page and by the instructor's course attendance page.
  */
-export default function AttendancePanel({ adapter, occurrences, uniqueAttended, canApprove, readOnly, isManager, backHref, backLabel, onChanged, drafts: draftsProp, onDraftsChange }: AttendancePanelProps) {
-  const [selected, setSelected] = useState<number | null>(() => defaultOccurrence(occurrences))
+export default function AttendancePanel({ adapter, occurrences, uniqueAttended, canApprove, readOnly, isManager, backHref, backLabel, onChanged, drafts: draftsProp, onDraftsChange, initialOccurrenceId }: AttendancePanelProps) {
+  const [selected, setSelected] = useState<number | null>(() => defaultOccurrence(occurrences, initialOccurrenceId))
   const current = occurrences.find((o) => o.id === selected) ?? occurrences[0] ?? null
   const [ownDrafts, setOwnDrafts] = useState<AttendanceDrafts>({})
   const drafts = draftsProp ?? ownDrafts

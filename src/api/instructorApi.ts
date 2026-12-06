@@ -560,11 +560,76 @@ export function mergeAttendanceRows(saved: AttendanceRow[], roster: AttendanceRo
   return [...byId.values()].sort((a, b) => a.student_name.localeCompare(b.student_name, 'ar'))
 }
 
+/** The program-journey sheet this legacy meeting now belongs to (`data.program_sheet`), or null when it is not part of one. */
+export type AttendanceProgramSheet = {
+  occurrence_id: number
+  course_id: number
+  kind: 'course' | 'workshop'
+  status: 'draft' | 'approved'
+  legacy_locked: boolean
+  /** A course sheet: its assigned instructor or programs management. A workshop sheet: programs management only. False once approved. */
+  can_approve: boolean
+  /**
+   * Which screen this caller approves the sheet from: programs management (`manager`) or the course instructor (`instructor`); null when
+   * the caller cannot approve it. Left out only by an older server that does not send it yet (the link then falls back to `kind`).
+   */
+  approver?: AttendanceSheetApprover | null
+}
+
+export type AttendanceSheetApprover = 'manager' | 'instructor'
+
 export type AttendanceSessionResult = {
   rows: AttendanceRow[]
   is_locked: boolean
   locked_at: string | null
   locked_by: string | null
+  program_sheet?: AttendanceProgramSheet | null
+}
+
+function positiveInt(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
+export function normalizeAttendanceProgramSheet(raw: unknown): AttendanceProgramSheet | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const o = raw as Record<string, unknown>
+  const occurrenceId = positiveInt(o.occurrence_id)
+  const courseId = positiveInt(o.course_id)
+  if (occurrenceId === null || courseId === null) return null
+  // an unknown kind or status is not guessed: a wrong guess would send the approval to the wrong screen
+  if (o.kind !== 'course' && o.kind !== 'workshop') return null
+  if (o.status !== 'draft' && o.status !== 'approved') return null
+
+  const sheet: AttendanceProgramSheet = {
+    occurrence_id: occurrenceId,
+    course_id: courseId,
+    kind: o.kind,
+    status: o.status,
+    legacy_locked: o.legacy_locked === true,
+    can_approve: o.can_approve === true,
+  }
+  // absent = an older server (left out); present but not a known value = this caller approves from nowhere
+  if (o.approver !== undefined) sheet.approver = o.approver === 'manager' || o.approver === 'instructor' ? o.approver : null
+
+  return sheet
+}
+
+/**
+ * Where THIS caller reviews and approves a still-draft program sheet, opened on its meeting (`?occurrence=`), or null when the caller cannot
+ * approve it. The server's `approver` decides the screen; an older server that does not send it falls back to the kind (a workshop's sheet
+ * belongs to programs management, a course's to its instructor).
+ */
+export function attendanceProgramSheetHref(sheet: AttendanceProgramSheet): string | null {
+  if (sheet.status !== 'draft' || !sheet.can_approve) return null
+  const approver: AttendanceSheetApprover | null = sheet.approver === undefined ? (sheet.kind === 'workshop' ? 'manager' : 'instructor') : sheet.approver
+  const occurrence = `occurrence=${sheet.occurrence_id}`
+
+  if (approver === 'manager') return `/dashboard/admin/programs/${sheet.course_id}?tab=attendance&${occurrence}`
+  if (approver === 'instructor') return `/dashboard/instructor/programs/${sheet.course_id}/attendance?${occurrence}`
+
+  return null
 }
 
 export async function fetchInstructorAttendanceSession(sessionId: number): Promise<AttendanceSessionResult> {
@@ -575,6 +640,7 @@ export async function fetchInstructorAttendanceSession(sessionId: number): Promi
     let is_locked = false
     let locked_at: string | null = null
     let locked_by: string | null = null
+    let program_sheet: AttendanceProgramSheet | null = null
 
     if (Array.isArray(inner)) {
       rows = inner.map(normalizeAttendanceRow).filter((r): r is AttendanceRow => r != null)
@@ -583,13 +649,14 @@ export async function fetchInstructorAttendanceSession(sessionId: number): Promi
       is_locked = obj.is_locked === true
       locked_at = obj.locked_at != null ? String(obj.locked_at) : null
       locked_by = obj.locked_by != null ? String(obj.locked_by) : null
+      program_sheet = normalizeAttendanceProgramSheet(obj.program_sheet)
       const rawRows = obj.records ?? obj.attendance ?? obj.students ?? obj.data
       if (Array.isArray(rawRows)) {
         rows = rawRows.map(normalizeAttendanceRow).filter((r): r is AttendanceRow => r != null)
       }
     }
 
-    return { rows, is_locked, locked_at, locked_by }
+    return { rows, is_locked, locked_at, locked_by, program_sheet }
   } catch (e) {
     // a one-session workshop's attendance is not its instructor's: the page shows a clear message, not an empty roster
     if (isWorkshopAttendanceRestricted(e)) throw e

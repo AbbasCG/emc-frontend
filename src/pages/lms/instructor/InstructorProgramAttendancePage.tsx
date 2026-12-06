@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import { ProgramAttendanceError, WORKSHOP_RESTRICTED_AR, fetchInstructorProgramMeetings, instructorAttendanceAdapter, toAttendanceError } from '@/api/programAdminApi'
@@ -8,6 +8,7 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/s
 import AttendancePanel from '@/components/programs/details/AttendancePanel'
 import { AttendanceDeniedPanel } from '@/components/programs/details/AttendanceSheet'
 import { RefreshFailedNotice } from '@/components/programs/details/detailsUi'
+import { parseOccurrenceParam } from '@/components/programs/details/detailsFormat'
 
 const BACK_HREF = '/dashboard/instructor/courses'
 const BACK_LABEL = 'العودة إلى دوراتي'
@@ -23,6 +24,9 @@ export default function InstructorProgramAttendancePage() {
   const validId = Number.isInteger(courseId) && courseId > 0
   const { data, loading, error, refreshError, refetch } = useFetchRetained(() => (validId ? fetchInstructorProgramMeetings(courseId) : Promise.reject(new Error('invalid course id'))), [courseId, validId])
   const adapter = useMemo(() => instructorAttendanceAdapter(courseId), [courseId])
+  // a link from the legacy screen opens the very meeting it is about (an unknown id falls back to the usual first meeting)
+  const [params] = useSearchParams()
+  const initialOccurrenceId = parseOccurrenceParam(params.get('occurrence'))
 
   // the server says it either as a 403 or as `attendance_restricted: true` on a 200: both end in the same notice, with no controls
   const failure = error != null ? toAttendanceError(error) : data?.attendanceRestricted ? new ProgramAttendanceError(WORKSHOP_RESTRICTED_AR, 'WORKSHOP_ATTENDANCE_RESTRICTED', 403) : null
@@ -67,6 +71,7 @@ export default function InstructorProgramAttendancePage() {
             backHref={BACK_HREF}
             backLabel={BACK_LABEL}
             onChanged={() => void refetch()}
+            initialOccurrenceId={initialOccurrenceId}
           />
         </>
       )}

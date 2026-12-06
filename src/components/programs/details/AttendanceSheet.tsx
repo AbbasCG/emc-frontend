@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { Link } from 'react-router'
 import { CheckCircle2, Lock, RefreshCw, Save, ShieldAlert, UserCheck } from 'lucide-react'
@@ -103,16 +103,28 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
   const approved = data?.sheet.status === 'approved'
   const cancelled = occurrence.status === 'cancelled'
   const locked = readOnly || cancelled || (approved && !isManager)
+  // saved and locked by the legacy screen, not approved yet: only programs management may still correct a row, but approval stays open
+  const legacyLocked = !approved && data?.sheet.legacyLocked === true
+  const legacyReadOnly = legacyLocked && !isManager
+  const rowsLocked = locked || legacyReadOnly
 
   const dirty = useMemo(() => {
-    if (!data) return [] as AttendanceSheetRow[]
+    // rows this person may not change never count as pending, so a stale draft cannot hold «اعتماد الكشف» back
+    if (!data || rowsLocked) return [] as AttendanceSheetRow[]
 
     return data.rows.filter((r) => {
       const d = draft[r.userId]
 
       return d !== undefined && d !== '' && d !== (r.attendance?.status ?? '')
     })
-  }, [data, draft])
+  }, [data, draft, rowsLocked])
+
+  // a choice kept for rows this person can no longer change can never be saved: drop it, so the meeting picker does not keep showing
+  // «تغييرات غير محفوظة» for it (also after the sheet was approved here or behind this screen's back)
+  const hasDraft = Object.keys(draft).length > 0
+  useEffect(() => {
+    if (data && rowsLocked && hasDraft) setDraft({})
+  }, [data, rowsLocked, hasDraft, setDraft])
 
   const byId = useMemo(() => new Map((data?.rows ?? []).map((r) => [r.userId, r])), [data])
   const visibleRows = useMemo(() => {
@@ -187,6 +199,8 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
     setBusy('approve')
     try {
       apply(await adapter.approve(occurrenceId), [])
+      // what was approved is what the server holds: nothing of this meeting is pending any more
+      setDraft({})
       toast.success('اعتُمد الكشف')
     } catch (e) {
       failed(e)
@@ -242,6 +256,16 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
           اعتُمد الكشف ولا يمكن تعديله إلا من إدارة البرامج.
         </p>
       ) : null}
+      {legacyLocked && !cancelled ? (
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-900" data-testid="legacy-locked-note">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            حُفظ هذا الكشف من شاشة الحضور القديمة وقُفل.
+            {canApprove && !readOnly ? ' راجع الحالات ثم اعتمده.' : ' بانتظار اعتماده من المخوّلين.'}
+            {isManager ? null : ' تعديل الحالات متاح لفريق البرامج فقط.'}
+          </span>
+        </p>
+      ) : null}
 
       {/* three distinct groups */}
       <div role="tablist" aria-label="مجموعات الكشف" className="grid grid-cols-3 gap-2">
@@ -275,7 +299,9 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
         ) : (
           <ul className="space-y-2" aria-label={activeGroup.label}>
             {visibleRows.map((r) => {
-              const current = draft[r.userId] ?? r.attendance?.status ?? ''
+              // a read-only row shows what is saved, never an unsaved choice: what the reviewer sees is exactly what «اعتماد الكشف» approves
+              const saved = r.attendance?.status ?? ''
+              const current = rowsLocked ? saved : (draft[r.userId] ?? saved)
               const confirmed = r.attendance?.status === 'present' || r.attendance?.status === 'late'
 
               return (
@@ -305,7 +331,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
                         {group === 'registered' ? (
                           <select
                             value={current}
-                            disabled={locked || busy !== null}
+                            disabled={rowsLocked || busy !== null}
                             onChange={(e) => chooseStatus(r, e.target.value as AttendanceStatus | '')}
                             aria-label={`حالة حضور ${r.name}`}
                             className="h-10 min-w-[8.5rem] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-bold text-deepBlue outline-none focus:border-customBlue focus:ring-4 focus:ring-sky-100 disabled:bg-slate-50 disabled:opacity-70 sm:flex-none"
@@ -321,7 +347,7 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
                         ) : r.attendance ? (
                           <Pill tone={confirmed ? 'green' : 'slate'}>{ATTENDANCE_STATUS_AR[r.attendance.status]}</Pill>
                         ) : null}
-                        {!locked && !confirmed ? (
+                        {!rowsLocked && !confirmed ? (
                           <button
                             type="button"
                             disabled={busy !== null}
@@ -347,21 +373,25 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
       <p className="text-[11px] font-semibold text-deepBlue/50">أوقات المحاولات والاعتماد {NL_ZONE_NOTE}.</p>
 
       {/* actions */}
-      {!readOnly && !cancelled ? (
+      {/* a legacy-locked sheet keeps the bar for «اعتماد الكشف» only, and only for someone who may approve */}
+      {!readOnly && !cancelled && !(legacyReadOnly && !canApprove) ? (
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-lg backdrop-blur">
-          <button
-            type="button"
-            disabled={locked || dirty.length === 0 || busy !== null}
-            aria-busy={busy === 'save'}
-            onClick={() => void save()}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 text-[13px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-50 sm:flex-none"
-          >
-            {busy === 'save' ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
-            حفظ الكشف{dirty.length > 0 ? ` (${dirty.length})` : ''}
-          </button>
+          {legacyReadOnly ? null : (
+            <button
+              type="button"
+              disabled={locked || dirty.length === 0 || busy !== null}
+              aria-busy={busy === 'save'}
+              onClick={() => void save()}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 text-[13px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-50 sm:flex-none"
+            >
+              {busy === 'save' ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+              حفظ الكشف{dirty.length > 0 ? ` (${dirty.length})` : ''}
+            </button>
+          )}
           {canApprove && !approved ? (
             <button
               type="button"
+              // `locked` (view-only, cancelled, approved) — never the legacy read-only rows, which must not block approval
               disabled={locked || dirty.length > 0 || busy !== null || data.rows.length === 0}
               aria-busy={busy === 'approve'}
               onClick={() => setConfirmOpen(true)}
