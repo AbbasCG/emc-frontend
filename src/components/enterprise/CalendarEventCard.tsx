@@ -2,11 +2,13 @@ import {
   CalendarClock, MapPin, Video, BookOpen, Users, CheckSquare, Layers,
   ExternalLink, Clock, ChevronLeft, GraduationCap, Route,
 } from 'lucide-react'
+import { Link } from 'react-router'
 import type { CalendarEventRecord } from '@/types/phase7'
 import {
   formatCalendarDateShort,
   formatCalendarTime,
   getMeetingJoinState,
+  getParticipantJoinState,
   translateEventStatus,
   typeLabel,
   TYPE_COLORS,
@@ -43,18 +45,48 @@ interface Props {
 }
 
 function MeetingLinkAction({ event, compact }: { event: CalendarEventRecord; compact?: boolean }) {
-  if (!event.meeting_link) return null
+  if (!event.meeting_link && !event.join_path) return null
+
+  const base = compact ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs'
+
+  // a participant never gets the external meeting address: the join button is the EMC program page
+  if (!event.meeting_link && event.join_path) {
+    const join = getParticipantJoinState(event)
+    if (join === 'link') {
+      return (
+        <Link
+          to={event.join_path}
+          className={`inline-flex items-center gap-2 rounded-xl bg-customBlue font-black text-white shadow-md transition hover:opacity-90 ${base}`}
+        >
+          <Video size={compact ? 13 : 14} />
+          صفحة الانضمام
+        </Link>
+      )
+    }
+    if (join === 'waiting') {
+      return (
+        <span className={`inline-flex items-center gap-2 rounded-xl bg-slate-100 font-bold text-slate-500 ${base}`}>
+          <Clock size={compact ? 13 : 14} />
+          الرابط سيظهر قبل الموعد بـ 10 دقائق
+        </span>
+      )
+    }
+    return (
+      <span className={`inline-flex items-center gap-2 rounded-xl bg-slate-50 font-bold text-slate-400 ${base}`}>
+        انتهى الاجتماع
+      </span>
+    )
+  }
 
   const state = getMeetingJoinState(event.start_at, event.end_at)
-  const base = compact ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs'
 
   if (state === 'live') {
     return (
       <a
-        href={event.meeting_link}
+        href={event.meeting_link ?? undefined}
         target="_blank"
         rel="noreferrer"
-        className={`inline-flex items-center gap-2 rounded-xl bg-[#0077B6] font-black text-white shadow-md transition hover:opacity-90 ${base}`}
+        className={`inline-flex items-center gap-2 rounded-xl bg-customBlue font-black text-white shadow-md transition hover:opacity-90 ${base}`}
       >
         <Video size={compact ? 13 : 14} />
         انضم للاجتماع

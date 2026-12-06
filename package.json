@@ -37,7 +37,7 @@
     "browser-image-compression": "^2.0.2",
     "clsx": "^2.1.1",
     "country-flag-icons": "^1.6.20",
-    "dompurify": "^3.4.5",
+    "dompurify": "^3.5.1",
     "framer-motion": "^12.38.0",
     "i18n-iso-countries": "^7.14.0",
     "i18next": "^26.3.6",

@@ -143,6 +143,7 @@ describe('fetchPublicWorkshopsPage — payload shapes and normalization', () => 
       end_time: '21:00',
       location_type: 'online',
       meeting_link: 'https://meet.example.com/w',
+      join_url: null,
       registration_open: true,
       // an ended workshop is flagged from the server's is_ended / computed_status; a bare row is not ended
       is_ended: false,

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { motion } from 'framer-motion'
 import { ExternalLink, Loader2, PlayCircle, Video } from 'lucide-react'
 import type { LmsSession } from '@/types/lms'
@@ -6,6 +7,7 @@ import { formatSessionSchedule, getSessionJoinState } from '@/utils/lmsSession'
 import { useNow } from '@/hooks/useNow'
 import { formatStudentDateTime } from '@/components/lms/lmsFormatters'
 import { openStudentSessionLink } from '@/api/studentApi'
+import { programJoinPathFromError } from '@/utils/programJoinPath'
 import toast from '@/lib/toast'
 
 type Props = {
@@ -58,6 +60,7 @@ export default function SessionCard({ session, showRecording = true, joinMeeting
   const nowMs = useNow()
   const joinState = getSessionJoinState(session, nowMs, joinMeetingLabel ?? 'انضم للجلسة')
   const [joining, setJoining] = useState(false)
+  const navigate = useNavigate()
 
   async function handleJoin() {
     if (joining) return
@@ -66,6 +69,12 @@ export default function SessionCard({ session, showRecording = true, joinMeeting
       const url = await openStudentSessionLink(Number(session.id))
       window.open(url, '_blank', 'noopener,noreferrer')
     } catch (err: unknown) {
+      // a one-session workshop is joined from its program page, never from here (409 USE_PROGRAM_JOIN)
+      const programPath = programJoinPathFromError(err)
+      if (programPath) {
+        navigate(programPath)
+        return
+      }
       const status = (err as { response?: { status?: number } })?.response?.status
       if (status === 409) {
         toast.warning('انتهت الجلسة أو تم إلغاؤها.')
@@ -74,8 +83,8 @@ export default function SessionCard({ session, showRecording = true, joinMeeting
       } else if (status === 422) {
         toast.warning('لا يوجد رابط اجتماع لهذه الجلسة.')
       } else {
-        // Fallback: open direct link if tracking fails
-        const fallbackUrl = joinState.kind === 'join' ? joinState.href : null
+        // Fallback: open direct link if tracking fails — never for a program session (its join page is the only way in)
+        const fallbackUrl = joinState.kind === 'join' && !session.join_url ? joinState.href : null
         if (fallbackUrl && fallbackUrl !== '#') {
           window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
         } else {
@@ -135,6 +144,16 @@ export default function SessionCard({ session, showRecording = true, joinMeeting
               {joining ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
               {joinState.label}
             </button>
+          )}
+          {joinState.kind === 'program_join' && (
+            <Link
+              to={joinState.to}
+              data-testid="session-program-join"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-black text-white shadow-md shadow-emerald-500/25 transition hover:bg-emerald-700 ${compact ? 'px-3 py-1.5' : 'px-4 py-2.5'}`}
+            >
+              <PlayCircle size={14} />
+              {joinState.label}
+            </Link>
           )}
           {joinState.kind === 'waiting' && (
             <span className={`inline-flex items-center justify-center rounded-xl bg-amber-50 text-xs font-black text-amber-800 ring-1 ring-amber-100 ${compact ? 'px-3 py-1.5' : 'px-4 py-2.5'}`}>

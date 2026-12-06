@@ -1,6 +1,7 @@
 import axios from 'axios'
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
+import { forgetRegistrationSource, rememberedRegistrationSource, type RegistrationSource } from '@/utils/registrationSource'
 
 /** Avoid generic global 422 toast — Register page shows field-level errors */
 const silent = { skipErrorToast: true as const }
@@ -19,6 +20,8 @@ export type RegistrationSubmitPayload = {
   country?: string
   country_code?: string
   phone_country_code?: string
+  /** Where the registration came from (allowlisted and set once by the server). Omitted = the one remembered for this course, if any. */
+  source?: RegistrationSource
 }
 
 /** Body for POST `/courses/{id}/register` — course id is in the URL */
@@ -28,6 +31,14 @@ export type RegistrationResponse = {
   id: number
   checkout_url?: string | null
   payment_id?: number | null
+}
+
+/** The remembered source (see `registrationSource.ts`) is attached unless the caller named one. */
+function withSource<T extends { source?: RegistrationSource }>(courseId: number, body: T): T {
+  if (body.source) return body
+  const remembered = rememberedRegistrationSource(courseId)
+
+  return remembered ? { ...body, source: remembered } : body
 }
 
 /**
@@ -47,8 +58,9 @@ export async function registerForCourse(
       payloadKeys: Object.keys(body),
     })
   }
-  const res = await apiClient.post<{ data: RegistrationResponse }>(path, body, silent)
+  const res = await apiClient.post<{ data: RegistrationResponse }>(path, withSource(courseId, body), silent)
   const out = unwrapData<RegistrationResponse>(res.data)
+  forgetRegistrationSource(courseId)
   if (import.meta.env.DEV) {
     console.log('[EMC registration submit] response', { httpStatus: res.status, id: out?.id })
   }
@@ -74,7 +86,49 @@ export async function submitCourseRegistration(
     if (import.meta.env.DEV) {
       console.log('[EMC registration submit] fallback POST /register', { course_id })
     }
-    const res = await apiClient.post<{ data: RegistrationResponse }>('/register', payload, silent)
+    const res = await apiClient.post<{ data: RegistrationResponse }>('/register', withSource(course_id, payload), silent)
+    forgetRegistrationSource(course_id)
     return unwrapData<RegistrationResponse>(res.data)
+  }
+}
+
+export type SignedInRegistration = {
+  /** The new (or existing, on 409) registration's status as the server named it; null when it did not say. */
+  status: string | null
+  /** A paid program answers with a checkout page instead of an active registration. */
+  checkoutUrl: string | null
+  alreadyRegistered: boolean
+}
+
+function rec(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+}
+
+function statusOf(body: unknown): string | null {
+  const b = rec(body) ?? {}
+  const reg = rec(b.registration) ?? rec(rec(b.data)?.registration) ?? rec(b.data) ?? {}
+  const s = reg.status
+
+  return typeof s === 'string' && s.trim() !== '' ? s : null
+}
+
+/**
+ * The signed-in learner registers with their own account details (the server fills name, email, phone and city from the account), as the
+ * course page does, with `source`. A 409 «already registered» is not an error here: the caller goes on as for a registration.
+ */
+export async function registerSignedInForCourse(courseId: number, source: RegistrationSource): Promise<SignedInRegistration> {
+  try {
+    const res = await apiClient.post<unknown>(`/courses/${courseId}/register`, { source }, silent)
+    const b = rec(res.data) ?? {}
+    const checkout = typeof b.checkout_url === 'string' && b.checkout_url ? b.checkout_url : null
+    forgetRegistrationSource(courseId)
+
+    return { status: statusOf(res.data), checkoutUrl: checkout, alreadyRegistered: false }
+  } catch (e) {
+    if (axios.isAxiosError(e) && e.response?.status === 409) {
+      forgetRegistrationSource(courseId)
+      return { status: statusOf(e.response.data), checkoutUrl: null, alreadyRegistered: true }
+    }
+    throw e
   }
 }

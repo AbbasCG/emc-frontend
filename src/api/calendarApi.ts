@@ -1,5 +1,6 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 import type { CalendarEventRecord, CalendarFilterKind, CalendarEventInput, CalendarEventType } from '@/types/phase7'
 
 const silent = { skipErrorToast: true as const }
@@ -14,6 +15,11 @@ function pickStr(...vals: unknown[]): string | null {
     if (v != null && String(v).trim() !== '') return String(v).trim()
   }
   return null
+}
+
+function programSlugFromPath(path: string | null): string | null {
+  const m = path ? /^\/programs\/([^/]+)/.exec(path) : null
+  return m ? m[1] : null
 }
 
 function mapEventType(raw: string): CalendarEventType {
@@ -58,11 +64,14 @@ function normalizeCalendarEvent(raw: unknown): CalendarEventRecord | null {
   const typeRaw = pickStr(o.type, o.kind, o.event_type, o.category) ?? 'event'
   const type = mapEventType(typeRaw)
   const end_at = pickStr(o.end_at, o.ends_at, o.end_time, o.scheduled_end, o.finish_at)
-  const meeting_link = pickStr(o.meeting_link, o.meeting_url, o.join_url, o.link, o.zoom_link)
+  // `join_url` is the EMC program page for a participant: it becomes an in-app `join_path`, never an external `meeting_link`.
+  // An old payload whose `join_url` is a real external address is still treated as a (staff) meeting link.
+  const join_path = toProgramJoinPath(o.join_url)
+  const meeting_link = pickStr(o.meeting_link, o.meeting_url, join_path ? null : o.join_url, o.link, o.zoom_link)
   const can_join =
     o.can_join === true ||
     o.canJoin === true ||
-    (o.can_join !== false && o.canJoin !== false && Boolean(meeting_link))
+    (o.can_join !== false && o.canJoin !== false && Boolean(meeting_link || join_path))
   const can_edit = o.can_edit === true || o.canEdit === true
 
   const courseRaw =
@@ -105,6 +114,8 @@ function normalizeCalendarEvent(raw: unknown): CalendarEventRecord | null {
     status: pickStr(o.status, o.state) ?? 'scheduled',
     location: pickStr(o.location, o.venue, o.place),
     meeting_link,
+    join_path,
+    program_slug: pickStr(o.program_slug, (o.program as Record<string, unknown> | null | undefined)?.slug) ?? programSlugFromPath(join_path),
     image_url: pickStr(o.image_url, o.cover_image, o.featured_image),
     slug: pickStr(o.slug, courseRaw?.slug as string | undefined),
     instructor:
@@ -287,6 +298,11 @@ function formatIcsDate(iso: string) {
   )
 }
 
+function absoluteEmcUrl(path: string): string | null {
+  if (typeof window === 'undefined' || !window.location?.origin) return null
+  return `${window.location.origin}${path}`
+}
+
 export function buildLocalIcsBlob(events: CalendarEventRecord[]): Blob {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EMC//Frontend//AR', 'CALSCALE:GREGORIAN']
 
@@ -300,7 +316,9 @@ export function buildLocalIcsBlob(events: CalendarEventRecord[]): Blob {
     lines.push(`DTEND:${formatIcsDate(endIso)}`)
     lines.push(`SUMMARY:${escapeIcsText(ev.title)}`)
     if (ev.location) lines.push(`LOCATION:${escapeIcsText(ev.location)}`)
-    if (ev.meeting_link) lines.push(`URL:${escapeIcsText(ev.meeting_link)}`)
+    // staff: the real meeting link; participant: the absolute EMC page (never a bare in-app path, never an external address)
+    const icsUrl = ev.meeting_link ?? (ev.join_path ? absoluteEmcUrl(ev.join_path) : null)
+    if (icsUrl) lines.push(`URL:${escapeIcsText(icsUrl)}`)
     if (ev.description) lines.push(`DESCRIPTION:${escapeIcsText(ev.description)}`)
     lines.push('END:VEVENT')
   }

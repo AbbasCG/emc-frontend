@@ -10,6 +10,8 @@ type Props = {
   disabled?: boolean
   onMarkAllPresent?: () => void
   onClearAll?: () => void
+  /** Only these status buttons are offered (a program-journey meeting: present / absent). Left out = all four. */
+  allowedStatuses?: readonly AttendanceStatus[] | null
 }
 
 const STATUS_OPTIONS: { value: AttendanceStatus; label: string; active: string; idle: string }[] = [
@@ -24,6 +26,15 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   absent: 'غائب',
   late: 'متأخر',
   excused: 'معذور',
+}
+
+/** A legacy status this meeting no longer accepts: read-only, with what to do about it. */
+function HiddenStatusNote({ status }: { status: AttendanceStatus }) {
+  return (
+    <p className="mt-1 text-[10px] font-black text-amber-800" data-testid="hidden-status-note" role="note">
+      الحالة المحفوظة «{STATUS_LABEL[status]}» لم تعد متاحة: غيّرها إلى «حاضر» أو «غائب» قبل الحفظ.
+    </p>
+  )
 }
 
 function initials(name: string): string {
@@ -45,7 +56,12 @@ export default function AttendanceTable({
   disabled,
   onMarkAllPresent,
   onClearAll,
+  allowedStatuses,
 }: Props) {
+  const options = allowedStatuses ? STATUS_OPTIONS.filter((o) => allowedStatuses.includes(o.value)) : STATUS_OPTIONS
+  /** A status this meeting no longer accepts (legacy data): shown read-only, to be changed before saving. */
+  const isHidden = (s: AttendanceStatus | null | undefined): s is AttendanceStatus => Boolean(s && allowedStatuses && !allowedStatuses.includes(s))
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<AttendanceStatus | 'all' | 'unset'>('all')
   const [expandedNotes, setExpandedNotes] = useState<Set<number>>(() => new Set())
@@ -104,7 +120,7 @@ export default function AttendanceTable({
             >
               <option value="all">كل الحالات</option>
               <option value="unset">بدون تحديد</option>
-              {STATUS_OPTIONS.map((o) => (
+              {options.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
@@ -186,7 +202,7 @@ export default function AttendanceTable({
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
-                        {STATUS_OPTIONS.map((opt) => {
+                        {options.map((opt) => {
                           const active = row.status === opt.value
                           return (
                             <button
@@ -204,6 +220,7 @@ export default function AttendanceTable({
                           )
                         })}
                       </div>
+                      {isHidden(row.status) ? <HiddenStatusNote status={row.status} /> : null}
                     </td>
                     <td className="px-2 py-2.5">
                       <button
@@ -288,7 +305,7 @@ export default function AttendanceTable({
                   </div>
 
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {STATUS_OPTIONS.map((opt) => {
+                    {options.map((opt) => {
                       const active = row.status === opt.value
                       return (
                         <button
@@ -306,6 +323,8 @@ export default function AttendanceTable({
                       )
                     })}
                   </div>
+
+                  {isHidden(row.status) ? <HiddenStatusNote status={row.status} /> : null}
 
                   {!dirty && saved?.status ?
                     <p className="mt-1 text-[10px] font-bold text-emerald-600">محفوظ: {STATUS_LABEL[saved.status]}</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { ExternalLink } from 'lucide-react'
 import { fetchStudentSessionDetail, type LmsSessionEvent } from '@/api/placementApi'
@@ -11,8 +11,9 @@ import { formatWallClockDMY, formatWallClockTime24 } from '@/utils/amsterdamTime
  * Student-facing session detail. Deliberately never renders instructor
  * permissions, transition buttons, delete/edit actions, or other students'
  * attendance — this is read-only, student-scoped information only. The join
- * button is shown strictly when the backend says join_allowed && url is set;
- * access is never inferred from status here.
+ * action is an internal link to the EMC program page (`meeting.join_url`);
+ * access is never inferred from status here and no external meeting address
+ * is ever rendered for a learner.
  */
 export default function StudentSessionDetailPage() {
   const { sessionId } = useParams<{ sessionId: string }>()
@@ -73,11 +74,12 @@ export default function StudentSessionDetailPage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-[11px] font-black text-deepBlue/50">الموقع والاجتماع</p>
               <p className="mt-2 text-[12px] font-semibold text-deepBlue/70">{session.location ?? 'عبر الإنترنت'}</p>
-              {session.meeting.join_allowed && session.meeting.url ? (
-                <a href={session.meeting.url} target="_blank" rel="noreferrer"
+              {session.meeting.join_url ? (
+                // the learner joins through the EMC page; the external meeting address is never rendered or opened from here
+                <Link to={session.meeting.join_url}
                   className="mt-3 flex w-fit items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-[11px] font-black text-white hover:bg-emerald-700">
-                  <ExternalLink className="h-3.5 w-3.5" /> الانضمام للجلسة
-                </a>
+                  <ExternalLink className="h-3.5 w-3.5" /> صفحة الانضمام
+                </Link>
               ) : (
                 <p className="mt-3 text-[11px] font-semibold text-deepBlue/35">رابط الاجتماع غير متاح حالياً</p>
               )}

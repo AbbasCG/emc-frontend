@@ -22,6 +22,7 @@ import type { TeachingCourseLms } from '@/types/lms'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFetch } from '@/hooks/useFetch'
 import { formatInstructorDateRange, formatInstructorTimeRange } from '@/utils/instructorScheduleFormat'
+import { isAttendanceRestricted } from '@/utils/instructorProgramKind'
 
 const EMPTY_ROWS: TeachingCourseLms[] = []
 
@@ -99,6 +100,8 @@ export default function InstructorAssignedCoursesPage() {
   }), [rows, grouped])
 
   const hasPlacementCourses = useMemo(() => rows.some((c) => c.requires_placement_test), [rows])
+  /** The attendance shortcut is for the instructor's courses only: a workshop's sheet belongs to programs management. */
+  const showAttendanceShortcut = useMemo(() => rows.length === 0 || rows.some((c) => !isAttendanceRestricted(c)), [rows])
 
   // Tabs → visible subset, then filter by search
   const visible = useMemo(() => {
@@ -185,7 +188,7 @@ export default function InstructorAssignedCoursesPage() {
             { label: 'المواعيد',          href: '/dashboard/instructor/availability', icon: CalendarDays  },
             { label: 'الجلسات',           href: '/dashboard/instructor/sessions',     icon: CalendarCheck },
             { label: 'التسليمات',         href: '/dashboard/instructor/submissions',  icon: ClipboardList },
-            { label: 'الحضور',            href: '/dashboard/instructor/attendance',   icon: UserCheck     },
+            ...(showAttendanceShortcut ? [{ label: 'الحضور', href: '/dashboard/instructor/attendance', icon: UserCheck }] : []),
           ].map(({ label, href, icon: Icon }, i) => (
             <motion.div
               key={label}
@@ -353,6 +356,8 @@ function CourseCard({ course: c, index }: { course: TeachingCourseLms; index: nu
 
   const imageUrl = c.image_url ?? c.thumbnail ?? c.image ?? null
 
+  const isWorkshop = isAttendanceRestricted(c)
+
   const actions = [
     {
       label: 'الطلاب',
@@ -360,12 +365,13 @@ function CourseCard({ course: c, index }: { course: TeachingCourseLms; index: nu
       href:  `/dashboard/instructor/courses/${c.id}/students`,
       cls:   'text-[#0077B6] hover:bg-[#0077B6]/[0.08]',
     },
-    {
+    // A workshop's attendance belongs to the programs team: no action here. A multi-meeting course opens its own meeting sheets.
+    ...(isWorkshop ? [] : [{
       label: 'الحضور',
       icon:  UserCheck,
-      href:  `/dashboard/instructor/attendance?course_id=${c.id}`,
+      href:  `/dashboard/instructor/programs/${c.id}/attendance`,
       cls:   'text-emerald-600 hover:bg-emerald-50',
-    },
+    }]),
     {
       label: 'الصفوف',
       icon:  Layers,

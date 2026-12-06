@@ -24,6 +24,7 @@ import { fetchInstructorDashboardStats } from '@/api/instructorApi'
 import type { InstructorSubmission, LmsSession, TeachingCourseLms } from '@/types/lms'
 import { useAuth } from '../contexts/AuthContext'
 import { enrichSessionTiming } from '@/utils/lmsSession'
+import { indexCoursesById, isAttendanceRestricted, isSessionAttendanceRestricted } from '@/utils/instructorProgramKind'
 
 // ─── Number / Date helpers (English numerals) ─────────────────────────────────
 
@@ -281,7 +282,8 @@ function KpiCard({
 
 // ─── Today Session Item ───────────────────────────────────────────────────────
 
-function TodaySessionRow({ session, i }: { session: EnrichedSession; i: number }) {
+/** `attendanceAllowed`: false for a workshop session: its attendance sheet is not the instructor's, so no link is offered. */
+function TodaySessionRow({ session, i, attendanceAllowed }: { session: EnrichedSession; i: number; attendanceAllowed: boolean }) {
   const isLive = session.enrichedStatus === 'live'
   const isDone = session.enrichedStatus === 'completed' || session.enrichedStatus === 'ended'
   const isOnline = session.type !== 'offline'
@@ -322,9 +324,11 @@ function TodaySessionRow({ session, i }: { session: EnrichedSession; i: number }
           : !isDone && session.meeting_link
             ? <a href={session.meeting_link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-lg border border-[#0077B6]/20 bg-[#0077B6]/[0.07] px-2.5 py-1.5 text-[11px] font-black text-[#0077B6] hover:bg-[#0077B6]/[0.12]"><Video size={10} />فتح</a>
             : null}
-        <Link to={`/dashboard/instructor/attendance?session_id=${session.id}`} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:border-slate-300 hover:bg-slate-50">
-          <UserCheck size={10} />حضور
-        </Link>
+        {attendanceAllowed && (
+          <Link to={`/dashboard/instructor/attendance?session_id=${session.id}`} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:border-slate-300 hover:bg-slate-50">
+            <UserCheck size={10} />حضور
+          </Link>
+        )}
       </div>
     </motion.div>
   )
@@ -582,6 +586,9 @@ export default function TeacherDashboard() {
 
   // ── Courses (prioritized, max 6) ─────────────────────────────────────────
   const courses = dashStats?.courses ?? []
+  const coursesById = useMemo(() => indexCoursesById(dashStats?.courses), [dashStats?.courses])
+  /** Attendance links only exist for courses: a workshop's sheet belongs to programs management. */
+  const hasAttendanceCourses = courses.length === 0 || courses.some((c) => !isAttendanceRestricted(c))
 
   const prioritizedCourses = useMemo<CoursePriority[]>(() => {
     const submissions = dashStats?.submissions ?? []
@@ -635,7 +642,7 @@ export default function TeacherDashboard() {
   }).length
   const studentsCount = dashStats?.studentsCount ?? 0
   const submissionsPending = dashStats?.submissionsPending ?? 0
-  const attendancePending = dashStats?.attendancePending ?? 0
+  const attendancePending = hasAttendanceCourses ? (dashStats?.attendancePending ?? 0) : 0
   const oralPending = dashStats?.oralPending ?? 0
 
   // ── Recent activity derived from submissions ─────────────────────────────
@@ -748,7 +755,7 @@ export default function TeacherDashboard() {
             <EmptyWork />
           ) : (
             <div className="space-y-2">
-              {todaySessions.map((s, i) => <TodaySessionRow key={s.id} session={s} i={i} />)}
+              {todaySessions.map((s, i) => <TodaySessionRow key={s.id} session={s} i={i} attendanceAllowed={!isSessionAttendanceRestricted(s, coursesById)} />)}
             </div>
           )}
 

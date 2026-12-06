@@ -51,6 +51,8 @@ const Programs           = lazy(() => import('./pages/Programs'))
 const Register           = lazy(() => import('./pages/Register'))
 const AmbassadorInvitation = lazy(() => import('./pages/AmbassadorInvitation'))
 const InstructorInvitation = lazy(() => import('./pages/InstructorInvitation'))
+const ProgramSharePage = lazy(() => import('./pages/public/ProgramSharePage'))
+const ProgramEvaluationPage = lazy(() => import('./pages/public/ProgramEvaluationPage'))
 const ChangePasswordRequired = lazy(() => import('./pages/ChangePasswordRequired'))
 const Signup             = lazy(() => import('./pages/Signup'))
 const SubmitWorkshop     = lazy(() => import('./pages/SubmitWorkshop'))
@@ -101,6 +103,7 @@ const TeacherDashboard           = lazy(() => import('./pages/TeacherDashboard')
 const InstructorAssignedCoursesPage  = lazy(() => import('./pages/lms/instructor/InstructorAssignedCoursesPage'))
 const InstructorSessionsPage     = lazy(() => import('./pages/lms/instructor/InstructorSessionsPage'))
 const InstructorAttendancePage   = lazy(() => import('./pages/lms/instructor/InstructorAttendancePage'))
+const InstructorProgramAttendancePage = lazy(() => import('./pages/lms/instructor/InstructorProgramAttendancePage'))
 const InstructorAttendanceDashboardPage = lazy(() => import('./pages/lms/instructor/InstructorAttendanceDashboardPage'))
 const InstructorAttendanceReportsPage = lazy(() => import('./pages/lms/instructor/InstructorAttendanceReportsPage'))
 const InstructorSubmissionsPage  = lazy(() => import('./pages/lms/instructor/InstructorSubmissionsPage'))
@@ -317,6 +320,7 @@ const TeamManagementPage          = lazy(() => import('./pages/super-admin/crud/
 const StudentsManagementPage      = lazy(() => import('./pages/super-admin/crud/StudentsManagementPage'))
 const InstructorsManagementPage   = lazy(() => import('./pages/super-admin/crud/InstructorsManagementPage'))
 const ProgramsManagementPage      = lazy(() => import('./pages/super-admin/crud/ProgramsManagementPage'))
+const ProgramDetailsPage         = lazy(() => import('./pages/super-admin/crud/programs/ProgramDetailsPage'))
 const WorkshopsManagementPage     = lazy(() => import('./pages/super-admin/crud/WorkshopsManagementPage'))
 const RegistrationsManagementPage = lazy(() => import('./pages/super-admin/crud/RegistrationsManagementPage'))
 const PartnersManagementPage         = lazy(() => import('./pages/super-admin/crud/PartnersManagementPage'))
@@ -447,6 +451,11 @@ function App() {
               <Route path="/ambassador-invitation" element={<Suspense fallback={<RouteFallback />}><AmbassadorInvitation /></Suspense>} />
               {/* the page behind the link in the instructor invitation message (the token is in the URL fragment) */}
               <Route path="/instructor-invitation" element={<Suspense fallback={<RouteFallback />}><InstructorInvitation /></Suspense>} />
+              {/* the public share + join page of a program (workshop, or a course / one of its meetings) */}
+              <Route path="/programs/:slug" element={<Suspense fallback={<RouteFallback />}><ProgramSharePage /></Suspense>} />
+              <Route path="/programs/:slug/sessions/:code" element={<Suspense fallback={<RouteFallback />}><ProgramSharePage /></Suspense>} />
+              {/* the page behind the evaluation link in the message sent after a program ends (the token is in the URL fragment) */}
+              <Route path="/evaluate" element={<Suspense fallback={<RouteFallback />}><ProgramEvaluationPage /></Suspense>} />
               {import.meta.env.DEV && <Route path="/fake-payment/:paymentId" element={<Suspense fallback={<RouteFallback />}><FakePayment /></Suspense>} />}
               <Route path="/submit-workshop" element={<Suspense fallback={<RouteFallback />}><SubmitWorkshop /></Suspense>} />
               <Route path="/thank-you" element={<Suspense fallback={<RouteFallback />}><ThankYou /></Suspense>} />
@@ -580,6 +589,7 @@ function App() {
                   <Route path="/dashboard/super-admin/email-logs" element={<Suspense fallback={<RouteFallback />}><EmailLogsPage /></Suspense>} />
 
                   <Route path="/dashboard/admin/programs" element={<ProgramsManagementPage />} />
+                  <Route path="/dashboard/admin/programs/:courseId" element={<Suspense fallback={<RouteFallback />}><ProgramDetailsPage /></Suspense>} />
                   </Route>
 
                   {/* ── SectionErrorBoundary: student LMS cluster ── */}
@@ -780,6 +790,7 @@ function App() {
                   <Route element={<SectionBoundary />}>
                   <Route path="/dashboard/instructor/sessions" element={<InstructorSessionsPage />} />
                   <Route path="/dashboard/instructor/attendance" element={<InstructorAttendancePage />} />
+                  <Route path="/dashboard/instructor/programs/:courseId/attendance" element={<Suspense fallback={<RouteFallback />}><InstructorProgramAttendancePage /></Suspense>} />
                   <Route path="/dashboard/instructor/attendance/dashboard" element={<Suspense fallback={<RouteFallback />}><InstructorAttendanceDashboardPage /></Suspense>} />
                   <Route path="/dashboard/instructor/attendance/reports" element={<Suspense fallback={<RouteFallback />}><InstructorAttendanceReportsPage /></Suspense>} />
                   <Route path="/dashboard/instructor/submissions/:submissionId?" element={<InstructorSubmissionsPage />} />

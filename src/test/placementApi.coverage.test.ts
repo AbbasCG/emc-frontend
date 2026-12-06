@@ -1381,7 +1381,7 @@ describe('normalizeLmsSessionEvent', () => {
     const expected: LmsSessionEvent = {
       id: 0, title: '', description: null, course: null, class_group: null, instructor: null,
       date: null, start_time: null, end_time: null, timezone: 'Europe/Amsterdam', status: 'scheduled',
-      location: null, meeting: { provider: 'none', url: null, join_allowed: false },
+      location: null, meeting: { provider: 'none', url: null, join_allowed: false, join_url: null },
       recording_url: null,
       attendance: { total: 0, present: 0, absent: 0, late: 0, excused: 0 },
       materials_count: 0, assignments_count: 0, allowed_transitions: [],

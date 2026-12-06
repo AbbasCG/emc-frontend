@@ -20,8 +20,14 @@ export type LmsSession = {
   location?: string | null
   meeting_link?: string | null
   meeting_url?: string | null
+  /** One-session workshop: in-app route of the program page that holds the join button (`meeting_link` is then null). */
+  join_url?: string | null
   recording_link?: string | null
   platform?: string | null
+  /** Instructor payloads: `workshop` (attendance belongs to programs management) or `course`. */
+  program_kind?: string | null
+  /** Instructor payloads: false when the instructor must not open the attendance sheet of this meeting (a workshop). */
+  attendance_allowed?: boolean | null
 }
 
 export type MaterialKind = 'pdf' | 'video' | 'link' | 'slides' | 'document' | 'zip' | 'other'
@@ -140,6 +146,8 @@ export type StudentDashboardCourse = {
     start_date?: string | null
     start_time?: string | null
     meeting_link?: string | null
+    /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
+    join_url?: string | null
     cover_url?: string | null
     requires_placement_test?: boolean
     placement_status?: string | null
@@ -236,6 +244,13 @@ export type TeachingCourseLms = {
   track?: { id: number; title: string; name?: string } | null
   description?: string | null
   sessions_count?: number | null
+  /** What kind of program this is: `one_session` (a single-meeting workshop) or a multi-meeting course. Used to hide the attendance action of a workshop. */
+  program_type?: string | null
+  /** `workshop` | `course` (instructor payloads). */
+  program_kind?: string | null
+  /** False for a workshop: its attendance sheet is not the instructor's. Absent on older payloads. */
+  attendance_allowed?: boolean | null
+  session_format?: string | null
   meeting_link?: string | null
   thumbnail?: string | null
   image?: string | null

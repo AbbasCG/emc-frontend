@@ -16,6 +16,7 @@ import apiClient from '@/api/axios'
 import { asList, unwrapLms } from '@/api/lmsApi'
 import { unwrapData } from '@/api/unwrap'
 import { normalizeRole } from '@/utils/dashboardAccess'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 import type {
   CourseLearnAssignment,
   CourseLearnClassGroup,
@@ -302,6 +303,7 @@ function normalizeLearnSessions(rawList: unknown[]): CourseLearnSession[] {
       module_id: o.module_id != null ? toNum(o.module_id) : null,
       meeting_url: str(o.meeting_url ?? o.meeting_link) || undefined,
       meeting_link: str(o.meeting_link ?? o.meeting_url) || undefined,
+      join_url: toProgramJoinPath(o.join_url) ?? undefined,
       recording_url: str(o.recording_url ?? o.recording_link) || undefined,
       location_type: locType ?? null,
       location: str(o.location) || undefined,
@@ -588,7 +590,9 @@ function normalizeCourseCmsContentEnvelope(payload: unknown, courseIdFallback: n
 /** Maps learn session payload to existing LMS session UI model */
 export function mapLearnSessionToLms(s: CourseLearnSession, courseFallbackName: string): LmsSession {
   const isoStart = s.start_at ?? s.starts_at
-  const meeting = s.meeting_url ?? null
+  // a learner's session that has an EMC join page never carries (or renders) the external meeting address
+  const joinUrl = toProgramJoinPath(s.join_url)
+  const meeting = joinUrl ? null : (s.meeting_url ?? s.meeting_link ?? null)
   return {
     id: s.id,
     course_id: s.course_id ?? undefined,
@@ -609,6 +613,7 @@ export function mapLearnSessionToLms(s: CourseLearnSession, courseFallbackName: 
     instructor_name: s.instructor_name ?? null,
     location: s.location ?? null,
     meeting_link: meeting ?? null,
+    join_url: joinUrl,
     recording_link: s.recording_url ?? null,
     platform:
       meeting && (/zoom/i.test(meeting) ? 'zoom' : /meet\.google|google/i.test(meeting) ? 'google_meet' : undefined),

@@ -59,6 +59,7 @@ function enrollmentFromRegistration(r: StudentRegistrationRow): Enrollment {
       computed_status: r.computed_status ?? undefined,
       lifecycle_status: r.lifecycle_status ?? undefined,
       meeting_link: r.meeting_link ?? undefined,
+      join_url: r.join_url ?? undefined,
       course_image: r.course_cover_url ?? undefined,
       image_url: r.course_cover_url ?? undefined,
       cover_image: r.course_cover_url ?? undefined,
@@ -93,6 +94,7 @@ function enrollmentFromListedCourse(c: StudentListedCourse): Enrollment {
       computed_status: c.computed_status ?? undefined,
       lifecycle_status: c.lifecycle_status ?? undefined,
       meeting_link: c.meeting_link ?? undefined,
+      join_url: c.join_url ?? undefined,
       requires_placement_test: c.requires_placement_test,
       // Pass cover image through so card can display it
       image_url: c.cover_url ?? undefined,
@@ -183,6 +185,7 @@ export function mergeStudentEnrollments(
           computed_status: c.computed_status ?? prev.course.computed_status ?? undefined,
           lifecycle_status: c.lifecycle_status ?? prev.course.lifecycle_status ?? undefined,
           meeting_link: c.meeting_link ?? prev.course.meeting_link ?? undefined,
+          join_url: c.join_url ?? prev.course.join_url ?? undefined,
           image_url: c.cover_url ?? prev.course.image_url ?? undefined,
           course_image: c.cover_url ?? prev.course.course_image ?? undefined,
           requires_placement_test: mergedRequires,

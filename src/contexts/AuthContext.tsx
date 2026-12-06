@@ -321,3 +321,9 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
   return ctx
 }
+
+/** Like `useAuth`, but null outside an `<AuthProvider>`: for public pages that only react to who is signed in. */
+// eslint-disable-next-line react-refresh/only-export-components -- paired hook for AuthProvider
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext)
+}

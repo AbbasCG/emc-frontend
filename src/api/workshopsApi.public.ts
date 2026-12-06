@@ -1,6 +1,7 @@
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
 import { normalizePublicCertificateName } from '@/utils/programCertificateAvailability'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 
 const silent = { skipErrorToast: true as const }
 
@@ -17,6 +18,8 @@ export type PublicWorkshop = {
   end_time: string | null
   location_type: string | null
   meeting_link: string | null
+  /** One-session workshop: in-app route of the program page that holds the join button (`meeting_link` is then null). */
+  join_url: string | null
   registration_open: boolean
   is_online: boolean
   instructor_name: string | null
@@ -88,6 +91,7 @@ function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
       (o.course as Record<string, unknown>)
     : null
 
+  const joinPath = toProgramJoinPath(o.join_url)
   const locationType = pickStr(o.location_type, o.delivery_type, o.mode)?.toLowerCase() ?? null
   const isOnline =
     o.is_online === true ||
@@ -117,7 +121,9 @@ function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
     end_date: pickStr(o.end_date),
     end_time: pickStr(o.end_time),
     location_type: locationType,
-    meeting_link: pickStr(o.meeting_link, o.join_url),
+    // a program-page `join_url` is not a meeting link
+    meeting_link: pickStr(o.meeting_link, joinPath ? null : o.join_url),
+    join_url: joinPath,
     registration_open: !(o.is_ended === true || o.is_ended === 1 || pickStr(o.computed_status)?.toLowerCase() === 'ended') && o.registration_open !== false && o.registration_open !== 0,
     is_ended: Boolean(o.is_ended === true || o.is_ended === 1 || pickStr(o.computed_status)?.toLowerCase() === 'ended'),
     computed_status: pickStr(o.computed_status) ?? (o.is_ended === true || o.is_ended === 1 ? 'ended' : 'published'),

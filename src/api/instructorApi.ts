@@ -12,6 +12,7 @@ import type { User } from '../types'
 import { asList, unwrapLms } from './lmsApi'
 import { normalizeLmsSessionRow, parseSessionsPayload } from '@/utils/lmsSession'
 import { unwrapData } from './unwrap'
+import { isWorkshopAttendanceRestricted } from './programAdminApi'
 import { normalizeAssignmentAttachments } from '@/utils/assignmentAttachments'
 import type { ClassGroup } from './placementApi'
 import {
@@ -155,6 +156,48 @@ function normalizeInstructorStudentRow(r: unknown): InstructorStudentRow {
   }
 }
 
+/**
+ * `normalizeLmsSessionRow` keeps only the fields it knows, so the attendance verdict the server sends on each instructor session row
+ * (`program_kind`, `attendance_allowed`) is read from the raw rows here and merged back by session id. Older payloads simply carry none.
+ */
+const SESSION_ROW_KEYS = ['upcoming', 'upcoming_sessions', 'scheduled_sessions', 'completed', 'completed_sessions', 'past_sessions', 'sessions', 'data', 'items', 'course_sessions', 'lms_sessions', 'planned_sessions', 'class_sessions']
+
+function withAttendanceFlags(sessions: LmsSession[], payload: unknown): LmsSession[] {
+  if (sessions.length === 0) return sessions
+  const rows: unknown[] = []
+  const collect = (node: unknown) => {
+    if (Array.isArray(node)) {
+      rows.push(...node)
+    } else if (node && typeof node === 'object') {
+      for (const k of SESSION_ROW_KEYS) {
+        const v = (node as Record<string, unknown>)[k]
+        if (Array.isArray(v)) rows.push(...v)
+      }
+    }
+  }
+  collect(payload)
+  collect(unwrapData<unknown>(payload))
+
+  const flags = new Map<number, { program_kind?: string; attendance_allowed?: boolean }>()
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue
+    const o = r as Record<string, unknown>
+    const id = Number(o.id ?? o.session_id ?? o.lms_session_id ?? o.course_session_id)
+    if (!Number.isFinite(id) || id <= 0) continue
+    const f: { program_kind?: string; attendance_allowed?: boolean } = {}
+    if (typeof o.program_kind === 'string') f.program_kind = o.program_kind
+    if (typeof o.attendance_allowed === 'boolean') f.attendance_allowed = o.attendance_allowed
+    if (f.program_kind !== undefined || f.attendance_allowed !== undefined) flags.set(id, f)
+  }
+  if (flags.size === 0) return sessions
+
+  return sessions.map((s) => {
+    const f = flags.get(s.id)
+
+    return f ? { ...s, program_kind: s.program_kind ?? f.program_kind, attendance_allowed: s.attendance_allowed ?? f.attendance_allowed } : s
+  })
+}
+
 export async function fetchInstructorLmsDashboard(): Promise<InstructorLmsDashboard> {
   const res = await apiClient.get<unknown>('/instructor/dashboard', { skipErrorToast: true } as Record<string, unknown>)
   const inner = unwrapData<unknown>(res.data)
@@ -162,7 +205,7 @@ export async function fetchInstructorLmsDashboard(): Promise<InstructorLmsDashbo
     const o = inner as Record<string, unknown>
     return {
       assigned_courses: asList<TeachingCourseLms>(o.assigned_courses ?? o.courses ?? []),
-      upcoming_sessions: parseSessionsPayload(o.upcoming_sessions ?? o.sessions ?? []),
+      upcoming_sessions: withAttendanceFlags(parseSessionsPayload(o.upcoming_sessions ?? o.sessions ?? []), o.upcoming_sessions ?? o.sessions ?? []),
       class_groups: asList<{ id: number; name: string; course_id?: number | null; enrolled?: number | null }>(
         o.class_groups ?? o.classes ?? o.groups ?? [],
       ),
@@ -240,7 +283,7 @@ export async function fetchInstructorSessions(params?: { course_id?: number; sta
     params,
     skipErrorToast: true,
   } as Record<string, unknown>)
-  const sessions = parseSessionsPayload(res.data)
+  const sessions = withAttendanceFlags(parseSessionsPayload(res.data), res.data)
   if (sessions.length > 0) return sessions
 
   /* Fallback: dashboard embeds upcoming_sessions for some backends (only without course filter) */
@@ -302,8 +345,11 @@ export async function fetchInstructorCourseStudents(courseId: string | number): 
 export async function putInstructorAttendance(
   sessionId: number,
   records: { student_id: number; status: string; notes?: string | null }[],
-): Promise<void> {
-  await apiClient.put(`/instructor/attendance/${sessionId}`, { attendances: records })
+): Promise<{ locked: boolean }> {
+  const res = await apiClient.put<unknown>(`/instructor/attendance/${sessionId}`, { attendances: records })
+  // false after an early save of a program meeting (before it starts): the data is kept and can still be corrected
+  const flag = (res?.data as { data?: { is_locked?: unknown } } | undefined)?.data?.is_locked
+  return { locked: flag !== false }
 }
 
 /* ── Ticket 6: attendance dashboard + export ──────────────────────────────── */
@@ -514,11 +560,101 @@ export function mergeAttendanceRows(saved: AttendanceRow[], roster: AttendanceRo
   return [...byId.values()].sort((a, b) => a.student_name.localeCompare(b.student_name, 'ar'))
 }
 
+/** The program-journey sheet this legacy meeting now belongs to (`data.program_sheet`), or null when it is not part of one. */
+export type AttendanceProgramSheet = {
+  occurrence_id: number
+  course_id: number
+  kind: 'course' | 'workshop'
+  status: 'draft' | 'approved'
+  legacy_locked: boolean
+  /** A course sheet: its assigned instructor or programs management. A workshop sheet: programs management only. False once approved. */
+  can_approve: boolean
+  /**
+   * Which screen this caller approves the sheet from: programs management (`manager`) or the course instructor (`instructor`); null when
+   * the caller cannot approve it. Left out only by an older server that does not send it yet (the link then falls back to `kind`).
+   */
+  approver?: AttendanceSheetApprover | null
+  /**
+   * The statuses this meeting's sheet accepts (a journey COURSE meeting: present / absent). Left out by an older server; null = not
+   * applicable here (a workshop: read-only on this screen). Read it through `allowedAttendanceStatuses`, which covers both cases.
+   */
+  allowed_statuses?: AttendanceStatus[] | null
+}
+
+export type AttendanceSheetApprover = 'manager' | 'instructor'
+
+const KNOWN_ATTENDANCE_STATUSES: readonly AttendanceStatus[] = ['present', 'absent', 'late', 'excused']
+/** What a program-journey meeting accepts when the server does not say: only «حاضر» / «غائب». */
+export const JOURNEY_ATTENDANCE_STATUSES: readonly AttendanceStatus[] = ['present', 'absent']
+
+/**
+ * The status buttons the legacy screen may offer for this meeting: null = all four (no `program_sheet`, not a program-journey meeting).
+ * A journey meeting offers the server's list. When the list is missing (an older server) or null (the server's "not applicable: read-only
+ * on this screen", a workshop, whose rows the screen already locks), it falls back to «حاضر» / «غائب» so late / excused never show.
+ */
+export function allowedAttendanceStatuses(sheet: AttendanceProgramSheet | null | undefined): readonly AttendanceStatus[] | null {
+  if (!sheet) return null
+
+  return sheet.allowed_statuses && sheet.allowed_statuses.length > 0 ? sheet.allowed_statuses : JOURNEY_ATTENDANCE_STATUSES
+}
+
 export type AttendanceSessionResult = {
   rows: AttendanceRow[]
   is_locked: boolean
   locked_at: string | null
   locked_by: string | null
+  program_sheet?: AttendanceProgramSheet | null
+}
+
+function positiveInt(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
+export function normalizeAttendanceProgramSheet(raw: unknown): AttendanceProgramSheet | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const o = raw as Record<string, unknown>
+  const occurrenceId = positiveInt(o.occurrence_id)
+  const courseId = positiveInt(o.course_id)
+  if (occurrenceId === null || courseId === null) return null
+  // an unknown kind or status is not guessed: a wrong guess would send the approval to the wrong screen
+  if (o.kind !== 'course' && o.kind !== 'workshop') return null
+  if (o.status !== 'draft' && o.status !== 'approved') return null
+
+  const sheet: AttendanceProgramSheet = {
+    occurrence_id: occurrenceId,
+    course_id: courseId,
+    kind: o.kind,
+    status: o.status,
+    legacy_locked: o.legacy_locked === true,
+    can_approve: o.can_approve === true,
+  }
+  // absent = an older server (left out); present but not a known value = this caller approves from nowhere
+  if (o.approver !== undefined) sheet.approver = o.approver === 'manager' || o.approver === 'instructor' ? o.approver : null
+  // only known statuses are kept; an unusable list is treated as not sent
+  if (o.allowed_statuses !== undefined) {
+    const list = Array.isArray(o.allowed_statuses) ? KNOWN_ATTENDANCE_STATUSES.filter((s) => (o.allowed_statuses as unknown[]).includes(s)) : []
+    sheet.allowed_statuses = list.length > 0 ? list : null
+  }
+
+  return sheet
+}
+
+/**
+ * Where THIS caller reviews and approves a still-draft program sheet, opened on its meeting (`?occurrence=`), or null when the caller cannot
+ * approve it. The server's `approver` decides the screen; an older server that does not send it falls back to the kind (a workshop's sheet
+ * belongs to programs management, a course's to its instructor).
+ */
+export function attendanceProgramSheetHref(sheet: AttendanceProgramSheet): string | null {
+  if (sheet.status !== 'draft' || !sheet.can_approve) return null
+  const approver: AttendanceSheetApprover | null = sheet.approver === undefined ? (sheet.kind === 'workshop' ? 'manager' : 'instructor') : sheet.approver
+  const occurrence = `occurrence=${sheet.occurrence_id}`
+
+  if (approver === 'manager') return `/dashboard/admin/programs/${sheet.course_id}?tab=attendance&${occurrence}`
+  if (approver === 'instructor') return `/dashboard/instructor/programs/${sheet.course_id}/attendance?${occurrence}`
+
+  return null
 }
 
 export async function fetchInstructorAttendanceSession(sessionId: number): Promise<AttendanceSessionResult> {
@@ -529,6 +665,7 @@ export async function fetchInstructorAttendanceSession(sessionId: number): Promi
     let is_locked = false
     let locked_at: string | null = null
     let locked_by: string | null = null
+    let program_sheet: AttendanceProgramSheet | null = null
 
     if (Array.isArray(inner)) {
       rows = inner.map(normalizeAttendanceRow).filter((r): r is AttendanceRow => r != null)
@@ -537,14 +674,17 @@ export async function fetchInstructorAttendanceSession(sessionId: number): Promi
       is_locked = obj.is_locked === true
       locked_at = obj.locked_at != null ? String(obj.locked_at) : null
       locked_by = obj.locked_by != null ? String(obj.locked_by) : null
+      program_sheet = normalizeAttendanceProgramSheet(obj.program_sheet)
       const rawRows = obj.records ?? obj.attendance ?? obj.students ?? obj.data
       if (Array.isArray(rawRows)) {
         rows = rawRows.map(normalizeAttendanceRow).filter((r): r is AttendanceRow => r != null)
       }
     }
 
-    return { rows, is_locked, locked_at, locked_by }
-  } catch {
+    return { rows, is_locked, locked_at, locked_by, program_sheet }
+  } catch (e) {
+    // a one-session workshop's attendance is not its instructor's: the page shows a clear message, not an empty roster
+    if (isWorkshopAttendanceRestricted(e)) throw e
     return { rows: [], is_locked: false, locked_at: null, locked_by: null }
   }
 }

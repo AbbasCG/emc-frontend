@@ -29,6 +29,8 @@ export type User = {
   is_department_leader?: boolean
   /** True when this instructor teaches at least one course with requires_placement_test=true. Populated from /auth/me. Gates English Institute UI. */
   has_english_courses?: boolean
+  /** Instructor only: false when every program taught is a one-session workshop (its sheet belongs to programs management). */
+  has_attendance_courses?: boolean
   department_name?: string | null
   has_enrolled_courses?: boolean
   impact_points_balance?: number
@@ -41,6 +43,9 @@ export type User = {
    * true when the profile data is kept by HR (a volunteer, or a volunteer converted to a department member), so the page shows it read-only.
    */
   profile_locked?: boolean
+  /** IANA zone the person confirmed (e.g. Asia/Riyadh); null/absent until they confirm one. Program times are shown in it. */
+  timezone?: string | null
+  timezone_confirmed_at?: string | null
 }
 
 export type Course = {
@@ -125,6 +130,8 @@ export type Course = {
   start_time?: string | null
   end_time?: string | null
   meeting_link?: string | null
+  /** One-session workshop: in-app route of the program page that holds the join button (`meeting_link` is then null). */
+  join_url?: string | null
   location_type?: string | null
   /** عرض عربي محفوظ من لوحة الإدارة — يغيّر صفحة الزائر عند وجوده */
   session_format?: string | null

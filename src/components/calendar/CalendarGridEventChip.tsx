@@ -2,6 +2,7 @@ import type { CalendarEventRecord } from '@/types/phase7'
 import { MeetingLinkAction } from '@/components/enterprise/CalendarEventCard'
 import {
   formatCalendarTime,
+  hasCalendarJoinAction,
   translateEventStatus,
   typeLabel,
   TYPE_COLORS,
@@ -70,7 +71,7 @@ export default function CalendarGridEventChip({
       </div>
       <p className="mt-2 text-sm font-black text-[#0C2A4B]">{event.title}</p>
       <p className="mt-1 text-[11px] font-bold text-slate-500">{formatCalendarTime(event.start_at)}</p>
-      {event.meeting_link && (
+      {hasCalendarJoinAction(event) && (
         <div className="mt-2" onClick={(e) => e.stopPropagation()}>
           <MeetingLinkAction event={event} compact />
         </div>

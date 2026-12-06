@@ -99,3 +99,34 @@ describe('Sentry session replay', () => {
     expect(addIntegration).not.toHaveBeenCalled()
   })
 })
+
+describe('Sentry: link tokens in the address fragment never leave the browser', () => {
+  it('scrubs «#t=…» from every string of an event, a breadcrumb and a replay record', async () => {
+    const { scrubDeep, scrubFragmentTokens, scrubReplayRecord } = await load()
+    const token = 'T'.repeat(48)
+
+    expect(scrubFragmentTokens(`https://emc.test/evaluate#t=${token}`)).toBe('https://emc.test/evaluate#t=[Filtered]')
+    expect(scrubFragmentTokens(`https://emc.test/evaluate#a=1&t=${token}&b=2`)).toBe('https://emc.test/evaluate#a=1&t=[Filtered]&b=2')
+    expect(scrubFragmentTokens('https://emc.test/courses?t=abc')).toBe('https://emc.test/courses?t=abc')
+
+    const event = scrubDeep({ request: { url: `https://emc.test/evaluate#t=${token}` }, breadcrumbs: [{ data: { from: '/', to: `/evaluate#t=${token}` } }], transaction: 'GET /evaluate' })
+    expect(JSON.stringify(event)).not.toContain(token)
+
+    const meta = scrubReplayRecord({ type: 4, data: { href: `https://emc.test/evaluate#t=${token}` } })
+    expect(JSON.stringify(meta)).not.toContain(token)
+  })
+
+  it('installs the scrubbers on init and on the replay integration', async () => {
+    const { initSentry, setSentryReplayConsent } = await load()
+    initSentry()
+    await flush()
+
+    const options = init.mock.calls[0][0] as { beforeSend: (e: unknown) => unknown; beforeBreadcrumb: (b: unknown) => unknown; beforeSendTransaction: (e: unknown) => unknown }
+    const token = 'U'.repeat(48)
+    for (const hook of [options.beforeSend, options.beforeBreadcrumb, options.beforeSendTransaction]) {
+      expect(JSON.stringify(hook({ message: `at /evaluate#t=${token}` }))).not.toContain(token)
+    }
+    setSentryReplayConsent(true)
+    expect(replayIntegration).toHaveBeenCalled()
+  })
+})

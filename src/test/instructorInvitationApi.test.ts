@@ -270,7 +270,7 @@ describe('public calls', () => {
     await expect(inspectInstructorInvitation('T'.repeat(64))).rejects.toBe(boom)
   })
 
-  const INPUT = { token: 'T'.repeat(64), name: 'سارة', title: 'التسويق', bio: 'نبذة', password: 'Str0ng-Pass-9', passwordConfirmation: 'Str0ng-Pass-9', image: null, termsAccepted: true, ageConfirmed: true, extra: { phone: '+966500000000' } }
+  const INPUT = { token: 'T'.repeat(64), name: 'سارة', title: 'التسويق', bio: 'نبذة', password: 'Str0ng-Pass-9', passwordConfirmation: 'Str0ng-Pass-9', image: null, termsAccepted: true, ageConfirmed: true, extra: { phone: '+966500000000' }, countryCode: 'SA', city: 'الرياض', timezone: 'Asia/Riyadh' }
 
   it('accept sends multipart fields (and the photo only when chosen) and returns the login url', async () => {
     post.mockResolvedValueOnce({ data: { success: true, message: 'تم', login_url: '/login' } })
@@ -283,6 +283,9 @@ describe('public calls', () => {
     expect(fd.get('phone')).toBe('+966500000000')
     expect(fd.get('terms_accepted')).toBe('1')
     expect(fd.get('age_confirmed')).toBe('1')
+    expect(fd.get('country_code')).toBe('SA')
+    expect(fd.get('city')).toBe('الرياض')
+    expect(fd.get('timezone')).toBe('Asia/Riyadh')
     expect((fd.get('image') as File).name).toBe('me.webp')
 
     post.mockResolvedValueOnce({ data: { success: true } })

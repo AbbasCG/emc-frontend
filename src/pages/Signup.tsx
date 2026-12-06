@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader'
 import PublicSeo from '@/components/public/PublicSeo'
 import { useAuth } from '../contexts/AuthContext'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
+import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import CountrySelector, { type Country, COUNTRIES } from '../components/ui/CountrySelector'
 import { countryFromPhone } from '@/lib/countryFromPhone'
 import RegistrationConsent, { type RegistrationConsentValue } from '@/components/auth/RegistrationConsent'
@@ -122,6 +123,8 @@ export default function Signup() {
       }
 
       await registerAccount(payload)
+      // a new account must verify its email: remember the way back, so the verification page can return to the program
+      if (redirectTo) rememberAfterVerify(redirectTo)
       navigate(redirectTo ?? '/dashboard', { replace: true })
     } catch (err: unknown) {
       if (import.meta.env.DEV) {
@@ -372,7 +375,7 @@ export default function Signup() {
               <Link
                 to={
                   redirectTo ?
-                    `/login?next=${encodeURIComponent(redirectTo)}`
+                    `/login?redirect=${encodeURIComponent(redirectTo)}`
                   : '/login'
                 }
                 className="text-customBlue transition hover:text-accent-700"

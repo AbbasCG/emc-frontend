@@ -192,6 +192,41 @@ describe('create form — «دعوة مدرب جديد»', () => {
     expect(localStorage.getItem('emc-wizard-course-draft-v2-new')).toBeNull()
   })
 
+  it('a pending local auto-save that fires after the draft is saved on the server does not write the local copy back', async () => {
+    lookup.mockResolvedValueOnce({ state: 'available', instructor: null, invitation: null })
+    upsert.mockImplementationOnce(async () => ({ id: 91, title: 'التسويق الرقمي', slug: 'digital-marketing', status: 'draft' }) as unknown as Course)
+    createInvite.mockImplementation(async () => ({ panel: PANEL, created: true }))
+    // capture the form's 500 ms auto-save callbacks, then fire the latest one exactly when the local copy is cleared,
+    // i.e. before React has committed the saved draft (what a slow CI machine does by chance)
+    const realSetTimeout = window.setTimeout
+    const autoSaves: Array<() => void> = []
+    const timeoutSpy = vi.spyOn(window, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => {
+      if (ms === 500) autoSaves.push(fn)
+      return realSetTimeout(fn as never, ms, ...(rest as []))
+    }) as typeof window.setTimeout)
+    const realRemove = Storage.prototype.removeItem
+    const removeSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+      realRemove.call(this, key)
+      if (key === 'emc-wizard-course-draft-v2-new') autoSaves.at(-1)?.()
+    })
+    try {
+      mount()
+      await toInstructorStep()
+      await userEvent.type(screen.getByPlaceholderText('ابحث بالاسم أو البريد…'), 'demo.instructor@emc.test')
+      await userEvent.click(await screen.findByTestId('instructor-invite-open'))
+      await userEvent.click(screen.getByTestId('instructor-invite-check'))
+      const confirm = await screen.findByTestId('instructor-invite-confirm')
+      await userEvent.click(within(confirm).getByRole('button', { name: 'حفظ المسودة وإرسال الدعوة' }))
+
+      expect(await screen.findByTestId('instructor-invitation-panel')).toBeInTheDocument()
+      expect(autoSaves.length).toBeGreaterThan(0)
+      expect(localStorage.getItem('emc-wizard-course-draft-v2-new')).toBeNull()
+    } finally {
+      removeSpy.mockRestore()
+      timeoutSpy.mockRestore()
+    }
+  })
+
   it('draft first, cancel, invite again: the second press uses the SAME relaxed step-1 rule (steps 3 and 4 still empty) and PUTs the saved draft', async () => {
     lookup.mockResolvedValue({ state: 'available', instructor: null, invitation: null })
     upsert.mockResolvedValue({ id: 91, title: 'التسويق الرقمي', slug: 'digital-marketing', status: 'draft' } as unknown as Course)
