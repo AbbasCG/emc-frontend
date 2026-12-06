@@ -1,7 +1,8 @@
-import axios from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 import toast from '@/lib/toast'
 import { getApiErrorMessage } from './apiErrors'
 import { PASSWORD_CHANGE_PATH, PASSWORD_CHANGE_REQUIRED_CODE } from '@/lib/passwordChangeGate'
+import { getSessionGate } from './sessionGate'
 
 // Storage keys — must stay in sync with `src/lib/impersonationSession.ts` (+ AuthContext exports).
 const TOKEN_KEY = 'emc_token'
@@ -62,6 +63,15 @@ function gateRedirectAllowed(): boolean {
   return true
 }
 
+/** Nobody is signed in on this tab: no stored token AND no stored user. */
+function isAnonymous(): boolean {
+  return !localStorage.getItem(TOKEN_KEY) && !localStorage.getItem(USER_KEY)
+}
+
+function isAuthAttemptUrl(url: string): boolean {
+  return url.includes('/auth/login') || url.includes('/auth/register')
+}
+
 const apiClient = axios.create({
   baseURL: apiBaseUrl,
   timeout: 20000,
@@ -73,7 +83,18 @@ const apiClient = axios.create({
 })
 
 // ── Request interceptor ─────────────────────────────────────────────────────
+// Session gate (see ./sessionGate): with no XSRF-TOKEN cookie yet, the first requests of a page load wait for ONE shared
+// /sanctum/csrf-cookie so they all share one session instead of each starting its own (the first-login 419). Registered
+// before the header interceptor below; axios runs request interceptors last-registered-first, so the headers are set
+// first and the gate is the last thing awaited before the request leaves. Never rejects, never blocks on a failure.
+apiClient.interceptors.request.use(async (config) => {
+  await getSessionGate().ready()
+  return config
+})
+
 apiClient.interceptors.request.use((config) => {
+  // remembered for the 419 resend below: only a request sent with no identity at stake may be resent automatically
+  config._anonymousAtSend = isAnonymous()
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -86,15 +107,33 @@ apiClient.interceptors.request.use((config) => {
 // ── Response interceptor ────────────────────────────────────────────────────
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status as number | undefined
+
+    // 419 (CSRF token mismatch / expired session): Laravel rejects it before the action runs, so one resend is safe.
+    // Fresh priming (not the page-load one), then resend once; the flag stops any loop. No toast for this first 419:
+    // if the resend fails too, its own error (handled by this interceptor with the flag set) is what surfaces.
+    // Only when NO identity is at stake: a sign-in / sign-up attempt, or a request sent (and about to be resent) while
+    // nobody is signed in. A signed-in user's 419 surfaces as before: right after an impersonation start/stop a late
+    // response can put an older session cookie back, and an automatic resend would then succeed as the wrong account.
+    const retryConfig = error.config as InternalAxiosRequestConfig | undefined
+    if (status === 419 && retryConfig && !retryConfig._csrfRetried) {
+      const authAttempt = isAuthAttemptUrl(String(retryConfig.url ?? ''))
+      if (authAttempt || (retryConfig._anonymousAtSend === true && isAnonymous())) {
+        retryConfig._csrfRetried = true
+        await getSessionGate().reprime()
+        // re-checked after the priming: someone may have signed in on this tab meanwhile
+        if (authAttempt || isAnonymous()) return apiClient.request(retryConfig)
+      }
+    }
+
     const url: string = error.config?.url ?? ''
     const skipToast = Boolean(error.config?.skipErrorToast)
 
     const msg = getApiErrorMessage(error)
     error.apiMessage = msg
 
-    const isAuthAttempt = url.includes('/auth/login') || url.includes('/auth/register')
+    const isAuthAttempt = isAuthAttemptUrl(url)
 
     const isSilentAuthProbe = url.includes('/auth/me')
 

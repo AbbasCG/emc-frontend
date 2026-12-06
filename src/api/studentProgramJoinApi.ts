@@ -6,6 +6,8 @@ import apiClient from './axios'
  *   itself). Never carries a meeting link: only the join POST (`joinProgram`) returns one.
  * - `GET /student/workshop-suggestions`: up to two workshops this account could still register for, with the action the SERVER chose.
  * - `POST /student/workshop-suggestions/{course}/seen`: product measurement of this account's own dashboard (no-op when not suggestable).
+ * - `POST /student/workshop-suggestions/{course}/engage`: a click on a suggestion's action. The server records it and later decides
+ *   on its own whether a registration counts as «اقتراح اللوحة» (the client's `source` claim alone is no longer trusted).
  * Every call is quiet (`skipErrorToast`): the dashboard hides a section it could not load instead of toasting.
  */
 
@@ -176,6 +178,45 @@ export async function reportSuggestionSeen(courseId: number): Promise<void> {
     await apiClient.post(`/student/workshop-suggestions/${courseId}/seen`, {}, QUIET)
   } catch {
     /* measurement only */
+  }
+}
+
+/** The actions the engage endpoint accepts (anything else is a 422 there, so it is not sent). */
+export type EngageCta = Extract<SuggestionCta, 'register_and_join' | 'details_and_register' | 'pay' | 'pending'>
+
+const ENGAGE_CTAS: readonly SuggestionCta[] = ['register_and_join', 'details_and_register', 'pay', 'pending']
+
+/** How long a click waits for the engage report before the action goes ahead anyway. */
+export const ENGAGE_TIMEOUT_MS = 3000
+
+export function isEngageCta(cta: SuggestionCta): cta is EngageCta {
+  return ENGAGE_CTAS.includes(cta)
+}
+
+/**
+ * Records a click on a suggestion's action, BEFORE the action itself (register / navigate / checkout), so the server has the
+ * engagement when the registration is created. Awaited by the caller but never longer than ENGAGE_TIMEOUT_MS: the call is raced
+ * against the timer (an abort alone is not seen while the request still waits in the client's request interceptors, e.g. the
+ * session gate) and aborted then. It never rejects: a failed report must not block the participant.
+ */
+export async function reportSuggestionEngaged(courseId: number, cta: SuggestionCta): Promise<void> {
+  if (!isEngageCta(cta)) return
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      resolve()
+    }, ENGAGE_TIMEOUT_MS)
+  })
+  const call = apiClient.post(`/student/workshop-suggestions/${courseId}/engage`, { cta }, { ...QUIET, signal: controller.signal }).then(
+    () => undefined,
+    () => undefined, // attribution only: the action goes ahead
+  )
+  try {
+    await Promise.race([call, deadline])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

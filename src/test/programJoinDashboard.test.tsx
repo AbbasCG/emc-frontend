@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JoinCards, WorkshopSuggestions } from '@/api/studentProgramJoinApi'
 
@@ -8,17 +8,20 @@ const h = vi.hoisted(() => ({
   fetchCards: vi.fn(),
   fetchSuggestions: vi.fn(),
   reportSeen: vi.fn(),
+  reportEngaged: vi.fn(),
   join: vi.fn(),
   register: vi.fn(),
   user: { id: 7 } as { id: number } | null,
+  isImpersonating: false,
 }))
 
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }))
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: h.user, isImpersonating: h.isImpersonating }) }))
 vi.mock('@/api/studentProgramJoinApi', async (orig) => ({
   ...(await orig<typeof import('@/api/studentProgramJoinApi')>()),
   fetchProgramJoinCards: h.fetchCards,
   fetchWorkshopSuggestions: h.fetchSuggestions,
   reportSuggestionSeen: h.reportSeen,
+  reportSuggestionEngaged: h.reportEngaged,
 }))
 vi.mock('@/api/programJourneyApi', async (orig) => ({
   ...(await orig<typeof import('@/api/programJourneyApi')>()),
@@ -72,6 +75,8 @@ beforeEach(() => {
   h.fetchCards.mockReset()
   h.fetchSuggestions.mockReset()
   h.reportSeen.mockReset().mockResolvedValue(undefined)
+  h.reportEngaged.mockReset().mockResolvedValue(undefined)
+  h.isImpersonating = false
   h.join.mockReset()
   h.register.mockReset()
 })
@@ -356,7 +361,7 @@ describe('«ورش يمكنك الانضمام إليها»', () => {
     render(<MemoryRouter><WorkshopSuggestionsSection /></MemoryRouter>)
     const pending = await screen.findAllByTestId('suggestion-pending')
     expect(pending.map((p) => p.textContent)).toEqual(['بانتظار الدفعأكمل الدفع', 'بانتظار الدفعأكمل الدفع'])
-    expect(screen.getAllByTestId('suggestion-complete-payment')[0]).toHaveAttribute('href', '/programs/w-5')
+    expect(screen.getAllByTestId('suggestion-complete-payment')[0]).toHaveAttribute('href', '/programs/w-5?src=dashboard')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -527,5 +532,123 @@ describe('«ورش يمكنك الانضمام إليها» — freshness', () =
     const cardsNow = await screen.findAllByTestId('suggestion-card')
     expect(cardsNow.map((c) => c.getAttribute('data-course'))).toEqual(['2'])
     vi.unstubAllGlobals()
+  })
+})
+
+// ── engagement (server-attested «اقتراح اللوحة») ────────────────────────────────────────────────────────────────────────────────────
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
+function Where() {
+  const loc = useLocation()
+  return <p data-testid="where">{`${loc.pathname}${loc.search}`}</p>
+}
+
+function renderSuggestionsWithRoutes() {
+  return render(
+    <MemoryRouter initialEntries={['/dashboard']}>
+      <Routes>
+        <Route path="/dashboard" element={<><Where /><WorkshopSuggestionsSection /></>} />
+        <Route path="/programs/:slug" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('«ورش يمكنك الانضمام إليها» — the click is reported before the action', () => {
+  it('«عرض التفاصيل والتسجيل»: engage is awaited, THEN the program page opens (source still carried)', async () => {
+    const engage = deferred()
+    h.reportEngaged.mockReturnValue(engage.promise)
+    h.fetchSuggestions.mockResolvedValue(suggestions([suggestion(2, 'details_and_register')]))
+    renderSuggestionsWithRoutes()
+
+    fireEvent.click(await screen.findByTestId('suggestion-details'))
+    expect(h.reportEngaged).toHaveBeenCalledWith(2, 'details_and_register')
+    expect(sessionStorage.getItem('emc:registration-source:2')).toBe('dashboard_suggestion')
+    // still on the dashboard while the report is in flight; the link says it is busy
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
+    expect(screen.getByTestId('suggestion-details')).toHaveAttribute('aria-busy', 'true')
+    // a second click does not report twice
+    fireEvent.click(screen.getByTestId('suggestion-details'))
+    expect(h.reportEngaged).toHaveBeenCalledTimes(1)
+
+    await act(async () => engage.resolve())
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-2?src=dashboard'))
+  })
+
+  it('«سجّل وادفع الرسوم» and «أكمل الدفع» report their own cta', async () => {
+    h.fetchSuggestions.mockResolvedValue(
+      suggestions([suggestion(3, 'pay', { mode: 'payment' }), suggestion(5, 'pending', { mode: 'payment', status: 'pending' })]),
+    )
+    const view = renderSuggestionsWithRoutes()
+    fireEvent.click(await screen.findByTestId('suggestion-pay'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-3?src=dashboard'))
+    expect(h.reportEngaged).toHaveBeenCalledWith(3, 'pay')
+    view.unmount()
+
+    renderSuggestionsWithRoutes()
+    fireEvent.click(await screen.findByTestId('suggestion-complete-payment'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-5?src=dashboard'))
+    expect(h.reportEngaged).toHaveBeenLastCalledWith(5, 'pending')
+    // the same tagged link and remembered source as the other suggestion actions (never a plain, share_link-claiming URL)
+    expect(sessionStorage.getItem('emc:registration-source:5')).toBe('dashboard_suggestion')
+  })
+
+  it('a failed report never blocks the navigation', async () => {
+    h.reportEngaged.mockRejectedValue(new Error('network'))
+    h.fetchSuggestions.mockResolvedValue(suggestions([suggestion(2, 'details_and_register')]))
+    renderSuggestionsWithRoutes()
+    fireEvent.click(await screen.findByTestId('suggestion-details'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-2?src=dashboard'))
+  })
+
+  it('«سجّل وانضم»: the tab opens in the click, engage is awaited, then the registration is made', async () => {
+    const tab = fakeTab()
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    const engage = deferred()
+    h.reportEngaged.mockReturnValue(engage.promise)
+    h.fetchSuggestions.mockResolvedValue(suggestions([suggestion(1, 'register_and_join', { live: true })]))
+    h.register.mockResolvedValue({ status: 'registered', checkoutUrl: null, alreadyRegistered: false })
+    h.join.mockResolvedValue(MEETING_URL)
+    render(<MemoryRouter><WorkshopSuggestionsSection /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByTestId('suggestion-register-join'))
+    expect(window.open).toHaveBeenCalledTimes(1) // popup-safe: still inside the click
+    await waitFor(() => expect(h.reportEngaged).toHaveBeenCalledWith(1, 'register_and_join'))
+    expect(h.register).not.toHaveBeenCalled()
+
+    await act(async () => engage.resolve())
+    await waitFor(() => expect(tab.location.href).toBe(MEETING_URL))
+    expect(h.register).toHaveBeenCalledWith(1, 'dashboard_suggestion')
+    expect(h.reportEngaged.mock.invocationCallOrder[0]!).toBeLessThan(h.register.mock.invocationCallOrder[0]!)
+  })
+
+  it('«سجّل وانضم» still registers when the report fails', async () => {
+    const tab = fakeTab()
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    h.reportEngaged.mockRejectedValue(new Error('timeout'))
+    h.fetchSuggestions.mockResolvedValue(suggestions([suggestion(1, 'register_and_join', { live: true })]))
+    h.register.mockResolvedValue({ status: 'registered', checkoutUrl: null, alreadyRegistered: false })
+    h.join.mockResolvedValue(MEETING_URL)
+    render(<MemoryRouter><WorkshopSuggestionsSection /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByTestId('suggestion-register-join'))
+    await waitFor(() => expect(tab.location.href).toBe(MEETING_URL))
+    expect(h.register).toHaveBeenCalledWith(1, 'dashboard_suggestion')
+  })
+
+  it('impersonation (read-only preview): nothing is reported, the link still works', async () => {
+    h.isImpersonating = true
+    h.fetchSuggestions.mockResolvedValue(suggestions([suggestion(2, 'details_and_register')]))
+    renderSuggestionsWithRoutes()
+    fireEvent.click(await screen.findByTestId('suggestion-details'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/programs/w-2?src=dashboard'))
+    expect(h.reportEngaged).not.toHaveBeenCalled()
   })
 })

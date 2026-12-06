@@ -5,6 +5,8 @@ import apiClient from './axios'
  * «أثر اقتراحات الورش» — `GET /admin/programs-suggestions/overview` (same access as the attendance overview). Aggregates only: how many
  * people saw a dashboard suggestion, registered through it, are still pending, joined afterwards, and where every active registration
  * came from. Totals cover every matching workshop, not just the page.
+ * Newer servers add `engaged` (people who clicked a suggestion's action, recorded server-side) and `definitions` (short Arabic notes on
+ * how the sources are counted). Both are read defensively: `null` when an older server leaves them out, and the UI then hides them.
  */
 
 export type SourceCounts = { dashboard_suggestion: number; whatsapp: number; share_link: number; other: number; unknown: number }
@@ -13,6 +15,8 @@ export type SuggestionImpactRow = {
   course: { id: number; title: string; slug: string | null }
   startsAt: string | null
   viewers: number
+  /** Unique people who clicked a suggestion's action; null when the server does not send it. */
+  engaged: number | null
   registeredViaSuggestion: number
   pendingViaSuggestion: number
   joinedAfter: number
@@ -21,9 +25,14 @@ export type SuggestionImpactRow = {
 
 export type SuggestionImpactTotals = Omit<SuggestionImpactRow, 'course' | 'startsAt'>
 
+/** How the server counts each source, in its own words. Only the keys the server sent. */
+export type SuggestionImpactDefinitions = Partial<Record<'dashboard_suggestion' | 'whatsapp' | 'share_link', string>>
+
 export type SuggestionImpact = {
   rows: SuggestionImpactRow[]
   totals: SuggestionImpactTotals
+  /** null when the server sent no usable definition. */
+  definitions: SuggestionImpactDefinitions | null
   pagination: { page: number; perPage: number; total: number; lastPage: number }
 }
 
@@ -55,9 +64,28 @@ function sources(v: unknown): SourceCounts {
   }
 }
 
+function optionalCount(v: unknown): number | null {
+  return v === undefined || v === null ? null : count(v)
+}
+
+const DEFINITION_KEYS = ['dashboard_suggestion', 'whatsapp', 'share_link'] as const
+
+function definitions(v: unknown): SuggestionImpactDefinitions | null {
+  const r = rec(v)
+  if (!r) return null
+  const out: SuggestionImpactDefinitions = {}
+  for (const k of DEFINITION_KEYS) {
+    const text = str(r[k])
+    if (text) out[k] = text.trim().slice(0, 300)
+  }
+
+  return Object.keys(out).length > 0 ? out : null
+}
+
 function numbers(r: Record<string, unknown>): SuggestionImpactTotals {
   return {
     viewers: count(r.viewers),
+    engaged: optionalCount(r.engaged),
     registeredViaSuggestion: count(r.registered_via_suggestion),
     pendingViaSuggestion: count(r.pending_via_suggestion),
     joinedAfter: count(r.joined_after),
@@ -88,6 +116,7 @@ export function normalizeSuggestionImpact(body: unknown): SuggestionImpact {
   return {
     rows,
     totals: numbers(rec(root.totals) ?? {}),
+    definitions: definitions(root.definitions),
     pagination: { page: Math.max(1, count(p.current_page ?? p.page) || 1), perPage, total, lastPage },
   }
 }

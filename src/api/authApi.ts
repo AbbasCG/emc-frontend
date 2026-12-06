@@ -1,26 +1,22 @@
-import axios from 'axios'
 import apiClient from './axios'
 import type { User } from '../types'
 import { unwrapData } from './unwrap'
 import { normalizeAuthLoginPayload, normalizeAuthUser } from '../utils/userIdentity'
+import { getSessionGate, primeSessionCookie } from './sessionGate'
 
 type AuthPayload = { token: string; user: User }
 
 const cookieAuthEnabled = import.meta.env.VITE_AUTH_MODE === 'cookie'
 
-function csrfCookieUrl(): string {
-  const apiUrl = String(import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
-  return `${apiUrl.replace(/\/api$/, '')}/sanctum/csrf-cookie`
-}
-
+/**
+ * Cookie mode: prime right before the credential POST. It first waits for the page-load session gate (./sessionGate),
+ * so this priming never starts a second, competing session while the shared first one is still in flight.
+ */
 async function prepareCookieSession(): Promise<void> {
   if (!cookieAuthEnabled) return
+  await getSessionGate().ready()
   try {
-    await axios.get(csrfCookieUrl(), {
-      headers: { Accept: 'application/json' },
-      withCredentials: true,
-      withXSRFToken: true,
-    })
+    await primeSessionCookie()
   } catch {
     // Best-effort priming: an unreachable /sanctum/csrf-cookie (backend down,
     // tests, token-only deployments) must not veto the login itself — the

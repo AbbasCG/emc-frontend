@@ -5,6 +5,7 @@ import {
   isSuggestionImpactForbidden,
   type SourceCounts,
   type SuggestionImpact,
+  type SuggestionImpactDefinitions,
   type SuggestionImpactFilters,
 } from '@/api/programsSuggestionsOverviewApi'
 import { formatAmsterdamDMY } from '@/utils/amsterdamTime'
@@ -131,8 +132,11 @@ export default function ProgramsSuggestionImpact() {
           {failed ?
             <p role="alert" className="text-[11px] font-bold text-rose-700">تعذّر التحديث؛ المعروض آخر بيانات محمّلة.</p>
           : null}
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <dl className={`grid grid-cols-2 gap-2 ${data.totals.engaged !== null ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'}`}>
             <Tile label="شاهدوا اقتراحًا" value={data.totals.viewers} hint="مستخدمون مختلفون" testId="impact-total-viewers" />
+            {data.totals.engaged !== null ?
+              <Tile label="نقروا على الاقتراح" value={data.totals.engaged} hint="نقرة مسجّلة على زر الاقتراح" testId="impact-total-engaged" />
+            : null}
             <Tile label="سجّلوا عبر الاقتراح" value={data.totals.registeredViaSuggestion} hint="تسجيل مكتمل" testId="impact-total-registered" />
             <Tile label="تسجيل قيد الانتظار" value={data.totals.pendingViaSuggestion} hint="دفع أو موافقة" testId="impact-total-pending" />
             <Tile label="انضموا بعد التسجيل" value={data.totals.joinedAfter} hint="من المسجلين عبر الاقتراح" testId="impact-total-joined" />
@@ -142,9 +146,11 @@ export default function ProgramsSuggestionImpact() {
             {SOURCE_LABELS.map((s) => `${s.label} ${formatCount(data.totals.bySource[s.key])}`).join(' · ')}
           </p>
 
+          {data.definitions ? <DefinitionsNote definitions={data.definitions} /> : null}
+
           {data.rows.length === 0 ?
             <p className="rounded-xl border border-dashed border-navy/12 bg-slate-50/80 px-5 py-6 text-center text-[13px] font-bold text-navy/65" data-testid="impact-empty">
-              لا توجد ورش شوهد اقتراحها أو سُجّل فيها عبر الاقتراح في هذه الفترة.
+              لا توجد في هذه الفترة ورش شوهد اقتراحها أو نُقر عليه أو سُجّل فيها عبر الاقتراح.
             </p>
           : <ImpactList data={data} />}
 
@@ -190,9 +196,44 @@ function PageButton({ disabled, onClick, children }: { disabled: boolean; onClic
   )
 }
 
+/** The server's text without a leading «<label>:» (it may or may not start with it), so the label is never printed twice. */
+function withoutLeadingLabel(text: string, label: string): string {
+  const t = text.trim()
+  if (!t.startsWith(label)) return t
+  const rest = t.slice(label.length).trimStart()
+  if (!/^[:：،-]/.test(rest)) return t // the text merely begins with the same words: keep it whole
+  const body = rest.slice(1).trim()
+  return body || t
+}
+
+/** «كيف تُحسب هذه الأرقام»: the server's own definitions, only those it sent, labelled once like the source chips. */
+function DefinitionsNote({ definitions }: { definitions: SuggestionImpactDefinitions }) {
+  const items = SOURCE_LABELS.flatMap((s) => {
+    const raw = s.key === 'dashboard_suggestion' || s.key === 'whatsapp' || s.key === 'share_link' ? definitions[s.key] : undefined
+    return raw ? [{ key: s.key, label: s.label, text: withoutLeadingLabel(raw, s.label) }] : []
+  })
+  if (items.length === 0) return null
+
+  return (
+    <section aria-labelledby="impact-definitions-title" className="rounded-xl border border-navy/8 bg-slate-50/70 p-3" data-testid="impact-definitions">
+      <h3 id="impact-definitions-title" className="text-[11px] font-black text-navy/70">كيف تُحسب هذه الأرقام</h3>
+      <dl className="mt-1.5 space-y-1">
+        {items.map((d) => (
+          <div key={d.key} className="text-[11px] leading-5 text-navy/70" data-testid={`impact-definition-${d.key}`}>
+            <dt className="inline font-black text-navy/80">{d.label}: </dt>
+            <dd className="inline font-medium">{d.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 function ImpactList({ data }: { data: SuggestionImpact }) {
   const th = 'px-2 py-2 text-[10px] font-black text-navy/55'
   const td = 'px-2 py-2 text-[12px] font-bold tabular-nums text-navy'
+  // the «نقروا» column only when the server reports it (an older server never sends `engaged`)
+  const showEngaged = data.totals.engaged !== null || data.rows.some((r) => r.engaged !== null)
 
   return (
     <>
@@ -204,6 +245,7 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
             <tr>
               <th scope="col" className={th}>الورشة</th>
               <th scope="col" className={th}>شاهدوا</th>
+              {showEngaged ? <th scope="col" className={th}>نقروا على الاقتراح</th> : null}
               <th scope="col" className={th}>سجّلوا عبر الاقتراح</th>
               <th scope="col" className={th}>قيد الانتظار</th>
               <th scope="col" className={th}>انضموا بعدها</th>
@@ -218,6 +260,7 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
                   {r.startsAt ? <span className="text-[10px] font-medium text-navy/50">{formatAmsterdamDMY(r.startsAt)}</span> : null}
                 </th>
                 <td className={td}>{formatCount(r.viewers)}</td>
+                {showEngaged ? <td className={td} data-testid="impact-row-engaged">{formatCount(r.engaged ?? 0)}</td> : null}
                 <td className={td}>{formatCount(r.registeredViaSuggestion)}</td>
                 <td className={td}>{formatCount(r.pendingViaSuggestion)}</td>
                 <td className={td}>{formatCount(r.joinedAfter)}</td>
@@ -235,15 +278,18 @@ function ImpactList({ data }: { data: SuggestionImpact }) {
             <p className="text-[13px] font-black text-navy">{r.course.title}</p>
             {r.startsAt ? <p className="text-[10px] font-medium text-navy/50">{formatAmsterdamDMY(r.startsAt)}</p> : null}
             <dl className="mt-2 grid grid-cols-2 gap-1 text-center">
-              {[
-                ['شاهدوا', r.viewers],
-                ['سجّلوا عبر الاقتراح', r.registeredViaSuggestion],
-                ['قيد الانتظار', r.pendingViaSuggestion],
-                ['انضموا بعدها', r.joinedAfter],
-              ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-lg bg-slate-50 py-1.5">
+              {(
+                [
+                  ['شاهدوا', r.viewers],
+                  ...(showEngaged ? [['نقروا على الاقتراح', r.engaged ?? 0]] : []),
+                  ['سجّلوا عبر الاقتراح', r.registeredViaSuggestion],
+                  ['قيد الانتظار', r.pendingViaSuggestion],
+                  ['انضموا بعدها', r.joinedAfter],
+                ] as [string, number][]
+              ).map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-slate-50 py-1.5">
                   <dt className="text-[10px] font-bold text-navy/50">{label}</dt>
-                  <dd className="text-[13px] font-black tabular-nums text-navy">{formatCount(Number(value))}</dd>
+                  <dd className="text-[13px] font-black tabular-nums text-navy">{formatCount(value)}</dd>
                 </div>
               ))}
             </dl>

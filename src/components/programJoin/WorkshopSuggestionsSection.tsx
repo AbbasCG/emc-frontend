@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, Hourglass, Loader2, Radio, Sparkles } from 'lucide-react'
 import { registerSignedInForCourse } from '@/api/registrationsApi'
 import { notifyStudentScopeRefresh } from '@/api/studentApi'
@@ -7,7 +7,9 @@ import { STUDENT_SCOPE_REFRESH_EVENT } from '@/api/studentApi'
 import {
   PROGRAM_JOIN_REFRESH_EVENT,
   fetchWorkshopSuggestions,
+  reportSuggestionEngaged,
   reportSuggestionSeen,
+  type SuggestionCta,
   type WorkshopSuggestion,
   type WorkshopSuggestions,
 } from '@/api/studentProgramJoinApi'
@@ -189,6 +191,64 @@ function SuggestionCard({
   )
 }
 
+/**
+ * The engage report for one card (see `reportSuggestionEngaged`): awaited before the action, ≤ 3 s, never throws. A super admin
+ * previewing an account (impersonation is read-only) records nothing, silently.
+ */
+function useEngage(courseId: number): (cta: SuggestionCta) => Promise<void> {
+  const { isImpersonating } = useAuth()
+
+  return useCallback(
+    (cta: SuggestionCta) => (isImpersonating ? Promise.resolve() : reportSuggestionEngaged(courseId, cta).catch(() => undefined)),
+    [courseId, isImpersonating],
+  )
+}
+
+/**
+ * A suggestion link that reports the click first, then navigates in the app. A modified click (new tab / window) is left to the
+ * browser and the report is sent without waiting, since this page stays open anyway.
+ */
+function EngageLink({
+  to,
+  cta,
+  courseId,
+  onClick,
+  className,
+  testId,
+  children,
+}: {
+  to: string
+  cta: SuggestionCta
+  courseId: number
+  onClick?: () => void
+  className: string
+  testId: string
+  children: ReactNode
+}) {
+  const navigate = useNavigate()
+  const engage = useEngage(courseId)
+  const [leaving, setLeaving] = useState(false)
+
+  function handle(e: MouseEvent<HTMLAnchorElement>) {
+    onClick?.()
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      void engage(cta)
+      return
+    }
+    e.preventDefault()
+    if (leaving) return
+    setLeaving(true)
+    void engage(cta).then(() => navigate(to))
+  }
+
+  return (
+    <Link to={to} onClick={handle} aria-busy={leaving || undefined} className={className} data-testid={testId}>
+      {leaving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+      {children}
+    </Link>
+  )
+}
+
 function SuggestionAction({
   suggestion,
   timezoneHint,
@@ -207,45 +267,48 @@ function SuggestionAction({
       return <RegisterAndJoin suggestion={suggestion} timezoneHint={timezoneHint} onRegistered={onRegistered} />
     case 'details_and_register':
       return (
-        <Link to={href} onClick={remember} className={SECONDARY} data-testid="suggestion-details">
+        <EngageLink to={href} cta="details_and_register" courseId={course.id} onClick={remember} className={SECONDARY} testId="suggestion-details">
           عرض التفاصيل والتسجيل
-        </Link>
+        </EngageLink>
       )
     case 'pay':
       return (
-        <Link to={href} onClick={remember} className={SECONDARY} data-testid="suggestion-pay">
+        <EngageLink to={href} cta="pay" courseId={course.id} onClick={remember} className={SECONDARY} testId="suggestion-pay">
           سجّل وادفع الرسوم
-        </Link>
+        </EngageLink>
       )
     case 'request':
+      // `request` (approval mode) is not an action the engage endpoint accepts: the link reports nothing
       return (
-        <Link to={href} onClick={remember} className={SECONDARY} data-testid="suggestion-request">
+        <EngageLink to={href} cta="request" courseId={course.id} onClick={remember} className={SECONDARY} testId="suggestion-request">
           اطلب التسجيل
-        </Link>
+        </EngageLink>
       )
     case 'pending':
-      // the only waiting registration is an unpaid one; checkout picks the same row up again
+      // the only waiting registration is an unpaid one; checkout picks the same row up again. Same tagged link as the other
+      // suggestion actions, so the program page never claims `share_link` for it
       return (
         <div className="flex flex-wrap items-center gap-3" data-testid="suggestion-pending">
           <p className="flex items-center gap-1.5 text-xs font-black text-amber-800" role="status">
             <Hourglass size={14} aria-hidden />
             بانتظار الدفع
           </p>
-          <Link to={`/programs/${encodeURIComponent(course.slug)}`} className={SECONDARY} data-testid="suggestion-complete-payment">
+          <EngageLink to={href} cta="pending" courseId={course.id} onClick={remember} className={SECONDARY} testId="suggestion-complete-payment">
             أكمل الدفع
-          </Link>
+          </EngageLink>
         </div>
       )
   }
 }
 
 /**
- * «سجّل وانضم»: one click registers this account with `source: dashboard_suggestion` (the course page's own endpoint) and, when the
+ * «سجّل وانضم»: one click reports the engagement, registers this account with `source: dashboard_suggestion` (the course page's own endpoint) and, when the
  * registration is active and joining is open, joins through the shared join. The meeting tab is opened inside the click (popup-safe).
  */
 function RegisterAndJoin({ suggestion, timezoneHint, onRegistered }: { suggestion: WorkshopSuggestion; timezoneHint: string | null; onRegistered: () => void }) {
   const { course } = suggestion
   const { busy, error, fallbackUrl, join } = useProgramJoin()
+  const engage = useEngage(course.id)
   const [pendingNote, setPendingNote] = useState<string | null>(null)
 
   async function run() {
@@ -254,6 +317,8 @@ function RegisterAndJoin({ suggestion, timezoneHint, onRegistered }: { suggestio
     let registered = false
     try {
       await join({ slug: course.slug, occurrenceId: suggestion.occurrence.id || null }, async (tab) => {
+        // the tab is already open (popup-safe); the click is recorded before the registration so the server can attribute it
+        await engage('register_and_join')
         const r = await registerSignedInForCourse(course.id, 'dashboard_suggestion')
         registered = true
         if (r.checkoutUrl) {

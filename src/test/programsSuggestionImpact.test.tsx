@@ -85,4 +85,50 @@ describe('«أثر اقتراحات الورش»', () => {
     expect(n.totals.joinedAfter).toBe(0)
     expect(n.pagination.lastPage).toBe(1)
   })
+
+  it('shows «نقروا على الاقتراح» and the server definitions as «كيف تُحسب هذه الأرقام» when the server sends them', async () => {
+    const b = body(1, [{ ...row(1, 5), engaged: 3 }])
+    const withNew = {
+      data: {
+        ...b.data,
+        totals: { ...b.data.totals, engaged: 17 },
+        definitions: {
+          // the live server prefixes its own label; an older wording may not
+          dashboard_suggestion: 'اقتراح اللوحة: تسجيل بعد نقرة مسجّلة على بطاقة الاقتراح من الحساب نفسه خلال 7 أيام.',
+          whatsapp: 'واتساب: التسجيلات عبر الرابط الموسوم فقط.',
+          share_link: 'الرابط العادي، لأنه قد يُعاد نشره في أي قناة.',
+        },
+      },
+    }
+    get.mockResolvedValueOnce({ data: withNew })
+    render(<ProgramsSuggestionImpact />)
+
+    expect(await screen.findByTestId('impact-total-engaged')).toHaveTextContent('نقروا على الاقتراح')
+    expect(screen.getByTestId('impact-total-engaged')).toHaveTextContent('17')
+    expect(screen.getByRole('columnheader', { name: 'نقروا على الاقتراح' })).toBeInTheDocument()
+    expect(screen.getByTestId('impact-row-engaged')).toHaveTextContent('3')
+    const note = screen.getByTestId('impact-definitions')
+    expect(within(note).getByRole('heading', { name: 'كيف تُحسب هذه الأرقام' })).toBeInTheDocument()
+    // each label printed exactly once, whether or not the server text already starts with it
+    expect(within(note).getByTestId('impact-definition-whatsapp').textContent).toBe('واتساب: التسجيلات عبر الرابط الموسوم فقط.')
+    expect(within(note).getByTestId('impact-definition-dashboard_suggestion').textContent).toBe(
+      'اقتراح اللوحة: تسجيل بعد نقرة مسجّلة على بطاقة الاقتراح من الحساب نفسه خلال 7 أيام.',
+    )
+    expect(within(note).getByTestId('impact-definition-share_link').textContent).toBe('رابط المشاركة: الرابط العادي، لأنه قد يُعاد نشره في أي قناة.')
+    for (const label of ['اقتراح اللوحة', 'واتساب', 'رابط المشاركة']) {
+      expect(note.textContent?.split(`${label}:`).length).toBe(2)
+    }
+  })
+
+  it('an older server (no `engaged`, no `definitions`) shows neither', async () => {
+    get.mockResolvedValueOnce({ data: body(1, [row(1, 5)]) })
+    render(<ProgramsSuggestionImpact />)
+    await screen.findByTestId('impact-total-viewers')
+    expect(screen.queryByTestId('impact-total-engaged')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'نقروا على الاقتراح' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('impact-definitions')).not.toBeInTheDocument()
+    const n = normalizeSuggestionImpact({ items: [], totals: {}, definitions: { whatsapp: '  ', other: 'x' } })
+    expect(n.totals.engaged).toBeNull()
+    expect(n.definitions).toBeNull()
+  })
 })
