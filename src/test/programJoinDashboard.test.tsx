@@ -439,7 +439,10 @@ describe('«ورش يمكنك الانضمام إليها»', () => {
       }
     }
     const first = render(<MemoryRouter><WorkshopSuggestionsSection /></MemoryRouter>)
-    await screen.findByTestId('suggestion-card')
+    const card = await screen.findByTestId('suggestion-card')
+    // the card reaches the DOM before its effect creates the observer (a busy CI runner defers effects to a later task):
+    // wait until THIS card is observed, or the events below reach nobody
+    await waitFor(() => expect(observers.some((o) => o.el === card)).toBe(true))
     fire(0.3)
     expect(h.reportSeen).not.toHaveBeenCalled()
     fire(0.6)
@@ -515,7 +518,8 @@ describe('«ورش يمكنك الانضمام إليها» — freshness', () =
       .mockResolvedValueOnce(suggestions([suggestion(1, 'details_and_register')]))
       .mockReturnValueOnce(new Promise<WorkshopSuggestions>((r) => { resolveSecond = r }))
     const view = render(<MemoryRouter><WorkshopSuggestionsSection /></MemoryRouter>)
-    await screen.findByTestId('suggestion-card')
+    const card = await screen.findByTestId('suggestion-card')
+    await waitFor(() => expect(observed[0]?.el).toBe(card))
     const firstObserver = observed[0]!
 
     // impersonation ends: the account changes without a reload
