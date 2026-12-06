@@ -520,6 +520,11 @@ export function CourseProgramFormModal({
   const persistedEditing = initial != null
   // A draft saved from «دعوة مدرب جديد» turns this create form into the edit form of that course, without re-seeding what was typed.
   const [createdDraft, setCreatedDraft] = useState<Course | null>(null)
+  // Set synchronously when the server draft exists, before React commits createdDraft: a debounced local save already queued must not write the cleared local copy back.
+  const serverDraftCreatedRef = useRef(false)
+  useEffect(() => {
+    if (!createdDraft) serverDraftCreatedRef.current = false
+  }, [createdDraft])
   const activeCourse = initial ?? createdDraft
   const editing = activeCourse != null
   const { user } = useAuth()
@@ -783,7 +788,7 @@ export function CourseProgramFormModal({
   }, [successOpen, savedCourse?.slug, lastSavedAsPublished, navigate, onSaved, onClose])
 
   const persistDraft = useCallback(() => {
-    if (!open || createdDraft) return
+    if (!open || createdDraft || serverDraftCreatedRef.current) return
     const k = draftKey(persistedEditing, initial?.id)
     const pack = {
       title,
@@ -1346,6 +1351,7 @@ export function CourseProgramFormModal({
       const id = Number(course.id ?? activeCourse?.id)
       if (!Number.isFinite(id) || id <= 0) throw new Error('تعذّر قراءة رقم الدورة بعد الحفظ.')
       if (!activeCourse) {
+        serverDraftCreatedRef.current = true
         try {
           localStorage.removeItem(draftKey(false))
           setLocalDraftSavedAt(null)
