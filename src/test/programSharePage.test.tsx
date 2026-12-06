@@ -200,7 +200,7 @@ describe('the one primary action', () => {
   it('register → «سجّل الآن» into the existing enrol flow (workshop and course)', async () => {
     get.mockResolvedValueOnce(payload({ action: { type: 'register' } }))
     const { unmount } = renderAt('/programs/ws-1')
-    expect(await screen.findByTestId('action-register')).toHaveAttribute('href', '/workshops/ws-1#enroll')
+    expect(await screen.findByTestId('action-register')).toHaveAttribute('href', '/courses/ws-1#enroll')
     unmount()
 
     get.mockResolvedValueOnce(payload({ kind: 'course', action: { type: 'register' } }))
@@ -233,7 +233,7 @@ describe('the one primary action', () => {
 
     get.mockResolvedValueOnce(payload({ action: { type: 'pay', href: 'https://evil.example/pay' } }))
     renderAt('/programs/ws-1')
-    expect(await screen.findByTestId('action-pay')).toHaveAttribute('href', '/workshops/ws-1#enroll')
+    expect(await screen.findByTestId('action-pay')).toHaveAttribute('href', '/courses/ws-1#enroll')
   })
 
   it('wait → «يفتح الانضمام في <local time>» as static text, no join button', async () => {
@@ -372,7 +372,7 @@ describe('join', () => {
 
     post.mockRejectedValueOnce(failed(403, { code: 'NOT_ENROLLED' }))
     await userEvent.click(screen.getByTestId('action-join'))
-    await waitFor(() => expect(screen.getByTestId('join-enroll')).toHaveAttribute('href', '/workshops/ws-1#enroll'))
+    await waitFor(() => expect(screen.getByTestId('join-enroll')).toHaveAttribute('href', '/courses/ws-1#enroll'))
 
     post.mockRejectedValueOnce(failed(403, { code: 'EMAIL_NOT_VERIFIED' }))
     await userEvent.click(screen.getByTestId('action-join'))

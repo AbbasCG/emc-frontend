@@ -5,12 +5,15 @@
 
 export function formatInstructorDateAr(d: string | null | undefined): string | null {
   if (!d) return null
+  // A bare calendar date («2026-12-06») is the Amsterdam day itself: it must not be moved by the viewer's own zone. Parsing it as
+  // local midnight and then formatting it in Amsterdam showed the day BEFORE to every viewer east of Amsterdam (e.g. Riyadh).
+  const calendarDay = d.length <= 10
   try {
     return new Intl.DateTimeFormat('ar', {
       day: 'numeric', month: 'long', year: 'numeric',
-      timeZone: 'Europe/Amsterdam',
+      timeZone: calendarDay ? 'UTC' : 'Europe/Amsterdam',
       numberingSystem: 'latn',
-    }).format(new Date(d.length <= 10 ? `${d}T00:00:00` : d))
+    }).format(new Date(calendarDay ? `${d}T12:00:00Z` : d))
   } catch { return d }
 }
 

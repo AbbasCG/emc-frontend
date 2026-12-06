@@ -23,7 +23,7 @@ import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
-import { buildCourseDetailEnrollHref, buildPublicLoginHref, buildWorkshopDetailEnrollHref } from '@/utils/publicEnrollAuth'
+import { buildCourseDetailEnrollHref, buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { NL_REFERENCE_LABEL, formatInstantForViewer, resolveViewerZone, viewOccurrence } from '@/utils/programTime'
 import { detectBrowserTimezone, isValidTimezone } from '@/utils/userTimezone'
 
@@ -427,8 +427,9 @@ function ZoneChanger({ current, onSaved }: { current: string | null; onSaved: (t
 
 function ActionArea({ share, code, here, zoneId, onRefresh }: { share: ProgramShare; code: string | null; here: string; zoneId: string | null; onRefresh: () => void }) {
   const { program, action } = share
-  const enrollHref =
-    internalHref(action.href) ?? (program.kind === 'course' ? buildCourseDetailEnrollHref(program.slug) : buildWorkshopDetailEnrollHref(program.slug))
+  // Every program on this page is a `courses` row (a workshop made in the admin form is `one_session`, which the legacy
+  // /workshops/:slug endpoint does not serve), so enrolling always goes to the course page.
+  const enrollHref = internalHref(action.href) ?? buildCourseDetailEnrollHref(program.slug)
 
   switch (action.type) {
     case 'login':
@@ -607,7 +608,7 @@ function JoinAction({ share, code, here, zoneId, onRefresh }: { share: ProgramSh
           : null}
           {error.code === 'NOT_ENROLLED' ?
             <Link
-              to={program.kind === 'course' ? buildCourseDetailEnrollHref(program.slug) : buildWorkshopDetailEnrollHref(program.slug)}
+              to={buildCourseDetailEnrollHref(program.slug)}
               className={`${SECONDARY} mt-3`}
               data-testid="join-enroll"
             >
