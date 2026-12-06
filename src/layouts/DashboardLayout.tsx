@@ -51,6 +51,7 @@ import { infoToast } from '@/lib/toast'
 import { UserAvatar } from '@/components/UserAvatar'
 import { DropdownPortal } from '@/components/ui/DropdownPortal'
 import { isStandalone, promptInstallApp } from '@/lib/pwa'
+import ProgramJoinProvider from '@/components/programJoin/ProgramJoinProvider'
 
 // ---------------------------------------------------------------------------
 // Route → page title map (used by topbar)
@@ -897,6 +898,7 @@ export default function DashboardLayout() {
   return (
     <FinancialRequestProvider>
     <StudentDashboardProvider>
+    <ProgramJoinProvider>
     {/* `--emc-fab-dock`: the bottom band reserved on a phone (< sm) for the two floating buttons (assistant + impact spark), safe
         area included; 0 from sm up. Page content pads by it and page action bars sit above it, so nothing rests under the buttons. */}
     <div className="emc-shell min-h-[100dvh] overflow-x-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))] [--emc-fab-dock:calc(4.25rem+env(safe-area-inset-bottom,0px))] sm:[--emc-fab-dock:0px]">
@@ -968,6 +970,7 @@ export default function DashboardLayout() {
       </main>
       </div>
     </div>
+    </ProgramJoinProvider>
     </StudentDashboardProvider>
     </FinancialRequestProvider>
   )

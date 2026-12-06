@@ -1,4 +1,5 @@
 import api from './axios'
+import { forgetRegistrationSource, rememberedRegistrationSource } from '@/utils/registrationSource'
 
 export interface CheckoutResult {
   success: boolean
@@ -13,11 +14,14 @@ export interface CheckoutResult {
  * interceptor's global toast from firing a second, generic one alongside it.
  */
 export async function initiateCheckout(courseId: number, couponCode?: string | null): Promise<CheckoutResult> {
+  const source = rememberedRegistrationSource(courseId)
+  const body = { ...(couponCode ? { coupon_code: couponCode } : {}), ...(source ? { source } : {}) }
   const res = await api.post(
     `/courses/${courseId}/checkout`,
-    couponCode ? { coupon_code: couponCode } : undefined,
+    Object.keys(body).length > 0 ? body : undefined,
     { skipErrorToast: true },
   )
+  forgetRegistrationSource(courseId)
   return res.data
 }
 

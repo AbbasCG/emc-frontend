@@ -1,4 +1,4 @@
-import { SCHEDULE_TIMEZONE, formatInZone, isValidTimezone, timezoneLabelAr, type ZonedMoment } from '@/utils/userTimezone'
+import { SCHEDULE_TIMEZONE, detectBrowserTimezone, formatInZone, isValidTimezone, timezoneLabelAr, type ZonedMoment } from '@/utils/userTimezone'
 
 /**
  * Viewer-local display of a program meeting (an "occurrence"). The schedule is stored in UTC and authored in Europe/Amsterdam; the
@@ -58,4 +58,30 @@ export function formatInstantForViewer(isoUtc: string | null | undefined, timezo
   if (!m) return ''
 
   return `${m.dayName} ${m.dateLabel} الساعة ${m.startLabel} (${zone.label})`
+}
+
+/**
+ * The zone a signed-in participant sees their meetings in: the zone saved on their account (`timezone_hint` from the server) when it is
+ * valid, else this browser's own zone. null = neither is usable, and the formatters below fall back to Amsterdam time, saying so.
+ */
+export function participantTimezone(hint: string | null | undefined): string | null {
+  if (isValidTimezone(hint)) return hint
+
+  return detectBrowserTimezone()
+}
+
+/** «الخميس 12 ديسمبر 2026 الساعة 18:30 (توقيت الرياض)» in the participant's zone, the zone always named. */
+export function formatParticipantInstant(isoUtc: string | null | undefined, hint: string | null | undefined): string {
+  return formatInstantForViewer(isoUtc, participantTimezone(hint))
+}
+
+/** «الخميس 12 ديسمبر 2026، 18:30–19:30 (توقيت الرياض)» in the participant's zone; '' for an unreadable instant. */
+export function formatParticipantRange(startIso: string | null | undefined, endIso: string | null | undefined, hint: string | null | undefined): string {
+  if (!startIso) return ''
+  const zone = resolveViewerZone(participantTimezone(hint))
+  const m = formatInZone(startIso, zone.timezone, endIso ?? null)
+  if (!m) return ''
+  const time = m.endLabel ? `${m.startLabel}–${m.endLabel}` : m.startLabel
+
+  return `${m.dayName} ${m.dateLabel}، ${time} (${zone.label})`
 }

@@ -10,16 +10,15 @@ import { saveProfileTimezone } from '@/api/profileApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { resendMyVerification } from '@/api/authApi'
 import {
-  JOIN_ERROR_AR,
-  ProgramJoinError,
   ProgramNotFoundError,
   fetchProgramShare,
-  joinProgram,
   type ProgramOccurrence,
   type ProgramShare,
   type ShareAction,
 } from '@/api/programJourneyApi'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
+import { useProgramJoin } from '@/hooks/useProgramJoin'
+import { rememberRegistrationSourceFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
@@ -54,16 +53,6 @@ function internalHref(href: string | null): string | null {
 }
 
 /** Only a real http(s) address is ever opened as the meeting link. */
-function isHttpUrl(value: string): boolean {
-  try {
-    const u = new URL(value)
-
-    return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
 function sessionShareUrl(slug: string, code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
 
@@ -191,6 +180,13 @@ export default function ProgramSharePage() {
 
   const share = view.kind === 'ready' ? view.share : null
   const actionType = share?.action.type
+  const programId = share?.program.id ?? 0
+  const search = location.search
+
+  // a registration that starts from this page (on the course page it links to) records where the visitor came in from
+  useEffect(() => {
+    if (programId > 0) rememberRegistrationSourceFromVisit(programId, sourceFromProgramPageSearch(search))
+  }, [programId, search])
 
   // Someone who must verify their email will leave for their inbox: remember where to come back to.
   useEffect(() => {
@@ -549,49 +545,25 @@ function VerifyEmailAction({ action }: { action: ShareAction }) {
 
 function JoinAction({ share, code, here, zoneId, onRefresh }: { share: ProgramShare; code: string | null; here: string; zoneId: string | null; onRefresh: () => void }) {
   const { program } = share
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ProgramJoinError | null>(null)
-  /** Set only AFTER a join was granted and the browser refused to open the tab; never before a click. */
-  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
-  const busyRef = useRef(false)
+  const { busy, error, fallbackUrl, join: runJoin } = useProgramJoin()
   // workshop = the shorthand route; a course meeting = the meeting in the address, else the one the SERVER named (`action.target_code`)
   const pathCode = program.kind === 'course' ? code : null
   const targetCode = program.kind === 'course' ? share.action.targetCode : null
 
-  async function join() {
-    if (busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    setError(null)
-    setFallbackUrl(null)
-    // opened synchronously inside the click so the browser does not treat it as a popup; pointed at the meeting only once the server agreed
-    const tab = window.open('about:blank', '_blank')
-    try {
-      if (tab) tab.opener = null
-    } catch {
-      /* cross-origin hardening is best-effort */
-    }
-    try {
-      const url = await joinProgram(program.slug, pathCode, targetCode)
-      if (!isHttpUrl(url)) throw new ProgramJoinError(JOIN_ERROR_AR.NO_LINK, { code: 'NO_LINK' })
-      if (tab && !tab.closed) tab.location.href = url
-      else setFallbackUrl(url)
-    } catch (e) {
-      try {
-        tab?.close()
-      } catch {
-        /* already closed */
-      }
-      setError(e instanceof ProgramJoinError ? e : new ProgramJoinError(getApiErrorMessage(e)))
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
+  // the meeting this join is about (the address's, else the one the server named; a one-meeting workshop has just one)
+  const meetingCode = pathCode ?? share.action.targetCode
+  const occurrenceId =
+    share.occurrences.find((o) => meetingCode !== null && o.code === meetingCode)?.id ??
+    (share.occurrences.length === 1 ? share.occurrences[0]?.id : undefined) ??
+    null
+
+  function join() {
+    void runJoin({ slug: program.slug, pathCode, targetCode, occurrenceId })
   }
 
   return (
     <div data-testid="action-join-area">
-      <button type="button" onClick={() => void join()} disabled={busy} aria-busy={busy} className={PRIMARY} data-testid="action-join">
+      <button type="button" onClick={join} disabled={busy} aria-busy={busy} className={PRIMARY} data-testid="action-join">
         {busy ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <ExternalLink size={20} aria-hidden />}
         انضم الآن
       </button>

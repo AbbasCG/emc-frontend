@@ -19,6 +19,7 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router'
 import StudentMyCourseCard from '@/components/dashboard/StudentMyCourseCard'
 import TimezonePrompt from '@/components/profile/TimezonePrompt'
+import ProgramJoinStickyCard from '@/components/programJoin/ProgramJoinStickyCard'
 import { useStudentDashboardData } from '@/hooks/useStudentDashboardData'
 import { fetchStudentLearningPaths } from '@/api/learningPathsApi'
 import type { Course, Enrollment } from '@/types'
@@ -133,6 +134,7 @@ export default function StudentMyCoursesPage() {
   return (
     <div className="space-y-6 pb-16 text-right" dir="rtl">
       <TimezonePrompt />
+      <ProgramJoinStickyCard />
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
       <motion.section
