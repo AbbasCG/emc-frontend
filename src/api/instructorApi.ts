@@ -156,6 +156,48 @@ function normalizeInstructorStudentRow(r: unknown): InstructorStudentRow {
   }
 }
 
+/**
+ * `normalizeLmsSessionRow` keeps only the fields it knows, so the attendance verdict the server sends on each instructor session row
+ * (`program_kind`, `attendance_allowed`) is read from the raw rows here and merged back by session id. Older payloads simply carry none.
+ */
+const SESSION_ROW_KEYS = ['upcoming', 'upcoming_sessions', 'scheduled_sessions', 'completed', 'completed_sessions', 'past_sessions', 'sessions', 'data', 'items', 'course_sessions', 'lms_sessions', 'planned_sessions', 'class_sessions']
+
+function withAttendanceFlags(sessions: LmsSession[], payload: unknown): LmsSession[] {
+  if (sessions.length === 0) return sessions
+  const rows: unknown[] = []
+  const collect = (node: unknown) => {
+    if (Array.isArray(node)) {
+      rows.push(...node)
+    } else if (node && typeof node === 'object') {
+      for (const k of SESSION_ROW_KEYS) {
+        const v = (node as Record<string, unknown>)[k]
+        if (Array.isArray(v)) rows.push(...v)
+      }
+    }
+  }
+  collect(payload)
+  collect(unwrapData<unknown>(payload))
+
+  const flags = new Map<number, { program_kind?: string; attendance_allowed?: boolean }>()
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue
+    const o = r as Record<string, unknown>
+    const id = Number(o.id ?? o.session_id ?? o.lms_session_id ?? o.course_session_id)
+    if (!Number.isFinite(id) || id <= 0) continue
+    const f: { program_kind?: string; attendance_allowed?: boolean } = {}
+    if (typeof o.program_kind === 'string') f.program_kind = o.program_kind
+    if (typeof o.attendance_allowed === 'boolean') f.attendance_allowed = o.attendance_allowed
+    if (f.program_kind !== undefined || f.attendance_allowed !== undefined) flags.set(id, f)
+  }
+  if (flags.size === 0) return sessions
+
+  return sessions.map((s) => {
+    const f = flags.get(s.id)
+
+    return f ? { ...s, program_kind: s.program_kind ?? f.program_kind, attendance_allowed: s.attendance_allowed ?? f.attendance_allowed } : s
+  })
+}
+
 export async function fetchInstructorLmsDashboard(): Promise<InstructorLmsDashboard> {
   const res = await apiClient.get<unknown>('/instructor/dashboard', { skipErrorToast: true } as Record<string, unknown>)
   const inner = unwrapData<unknown>(res.data)
@@ -163,7 +205,7 @@ export async function fetchInstructorLmsDashboard(): Promise<InstructorLmsDashbo
     const o = inner as Record<string, unknown>
     return {
       assigned_courses: asList<TeachingCourseLms>(o.assigned_courses ?? o.courses ?? []),
-      upcoming_sessions: parseSessionsPayload(o.upcoming_sessions ?? o.sessions ?? []),
+      upcoming_sessions: withAttendanceFlags(parseSessionsPayload(o.upcoming_sessions ?? o.sessions ?? []), o.upcoming_sessions ?? o.sessions ?? []),
       class_groups: asList<{ id: number; name: string; course_id?: number | null; enrolled?: number | null }>(
         o.class_groups ?? o.classes ?? o.groups ?? [],
       ),
@@ -241,7 +283,7 @@ export async function fetchInstructorSessions(params?: { course_id?: number; sta
     params,
     skipErrorToast: true,
   } as Record<string, unknown>)
-  const sessions = parseSessionsPayload(res.data)
+  const sessions = withAttendanceFlags(parseSessionsPayload(res.data), res.data)
   if (sessions.length > 0) return sessions
 
   /* Fallback: dashboard embeds upcoming_sessions for some backends (only without course filter) */
@@ -303,8 +345,11 @@ export async function fetchInstructorCourseStudents(courseId: string | number): 
 export async function putInstructorAttendance(
   sessionId: number,
   records: { student_id: number; status: string; notes?: string | null }[],
-): Promise<void> {
-  await apiClient.put(`/instructor/attendance/${sessionId}`, { attendances: records })
+): Promise<{ locked: boolean }> {
+  const res = await apiClient.put<unknown>(`/instructor/attendance/${sessionId}`, { attendances: records })
+  // false after an early save of a program meeting (before it starts): the data is kept and can still be corrected
+  const flag = (res?.data as { data?: { is_locked?: unknown } } | undefined)?.data?.is_locked
+  return { locked: flag !== false }
 }
 
 /* ── Ticket 6: attendance dashboard + export ──────────────────────────────── */

@@ -83,8 +83,8 @@ export default function SessionCard({ session, showRecording = true, joinMeeting
       } else if (status === 422) {
         toast.warning('لا يوجد رابط اجتماع لهذه الجلسة.')
       } else {
-        // Fallback: open direct link if tracking fails
-        const fallbackUrl = joinState.kind === 'join' ? joinState.href : null
+        // Fallback: open direct link if tracking fails — never for a program session (its join page is the only way in)
+        const fallbackUrl = joinState.kind === 'join' && !session.join_url ? joinState.href : null
         if (fallbackUrl && fallbackUrl !== '#') {
           window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
         } else {

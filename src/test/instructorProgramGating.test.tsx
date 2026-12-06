@@ -74,6 +74,33 @@ describe('InstructorAssignedCoursesPage', () => {
   })
 })
 
+describe('InstructorAssignedCoursesPage — the server verdict', () => {
+  it('attendance_allowed:false / program_kind:workshop hides «الحضور» even for a multi-session workshop; a course keeps it', async () => {
+    fetchCourses.mockResolvedValue([
+      course(1, { program_kind: 'workshop', attendance_allowed: false, sessions_count: 4 }),
+      course(2, { program_kind: 'course', attendance_allowed: true }),
+      course(3, { program_kind: 'workshop' }),
+    ])
+    const { container } = render(<MemoryRouter><InstructorAssignedCoursesPage /></MemoryRouter>)
+
+    await screen.findByText('برنامج 2')
+    expect(container.querySelector('a[href="/dashboard/instructor/programs/2/attendance"]')).not.toBeNull()
+    for (const id of [1, 3]) expect(container.querySelector(`a[href="/dashboard/instructor/programs/${id}/attendance"]`)).toBeNull()
+    // the quick-action shortcut stays: this instructor teaches a course
+    expect(container.querySelector('a[href="/dashboard/instructor/attendance"]')).not.toBeNull()
+  })
+
+  it('an instructor who teaches only workshops gets no attendance shortcut and no attendance action at all', async () => {
+    fetchCourses.mockResolvedValue([course(1, { program_kind: 'workshop', attendance_allowed: false }), course(3, { program_type: 'one_session' })])
+    const { container } = render(<MemoryRouter><InstructorAssignedCoursesPage /></MemoryRouter>)
+
+    await screen.findByText('برنامج 1')
+    expect(container.querySelector('a[href^="/dashboard/instructor/attendance"]')).toBeNull()
+    expect(container.querySelector('a[href*="/attendance"]')).toBeNull()
+    expect(container.querySelector('a[href="/dashboard/instructor/sessions"]')).not.toBeNull()
+  })
+})
+
 describe('legacy InstructorAttendancePage', () => {
   it('shows the workshop message and a back link when the roster is refused with WORKSHOP_ATTENDANCE_RESTRICTED', async () => {
     fetchSessions.mockResolvedValue([{ id: 5, course_id: 3, course_name: 'ورشة', title: 'اللقاء', starts_at: '2026-12-20T17:30:00Z' }])
@@ -103,6 +130,53 @@ describe('legacy InstructorAttendancePage', () => {
     await waitFor(() => expect(get).toHaveBeenCalled())
     expect(await screen.findByText('لا يوجد طلاب مسجّلون في هذه الدورة')).toBeInTheDocument()
     expect(screen.queryByTestId('workshop-attendance-restricted')).not.toBeInTheDocument()
+  })
+})
+
+describe('legacy InstructorAttendancePage — a stale deep link to a workshop', () => {
+  const renderAt = (url: string) => render(<MemoryRouter initialEntries={[url]}><InstructorAttendancePage /></MemoryRouter>)
+  const rosterCalls = () => get.mock.calls.filter(([u]) => String(u).startsWith('/instructor/attendance/'))
+
+  it('?session_id= of a workshop session (server verdict on the row): the restricted panel, no roster request', async () => {
+    fetchCourses.mockResolvedValue([])
+    fetchSessions.mockResolvedValue([{ id: 5, course_id: 3, course_name: 'ورشة', title: 'اللقاء', starts_at: '2026-12-20T17:30:00Z', attendance_allowed: false, program_kind: 'workshop' }])
+    renderAt('/dashboard/instructor/attendance?session_id=5')
+
+    expect(await screen.findByTestId('workshop-attendance-restricted')).toHaveTextContent('تسجيل الحضور للورشة من مدير البرامج')
+    expect(screen.getByRole('link', { name: 'العودة إلى دوراتي' })).toHaveAttribute('href', '/dashboard/instructor/courses')
+    expect(rosterCalls()).toHaveLength(0)
+  })
+
+  it('?course_id= of a workshop that only the courses list identifies (old payload): the restricted panel', async () => {
+    fetchCourses.mockResolvedValue([course(3, { program_type: 'one_session' })])
+    fetchSessions.mockResolvedValue([])
+    renderAt('/dashboard/instructor/attendance?course_id=3')
+
+    expect(await screen.findByTestId('workshop-attendance-restricted')).toBeInTheDocument()
+    expect(rosterCalls()).toHaveLength(0)
+  })
+
+  it('a sessions list refused with WORKSHOP_ATTENDANCE_RESTRICTED is the same panel, not a blank page', async () => {
+    fetchCourses.mockResolvedValue([])
+    fetchSessions.mockRejectedValue(failed(403, { code: 'WORKSHOP_ATTENDANCE_RESTRICTED' }))
+    renderAt('/dashboard/instructor/attendance?course_id=3')
+
+    expect(await screen.findByTestId('workshop-attendance-restricted')).toBeInTheDocument()
+  })
+
+  it('the pickers never offer a workshop session, and a course session still opens its roster', async () => {
+    fetchCourses.mockResolvedValue([course(8, { program_type: 'course' })])
+    fetchSessions.mockResolvedValue([
+      { id: 5, course_id: 3, course_name: 'ورشة التسويق', title: 'لقاء', starts_at: '2026-12-20T17:30:00Z', attendance_allowed: false },
+      { id: 6, course_id: 8, course_name: 'دورة التصميم', title: 'لقاء', starts_at: '2026-12-21T17:30:00Z', attendance_allowed: true },
+    ])
+    get.mockResolvedValue({ data: { data: { rows: [], is_locked: false } } })
+    renderAt('/dashboard/instructor/attendance?session_id=6')
+
+    await waitFor(() => expect(screen.getByRole('option', { name: /دورة التصميم/ })).toBeInTheDocument())
+    expect(screen.queryByRole('option', { name: /ورشة التسويق/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workshop-attendance-restricted')).not.toBeInTheDocument()
+    await waitFor(() => expect(rosterCalls()).toHaveLength(1))
   })
 })
 

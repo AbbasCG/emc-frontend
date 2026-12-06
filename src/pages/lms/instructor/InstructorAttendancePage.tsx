@@ -15,15 +15,17 @@ import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import {
   type AttendanceSessionResult,
   fetchInstructorAttendanceSession,
+  fetchInstructorCourses,
   fetchInstructorSessions,
   mergeAttendanceRows,
   putInstructorAttendance,
 } from '@/api/instructorApi'
-import type { AttendanceRow, LmsSession } from '@/types/lms'
+import type { AttendanceRow, LmsSession, TeachingCourseLms } from '@/types/lms'
 import { AttendanceTable } from '@/components/lms'
 import { InstructorHero } from '@/components/instructor'
 import { formatSessionPickerLabel } from '@/utils/lmsSession'
 import toast from '@/lib/toast'
+import { indexCoursesById, isAttendanceRestricted, isSessionAttendanceRestricted } from '@/utils/instructorProgramKind'
 import { SHEET_LOCKED_AR, WORKSHOP_RESTRICTED_AR, errorCodeOf, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
@@ -87,7 +89,10 @@ export default function InstructorAttendancePage() {
   const paramCourseId  = searchParams.get('course_id')  ? Number(searchParams.get('course_id'))  : null
   const paramSessionId = searchParams.get('session_id') ? Number(searchParams.get('session_id')) : null
 
-  const [sessions,    setSessions]    = useState<LmsSession[]>([])
+  const [allSessions, setAllSessions] = useState<LmsSession[]>([])
+  const [teachingCourses, setTeachingCourses] = useState<TeachingCourseLms[]>([])
+  /** The server refused the sessions list itself with WORKSHOP_ATTENDANCE_RESTRICTED (a stale link to a workshop). */
+  const [sessionsRefused, setSessionsRefused] = useState(false)
   /** Clock read once, when the session list lands — lets the auto-select below stay a
    *  pure render adjustment instead of calling `Date.now()` during render. */
   const [sessionsLoadedAt, setSessionsLoadedAt] = useState(0)
@@ -108,24 +113,54 @@ export default function InstructorAttendancePage() {
   // `loading` already starts as `true`, so the effect only has to settle it.
   useEffect(() => {
     let alive = true
-    fetchInstructorSessions(paramCourseId ? { course_id: paramCourseId } : undefined)
-      .then((sess) => {
+    // The courses list is only used to judge sessions whose payload carries no `attendance_allowed` yet; it must never block the page.
+    const coursesLoad = Promise.resolve(fetchInstructorCourses()).then((list) => (Array.isArray(list) ? list : [])).catch(() => [] as TeachingCourseLms[])
+    Promise.all([fetchInstructorSessions(paramCourseId ? { course_id: paramCourseId } : undefined), coursesLoad])
+      .then(([sess, crs]) => {
         if (!alive) return
-        setSessions(sess)
+        setTeachingCourses(crs)
+        setAllSessions(sess)
         setSessionsLoadedAt(Date.now())
-        // Apply URL param pre-selections after sessions load
+        const byId = indexCoursesById(crs)
+        // A stale deep link to a workshop selects nothing: the restricted panel is shown instead of a roster.
+        const picked = paramSessionId ? sess.find((s) => s.id === paramSessionId) : undefined
         if (paramSessionId) {
-          setSessionId(paramSessionId)
+          if (!(picked && isSessionAttendanceRestricted(picked, byId))) setSessionId(paramSessionId)
         } else if (paramCourseId) {
-          setCourseId(paramCourseId)
+          const course = byId.get(paramCourseId)
+          if (!(course && isAttendanceRestricted(course))) setCourseId(paramCourseId)
         }
       })
-      .catch((err) => { if (!alive || axios.isCancel(err)) return })
+      .catch((err) => {
+        if (!alive || axios.isCancel(err)) return
+        if (isWorkshopAttendanceRestricted(err)) setSessionsRefused(true)
+      })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   // Only run once on mount — URL params are read once
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const coursesById = useMemo(() => indexCoursesById(teachingCourses), [teachingCourses])
+
+  // A workshop's sheet is not the instructor's: its meetings are never offered in the pickers.
+  const sessions = useMemo(() => allSessions.filter((s) => !isSessionAttendanceRestricted(s, coursesById)), [allSessions, coursesById])
+
+  /** The URL points at a workshop (a bookmark or an old link): show the restricted panel, never a blank page. */
+  const staleWorkshopLink = useMemo(() => {
+    if (sessionsRefused) return true
+    if (paramSessionId) {
+      const s = allSessions.find((x) => x.id === paramSessionId)
+      if (s && isSessionAttendanceRestricted(s, coursesById)) return true
+    }
+    if (paramCourseId) {
+      const c = coursesById.get(paramCourseId)
+      if (c && isAttendanceRestricted(c)) return true
+      if (allSessions.some((x) => x.course_id === paramCourseId && isSessionAttendanceRestricted(x, coursesById))) return true
+    }
+
+    return false
+  }, [sessionsRefused, allSessions, coursesById, paramSessionId, paramCourseId])
 
   // Unique courses derived from loaded sessions
   const courses = useMemo(() => {
@@ -262,11 +297,11 @@ export default function InstructorAttendancePage() {
     }
     setSaving(true)
     try {
-      await putInstructorAttendance(
+      const { locked } = await putInstructorAttendance(
         Number(sessionId),
         rows.map((r) => ({ student_id: r.student_id, status: r.status!, notes: r.notes?.trim() || null })),
       )
-      toast.success('تم حفظ الحضور بنجاح وتم قفله.')
+      toast.success(locked ? 'تم حفظ الحضور بنجاح وتم قفله.' : 'تم حفظ الحضور كمسودة. بعد بدء اللقاء احفظ الكشف مرة أخرى لاعتماده.')
       await loadAttendanceRows(Number(sessionId))
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status
@@ -450,14 +485,14 @@ export default function InstructorAttendancePage() {
       </div>
 
       {/* Main content area */}
-      {restricted ? (
+      {restricted || staleWorkshopLink ? (
         <div role="alert" className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-5" data-testid="workshop-attendance-restricted">
           <p className="flex items-center gap-2 text-[14px] font-black text-amber-900">
             <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />
             حضور الورش لا يُدار من حساب المدرّب
           </p>
           <p className="text-[13px] font-semibold leading-relaxed text-amber-900/90">{WORKSHOP_RESTRICTED_AR}</p>
-          <Link to="/dashboard/instructor/courses" className="inline-flex items-center rounded-xl bg-[#0C2A4B] px-4 py-2 text-[12px] font-black text-white transition hover:bg-[#0077B6]">
+          <Link to="/dashboard/instructor/courses" className="inline-flex items-center rounded-xl bg-navy px-4 py-2 text-[12px] font-black text-white transition hover:bg-customBlue">
             العودة إلى دوراتي
           </Link>
         </div>

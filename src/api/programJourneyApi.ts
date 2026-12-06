@@ -234,7 +234,8 @@ export async function joinProgram(slug: string, code?: string | null, targetCode
 // Evaluation
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type EvaluationState = 'open' | 'answered' | 'expired' | 'invalid'
+/** `unavailable`: the program was cancelled or is no longer published, so its evaluation is closed for good (no form, no resubmission). */
+export type EvaluationState = 'open' | 'answered' | 'expired' | 'invalid' | 'unavailable'
 export type EvaluationQuestionType = 'rating' | 'choice' | 'text' | 'boolean'
 export type EvaluationOption = { value: string; label: string }
 
@@ -284,7 +285,8 @@ function normalizeQuestion(raw: unknown): EvaluationQuestion | null {
 }
 
 function asEvaluationState(v: unknown): EvaluationState {
-  return v === 'open' || v === 'answered' || v === 'expired' ? v : 'invalid'
+  // any state this client does not know degrades to the invalid screen, never to a blank page
+  return v === 'open' || v === 'answered' || v === 'expired' || v === 'unavailable' ? v : 'invalid'
 }
 
 /** The token travels in the request BODY only (never a URL), so it is in no access log. */
@@ -315,7 +317,7 @@ export async function inspectProgramEvaluation(token: string): Promise<Evaluatio
   }
 }
 
-/** Thrown by submitProgramEvaluation. `state` is set when the link itself is no longer usable (answered / expired / invalid). */
+/** Thrown by submitProgramEvaluation. `state` is set when the link itself is no longer usable (answered / expired / invalid / unavailable). */
 export class EvaluationSubmitError extends Error {
   readonly state: Exclude<EvaluationState, 'open'> | null
   readonly fieldErrors: Record<string, string>
@@ -338,7 +340,7 @@ export async function submitProgramEvaluation(token: string, answers: Evaluation
     const message = str(body.message) ?? str(data.message) ?? 'تعذّر إرسال التقييم الآن. حاول مرة أخرى.'
     const hint = String(body.state ?? data.state ?? body.code ?? data.code ?? '').toLowerCase()
 
-    if (hint === 'answered' || hint === 'expired' || hint === 'invalid') throw new EvaluationSubmitError(message, { state: hint })
+    if (hint === 'answered' || hint === 'expired' || hint === 'invalid' || hint === 'unavailable') throw new EvaluationSubmitError(message, { state: hint })
     if (response.status === 410) throw new EvaluationSubmitError(message, { state: 'expired' })
     if (response.status === 409) throw new EvaluationSubmitError(message, { state: 'answered' })
     if (response.status === 422) {

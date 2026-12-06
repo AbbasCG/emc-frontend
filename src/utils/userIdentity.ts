@@ -131,6 +131,9 @@ export function normalizeAuthUser(payload: unknown): User {
   const has_english_courses: boolean | undefined =
     typeof rawHasEnglish === 'boolean' ? rawHasEnglish : undefined
 
+  const rawHasAttendance = outer.has_attendance_courses ?? r.has_attendance_courses
+  const has_attendance_courses: boolean | undefined = typeof rawHasAttendance === 'boolean' ? rawHasAttendance : undefined
+
   const rawEnrolled = outer.has_enrolled_courses ?? r.has_enrolled_courses
   const has_enrolled_courses: boolean | undefined =
     typeof rawEnrolled === 'boolean' ? rawEnrolled : undefined
@@ -181,6 +184,7 @@ export function normalizeAuthUser(payload: unknown): User {
     permissions,
     is_department_leader,
     has_english_courses,
+    has_attendance_courses,
     has_enrolled_courses,
     impact_points_balance,
     is_ambassador,

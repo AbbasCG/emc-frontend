@@ -427,6 +427,7 @@ function ZoneChanger({ current, onSaved }: { current: string | null; onSaved: (t
 
 function ActionArea({ share, code, here, zoneId, onRefresh }: { share: ProgramShare; code: string | null; here: string; zoneId: string | null; onRefresh: () => void }) {
   const { program, action } = share
+  const [now] = useState(() => Date.now())
   // Every program on this page is a `courses` row (a workshop made in the admin form is `one_session`, which the legacy
   // /workshops/:slug endpoint does not serve), so enrolling always goes to the course page.
   const enrollHref = internalHref(action.href) ?? buildCourseDetailEnrollHref(program.slug)
@@ -473,10 +474,18 @@ function ActionArea({ share, code, here, zoneId, onRefresh }: { share: ProgramSh
       )
     case 'join':
       return <JoinAction share={share} code={code} here={here} zoneId={zoneId} onRefresh={onRefresh} />
-    case 'cancelled':
-      return <Notice testId="action-cancelled" tone="red" title="أُلغي هذا اللقاء" action={action} />
-    case 'ended':
-      return <Notice testId="action-ended" tone="slate" title="انتهى هذا اللقاء" action={action} />
+    case 'cancelled': {
+      // every meeting cancelled = the whole program was cancelled; the details stay on the page, only the join is closed
+      const whole = share.occurrences.length > 0 && share.occurrences.every((o) => o.status === 'cancelled')
+
+      return <Notice testId="action-cancelled" tone="red" title={whole ? 'أُلغي هذا البرنامج' : 'أُلغي هذا اللقاء'} action={action} />
+    }
+    case 'ended': {
+      // every meeting is over = the whole program ended; its details stay on the page, only the join is closed
+      const whole = share.occurrences.length > 0 && share.occurrences.every((o) => Date.parse(o.endsAtUtc) < now)
+
+      return <Notice testId="action-ended" tone="slate" title={whole ? 'انتهى هذا البرنامج' : 'انتهى هذا اللقاء'} action={action} />
+    }
     case 'closed':
       return <Notice testId="action-closed" tone="amber" title="التسجيل مغلق حاليًا" action={action} />
     default:

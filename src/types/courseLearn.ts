@@ -24,6 +24,8 @@ export type CourseLearnSession = {
   time?: string | null
   meeting_url?: string | null
   meeting_link?: string | null
+  /** EMC program page that holds the join button (`/programs/:slug…`); the learner never gets the external link. */
+  join_url?: string | null
   recording_url?: string | null
   location_type?: 'online' | 'offline' | 'hybrid' | string | null
   location?: string | null

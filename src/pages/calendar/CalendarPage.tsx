@@ -28,6 +28,7 @@ import {
   typeLabel,
   filterTypeLabel,
   getCalendarProgramHref,
+  hasCalendarJoinAction,
   isProgramCalendarEvent,
 } from '@/utils/calendarFormat'
 import {
@@ -213,9 +214,10 @@ function EventDrawer({
           </Link>
         )}
 
-        {event.meeting_link && (
+        {hasCalendarJoinAction(event) && (
           <div className="space-y-2">
             <MeetingLinkAction event={event} />
+            {/* only a real (staff) meeting link is printed; a participant's EMC join page is the button above */}
             {event.meeting_link && (
               <p className="truncate text-[11px] text-slate-400" dir="ltr">
                 {event.meeting_link}

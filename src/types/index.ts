@@ -29,6 +29,8 @@ export type User = {
   is_department_leader?: boolean
   /** True when this instructor teaches at least one course with requires_placement_test=true. Populated from /auth/me. Gates English Institute UI. */
   has_english_courses?: boolean
+  /** Instructor only: false when every program taught is a one-session workshop (its sheet belongs to programs management). */
+  has_attendance_courses?: boolean
   department_name?: string | null
   has_enrolled_courses?: boolean
   impact_points_balance?: number

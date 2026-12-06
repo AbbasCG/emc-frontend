@@ -83,7 +83,12 @@ export type CalendarEventRecord = {
   end_at?: string | null
   status: string
   location?: string | null
+  /** External meeting address — only ever present for staff; a participant gets `join_path` instead. */
   meeting_link?: string | null
+  /** EMC program page that holds the join button (`/programs/:slug[/sessions/:code]`), an in-app route. */
+  join_path?: string | null
+  /** Slug of the program the event belongs to (public page `/programs/:slug`). */
+  program_slug?: string | null
   image_url?: string | null
   /** Direct slug of the source entity (for public routing /courses/{slug}) */
   slug?: string | null

@@ -61,6 +61,32 @@ export function getMeetingJoinState(startAt: string, endAt?: string | null): Mee
   return 'ended'
 }
 
+/** True when the event offers any join action: a staff meeting link or the participant's EMC program page. */
+export function hasCalendarJoinAction(event: CalendarEventRecord): boolean {
+  return Boolean(event.meeting_link || event.join_path)
+}
+
+/** Mirrors config('program_journey.join_opens_minutes_before'). */
+const JOIN_OPENS_MINUTES_BEFORE = 10
+
+export type ParticipantJoinState = 'link' | 'waiting' | 'ended'
+
+/**
+ * A participant's join action for an event that carries an EMC `join_path`. The program page decides who may enter and when; this only
+ * mirrors the server: `can_join === false` before the start means the 10-minutes-before window has not opened yet.
+ */
+export function getParticipantJoinState(event: CalendarEventRecord): ParticipantJoinState {
+  const state = getMeetingJoinState(event.start_at, event.end_at)
+  if (state === 'ended') return 'ended'
+  // the program page opens the join window JOIN_OPENS_MINUTES_BEFORE minutes before the start (the server's rule), so the page link is
+  // offered from then on; `can_join` alone would keep the card on «waiting» until the meeting actually begins
+  if (state === 'before' && event.can_join === false) {
+    const opensAt = new Date(event.start_at).getTime() - JOIN_OPENS_MINUTES_BEFORE * 60_000
+    return Date.now() >= opensAt ? 'link' : 'waiting'
+  }
+  return 'link'
+}
+
 export function typeLabel(type: CalendarEventType | string): string {
   switch (type) {
     case 'session':
@@ -185,6 +211,7 @@ export function getCalendarProgramHref(
     event.type !== 'workshop' &&
     event.type !== 'program'
   ) {
+    if (event.program_slug) return `/programs/${event.program_slug}`
     if (event.course?.slug) return `/courses/${event.course.slug}`
     return null
   }
@@ -195,6 +222,8 @@ export function getCalendarProgramHref(
     return `/dashboard/super-admin/crud/programs?id=${sourceId}`
   }
 
+  // a program with its own public page is opened there, not through the course catalogue
+  if (event.program_slug) return `/programs/${event.program_slug}`
   if (event.course?.slug) return `/courses/${event.course.slug}`
   return sourceId ? `/courses/${sourceId}` : null
 }

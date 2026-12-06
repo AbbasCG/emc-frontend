@@ -263,6 +263,45 @@ describe('the one primary action', () => {
   })
 })
 
+describe('an ended or cancelled program keeps its page', () => {
+  const PAST = occ('OLD111', 1, '2020-03-01T17:00:00Z', '2020-03-01T18:30:00Z')
+
+  it('ended: the details (title, price, meeting time) stay, the join is closed and the notice says «انتهى»; never the 404 text', async () => {
+    get.mockResolvedValueOnce(payload({ occurrences: [PAST], action: { type: 'ended', reason_ar: 'انتهت الورشة.' }, registration: { is_open: false } }))
+    renderAt('/programs/ws-1')
+
+    expect(await screen.findByTestId('program-share')).toBeInTheDocument()
+    expect(screen.getByTestId('program-title')).toHaveTextContent('ورشة التسويق')
+    expect(screen.getByTestId('program-price')).toHaveTextContent('مجاني')
+    expect(screen.getByTestId('occurrence-range')).toBeInTheDocument()
+    expect(screen.getByTestId('action-ended')).toHaveTextContent('انتهى هذا البرنامج')
+    expect(screen.getByTestId('action-ended')).toHaveTextContent('انتهت الورشة.')
+    for (const id of ['action-join', 'action-register', 'action-login', 'action-pay', 'action-wait']) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('program-not-found')).not.toBeInTheDocument()
+  })
+
+  it('ended course with one meeting still ahead: «انتهى هذا اللقاء» (the program as a whole has not ended)', async () => {
+    get.mockResolvedValueOnce(payload({ kind: 'course', occurrences: [PAST, occ('NEW222', 2, '2099-01-01T17:00:00Z', '2099-01-01T18:00:00Z')], action: { type: 'ended' } }))
+    renderAt('/programs/design-course')
+
+    expect(await screen.findByTestId('action-ended')).toHaveTextContent('انتهى هذا اللقاء')
+    expect(screen.getByTestId('occurrence-row-OLD111')).toBeInTheDocument()
+    expect(screen.queryByTestId('action-join')).not.toBeInTheDocument()
+  })
+
+  it('cancelled program: every meeting is marked, the details stay, no join / register action', async () => {
+    get.mockResolvedValueOnce(payload({ occurrences: [occ('CAN111', 1, '2026-12-20T20:00:00Z', '2026-12-20T21:30:00Z', { status: 'cancelled' })], action: { type: 'cancelled', reason_ar: 'أُلغيت الورشة.' }, registration: { is_open: false } }))
+    renderAt('/programs/ws-1')
+
+    expect(await screen.findByTestId('program-title')).toHaveTextContent('ورشة التسويق')
+    expect(screen.getByTestId('action-cancelled')).toHaveTextContent('أُلغي هذا البرنامج')
+    expect(screen.getByTestId('action-cancelled')).toHaveTextContent('أُلغيت الورشة.')
+    expect(screen.getByTestId('program-meetings')).toHaveTextContent('أُلغي هذا اللقاء')
+    for (const id of ['action-join', 'action-register', 'action-login', 'action-pay']) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('program-not-found')).not.toBeInTheDocument()
+  })
+})
+
 describe('join', () => {
   function fakeTab() {
     return { closed: false, opener: {} as unknown, location: { href: 'about:blank' }, close: vi.fn() }

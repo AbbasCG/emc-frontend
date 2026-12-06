@@ -173,6 +173,52 @@ describe('/evaluate', () => {
     expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
   })
 
+  it('«unavailable» (program cancelled / no longer published): a clear screen, no form, no resubmission', async () => {
+    post.mockResolvedValueOnce(ok({ state: 'unavailable', program: { title: 'ورشة التسويق', kind: 'workshop' }, questions: QUESTIONS }))
+    open(`#t=${'U'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', 'unavailable')
+    expect(box).toHaveTextContent('هذا التقييم لم يعد متاحًا لأن البرنامج أُلغي أو لم يعد منشورًا')
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-submit')).not.toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('«unavailable» also arrives as a 410 body', async () => {
+    post.mockRejectedValueOnce(failed(410, { success: false, data: { state: 'unavailable' } }))
+    open(`#t=${'V'.repeat(48)}`)
+
+    expect(await screen.findByTestId('evaluation-unusable')).toHaveAttribute('data-status', 'unavailable')
+  })
+
+  it('a submit answered «unavailable» closes the form', async () => {
+    post.mockResolvedValueOnce(ok(OPEN))
+    post.mockRejectedValueOnce(failed(410, { message: 'closed', code: 'unavailable' }))
+    open(`#t=${'W'.repeat(48)}`)
+    await screen.findByTestId('evaluation-form')
+    await answerEverything()
+    await userEvent.click(screen.getByTestId('evaluation-submit'))
+
+    expect(await screen.findByTestId('evaluation-unusable')).toHaveAttribute('data-status', 'unavailable')
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+  })
+
+  it('a state this client does not know degrades to the invalid screen, never a blank page', async () => {
+    post.mockResolvedValueOnce(ok({ state: 'archived_by_future_server', program: null, questions: [] }))
+    open(`#t=${'X'.repeat(48)}`)
+
+    expect(await screen.findByTestId('evaluation-unusable')).toHaveAttribute('data-status', 'invalid')
+  })
+
+  it('an evaluation link stays usable after the program ended (state open)', async () => {
+    post.mockResolvedValueOnce(ok({ ...OPEN, program: { title: 'ورشة انتهت', kind: 'workshop' } }))
+    open(`#t=${'Y'.repeat(48)}`)
+
+    expect(await screen.findByTestId('evaluation-form')).toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-unusable')).not.toBeInTheDocument()
+  })
+
   it('an unusable link answered with 410 is shown by its state, not as an error', async () => {
     post.mockRejectedValueOnce(failed(410, { success: false, data: { state: 'expired' } }))
     open(`#t=${'F'.repeat(48)}`)

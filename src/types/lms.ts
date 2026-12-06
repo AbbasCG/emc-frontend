@@ -24,6 +24,10 @@ export type LmsSession = {
   join_url?: string | null
   recording_link?: string | null
   platform?: string | null
+  /** Instructor payloads: `workshop` (attendance belongs to programs management) or `course`. */
+  program_kind?: string | null
+  /** Instructor payloads: false when the instructor must not open the attendance sheet of this meeting (a workshop). */
+  attendance_allowed?: boolean | null
 }
 
 export type MaterialKind = 'pdf' | 'video' | 'link' | 'slides' | 'document' | 'zip' | 'other'
@@ -242,7 +246,10 @@ export type TeachingCourseLms = {
   sessions_count?: number | null
   /** What kind of program this is: `one_session` (a single-meeting workshop) or a multi-meeting course. Used to hide the attendance action of a workshop. */
   program_type?: string | null
+  /** `workshop` | `course` (instructor payloads). */
   program_kind?: string | null
+  /** False for a workshop: its attendance sheet is not the instructor's. Absent on older payloads. */
+  attendance_allowed?: boolean | null
   session_format?: string | null
   meeting_link?: string | null
   thumbnail?: string | null

@@ -767,9 +767,9 @@ export default function StudentCourseLearnPage() {
                             href={join.href}
                             target="_blank"
                             rel="noreferrer"
-                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-black text-[#0C2A4B] hover:bg-orange-50"
+                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-black text-navy hover:bg-orange-50"
                           >
-                            <Video className="h-3.5 w-3.5 text-[#F28C00]" />
+                            <Video className="h-3.5 w-3.5 text-customOrange" />
                             {join.label}
                           </a>
                         )
@@ -778,9 +778,9 @@ export default function StudentCourseLearnPage() {
                         return (
                           <Link
                             to={join.to}
-                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-black text-[#0C2A4B] hover:bg-orange-50"
+                            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-black text-navy hover:bg-orange-50"
                           >
-                            <Video className="h-3.5 w-3.5 text-[#F28C00]" />
+                            <Video className="h-3.5 w-3.5 text-customOrange" />
                             {join.label}
                           </Link>
                         )

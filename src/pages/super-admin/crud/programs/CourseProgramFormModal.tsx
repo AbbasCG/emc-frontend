@@ -193,7 +193,7 @@ function ModernDatePicker({ label, value, onChange, error, disabled = false, hin
         <span className={value ? 'font-mono tabular-nums text-[#0C2A4B]' : 'text-slate-400'}>{labelText}</span>
         <Calendar className="h-4 w-4 text-[#0077B6]" aria-hidden />
       </button>
-      {hint ? <span className="mt-1 block text-[11px] font-semibold text-[#4a6278]">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-[11px] font-semibold text-slate-600">{hint}</span> : null}
       {open && !disabled ? (
         <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-3xl border border-white/80 bg-white/95 p-3 shadow-[0_24px_70px_-18px_rgba(15,23,42,.35)] backdrop-blur-xl">
           <div className="mb-3 flex items-center justify-between">
@@ -1908,12 +1908,12 @@ export function CourseProgramFormModal({
           </div>
 
           <p
-            className="mt-4 flex flex-wrap items-center gap-x-2 rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-black text-[#0C2A4B] ring-1 ring-sky-100"
+            className="mt-4 flex flex-wrap items-center gap-x-2 rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-black text-navy ring-1 ring-sky-100"
             data-testid="program-schedule-timezone-hint"
           >
-            <Clock className="h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden />
+            <Clock className="h-4 w-4 shrink-0 text-customBlue" aria-hidden />
             <span>الأوقات بتوقيت هولندا (Europe/Amsterdam)</span>
-            <span className="text-[11px] font-semibold text-[#4a6278]">يرى كل مشارك الموعد بمنطقته الزمنية بعد أن يؤكدها.</span>
+            <span className="text-[11px] font-semibold text-slate-600">يرى كل مشارك الموعد بمنطقته الزمنية بعد أن يؤكدها.</span>
           </p>
           {fieldErrors.schedule || fieldErrors.starts_at || fieldErrors.ends_at ?
             <p role="alert" className="mt-2 text-[12px] font-bold text-rose-600" data-testid="program-schedule-error">
@@ -1949,7 +1949,7 @@ export function CourseProgramFormModal({
               testId="program-end-date"
             />
             {isOneSession ?
-              <fieldset className="min-w-0 text-[11px] font-black text-[#0C2A4B]" data-testid="workshop-duration">
+              <fieldset className="min-w-0 text-[11px] font-black text-navy" data-testid="workshop-duration">
                 <legend className="mb-1 block">مدة الورشة</legend>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -1991,7 +1991,7 @@ export function CourseProgramFormModal({
                       ))}
                   </select>
                 </div>
-                <span className="mt-1 block text-[11px] font-semibold text-[#4a6278]">
+                <span className="mt-1 block text-[11px] font-semibold text-slate-600">
                   يُحسب وقت الانتهاء تلقائيًا من وقت البداية والمدة.
                 </span>
               </fieldset>

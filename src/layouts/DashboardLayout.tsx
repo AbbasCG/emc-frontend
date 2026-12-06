@@ -246,6 +246,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   const groups: SidebarNavGroup[] = useMemo((): SidebarNavGroup[] => {
     const base = getSidebarByRole(user?.role, {
       hasEnglishCourses: Boolean(user?.has_english_courses),
+      // false only when the server says every program this instructor teaches is a workshop; undefined (older payload) keeps «الحضور»
+      hasAttendanceCourses: user?.has_attendance_courses,
       hasEnrolledCourses: Boolean(user?.has_enrolled_courses),
       departmentName: user?.department_name || user?.department,
       departmentSlug: (user as { department_slug?: string | null })?.department_slug,
@@ -293,7 +295,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     }
 
     return withOps(base)
-  }, [user?.role, canCreate, user?.has_english_courses, user?.is_ambassador])
+  }, [user?.role, canCreate, user?.has_english_courses, user?.has_attendance_courses, user?.is_ambassador])
 
   // One decision for the menu and the route guard: the backend manifest. While it is loading
   // nothing is shown (a static menu could flash pages the user may not have), and if it fails

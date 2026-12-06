@@ -1,4 +1,5 @@
 import apiClient from './axios'
+import { toProgramJoinPath } from '@/utils/programJoinPath'
 import {
   getCanonicalStudentIdentity,
   getCanonicalPlacement,
@@ -2299,7 +2300,7 @@ export type LmsSessionEvent = {
   timezone: string
   status: string
   location: string | null
-  meeting: { provider: string; url: string | null; join_allowed: boolean }
+  meeting: { provider: string; url: string | null; join_allowed: boolean; join_url?: string | null }
   recording_url: string | null
   attendance: { total: number; present: number; absent: number; late: number; excused: number }
   materials_count: number
@@ -2336,6 +2337,8 @@ export function normalizeLmsSessionEvent(o: Record<string, unknown>): LmsSession
       provider: String(meeting.provider ?? 'none'),
       url: meeting.url != null ? String(meeting.url) : null,
       join_allowed: Boolean(meeting.join_allowed),
+      // EMC program page (`/programs/:slug…`); the learner is sent here instead of to the external meeting address
+      join_url: toProgramJoinPath(meeting.join_url ?? o.join_url),
     },
     recording_url: o.recording_url != null ? String(o.recording_url) : null,
     attendance: {

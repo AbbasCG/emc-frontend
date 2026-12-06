@@ -587,6 +587,11 @@ function techAdminSidebar(): SidebarNavGroup[] {
 export interface SidebarContext {
   /** True when the instructor teaches at least one course with requires_placement_test=true — gates المعهد الإنجليزي. */
   hasEnglishCourses?: boolean
+  /**
+   * Instructor only: false when every program the instructor teaches is a workshop (a workshop's attendance sheet belongs to programs
+   * management), which hides «الحضور». Unknown (undefined) keeps the entry: an instructor who teaches courses always has it.
+   */
+  hasAttendanceCourses?: boolean
   /** True when user is enrolled in at least one course or workshop */
   hasEnrolledCourses?: boolean
   /** Department name if user belongs to or leads a department */
@@ -1105,7 +1110,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
           { label: 'دوراتي',        href: '/dashboard/instructor/courses',         icon: BookMarked      },
           { label: 'مساراتي التعليمية', href: '/dashboard/instructor/learning-paths', icon: GraduationCap },
           { label: 'الجلسات',       href: '/dashboard/instructor/sessions',        icon: Calendar        },
-          { label: 'الحضور',        href: '/dashboard/instructor/attendance',       icon: UserCheck       },
+          ...(ctx?.hasAttendanceCourses === false ? [] : [{ label: 'الحضور', href: '/dashboard/instructor/attendance', icon: UserCheck }]),
           { label: 'التسليمات',     href: '/dashboard/instructor/submissions',      icon: ClipboardList   },
           ...(ctx?.hasEnglishCourses ? [{ label: 'الاختبارات القصيرة', href: '/dashboard/instructor/quizzes', icon: ClipboardCheck }] : []),
           { label: 'الإشعارات',     href: '/dashboard/notifications',              icon: Bell            },

@@ -720,7 +720,7 @@ export function CourseManagementDrawer({
             <Link to={contentPath} className="rounded-xl border border-customBlue/30 bg-customBlue/[0.08] px-4 py-2 text-xs font-black text-deepBlue">
               محتوى LMS
             </Link>
-            <Link to={`/dashboard/admin/programs/${course.id}`} className="rounded-xl border border-[#F28C00]/40 bg-[#F28C00]/[0.08] px-4 py-2 text-xs font-black text-deepBlue">
+            <Link to={`/dashboard/admin/programs/${course.id}`} className="rounded-xl border border-customOrange/40 bg-customOrange/[0.08] px-4 py-2 text-xs font-black text-deepBlue">
               صفحة التفاصيل الكاملة
             </Link>
           </div>

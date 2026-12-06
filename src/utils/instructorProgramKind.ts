@@ -1,5 +1,5 @@
 import type { Course } from '@/types'
-import type { TeachingCourseLms } from '@/types/lms'
+import type { LmsSession, TeachingCourseLms } from '@/types/lms'
 import { inferProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
 
 /**
@@ -20,4 +20,52 @@ export function isOneSessionWorkshop(c: Pick<TeachingCourseLms, 'program_type' |
   const meetings = typeof c.sessions_count === 'number' ? c.sessions_count : null
 
   return kind === 'workshop' && sf === '' && (meetings === null || meetings <= 1)
+}
+
+type AttendanceFlagged = { attendance_allowed?: boolean | null; program_kind?: string | null }
+
+/** What the server said explicitly (`attendance_allowed`, then `program_kind`), or null when the payload predates those fields. */
+function explicitAttendanceVerdict(item: AttendanceFlagged | null | undefined): boolean | null {
+  if (!item) return null
+  if (item.attendance_allowed === false) return true
+  if (item.attendance_allowed === true) return false
+  const kind = String(item.program_kind ?? '').trim().toLowerCase()
+  if (kind === 'workshop') return true
+  if (kind === 'course') return false
+
+  return null
+}
+
+/**
+ * Whether the instructor must NOT be offered an attendance link for this program (a workshop's sheet belongs to programs management; a
+ * course's sheet belongs to its instructor). The server's `attendance_allowed` / `program_kind` win; an older payload falls back to the
+ * one-session rule on the course (`course` is the course a session belongs to, when the caller has the courses list).
+ */
+export function isAttendanceRestricted(item: AttendanceFlagged & Partial<TeachingCourseLms>, course?: (AttendanceFlagged & Partial<TeachingCourseLms>) | null): boolean {
+  const own = explicitAttendanceVerdict(item)
+  if (own !== null) return own
+  if (course) {
+    const fromCourse = explicitAttendanceVerdict(course)
+    if (fromCourse !== null) return fromCourse
+
+    return isOneSessionWorkshop(course)
+  }
+
+  return isOneSessionWorkshop(item)
+}
+
+/** Session -> its course (by `course_id`), so an old session payload can still be judged by the course it belongs to. */
+export function isSessionAttendanceRestricted(session: Pick<LmsSession, 'course_id'> & AttendanceFlagged, coursesById: ReadonlyMap<number, TeachingCourseLms>): boolean {
+  const course = session.course_id != null ? coursesById.get(Number(session.course_id)) ?? null : null
+  const own = explicitAttendanceVerdict(session)
+  if (own !== null) return own
+
+  return course ? isAttendanceRestricted(course) : false
+}
+
+export function indexCoursesById(courses: readonly TeachingCourseLms[] | null | undefined): Map<number, TeachingCourseLms> {
+  const map = new Map<number, TeachingCourseLms>()
+  for (const c of courses ?? []) if (c && c.id != null) map.set(Number(c.id), c)
+
+  return map
 }

@@ -420,6 +420,15 @@ describe('putInstructorAttendance', () => {
     })
   })
 
+  it('reports whether the save locked the sheet (an early save of a program meeting does not)', async () => {
+    mockedApi.put.mockResolvedValueOnce({ data: { data: { is_locked: false } } })
+    await expect(putInstructorAttendance(4, [])).resolves.toEqual({ locked: false })
+    mockedApi.put.mockResolvedValueOnce({ data: { data: { is_locked: true } } })
+    await expect(putInstructorAttendance(4, [])).resolves.toEqual({ locked: true })
+    mockedApi.put.mockResolvedValueOnce({ data: {} })
+    await expect(putInstructorAttendance(4, [])).resolves.toEqual({ locked: true })
+  })
+
   it('propagates errors', async () => {
     mockedApi.put.mockRejectedValueOnce(new Error('403'))
     await expect(putInstructorAttendance(4, [])).rejects.toThrow('403')
