@@ -247,9 +247,34 @@ function joinAttempt(raw: unknown): JoinAttempt | null {
   return count > 0 ? { count, firstAt: str(r.first_at) ?? str(r.first_attempt_at), lastAt: str(r.last_at) ?? str(r.last_attempt_at) } : null
 }
 
+/** The statuses an instructor (or programs management) may set on a COURSE sheet. Anything else is refused (422 INVALID_STATUS). */
+export type CourseMarkStatus = 'present' | 'absent'
+export const COURSE_MARK_STATUSES: readonly CourseMarkStatus[] = ['present', 'absent']
+
+/** Where an attendance row came from: the EMC join (workshop), the instructor's sheet, a direct record, or the legacy screen. */
+export type AttendanceSource = 'emc' | 'sheet' | 'direct' | 'legacy'
+const ATTENDANCE_SOURCES: readonly AttendanceSource[] = ['emc', 'sheet', 'direct', 'legacy']
+export const ATTENDANCE_SOURCE_AR: Record<AttendanceSource, string> = { emc: 'عبر EMC', sheet: 'كشف المدرب', direct: 'تسجيل مباشر', legacy: 'الشاشة القديمة' }
+
+function asSource(v: unknown): AttendanceSource | null {
+  return typeof v === 'string' && (ATTENDANCE_SOURCES as readonly string[]).includes(v) ? (v as AttendanceSource) : null
+}
+
+/** `auto`: a workshop, recorded by the EMC join and read-only for everybody. `manual`: a course sheet the instructor marks and saves. */
+export type AttendanceMode = 'auto' | 'manual'
+export type AttendanceKind = 'workshop' | 'course'
+export type MeetingState = 'upcoming' | 'live' | 'ended' | 'cancelled'
+/** The card state of one participant: a course status (or `unmarked`), or a workshop's `not_joined_yet` / `not_joined`. */
+export type AttendanceRowState = AttendanceStatus | 'unmarked' | 'not_joined_yet' | 'not_joined'
+const ROW_STATES: readonly AttendanceRowState[] = ['present', 'absent', 'late', 'excused', 'unmarked', 'not_joined_yet', 'not_joined']
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | null {
+  return typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : null
+}
+
 export type AttendanceRecord = {
   status: AttendanceStatus
-  source: 'sheet' | 'direct' | null
+  source: AttendanceSource | null
   confirmedBy: PersonRef | null
   confirmedAt: string | null
 }
@@ -262,7 +287,7 @@ function attendanceRecord(raw: unknown): AttendanceRecord | null {
 
   return {
     status,
-    source: r.source === 'direct' ? 'direct' : r.source === 'sheet' ? 'sheet' : null,
+    source: asSource(r.source),
     confirmedBy: person(r.confirmed_by),
     confirmedAt: str(r.confirmed_at),
   }
@@ -275,39 +300,111 @@ export type AttendanceSheetRow = {
   registrationStatus: string | null
   joinAttempt: JoinAttempt | null
   attendance: AttendanceRecord | null
+  /** The server's card state; null when it sent none or one this client does not know (the card then derives it from the row). */
+  state: AttendanceRowState | null
+  /** The first ACCEPTED join (ISO-8601 Zulu), or null. */
+  joinedAt: string | null
+  /** The attendance row's source (also read from `attendance.source` for an older server). */
+  source: AttendanceSource | null
+  /** False only when the server says so (`is_registered: false`): a join attempt or attendance without an active registration. */
+  isRegistered: boolean
+  /** False for a guest without an EMC account (no `user_id`). Such a row gets a synthetic NEGATIVE `userId`, for display only. */
+  hasAccount: boolean
+  /**
+   * The server's word on whether THIS meeting's sheet may mark the row (registered, with an account, and on a class-scoped meeting an
+   * active member of that class). null when the server does not send it.
+   */
+  markable: boolean | null
 }
 
-function sheetRow(raw: unknown): AttendanceSheetRow | null {
+/**
+ * Who must (and may) be marked on a course sheet: a registered participant with an account. The same set the server checks for
+ * INCOMPLETE_SHEET and counts as «لم ينضم» on a workshop.
+ */
+export function isMarkable(row: AttendanceSheetRow): boolean {
+  return row.markable ?? (row.isRegistered && row.hasAccount)
+}
+
+/** Why a row is outside the marked set, for its read-only badge; null when it is markable. */
+export type OutsideReason = 'guest' | 'unregistered' | 'other_class'
+
+export function outsideReason(row: AttendanceSheetRow): OutsideReason | null {
+  if (isMarkable(row)) return null
+  if (!row.hasAccount) return 'guest'
+
+  return row.isRegistered ? 'other_class' : 'unregistered'
+}
+
+function sheetRow(raw: unknown, index: number): AttendanceSheetRow | null {
   const r = asRecord(raw)
   if (!r) return null
-  const userId = num(r.user_id)
-  if (userId === null) return null
+  const accountId = num(r.user_id)
+  // a guest (no account) is kept, read-only, under an id that can never collide with a real one
+  const userId = accountId ?? -(index + 1)
+  const attendance = attendanceRecord(r.attendance)
 
   return {
     userId,
-    name: str(r.name) ?? `مشارك #${userId}`,
+    name: str(r.name) ?? (accountId === null ? 'ضيف بلا حساب' : `مشارك #${userId}`),
     email: str(r.email),
     registrationStatus: str(r.registration_status),
     joinAttempt: joinAttempt(r.join_attempt),
-    attendance: attendanceRecord(r.attendance),
+    attendance,
+    state: oneOf(r.state, ROW_STATES),
+    joinedAt: str(r.joined_at),
+    source: asSource(r.source) ?? attendance?.source ?? null,
+    isRegistered: r.is_registered !== false,
+    hasAccount: accountId !== null,
+    // a guest can never be marked, whatever the field says
+    markable: accountId === null ? false : typeof r.markable === 'boolean' ? r.markable : null,
   }
 }
 
 export type AttendanceSheetData = {
   occurrence: AdminOccurrence | null
+  /** null when the server sent no (or an unknown) mode: the sheet is then shown read-only. */
+  mode: AttendanceMode | null
+  kind: AttendanceKind | null
+  /** The caller may change statuses now. Only a literal `true` on a `manual` sheet counts; a workshop is never editable. */
+  canEdit: boolean
+  canSave: boolean
+  /** null when unknown: the screen then falls back to the meeting's own times. */
+  meetingState: MeetingState | null
   sheet: {
     status: SheetStatus
     approvedAt: string | null
     approvedBy: PersonRef | null
     /** The legacy instructor screen saved and locked this meeting before it joined the program journey; the sheet still awaits approval. */
     legacyLocked: boolean
+    /** A course sheet saved at/after the start («محفوظ ومؤكد»). Always false for a workshop. */
+    confirmed: boolean
+    confirmedAt: string | null
+    confirmedBy: PersonRef | null
+    /** A course meeting that started and whose sheet is not confirmed yet. */
+    awaitingSave: boolean
   }
   rows: AttendanceSheetRow[]
   /** user ids of each of the three groups (from the server when it sends them, otherwise derived from the rows). */
   groups: { registered: number[]; triedJoin: number[]; confirmed: number[] }
-  summary: { registered: number; triedJoin: number; confirmed: number }
+  summary: {
+    registered: number
+    triedJoin: number
+    confirmed: number
+    /** null when the server did not send it (the screen then counts the rows itself). */
+    present: number | null
+    absent: number | null
+    unmarked: number | null
+    notJoined: number | null
+  }
   /** True when the answer carried the roster (a save/approve answer without it makes the adapter reload). */
   hasRows: boolean
+}
+
+function asMode(mode: unknown, kind: AttendanceKind | null): AttendanceMode | null {
+  if (mode === 'auto' || mode === 'manual') return mode
+  // an older server that sends only the kind: a workshop is automatic, a course is the instructor's sheet
+
+  return mode === undefined || mode === null ? (kind === 'workshop' ? 'auto' : kind === 'course' ? 'manual' : null) : null
 }
 
 function groupIds(raw: unknown): number[] | null {
@@ -328,18 +425,35 @@ export function normalizeAttendanceSheet(body: unknown): AttendanceSheetData {
   const sm = asRecord(d.summary) ?? {}
   const hasRows = Array.isArray(d.rows)
   const rows = list(d.rows).map(sheetRow).filter((r): r is AttendanceSheetRow => r !== null)
+  const accounts = rows.filter((r) => r.hasAccount)
 
-  const registered = groupIds(g.registered) ?? rows.map((r) => r.userId)
-  const triedJoin = groupIds(g.tried_join) ?? rows.filter((r) => r.joinAttempt).map((r) => r.userId)
-  const confirmed = groupIds(g.confirmed) ?? rows.filter((r) => r.attendance && (r.attendance.status === 'present' || r.attendance.status === 'late')).map((r) => r.userId)
+  const registered = groupIds(g.registered) ?? accounts.filter(isMarkable).map((r) => r.userId)
+  const triedJoin = groupIds(g.tried_join) ?? accounts.filter((r) => r.joinAttempt).map((r) => r.userId)
+  const confirmed = groupIds(g.confirmed) ?? accounts.filter((r) => r.attendance && (r.attendance.status === 'present' || r.attendance.status === 'late')).map((r) => r.userId)
+  const kind = oneOf(d.kind, ['workshop', 'course'] as const)
+  const mode = asMode(d.mode, kind)
+  const status: SheetStatus = sh.status === 'approved' ? 'approved' : 'draft'
+  const manual = mode === 'manual'
+  const approvedAt = str(sh.approved_at)
+  const approvedBy = person(sh.approved_by)
 
   return {
     occurrence: normalizeAdminOccurrence(d.occurrence),
+    mode,
+    kind,
+    // never an edit control on anything this client does not understand
+    canEdit: manual && d.can_edit === true,
+    canSave: manual && d.can_save === true,
+    meetingState: oneOf(d.meeting_state, ['upcoming', 'live', 'ended', 'cancelled'] as const),
     sheet: {
-      status: sh.status === 'approved' ? 'approved' : 'draft',
-      approvedAt: str(sh.approved_at),
-      approvedBy: person(sh.approved_by),
+      status,
+      approvedAt,
+      approvedBy,
       legacyLocked: sh.legacy_locked === true,
+      confirmed: manual && (sh.confirmed === true || (sh.confirmed === undefined && status === 'approved')),
+      confirmedAt: manual ? (str(sh.confirmed_at) ?? approvedAt) : null,
+      confirmedBy: manual ? (person(sh.confirmed_by) ?? approvedBy) : null,
+      awaitingSave: manual && sh.awaiting_save === true,
     },
     rows,
     groups: { registered, triedJoin, confirmed },
@@ -347,6 +461,10 @@ export function normalizeAttendanceSheet(body: unknown): AttendanceSheetData {
       registered: num(sm.registered) ?? registered.length,
       triedJoin: num(sm.tried_join) ?? triedJoin.length,
       confirmed: num(sm.confirmed) ?? confirmed.length,
+      present: num(sm.present),
+      absent: num(sm.absent),
+      unmarked: num(sm.unmarked),
+      notJoined: num(sm.not_joined),
     },
     hasRows,
   }
@@ -362,6 +480,14 @@ export type AttendanceErrorCode =
   | 'MEETING_NOT_STARTED'
   | 'EMPTY_SHEET'
   | 'TOO_MANY_ROWS'
+  /** WORKSHOP_ATTENDANCE_AUTOMATIC (409): a workshop sheet is never written by hand. */
+  | 'WORKSHOP_ATTENDANCE_AUTOMATIC'
+  /** INCOMPLETE_SHEET (422): a confirmed save with participants left unmarked (`missingUserIds`). */
+  | 'INCOMPLETE_SHEET'
+  /** INVALID_STATUS (422): a course status other than present / absent. */
+  | 'INVALID_STATUS'
+  /** ATTENDANCE_FROM_EMC (409): this participant's attendance was recorded automatically by the EMC join. */
+  | 'ATTENDANCE_FROM_EMC'
   | 'INVALID'
   | 'OTHER'
 
@@ -374,16 +500,23 @@ export const MEETING_NOT_STARTED_AR = 'لا يمكن اعتماد كشف الح�
 export const EMPTY_SHEET_AR = 'لا يمكن اعتماد كشف فارغ للقاء لم يبدأ بعد.'
 export const TOO_MANY_ROWS_AR = `عدد الصفوف أكبر من الحد المسموح في الحفظ الواحد (${MAX_ATTENDANCE_ROWS_PER_SAVE}). احفظ الكشف على دفعات.`
 export const COURSE_FORBIDDEN_AR = 'ليس لديك صلاحية على كشف حضور هذه الدورة: الكشف متاح للمدرّب المسند إليها ولإدارة البرامج فقط.'
-export const SHEET_LOCKED_AR = 'اعتُمد هذا الكشف ولا يمكن تعديله إلا من إدارة البرامج.'
+export const SHEET_LOCKED_AR = 'هذا الكشف محفوظ ومؤكد، ولا يُعدَّل بعد ذلك إلا من إدارة البرامج.'
+export const WORKSHOP_AUTOMATIC_AR = 'حضور الورشة يُسجَّل تلقائيًا عند الانضمام عبر EMC، ولا يُعدَّل يدويًا.'
+export const INCOMPLETE_SHEET_AR = 'لا يمكن حفظ الكشف قبل تحديد حالة كل مشارك: اختر «حاضر» أو «غائب» للمشاركين المحدَّدين.'
+export const INVALID_STATUS_AR = 'الحالة المسموحة في كشف الدورة: «حاضر» أو «غائب» فقط.'
+export const ATTENDANCE_FROM_EMC_AR = 'حضور هذا المشارك سُجّل تلقائيًا عبر EMC ولا يُعدَّل.'
 
 export class ProgramAttendanceError extends Error {
   readonly code: AttendanceErrorCode
   readonly status: number | null
+  /** INCOMPLETE_SHEET: the participants left without a status. */
+  readonly missingUserIds: number[]
 
-  constructor(message: string, code: AttendanceErrorCode, status: number | null) {
+  constructor(message: string, code: AttendanceErrorCode, status: number | null, missingUserIds: number[] = []) {
     super(message)
     this.code = code
     this.status = status
+    this.missingUserIds = missingUserIds
   }
 }
 
@@ -417,6 +550,15 @@ export function toAttendanceError(e: unknown): ProgramAttendanceError {
       ? new ProgramAttendanceError(WORKSHOP_RESTRICTED_AR, 'WORKSHOP_ATTENDANCE_RESTRICTED', 403)
       : new ProgramAttendanceError(COURSE_FORBIDDEN_AR, 'FORBIDDEN', 403)
   }
+  if (code === 'WORKSHOP_ATTENDANCE_AUTOMATIC') return new ProgramAttendanceError(WORKSHOP_AUTOMATIC_AR, 'WORKSHOP_ATTENDANCE_AUTOMATIC', status)
+  if (code === 'INCOMPLETE_SHEET') {
+    const data = asRecord(body.data) ?? {}
+    const errors = asRecord(body.errors) ?? {}
+
+    return new ProgramAttendanceError(INCOMPLETE_SHEET_AR, 'INCOMPLETE_SHEET', status, groupIds(body.missing_user_ids ?? data.missing_user_ids ?? errors.missing_user_ids) ?? [])
+  }
+  if (code === 'INVALID_STATUS') return new ProgramAttendanceError(INVALID_STATUS_AR, 'INVALID_STATUS', status)
+  if (code === 'ATTENDANCE_FROM_EMC') return new ProgramAttendanceError(ATTENDANCE_FROM_EMC_AR, 'ATTENDANCE_FROM_EMC', status)
   if (code === 'ATTENDANCE_LOCKED') return new ProgramAttendanceError(ATTENDANCE_LOCKED_AR, 'ATTENDANCE_LOCKED', status)
   if (code === 'ATTENDANCE_SHEET_APPROVED') return new ProgramAttendanceError(SHEET_LOCKED_AR, 'LOCKED', status)
   if (code === 'MEETING_NOT_STARTED') return new ProgramAttendanceError(MEETING_NOT_STARTED_AR, 'MEETING_NOT_STARTED', status)
@@ -424,6 +566,8 @@ export function toAttendanceError(e: unknown): ProgramAttendanceError {
   if (code === 'TOO_MANY_ROWS') return new ProgramAttendanceError(TOO_MANY_ROWS_AR, 'TOO_MANY_ROWS', status)
   if (status === 423 || status === 409) return new ProgramAttendanceError(SHEET_LOCKED_AR, 'LOCKED', status)
   if (status === 422) {
+    // a validation refusal of a row status (`rows.3.status`) is the same INVALID_STATUS, whatever the server's wording
+    if (Object.keys(asRecord(body.errors) ?? {}).some((k) => /^rows\.\d+\.status$/.test(k))) return new ProgramAttendanceError(INVALID_STATUS_AR, 'INVALID_STATUS', 422)
     const first = Object.values(asRecord(body.errors) ?? {}).map((v) => (Array.isArray(v) ? v[0] : v)).find((v): v is string => typeof v === 'string' && v !== '')
 
     return new ProgramAttendanceError(first ?? serverMessage ?? 'تعذّر قبول الكشف: راجع الحالات المدخلة.', 'INVALID', 422)

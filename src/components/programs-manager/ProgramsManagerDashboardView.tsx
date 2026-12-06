@@ -25,6 +25,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { DashboardHero } from '@/components/dashboard'
+import ProgramsAttendanceOverview from '@/components/programs-manager/ProgramsAttendanceOverview'
 import type {
   ActivityItem,
   ProgramAlert,
@@ -398,6 +399,9 @@ export default function ProgramsManagerDashboardView({ data, userName, onRefresh
           <ActionQueue items={actionQueue} />
         </Panel>
       </div>
+
+      {/* Attendance & evaluation per program (own data source; hidden for a caller without access) */}
+      <ProgramsAttendanceOverview />
 
       {/* Attention: bottleneck, risks, learning quality */}
       <div className="grid gap-4 lg:grid-cols-3">

@@ -96,7 +96,7 @@ describe('join_url of a one-session workshop', () => {
 describe('attendance error codes', () => {
   it('gives each server code its own message and code', () => {
     expect(toAttendanceError(failed(423, { code: 'ATTENDANCE_LOCKED' }))).toMatchObject({ code: 'ATTENDANCE_LOCKED', message: expect.stringContaining('تم حفظ الحضور مسبقًا') })
-    expect(toAttendanceError(failed(423, { code: 'ATTENDANCE_SHEET_APPROVED' }))).toMatchObject({ code: 'LOCKED', message: expect.stringContaining('اعتُمد هذا الكشف') })
+    expect(toAttendanceError(failed(423, { code: 'ATTENDANCE_SHEET_APPROVED' }))).toMatchObject({ code: 'LOCKED', message: expect.stringContaining('محفوظ ومؤكد') })
     expect(toAttendanceError(failed(422, { code: 'MEETING_NOT_STARTED' }))).toMatchObject({ code: 'MEETING_NOT_STARTED', message: 'لا يمكن اعتماد كشف الحضور قبل بدء اللقاء.' })
     expect(toAttendanceError(failed(422, { code: 'EMPTY_SHEET' }))).toMatchObject({ code: 'EMPTY_SHEET', message: 'لا يمكن اعتماد كشف فارغ للقاء لم يبدأ بعد.' })
     expect(toAttendanceError(failed(422, { code: 'TOO_MANY_ROWS' }))).toMatchObject({ code: 'TOO_MANY_ROWS', message: expect.stringContaining('500') })

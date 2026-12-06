@@ -50,12 +50,21 @@ export type AttendancePanelProps = {
 }
 
 /**
- * «الحضور»: a meeting picker (only when there are several meetings, with the counts of each) above ONE shared attendance sheet. A course also
+ * «الحضور»: a meeting picker (only when there are several meetings, with the counts of each; it keeps `?occurrence=`) above ONE shared
+ * attendance card grid. A workshop has one meeting and no picker. A course also
  * shows how many distinct people attended at least one meeting. Used by the admin details page and by the instructor's course attendance page.
  */
 export default function AttendancePanel({ adapter, occurrences, uniqueAttended, canApprove, readOnly, isManager, backHref, backLabel, onChanged, drafts: draftsProp, onDraftsChange, initialOccurrenceId }: AttendancePanelProps) {
   const [selected, setSelected] = useState<number | null>(() => defaultOccurrence(occurrences, initialOccurrenceId))
   const current = occurrences.find((o) => o.id === selected) ?? occurrences[0] ?? null
+  // keep the picked meeting in the address (`?occurrence=`), so a reload or a shared link reopens it; other params stay as they are
+  const pickMeeting = useCallback((id: number) => {
+    setSelected(id)
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    url.searchParams.set('occurrence', String(id))
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [])
   const [ownDrafts, setOwnDrafts] = useState<AttendanceDrafts>({})
   const drafts = draftsProp ?? ownDrafts
   const setDrafts = onDraftsChange ?? setOwnDrafts
@@ -96,14 +105,14 @@ export default function AttendancePanel({ adapter, occurrences, uniqueAttended, 
                   <button
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelected(o.id)}
+                    onClick={() => pickMeeting(o.id)}
                     className={`w-full rounded-2xl border px-3 py-2.5 text-right transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue ${
                       active ? 'border-customBlue bg-sky-50 ring-2 ring-customBlue/20' : 'border-slate-200 bg-white hover:bg-slate-50'
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-black text-deepBlue">{meetingName(o)}</span>
-                      {o.status === 'cancelled' ? <Pill tone="rose">ملغى</Pill> : o.sheetStatus === 'approved' ? <Pill tone="green">معتمد</Pill> : <Pill tone="amber">مسودة</Pill>}
+                      {o.status === 'cancelled' ? <Pill tone="rose">ملغى</Pill> : o.sheetStatus === 'approved' ? <Pill tone="green">محفوظ ومؤكد</Pill> : <Pill tone="amber">غير مؤكد</Pill>}
                     </span>
                     {hasPending(drafts[o.id]) ? <span className="mt-1 block text-[11px] font-black text-amber-700" data-testid={`pending-${o.id}`}>تغييرات غير محفوظة</span> : null}
                     {m ? (
@@ -114,7 +123,7 @@ export default function AttendancePanel({ adapter, occurrences, uniqueAttended, 
                     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-bold text-deepBlue/70">
                       <span>مسجّلون {formatCount(o.counts.registered)}</span>
                       <span>حاولوا {formatCount(o.counts.triedJoin)}</span>
-                      <span>حضور مؤكد {formatCount(o.counts.confirmed)}</span>
+                      <span>حاضرون {formatCount(o.counts.confirmed)}</span>
                     </span>
                   </button>
                 </li>

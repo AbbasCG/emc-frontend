@@ -212,7 +212,12 @@ describe('InstructorProgramAttendancePage', () => {
           data: {
             data: {
               occurrence: OCC,
-              sheet: { status: 'approved', approved_at: '2099-12-20T20:00:00Z', approved_by: { id: 9, name: 'المدير' } },
+              mode: 'manual',
+              kind: 'course',
+              can_edit: false,
+              can_save: false,
+              meeting_state: 'ended',
+              sheet: { status: 'approved', confirmed: true, approved_at: '2099-12-20T20:00:00Z', approved_by: { id: 9, name: 'المدير' } },
               groups: { registered: [1], tried_join: [], confirmed: [] },
               rows: [{ user_id: 1, name: 'أحمد', registration_status: 'registered', join_attempt: null, attendance: null }],
               summary: { registered: 1, tried_join: 0, confirmed: 0 },
@@ -228,7 +233,10 @@ describe('InstructorProgramAttendancePage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'دورة التصميم' })).toBeInTheDocument()
     expect(await screen.findByTestId('attendance-sheet')).toBeInTheDocument()
     expect(get).toHaveBeenCalledWith('/instructor/programs/7/occurrences/11/attendance', expect.anything())
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeDisabled()
+    // confirmed: read-only for the instructor (no «حاضر» / «غائب», no save)
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('save-sheet')).not.toBeInTheDocument()
+    expect(screen.getByTestId('confirmed-info')).toHaveTextContent('محفوظ ومؤكد · بواسطة المدير')
     expect(screen.getByTestId('locked-note')).toBeInTheDocument()
     expect(get).not.toHaveBeenCalledWith(expect.stringContaining('/admin/'), expect.anything())
   })

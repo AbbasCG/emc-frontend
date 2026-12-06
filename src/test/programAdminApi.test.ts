@@ -71,7 +71,7 @@ describe('attendance sheet normalizer', () => {
     ]
     const derived = normalizeAttendanceSheet({ data: { rows } })
     expect(derived.groups).toEqual({ registered: [1, 2, 3], triedJoin: [1], confirmed: [1, 3] })
-    expect(derived.summary).toEqual({ registered: 3, triedJoin: 1, confirmed: 2 })
+    expect(derived.summary).toMatchObject({ registered: 3, triedJoin: 1, confirmed: 2 })
 
     const server = normalizeAttendanceSheet({ data: { rows, groups: { registered: [1, 2], tried_join: [{ user_id: 2 }], confirmed: [] } } })
     expect(server.groups).toEqual({ registered: [1, 2], triedJoin: [2], confirmed: [] })
@@ -84,7 +84,9 @@ describe('attendance errors', () => {
     expect(toAttendanceError(failed(403, { data: { code: 'WORKSHOP_ATTENDANCE_RESTRICTED' } })).code).toBe('WORKSHOP_ATTENDANCE_RESTRICTED')
     expect(toAttendanceError(failed(403)).code).toBe('FORBIDDEN')
     expect(toAttendanceError(failed(423)).code).toBe('LOCKED')
-    expect(toAttendanceError(failed(422, { errors: { 'rows.0.status': ['حالة غير صالحة'] } })).message).toBe('حالة غير صالحة')
+    expect(toAttendanceError(failed(422, { errors: { rows: ['عدد الصفوف غير صالح'] } })).message).toBe('عدد الصفوف غير صالح')
+    // a refused row status is INVALID_STATUS, in this client's own words
+    expect(toAttendanceError(failed(422, { errors: { 'rows.0.status': ['حالة غير صالحة'] } }))).toMatchObject({ code: 'INVALID_STATUS', message: expect.stringContaining('«حاضر» أو «غائب»') })
     expect(toAttendanceError(new Error('offline')).code).toBe('OTHER')
     expect(isWorkshopAttendanceRestricted(failed(403, { code: 'WORKSHOP_ATTENDANCE_RESTRICTED' }))).toBe(true)
     expect(isWorkshopAttendanceRestricted(failed(500, { code: 'WORKSHOP_ATTENDANCE_RESTRICTED' }))).toBe(false)

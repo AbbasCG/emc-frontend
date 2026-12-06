@@ -37,7 +37,7 @@ export default function InstructorProgramAttendancePage() {
       <DashboardBreadcrumbs items={[{ label: 'دوراتي', href: BACK_HREF }, { label: 'حضور الدورة' }]} />
       <header className="space-y-1">
         <h1 className="text-xl font-black text-deepBlue sm:text-2xl">{data?.courseTitle ?? 'حضور الدورة'}</h1>
-        <p className="text-[12px] font-semibold text-deepBlue/60">اختر اللقاء، حدّد حالة كل مشارك، احفظ الكشف ثم اعتمده. أوقات اللقاءات بتوقيت هولندا.</p>
+        <p className="text-[12px] font-semibold text-deepBlue/60">اختر اللقاء، ثم حدّد «حاضر» أو «غائب» لكل مشارك. قبل بدء اللقاء يُحفظ الكشف كمسودة، وبعد بدئه «حفظ الكشف» يؤكّده. أوقات اللقاءات بتوقيت هولندا.</p>
         {validId && data && !data.attendanceRestricted && data.occurrences.length === 0 ? (
           <Link to={`/dashboard/instructor/attendance?course_id=${courseId}`} className="inline-block text-[12px] font-black text-customBlue underline">
             فتح كشف الجلسات التقليدي لهذه الدورة

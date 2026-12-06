@@ -49,6 +49,11 @@ function sheet(rawSheet: Record<string, unknown>): AttendanceSheetData {
   return normalizeAttendanceSheet({
     data: {
       occurrence: OCC_RAW,
+      mode: 'manual',
+      kind: 'course',
+      can_edit: true,
+      can_save: true,
+      meeting_state: 'ended',
       sheet: rawSheet,
       groups: { registered: [1], tried_join: [], confirmed: [] },
       rows: [{ user_id: 1, name: 'أحمد', registration_status: 'registered', join_attempt: null, attendance: { status: 'absent', source: 'sheet' } }],
@@ -79,61 +84,62 @@ describe('normalizeAttendanceSheet: legacy_locked', () => {
   })
 })
 
-describe('AttendanceSheet: a sheet locked by the legacy screen', () => {
-  it('a non-manager who may approve: the note, read-only rows, no save, and an ENABLED «اعتماد الكشف»', async () => {
+const radio = (name: 'حاضر' | 'غائب') => within(screen.getByTestId('att-card-1')).getByRole('radio', { name })
+
+describe('AttendanceSheet: a course sheet locked by the legacy screen', () => {
+  it('a non-manager who may approve: the note, read-only cards with the saved status, no save, and an ENABLED «تأكيد الكشف المحفوظ»', async () => {
     const adapter = adapterFor(sheet({ status: 'draft', legacy_locked: true }))
     const user = userEvent.setup()
     renderSheet(adapter, { isManager: false, canApprove: true })
 
     const note = await screen.findByTestId('legacy-locked-note')
     expect(note).toHaveAttribute('role', 'status')
-    expect(note).toHaveTextContent('حُفظ هذا الكشف من شاشة الحضور القديمة وقُفل. راجع الحالات ثم اعتمده.')
+    expect(note).toHaveTextContent('حُفظ هذا الكشف من شاشة الحضور القديمة وقُفل. راجع الحالات ثم أكّده.')
     expect(note).toHaveTextContent('تعديل الحالات متاح لفريق البرامج فقط.')
     expect(screen.queryByTestId('locked-note')).not.toBeInTheDocument()
 
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeDisabled()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('att-card-1')).getByTestId('state-badge')).toHaveTextContent('غائب')
     expect(screen.queryByRole('button', { name: 'تسجيل حضور مباشر' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /حفظ الكشف/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('save-sheet')).not.toBeInTheDocument()
 
-    const approve = screen.getByRole('button', { name: 'اعتماد الكشف' })
-    expect(approve).toBeEnabled()
-    await user.click(approve)
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'اعتماد الكشف' }))
+    const confirm = screen.getByRole('button', { name: 'تأكيد الكشف المحفوظ' })
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'تأكيد الكشف' }))
     expect(adapter.approve).toHaveBeenCalledWith(11)
     expect(adapter.save).not.toHaveBeenCalled()
   })
 
-  it('a stale unsaved choice kept by the parent does not hold the approval back', async () => {
+  it('a stale unsaved choice kept by the parent does not hold the confirmation back', async () => {
     renderSheet(adapterFor(sheet({ status: 'draft', legacy_locked: true })), { isManager: false, draft: { 1: 'present' }, onDraftChange: vi.fn() })
 
-    expect(await screen.findByRole('button', { name: 'اعتماد الكشف' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'تأكيد الكشف المحفوظ' })).toBeEnabled()
     expect(screen.queryByText('تغييرات غير محفوظة')).not.toBeInTheDocument()
   })
 
-  it('a non-manager without canApprove sees the note and read-only rows, with no actions at all', async () => {
+  it('a non-manager without canApprove sees the note and read-only cards, with no actions at all', async () => {
     renderSheet(adapterFor(sheet({ status: 'draft', legacy_locked: true })), { isManager: false, canApprove: false })
 
     const note = await screen.findByTestId('legacy-locked-note')
-    // not told to approve it: it waits for those who may
-    expect(note).toHaveTextContent('بانتظار اعتماده من المخوّلين.')
-    expect(note).not.toHaveTextContent('راجع الحالات ثم اعتمده.')
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /حفظ الكشف/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'اعتماد الكشف' })).not.toBeInTheDocument()
+    expect(note).toHaveTextContent('بانتظار تأكيده من المخوّلين.')
+    expect(note).not.toHaveTextContent('راجع الحالات ثم أكّده.')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('save-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تأكيد الكشف المحفوظ' })).not.toBeInTheDocument()
   })
 
   it('a manager keeps editing, and is not told that editing is for the programs team', async () => {
     renderSheet(adapterFor(sheet({ status: 'draft', legacy_locked: true })), { isManager: true })
 
     const note = await screen.findByTestId('legacy-locked-note')
-    expect(note).toHaveTextContent('راجع الحالات ثم اعتمده.')
+    expect(note).toHaveTextContent('راجع الحالات ثم أكّده.')
     expect(note).not.toHaveTextContent('تعديل الحالات متاح لفريق البرامج فقط.')
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeEnabled()
-    expect(screen.getByRole('button', { name: /حفظ الكشف/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'تسجيل حضور مباشر' })).toBeEnabled()
+    expect(radio('حاضر')).toBeEnabled()
+    expect(screen.getByTestId('save-sheet')).toHaveTextContent('حفظ الكشف')
   })
 
-  it('no note once the sheet is approved, and none for an ordinary draft', async () => {
+  it('no note once the sheet is confirmed, and none for an ordinary draft', async () => {
     const { unmount } = renderSheet(adapterFor(sheet({ status: 'approved', legacy_locked: true })), { isManager: false })
     expect(await screen.findByTestId('locked-note')).toBeInTheDocument()
     expect(screen.queryByTestId('legacy-locked-note')).not.toBeInTheDocument()
@@ -142,7 +148,7 @@ describe('AttendanceSheet: a sheet locked by the legacy screen', () => {
     renderSheet(adapterFor(sheet({ status: 'draft' })), { isManager: false })
     await screen.findByTestId('attendance-sheet')
     expect(screen.queryByTestId('legacy-locked-note')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeEnabled()
+    expect(radio('حاضر')).toBeEnabled()
   })
 })
 
@@ -236,34 +242,36 @@ describe('normalizeAttendanceProgramSheet', () => {
   })
 })
 
-describe('review fixes: what is shown is what is approved', () => {
-  it('read-only rows show the SAVED status, never the parent draft, and the stale draft is dropped', async () => {
+describe('review fixes: what is shown is what is confirmed', () => {
+  it('read-only cards show the SAVED status, never the parent draft, and the stale draft is dropped', async () => {
     const onDraftChange = vi.fn()
     renderSheet(adapterFor(sheet({ status: 'draft', legacy_locked: true })), { isManager: false, draft: { 1: 'present' }, onDraftChange })
 
-    const select = await screen.findByLabelText('حالة حضور أحمد')
-    expect(select).toBeDisabled()
-    expect(select).toHaveValue('absent')
+    const card = await screen.findByTestId('att-card-1')
+    expect(card).toHaveAttribute('data-state', 'absent')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     expect(onDraftChange).toHaveBeenCalledWith({})
   })
 
-  it('an editable row (a manager) still shows the unsaved choice', async () => {
+  it('an editable card (a manager) still shows the unsaved choice', async () => {
     renderSheet(adapterFor(sheet({ status: 'draft', legacy_locked: true })), { isManager: true, draft: { 1: 'present' }, onDraftChange: vi.fn() })
 
-    expect(await screen.findByLabelText('حالة حضور أحمد')).toHaveValue('present')
+    await screen.findByTestId('att-card-1')
+    expect(radio('حاضر')).toBeChecked()
   })
 
-  it('a successful approval empties that meeting draft', async () => {
+  it('confirming what is saved (nothing changed, meeting over) empties that meeting draft', async () => {
     const user = userEvent.setup()
     const onDraftChange = vi.fn()
     const data = sheet({ status: 'draft' })
     const adapter: AttendanceAdapter = { load: vi.fn().mockResolvedValue(data), save: vi.fn(), approve: vi.fn().mockResolvedValue(data) }
-    // a leftover entry equal to the saved status: not pending, so approval is allowed
+    // a leftover entry equal to the saved status: not pending, so «حفظ الكشف» confirms what is saved
     renderSheet(adapter, { isManager: true, draft: { 1: 'absent' }, onDraftChange })
 
-    await user.click(await screen.findByRole('button', { name: 'اعتماد الكشف' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'اعتماد الكشف' }))
+    await user.click(await screen.findByTestId('save-sheet'))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'حفظ الكشف' }))
     await waitFor(() => expect(adapter.approve).toHaveBeenCalledWith(11))
+    expect(adapter.save).not.toHaveBeenCalled()
     await waitFor(() => expect(onDraftChange).toHaveBeenCalledWith({}))
   })
 
@@ -280,7 +288,7 @@ describe('review fixes: what is shown is what is approved', () => {
     }
     render(<Host />)
 
-    expect(await screen.findByLabelText('حالة حضور أحمد')).toHaveValue('absent')
+    expect(await screen.findByTestId('att-card-1')).toHaveAttribute('data-state', 'absent')
     await waitFor(() => expect(screen.queryByTestId('pending-11')).not.toBeInTheDocument())
   })
 })
@@ -306,14 +314,14 @@ describe('AttendancePanel: the meeting asked for by the link', () => {
     await screen.findByTestId('attendance-sheet')
     expect(adapter.load).toHaveBeenCalledWith(12)
     expect(adapter.load).not.toHaveBeenCalledWith(11)
-    expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('اللقاء 2')
+    expect(within(screen.getByRole('list', { name: 'لقاءات الدورة' })).getByRole('button', { pressed: true })).toHaveTextContent('اللقاء 2')
   })
 
   it('ignores an id that is not in the list and falls back to the next meeting', async () => {
     const adapter = renderPanel(99)
     await screen.findByTestId('attendance-sheet')
     expect(adapter.load).toHaveBeenCalledWith(11)
-    expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('اللقاء 1')
+    expect(within(screen.getByRole('list', { name: 'لقاءات الدورة' })).getByRole('button', { pressed: true })).toHaveTextContent('اللقاء 1')
   })
 
   it('parseOccurrenceParam accepts only a positive whole number', () => {

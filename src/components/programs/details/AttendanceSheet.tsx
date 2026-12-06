@@ -1,33 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, Lock, RefreshCw, Save, ShieldAlert, UserCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, Lock, RefreshCw, Save, Search, ShieldAlert } from 'lucide-react'
 import toast from '@/lib/toast'
+import { cn } from '@/lib/utils'
 import { useFetchRetained } from '@/hooks/useFetchRetained'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import {
-  ATTENDANCE_STATUSES,
-  ATTENDANCE_STATUS_AR,
+  INCOMPLETE_SHEET_AR,
   ProgramAttendanceError,
+  isMarkable,
+  outsideReason,
   toAttendanceError,
   type AdminOccurrence,
   type AttendanceAdapter,
+  type AttendanceRowState,
   type AttendanceSheetData,
   type AttendanceSheetRow,
   type AttendanceStatus,
+  type CourseMarkStatus,
 } from '@/api/programAdminApi'
 import { ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
-import { Pill, RefreshFailedNotice, RegistrationBadge } from './detailsUi'
-import { tablistKeyDown } from './tablistKeys'
-import { NL_ZONE_NOTE, formatCount, nlStamp } from './detailsFormat'
-
-type GroupKey = 'registered' | 'triedJoin' | 'confirmed'
-
-const GROUPS: ReadonlyArray<{ key: GroupKey; label: string; hint: string }> = [
-  { key: 'registered', label: 'المسجّلون', hint: 'كل من له تسجيل فعّال في البرنامج. من هنا تحدّد حالة حضور كل مشارك.' },
-  { key: 'triedJoin', label: 'حاولوا الانضمام', hint: 'من نقر زر الانضمام (محاولة واحدة لكل مشارك مهما كرّر). المحاولة وحدها لا تعني حضورًا.' },
-  { key: 'confirmed', label: 'الحضور المؤكد', hint: 'من سجّلت له حالة حاضر أو متأخر في هذا الكشف.' },
-]
+import { Pill, RefreshFailedNotice } from './detailsUi'
+import { NL_ZONE_NOTE, formatCount, matchesSearch, nlStamp } from './detailsFormat'
+import AttendanceCard from './AttendanceCard'
 
 /** Unsaved status choices of one sheet, by participant. A cleared choice is never stored: it is simply removed. */
 export type AttendanceDraft = Record<number, AttendanceStatus | ''>
@@ -35,16 +32,16 @@ export type AttendanceDraft = Record<number, AttendanceStatus | ''>
 export type AttendanceSheetProps = {
   adapter: AttendanceAdapter
   occurrence: AdminOccurrence
-  /** Shows «اعتماد الكشف». */
+  /** May confirm a saved course sheet it cannot edit (a sheet locked by the legacy screen). */
   canApprove: boolean
   /** Nothing can be changed (a viewer who may only look). */
   readOnly?: boolean
-  /** A programs manager: may keep editing after the sheet was approved. */
+  /** A programs manager: may keep editing a course sheet after it was confirmed. */
   isManager?: boolean
   /** Where «back» goes when the server refuses the whole sheet (403). */
   backHref?: string
   backLabel?: string
-  /** Called after a successful save or approval, so the page can refresh its counts. */
+  /** Called after a successful save, so the page can refresh its counts. */
   onChanged?: () => void
   /**
    * The unsaved choices, owned by the parent so they survive switching meeting or tab. Without it the sheet keeps its own
@@ -69,76 +66,164 @@ export function AttendanceDeniedPanel({ error, backHref, backLabel }: { error: P
   )
 }
 
-function JoinAttemptLine({ row }: { row: AttendanceSheetRow }) {
-  const a = row.joinAttempt
-  if (!a) return <span className="text-[11px] font-semibold text-deepBlue/40">لم يحاول الانضمام</span>
+type FilterKey = 'all' | 'present' | 'absent' | 'unmarked' | 'not_joined' | 'other' | 'unregistered'
 
-  return (
-    <span className="text-[11px] font-semibold text-deepBlue/65">
-      <span className="font-mono font-black tabular-nums text-deepBlue">{formatCount(a.count)}</span> {a.count === 1 ? 'محاولة' : 'محاولات'} · أولها {nlStamp(a.firstAt)} · آخرها {nlStamp(a.lastAt)}
-    </span>
-  )
+/** The chip a card counts under. A row outside the registered-with-account set has its own chip, so the others add up. */
+function filterOf(state: AttendanceRowState | null, markable: boolean): Exclude<FilterKey, 'all'> {
+  if (!markable || state === null) return 'unregistered'
+  if (state === 'present') return 'present'
+  if (state === 'absent') return 'absent'
+  if (state === 'unmarked') return 'unmarked'
+  if (state === 'not_joined' || state === 'not_joined_yet') return 'not_joined'
+
+  return 'other'
+}
+
+/** The card state of a workshop participant: the server's word when it is a workshop state, otherwise derived from the row. */
+function workshopState(row: AttendanceSheetRow, ended: boolean): AttendanceRowState {
+  const s = row.state
+  const recorded = row.attendance?.status
+  if (s === 'present' || recorded === 'present' || s === 'late' || recorded === 'late') return s === 'late' || recorded === 'late' ? 'late' : 'present'
+  if (s === 'not_joined_yet' && !ended) return 'not_joined_yet'
+
+  return ended ? 'not_joined' : 'not_joined_yet'
+}
+
+/** How often an open sheet re-reads the clock, so a meeting loaded as «upcoming» turns «started» (and «ended») without a reload. */
+export const CLOCK_TICK_MS = 30_000
+
+/**
+ * The time line of a meeting. The server's `meeting_state` was true when the sheet was LOADED: it may only move forward with the clock
+ * (upcoming → started → ended), never back. Without it, the meeting's own UTC times decide.
+ */
+function meetingClock(data: AttendanceSheetData, occurrence: AdminOccurrence, now: number): { started: boolean; ended: boolean } {
+  const occ = data.occurrence ?? occurrence
+  const startsAt = Date.parse(occ.startsAtUtc)
+  const endsAt = Date.parse(occ.endsAtUtc)
+  const byClock = { started: now >= startsAt, ended: now >= endsAt }
+  const s = data.meetingState
+  if (s === 'ended') return { started: true, ended: true }
+  if (s === 'live') return { started: true, ended: byClock.ended }
+
+  return byClock
 }
 
 /**
- * The attendance sheet of ONE meeting. One component for both doors (programs managers, and the instructor of a course): the door is the
- * `adapter`. Three distinct groups (registered / tried to join / confirmed), a status per participant, a direct record for someone who is in
- * the meeting, «حفظ الكشف», and «اعتماد الكشف» behind a confirmation. After approval only a manager (`isManager`) may keep editing.
+ * The attendance of ONE meeting as a card grid, for both doors (programs managers, and the instructor of a course): the door is the
+ * `adapter`.
+ * - A WORKSHOP (`mode: auto`) is recorded by the EMC join and is read-only for everybody: «حاضر» (عبر EMC + first join), «لم ينضم بعد»
+ *   before the end, «لم ينضم» after it. No save, no approval, no direct record.
+ * - A COURSE (`mode: manual`) is marked «حاضر» / «غائب» per participant and saved by ONE button: before the start it is a draft
+ *   («حفظ كمسودة»); at/after the start «حفظ الكشف» confirms it, and every participant must have a status (INCOMPLETE_SHEET highlights the
+ *   rest). After confirmation only programs management edits it. A join attempt is shown as a reference only.
  */
 export default function AttendanceSheet({ adapter, occurrence, canApprove, readOnly = false, isManager = false, backHref = '/dashboard/instructor/courses', backLabel = 'العودة إلى دوراتي', onChanged, draft: draftProp, onDraftChange }: AttendanceSheetProps) {
   const occurrenceId = occurrence.id
   const { data: loaded, loading, error: loadFailure, refreshError, refetch } = useFetchRetained(() => adapter.load(occurrenceId), [adapter, occurrenceId])
-  // the answer of the last save / approval replaces what was loaded, until the sheet is read again
+  // the answer of the last save replaces what was loaded, until the sheet is read again
   const [fresh, setFresh] = useState<{ source: AttendanceSheetData | null; data: AttendanceSheetData } | null>(null)
   const data = fresh && fresh.source === loaded ? fresh.data : loaded
   const error = loadFailure != null ? toAttendanceError(loadFailure) : null
-  const [group, setGroup] = useState<GroupKey>('registered')
   const [ownDraft, setOwnDraft] = useState<AttendanceDraft>({})
   const draft = draftProp ?? ownDraft
   const setDraft = onDraftChange ?? setOwnDraft
-  const [busy, setBusy] = useState<'save' | 'approve' | number | null>(null)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState<'save' | 'confirm' | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState<'save' | 'confirm' | null>(null)
+  const [missingIds, setMissingIds] = useState<number[]>([])
+  const [query, setQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(query, 250)
+  const [filter, setFilter] = useState<FilterKey>('all')
+  const [now, setNow] = useState(() => Date.now())
   const load = useCallback(() => void refetch(), [refetch])
 
-  const approved = data?.sheet.status === 'approved'
-  const cancelled = occurrence.status === 'cancelled'
-  const locked = readOnly || cancelled || (approved && !isManager)
-  // saved and locked by the legacy screen, not approved yet: only programs management may still correct a row, but approval stays open
-  const legacyLocked = !approved && data?.sheet.legacyLocked === true
+  const workshop = data?.mode === 'auto'
+  const manual = data?.mode === 'manual'
+  const cancelled = occurrence.status === 'cancelled' || data?.meetingState === 'cancelled'
+  const confirmed = data?.sheet.confirmed === true
+  // saved and locked by the legacy screen, not confirmed yet: only programs management may still correct a row
+  const legacyLocked = manual && !confirmed && data?.sheet.legacyLocked === true
   const legacyReadOnly = legacyLocked && !isManager
-  const rowsLocked = locked || legacyReadOnly
+  const clock = data ? meetingClock(data, occurrence, now) : { started: false, ended: false }
+  // keep the clock moving while the meeting has not ended: «حفظ كمسودة» becomes «حفظ الكشف» at the start, without a reload
+  const ticking = data !== null && !clock.ended && !cancelled
+  useEffect(() => {
+    if (!ticking) return
+    const id = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
+
+    return () => window.clearInterval(id)
+  }, [ticking])
+  // the server decides (`can_edit` / `can_save`); the screen never widens it
+  const blocked = readOnly || cancelled || !manual || legacyReadOnly || (confirmed && !isManager)
+  const canEdit = !blocked && data?.canEdit === true
+  const canSave = !blocked && data?.canSave === true
+  const rowsLocked = !canEdit
+
+  const markOf = useCallback(
+    (r: AttendanceSheetRow): AttendanceStatus | '' => {
+      const saved = r.attendance?.status ?? ''
+      // a read-only card shows what is saved, never an unsaved choice
+      if (rowsLocked) return saved
+      const d = draft[r.userId]
+
+      return d !== undefined && d !== '' ? d : saved
+    },
+    [draft, rowsLocked],
+  )
 
   const dirty = useMemo(() => {
-    // rows this person may not change never count as pending, so a stale draft cannot hold «اعتماد الكشف» back
+    // rows this person may not change never count as pending
     if (!data || rowsLocked) return [] as AttendanceSheetRow[]
 
-    return data.rows.filter((r) => {
+    return data.rows.filter(isMarkable).filter((r) => {
       const d = draft[r.userId]
 
       return d !== undefined && d !== '' && d !== (r.attendance?.status ?? '')
     })
   }, [data, draft, rowsLocked])
 
-  // a choice kept for rows this person can no longer change can never be saved: drop it, so the meeting picker does not keep showing
-  // «تغييرات غير محفوظة» for it (also after the sheet was approved here or behind this screen's back)
+  // a choice kept for rows this person can no longer change can never be saved: drop it
   const hasDraft = Object.keys(draft).length > 0
   useEffect(() => {
     if (data && rowsLocked && hasDraft) setDraft({})
   }, [data, rowsLocked, hasDraft, setDraft])
 
-  const byId = useMemo(() => new Map((data?.rows ?? []).map((r) => [r.userId, r])), [data])
-  const visibleRows = useMemo(() => {
-    if (!data) return []
-    const ids = group === 'registered' ? data.groups.registered : group === 'triedJoin' ? data.groups.triedJoin : data.groups.confirmed
+  /** null: a row outside the registered-with-account set that has no recorded status (it shows only «غير مسجّل» / «ضيف بلا حساب»). */
+  const stateOf = useCallback(
+    (r: AttendanceSheetRow): AttendanceRowState | null => {
+      if (!isMarkable(r)) {
+        const saved = r.attendance?.status
 
-    return ids.map((id) => byId.get(id)).filter((r): r is AttendanceSheetRow => r !== undefined)
-  }, [data, group, byId])
+        return saved ?? (workshop && r.state === 'present' ? 'present' : null)
+      }
+      if (workshop) return workshopState(r, clock.ended)
+      const m = markOf(r)
 
-  /** Stores a choice only when it differs from what the server has; choosing the recorded value (or nothing) drops the draft entry. */
-  const chooseStatus = (row: AttendanceSheetRow, value: AttendanceStatus | '') => {
+      return m === '' ? 'unmarked' : m
+    },
+    [workshop, clock.ended, markOf],
+  )
+
+  const cards = useMemo(() => (data ? data.rows.map((r) => ({ row: r, state: stateOf(r), markable: isMarkable(r) })) : []), [data, stateOf])
+
+  const counts = useMemo(() => {
+    const c: Record<FilterKey, number> = { all: cards.length, present: 0, absent: 0, unmarked: 0, not_joined: 0, other: 0, unregistered: 0 }
+    for (const card of cards) c[filterOf(card.state, card.markable)] += 1
+
+    return c
+  }, [cards])
+
+  const visible = useMemo(
+    () => cards.filter((c) => (filter === 'all' || filterOf(c.state, c.markable) === filter) && matchesSearch(debouncedQuery, c.row.name, c.row.email)),
+    [cards, filter, debouncedQuery],
+  )
+
+  // a highlighted participant stops being «missing» as soon as a status is chosen
+  const missing = useMemo(() => new Set(missingIds.filter((id) => cards.some((c) => c.markable && c.row.userId === id && c.state === 'unmarked'))), [missingIds, cards])
+
+  const chooseStatus = (row: AttendanceSheetRow, value: CourseMarkStatus) => {
     setDraft((d) => {
       const copy = { ...d }
-      if (value === '' || value === (row.attendance?.status ?? '')) delete copy[row.userId]
+      if (value === (row.attendance?.status ?? '')) delete copy[row.userId]
       else copy[row.userId] = value
 
       return copy
@@ -153,26 +238,43 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
 
       return copy
     })
+    setMissingIds([])
     onChanged?.()
   }
 
   const failed = (e: unknown) => {
     const err = toAttendanceError(e)
+    if (err.code === 'INCOMPLETE_SHEET') {
+      setMissingIds(err.missingUserIds)
+      setFilter('all')
+    }
     toast.error(err.message)
-    // the sheet was approved / locked behind the screen's back: read it again so the page shows what the server holds
-    if (err.code === 'LOCKED' || err.code === 'ATTENDANCE_LOCKED') load()
+    // the sheet was confirmed / locked behind the screen's back, or it is a workshop: read it again so the page shows what the server holds
+    if (err.code === 'LOCKED' || err.code === 'ATTENDANCE_LOCKED' || err.code === 'WORKSHOP_ATTENDANCE_AUTOMATIC' || err.code === 'ATTENDANCE_FROM_EMC') load()
   }
 
-  const save = async () => {
-    if (dirty.length === 0 || busy !== null) return
+  /** Every registered participant with an account must have a status before a confirmed save; otherwise highlight who is left, send nothing. */
+  const unmarkedNow = (): number[] => (data ? data.rows.filter((r) => isMarkable(r) && markOf(r) === '').map((r) => r.userId) : [])
+
+  const runSave = async () => {
+    if (!data || busy !== null) return
+    setConfirmOpen(null)
     setBusy('save')
     try {
-      const next = await adapter.save(
-        occurrenceId,
-        dirty.map((r) => ({ userId: r.userId, status: draft[r.userId] as AttendanceStatus, source: 'sheet' as const })),
-      )
-      apply(next, dirty.map((r) => r.userId))
-      toast.success('تم حفظ الكشف')
+      const before = data.sheet.confirmed
+      if (dirty.length > 0) {
+        const next = await adapter.save(
+          occurrenceId,
+          dirty.map((r) => ({ userId: r.userId, status: draft[r.userId] as AttendanceStatus, source: 'sheet' as const })),
+        )
+        apply(next, dirty.map((r) => r.userId))
+        toast.success(next.sheet.confirmed && !before ? 'حُفظ الكشف وأُكِّد' : clock.started ? 'تم حفظ الكشف' : 'حُفظ الكشف كمسودة')
+      } else {
+        // nothing changed, the meeting started and the sheet is not confirmed: confirm what is saved
+        apply(await adapter.approve(occurrenceId), [])
+        setDraft({})
+        toast.success('حُفظ الكشف وأُكِّد')
+      }
     } catch (e) {
       failed(e)
     } finally {
@@ -180,33 +282,38 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
     }
   }
 
-  const recordDirect = async (row: AttendanceSheetRow) => {
-    if (busy !== null) return
-    setBusy(row.userId)
-    try {
-      const next = await adapter.save(occurrenceId, [{ userId: row.userId, status: 'present', source: 'direct' }])
-      apply(next, [row.userId])
-      toast.success(`سُجّل حضور ${row.name} مباشرةً`)
-    } catch (e) {
-      failed(e)
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const approve = async () => {
-    setConfirmOpen(false)
-    setBusy('approve')
+  const runConfirm = async () => {
+    setConfirmOpen(null)
+    setBusy('confirm')
     try {
       apply(await adapter.approve(occurrenceId), [])
-      // what was approved is what the server holds: nothing of this meeting is pending any more
       setDraft({})
-      toast.success('اعتُمد الكشف')
+      toast.success('أُكِّد الكشف المحفوظ')
     } catch (e) {
       failed(e)
     } finally {
       setBusy(null)
     }
+  }
+
+  const requestSave = () => {
+    if (!data || busy !== null) return
+    if (clock.started) {
+      const left = unmarkedNow()
+      if (left.length > 0) {
+        setMissingIds(left)
+        setFilter('all')
+
+        return
+      }
+      // the first confirmation tells every participant: ask once
+      if (!data.sheet.confirmed) {
+        setConfirmOpen('save')
+
+        return
+      }
+    }
+    void runSave()
   }
 
   if (loading && !data) return <LoadingPanel label="جارٍ تحميل كشف الحضور…" />
@@ -225,35 +332,96 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
   }
   if (!data) return null
 
-  const counts: Record<GroupKey, number> = { registered: data.summary.registered, triedJoin: data.summary.triedJoin, confirmed: data.summary.confirmed }
-  const activeGroup = GROUPS.find((g) => g.key === group) ?? GROUPS[0]
+  // every figure is counted on ONE set, the registered participants with an account (the server's set for «لم ينضم» and INCOMPLETE_SHEET),
+  // so «حضر X من Y · لم ينضم Z» adds up; the rest is said apart
+  const registered = cards.filter((c) => c.markable).length
+  const guests = cards.filter((c) => outsideReason(c.row) === 'guest').length
+  const unregistered = cards.filter((c) => outsideReason(c.row) === 'unregistered').length
+  const otherClass = cards.filter((c) => outsideReason(c.row) === 'other_class').length
+  const notJoinedWord = clock.ended ? 'لم ينضم' : 'لم ينضم بعد'
+  const presentCount = counts.present + cards.filter((c) => c.markable && c.state === 'late').length
+  const outside = [
+    otherClass > 0 ? ` · ${formatCount(otherClass)} ليس من صف هذا اللقاء` : '',
+    unregistered > 0 ? ` · ${formatCount(unregistered)} غير مسجّل` : '',
+    guests > 0 ? ` · ${formatCount(guests)} ضيف بلا حساب` : '',
+  ].join('')
+  const unregisteredChip = counts.unregistered > 0 ? [{ key: 'unregistered' as const, label: 'خارج الكشف' }] : []
+  const chips: ReadonlyArray<{ key: FilterKey; label: string }> = workshop
+    ? [
+        { key: 'all', label: 'الكل' },
+        { key: 'present', label: 'حاضر' },
+        { key: 'not_joined', label: notJoinedWord },
+        ...unregisteredChip,
+      ]
+    : [
+        { key: 'all', label: 'الكل' },
+        { key: 'present', label: 'حاضر' },
+        { key: 'absent', label: 'غائب' },
+        { key: 'unmarked', label: 'لم تُحدَّد' },
+        ...(counts.other > 0 ? [{ key: 'other' as const, label: 'حالات أخرى' }] : []),
+        ...unregisteredChip,
+      ]
+
+  const saveEnabled = canSave && busy === null && (dirty.length > 0 || (clock.started && !confirmed))
+  const showConfirmSaved = manual && legacyReadOnly && canApprove && !readOnly && !cancelled && clock.started && !confirmed
 
   return (
-    <div className="space-y-4 text-right" data-testid="attendance-sheet">
+    <div className="space-y-4 text-right" data-testid="attendance-sheet" data-mode={data.mode ?? 'unknown'}>
       {refreshError != null ? <RefreshFailedNotice onRetry={load} what="كشف الحضور" /> : null}
 
-      {/* sheet state */}
+      {/* sheet state + summary */}
       <div className="flex flex-wrap items-center gap-2">
-        {approved ? (
-          <Pill tone="green">
-            <CheckCircle2 className="h-3 w-3" aria-hidden />
-            الكشف معتمد
-          </Pill>
-        ) : (
-          <Pill tone="amber">مسودة (غير معتمد)</Pill>
-        )}
-        {approved ? (
-          <span className="text-[11px] font-bold text-deepBlue/60" data-testid="approval-info">
-            اعتمده {data.sheet.approvedBy?.name ?? '—'} · {nlStamp(data.sheet.approvedAt)} {NL_ZONE_NOTE}
-          </span>
+        {workshop ? (
+          <Pill tone="blue">حضور تلقائي عبر EMC</Pill>
+        ) : manual ? (
+          confirmed ? (
+            <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="confirmed-info">
+              <Pill tone="green">
+                <CheckCircle2 className="h-3 w-3" aria-hidden />
+                محفوظ ومؤكد
+              </Pill>{' '}
+              <span className="text-[11px] font-bold text-deepBlue/60">
+                · بواسطة {data.sheet.confirmedBy?.name ?? '—'} · {nlStamp(data.sheet.confirmedAt)} {NL_ZONE_NOTE}
+              </span>
+            </span>
+          ) : clock.started || data.sheet.awaitingSave ? (
+            <Pill tone="amber">بانتظار حفظ الكشف</Pill>
+          ) : (
+            <Pill tone="slate">مسودة</Pill>
+          )
         ) : null}
       </div>
 
+      <p className="text-[13px] font-black text-deepBlue" data-testid="attendance-summary">
+        {workshop ? (
+          <>
+            حضر {formatCount(presentCount)} من {formatCount(registered)} · {notJoinedWord} {formatCount(counts.not_joined)}
+            {outside}
+          </>
+        ) : (
+          <>
+            حاضر {formatCount(presentCount)} · غائب {formatCount(counts.absent)} · لم تُحدَّد {formatCount(counts.unmarked)} · من {formatCount(registered)}
+            {outside}
+          </>
+        )}
+      </p>
+
+      {workshop ? (
+        <p role="note" className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900" data-testid="workshop-auto-note">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          يُسجَّل حضور الورشة تلقائيًا عند الانضمام عبر EMC، والكشف للاطلاع فقط ولا يُعدَّل يدويًا.
+        </p>
+      ) : manual && canEdit ? (
+        <p className="text-[11px] font-semibold leading-relaxed text-deepBlue/60">
+          حدّد «حاضر» أو «غائب» لكل مشارك. قبل بدء اللقاء يُحفظ الكشف كمسودة، وبعد بدئه يُحفظ ويُؤكَّد بشرط تحديد حالة الجميع. ضغطة «انضم الآن» مرجع فقط ولا تُعدّ حضورًا.
+        </p>
+      ) : null}
+
       {cancelled ? <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-bold text-rose-800">هذا اللقاء ملغى: الكشف للاطلاع فقط.</p> : null}
-      {approved && !isManager && !readOnly ? (
+      {manual && confirmed && !isManager && !readOnly ? (
         <p role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-900" data-testid="locked-note">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          اعتُمد الكشف ولا يمكن تعديله إلا من إدارة البرامج.
+          حُفظ الكشف وأُكِّد، ولا يُعدَّل بعد ذلك إلا من إدارة البرامج.
         </p>
       ) : null}
       {legacyLocked && !cancelled ? (
@@ -261,145 +429,128 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
           <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
             حُفظ هذا الكشف من شاشة الحضور القديمة وقُفل.
-            {canApprove && !readOnly ? ' راجع الحالات ثم اعتمده.' : ' بانتظار اعتماده من المخوّلين.'}
+            {canApprove && !readOnly ? ' راجع الحالات ثم أكّده.' : ' بانتظار تأكيده من المخوّلين.'}
             {isManager ? null : ' تعديل الحالات متاح لفريق البرامج فقط.'}
           </span>
         </p>
       ) : null}
 
-      {/* three distinct groups */}
-      <div role="tablist" aria-label="مجموعات الكشف" className="grid grid-cols-3 gap-2">
-        {GROUPS.map((g, i) => (
+      {missing.size > 0 ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[12px] font-bold text-rose-800" data-testid="incomplete-alert">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            {INCOMPLETE_SHEET_AR} (المتبقّي: {formatCount(missing.size)})
+          </span>
           <button
-            key={g.key}
             type="button"
-            role="tab"
-            id={`att-tab-${g.key}`}
-            aria-selected={group === g.key}
-            aria-controls="att-panel"
-            tabIndex={group === g.key ? 0 : -1}
-            onClick={() => setGroup(g.key)}
-            onKeyDown={(e) => tablistKeyDown(e, i, GROUPS.length, (n) => setGroup(GROUPS[n].key), (n) => `att-tab-${GROUPS[n].key}`)}
-            className={`min-w-0 rounded-2xl border px-2 py-2.5 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue ${
-              group === g.key ? 'border-customBlue bg-customBlue text-white shadow-sm' : 'border-slate-200 bg-white text-deepBlue hover:bg-slate-50'
-            }`}
+            onClick={() => setFilter('unmarked')}
+            className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-black text-rose-800 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
           >
-            <span className="block font-mono text-lg font-black tabular-nums">{formatCount(counts[g.key])}</span>
-            <span className="block text-[11px] font-black leading-snug">{g.label}</span>
+            عرض غير المحدَّدين
           </button>
-        ))}
-      </div>
-      <p className="text-[11px] font-semibold leading-relaxed text-deepBlue/55">{activeGroup.hint}</p>
+        </div>
+      ) : null}
 
-      <div role="tabpanel" id="att-panel" aria-labelledby={`att-tab-${group}`}>
-        {visibleRows.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-[13px] font-bold text-deepBlue/55">
-            {group === 'registered' ? 'لا يوجد مسجّلون في هذا اللقاء بعد.' : group === 'triedJoin' ? 'لم يحاول أحد الانضمام بعد.' : 'لم يُسجَّل حضور مؤكد بعد.'}
-          </p>
-        ) : (
-          <ul className="space-y-2" aria-label={activeGroup.label}>
-            {visibleRows.map((r) => {
-              // a read-only row shows what is saved, never an unsaved choice: what the reviewer sees is exactly what «اعتماد الكشف» approves
-              const saved = r.attendance?.status ?? ''
-              const current = rowsLocked ? saved : (draft[r.userId] ?? saved)
-              const confirmed = r.attendance?.status === 'present' || r.attendance?.status === 'late'
-
-              return (
-                <li key={r.userId} className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3" data-testid={`att-row-${r.userId}`}>
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 space-y-1">
-                      <p id={`att-name-${r.userId}`} className="break-words text-[13px] font-black text-deepBlue">{r.name}</p>
-                      {r.email ? (
-                        <p dir="ltr" className="break-all text-right text-[11px] font-semibold text-deepBlue/50">
-                          {r.email}
-                        </p>
-                      ) : null}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <RegistrationBadge status={r.registrationStatus} />
-                        {confirmed ? <Pill tone="green">حضور مؤكد{r.attendance?.source === 'direct' ? ' · مباشر' : ''}</Pill> : null}
-                      </div>
-                      {group !== 'registered' || r.joinAttempt ? <p><JoinAttemptLine row={r} /></p> : null}
-                      {group === 'confirmed' && r.attendance ? (
-                        <p className="text-[11px] font-semibold text-deepBlue/60">
-                          {ATTENDANCE_STATUS_AR[r.attendance.status]} · سجّله {r.attendance.confirmedBy?.name ?? '—'} · {nlStamp(r.attendance.confirmedAt)}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {group === 'confirmed' ? null : (
-                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                        {group === 'registered' ? (
-                          <select
-                            value={current}
-                            disabled={rowsLocked || busy !== null}
-                            onChange={(e) => chooseStatus(r, e.target.value as AttendanceStatus | '')}
-                            aria-label={`حالة حضور ${r.name}`}
-                            className="h-10 min-w-[8.5rem] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-[12px] font-bold text-deepBlue outline-none focus:border-customBlue focus:ring-4 focus:ring-sky-100 disabled:bg-slate-50 disabled:opacity-70 sm:flex-none"
-                          >
-                            {/* a status that was already recorded cannot be «un-chosen» here: the empty option only exists while nothing is recorded */}
-                            <option value="" disabled={Boolean(r.attendance)}>— اختر —</option>
-                            {ATTENDANCE_STATUSES.map((s) => (
-                              <option key={s} value={s}>
-                                {ATTENDANCE_STATUS_AR[s]}
-                              </option>
-                            ))}
-                          </select>
-                        ) : r.attendance ? (
-                          <Pill tone={confirmed ? 'green' : 'slate'}>{ATTENDANCE_STATUS_AR[r.attendance.status]}</Pill>
-                        ) : null}
-                        {!rowsLocked && !confirmed ? (
-                          <button
-                            type="button"
-                            disabled={busy !== null}
-                            onClick={() => void recordDirect(r)}
-                            aria-describedby={`att-name-${r.userId}`}
-                            aria-busy={busy === r.userId}
-                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-[12px] font-black text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
-                          >
-                            <UserCheck className="h-4 w-4" aria-hidden />
-                            تسجيل حضور مباشر
-                          </button>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+      {/* toolbar: search + status filter */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-xs">
+          <label htmlFor={`att-search-${occurrenceId}`} className="sr-only">
+            ابحث بالاسم أو البريد
+          </label>
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-deepBlue/40" aria-hidden />
+          <input
+            id={`att-search-${occurrenceId}`}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="ابحث بالاسم أو البريد"
+            autoComplete="off"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white pe-3 ps-9 text-[12px] font-bold text-deepBlue outline-none focus:border-customBlue focus:ring-4 focus:ring-sky-100"
+          />
+        </div>
+        <div role="group" aria-label="تصفية حسب الحالة" className="flex flex-wrap gap-1.5">
+          {chips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={filter === c.key}
+              onClick={() => setFilter(c.key)}
+              data-testid={`filter-${c.key}`}
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12px] font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue',
+                filter === c.key ? 'border-customBlue bg-customBlue text-white' : 'border-slate-200 bg-white text-deepBlue hover:bg-slate-50',
+              )}
+            >
+              {c.label}
+              <span className="font-mono tabular-nums">{formatCount(counts[c.key])}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      <p className="text-[11px] font-semibold text-deepBlue/50">أوقات المحاولات والاعتماد {NL_ZONE_NOTE}.</p>
+      <p className="sr-only" aria-live="polite">
+        يظهر {formatCount(visible.length)} من {formatCount(cards.length)}
+      </p>
 
-      {/* actions */}
-      {/* a legacy-locked sheet keeps the bar for «اعتماد الكشف» only, and only for someone who may approve */}
-      {!readOnly && !cancelled && !(legacyReadOnly && !canApprove) ? (
+      {cards.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-[13px] font-bold text-deepBlue/55">لا يوجد مسجّلون في هذا اللقاء بعد.</p>
+      ) : visible.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-[13px] font-bold text-deepBlue/55" data-testid="no-match">
+          لا يوجد مشاركون يطابقون البحث أو التصفية.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="المشاركون" data-testid="attendance-grid">
+          {visible.map(({ row, state, markable }) => {
+            const mark = markOf(row)
+
+            return (
+              <AttendanceCard
+                key={row.userId}
+                row={row}
+                workshop={workshop}
+                state={state}
+                mark={mark === 'present' || mark === 'absent' ? mark : ''}
+                // a participant outside the registered-with-account set is never marked here
+                editable={canEdit && markable}
+                disabled={busy !== null}
+                missing={missing.has(row.userId)}
+                unsaved={!rowsLocked && dirty.some((d) => d.userId === row.userId)}
+                onMark={(v) => chooseStatus(row, v)}
+              />
+            )
+          })}
+        </ul>
+      )}
+
+      <p className="text-[11px] font-semibold text-deepBlue/50">الأوقات {NL_ZONE_NOTE}، بنظام 24 ساعة.</p>
+
+      {/* one action bar: the save of a course sheet, or confirming a sheet saved by the legacy screen */}
+      {canSave || showConfirmSaved ? (
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-lg backdrop-blur">
-          {legacyReadOnly ? null : (
+          {canSave ? (
             <button
               type="button"
-              disabled={locked || dirty.length === 0 || busy !== null}
+              disabled={!saveEnabled}
               aria-busy={busy === 'save'}
-              onClick={() => void save()}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 text-[13px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-50 sm:flex-none"
+              onClick={requestSave}
+              data-testid="save-sheet"
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 text-[13px] font-black text-white shadow-sm transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue disabled:opacity-50 sm:flex-none"
             >
               {busy === 'save' ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
-              حفظ الكشف{dirty.length > 0 ? ` (${dirty.length})` : ''}
+              {clock.started ? 'حفظ الكشف' : 'حفظ كمسودة'}
+              {dirty.length > 0 ? ` (${dirty.length})` : ''}
             </button>
-          )}
-          {canApprove && !approved ? (
+          ) : null}
+          {showConfirmSaved ? (
             <button
               type="button"
-              // `locked` (view-only, cancelled, approved) — never the legacy read-only rows, which must not block approval
-              disabled={locked || dirty.length > 0 || busy !== null || data.rows.length === 0}
-              aria-busy={busy === 'approve'}
-              onClick={() => setConfirmOpen(true)}
-              title={dirty.length > 0 ? 'احفظ التعديلات أولًا ثم اعتمد' : undefined}
+              disabled={busy !== null}
+              aria-busy={busy === 'confirm'}
+              onClick={() => setConfirmOpen('confirm')}
               className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-deepBlue px-5 text-[13px] font-black text-white transition hover:bg-customBlue disabled:opacity-50 sm:flex-none"
             >
-              {busy === 'approve' ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
-              اعتماد الكشف
+              {busy === 'confirm' ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+              تأكيد الكشف المحفوظ
             </button>
           ) : null}
           {dirty.length > 0 ? <span className="text-[11px] font-black text-amber-700">تغييرات غير محفوظة</span> : null}
@@ -410,12 +561,12 @@ export default function AttendanceSheet({ adapter, occurrence, canApprove, readO
         <ConfirmDialog
           open
           variant="primary"
-          title="اعتماد كشف الحضور؟"
-          description="بعد الاعتماد لا يُعدَّل الكشف إلا من إدارة البرامج، ويُبنى عليه إرسال دعوات التقييم لمن حضر. تأكد من حالات الجميع."
-          confirmLabel="اعتماد الكشف"
+          title={confirmOpen === 'save' ? 'حفظ الكشف وتأكيده؟' : 'تأكيد الكشف المحفوظ؟'}
+          description="بعد التأكيد لا يُعدَّل الكشف إلا من إدارة البرامج، ويُبلَّغ الحاضرون بتسجيل حضورهم ويُبنى عليه إرسال دعوات التقييم. تأكد من حالات الجميع."
+          confirmLabel={confirmOpen === 'save' ? 'حفظ الكشف' : 'تأكيد الكشف'}
           cancelLabel="رجوع"
-          onConfirm={() => void approve()}
-          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => void (confirmOpen === 'save' ? runSave() : runConfirm())}
+          onCancel={() => setConfirmOpen(null)}
         />
       ) : null}
     </div>

@@ -112,7 +112,7 @@ export default function EvaluationsSection({ courseId }: { courseId: number }) {
         error={error != null}
         empty={!data || (data.invited === 0 && data.responses === 0)}
         emptyTitle="لم تُرسل دعوات التقييم بعد"
-        emptyHint="تُرسل الدعوات تلقائيًا لمن حضر بعد اعتماد كشف الحضور وبعد انتهاء الورشة أو آخر لقاء في الدورة بنصف ساعة."
+        emptyHint="تُرسل الدعوات تلقائيًا بعد نصف ساعة من النهاية: في الورشة لمن انضم عبر EMC، وفي الدورة لمن سُجّل حاضرًا في لقاء واحد على الأقل بعد حفظ كشوف الحضور وتأكيدها."
         errorTitle="تعذّر تحميل التقييمات"
         onRetry={retry}
       >

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
-import { AlertCircle, Ban, CheckCircle2, Clock, Loader2, MailWarning, Star } from 'lucide-react'
+import { AlertCircle, Ban, CheckCircle2, Clock, Loader2, MailWarning, Star, UserX } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
 import { useOptionalAuth } from '@/contexts/AuthContext'
 import { getApiErrorMessage } from '@/api/apiErrors'
@@ -93,6 +93,12 @@ const UNUSABLE_COPY: Record<Unusable, { title: string; body: string; tone: strin
     body: 'هذا التقييم لم يعد متاحًا لأن البرنامج أُلغي أو لم يعد منشورًا. شكرًا لاهتمامك.',
     tone: 'bg-slate-100 text-slate-500 ring-slate-200',
     Icon: Ban,
+  },
+  not_eligible: {
+    title: 'هذا التقييم متاح لمن حضر البرنامج فقط.',
+    body: 'لم يُسجَّل حضورك في هذا البرنامج، لذلك لا يُتاح لك إرسال تقييم من هذا الرابط. إن كنت ترى أن هذا خطأ فتواصل مع فريق EMC.',
+    tone: 'bg-slate-100 text-slate-500 ring-slate-200',
+    Icon: UserX,
   },
   invalid: {
     title: 'رابط التقييم غير صحيح',

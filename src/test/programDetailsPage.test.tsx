@@ -71,7 +71,7 @@ function overview(o: OverviewOver = {}) {
   }
 }
 
-function sheetPayload(over: { approved?: boolean; rows?: Array<Record<string, unknown>> } = {}) {
+function sheetPayload(over: { approved?: boolean; rows?: Array<Record<string, unknown>>; course?: boolean } = {}) {
   const rows = over.rows ?? [
     { user_id: 1, name: 'أحمد', email: 'ahmad@example.com', registration_status: 'registered', join_attempt: { count: 3, first_at: '2026-12-20T17:25:00Z', last_at: '2026-12-20T17:40:00Z' }, attendance: null },
     { user_id: 2, name: 'ليلى', email: 'layla@example.com', registration_status: 'payment_confirmed', join_attempt: null, attendance: null },
@@ -89,6 +89,12 @@ function sheetPayload(over: { approved?: boolean; rows?: Array<Record<string, un
     success: true,
     data: {
       occurrence: occ(11, 1, 'AB12CD', '2026-12-20T17:30:00Z', '2026-12-20T19:00:00Z'),
+      // the default program is a workshop: automatic and read-only; a course sheet is the manual one
+      mode: over.course ? 'manual' : 'auto',
+      kind: over.course ? 'course' : 'workshop',
+      can_edit: over.course === true,
+      can_save: over.course === true,
+      meeting_state: 'ended',
       sheet: over.approved ? { status: 'approved', approved_at: '2026-12-20T20:00:00Z', approved_by: { id: 9, name: 'المدير' } } : { status: 'draft', approved_at: null, approved_by: null },
       groups: { registered: [1, 2, 3], tried_join: [1, 3], confirmed: [3] },
       rows,
@@ -384,104 +390,52 @@ describe('«الحضور»: the meeting sheet', () => {
     return screen.findByTestId('attendance-sheet')
   }
 
-  it('shows three distinct groups with their counts and lets each be opened', async () => {
-    mockApi()
+  it('a workshop: read-only cards with «حاضر» / «لم ينضم», the summary, and no save, approval or direct record', async () => {
+    const workshopRows = [
+      { user_id: 1, name: 'أحمد', email: 'ahmad@example.com', state: 'present', joined_at: '2026-12-20T17:31:00Z', source: 'emc', join_attempt: { count: 3, first_at: '2026-12-20T17:31:00Z', last_at: '2026-12-20T17:40:00Z' }, attendance: { status: 'present', source: 'emc', confirmed_at: '2026-12-20T17:31:00Z', confirmed_by: null } },
+      { user_id: 2, name: 'ليلى', email: 'layla@example.com', state: 'not_joined', joined_at: null, source: null, join_attempt: null, attendance: null },
+    ]
+    mockApi({ sheet: sheetPayload({ rows: workshopRows }) })
     const user = userEvent.setup()
     renderPage()
     await openAttendance(user)
 
-    const registered = screen.getByRole('tab', { name: /المسجّلون/ })
-    const tried = screen.getByRole('tab', { name: /حاولوا الانضمام/ })
-    const confirmed = screen.getByRole('tab', { name: /الحضور المؤكد/ })
-    expect(registered).toHaveTextContent('3')
-    expect(tried).toHaveTextContent('2')
-    expect(confirmed).toHaveTextContent('1')
-    // registered: everyone, with a status select
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeInTheDocument()
-    expect(screen.getByLabelText('حالة حضور ليلى')).toBeInTheDocument()
-
-    await user.click(tried)
-    const list = screen.getByRole('list', { name: 'حاولوا الانضمام' })
-    expect(within(list).getByText('أحمد')).toBeInTheDocument()
-    expect(within(list).queryByText('ليلى')).not.toBeInTheDocument()
-    expect(list).toHaveTextContent('3 محاولات')
-
-    await user.click(confirmed)
-    const confirmedList = screen.getByRole('list', { name: 'الحضور المؤكد' })
-    expect(within(confirmedList).getByText('خالد')).toBeInTheDocument()
-    expect(confirmedList).toHaveTextContent('سجّله المدير')
-    expect(confirmedList).toHaveTextContent('20/12/2026 20:10') // Amsterdam
+    expect(screen.getByTestId('att-card-1')).toHaveTextContent('عبر EMC')
+    expect(screen.getByTestId('att-card-1')).toHaveTextContent('أول انضمام 18:31')
+    expect(within(screen.getByTestId('att-card-2')).getByTestId('state-badge')).toHaveTextContent('لم ينضم')
+    expect(screen.getByTestId('attendance-summary')).toHaveTextContent('حضر 1 من 2 · لم ينضم 1')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /حفظ|اعتماد|تأكيد الكشف|تسجيل حضور مباشر/ })).not.toBeInTheDocument()
   })
 
-  it('saves only the changed rows with source «sheet»', async () => {
-    mockApi()
+  it('a course: programs management marks «حاضر» / «غائب» and «حفظ الكشف» confirms after a question', async () => {
+    mockApi({ sheet: sheetPayload({ course: true }) })
     const user = userEvent.setup()
-    put.mockResolvedValueOnce({ data: sheetPayload() })
+    put.mockResolvedValueOnce({ data: sheetPayload({ course: true, approved: true }) })
     renderPage()
     await openAttendance(user)
 
-    const save = screen.getByRole('button', { name: /حفظ الكشف/ })
-    expect(save).toBeDisabled()
-    await user.selectOptions(screen.getByLabelText('حالة حضور أحمد'), 'late')
+    expect(within(screen.getByTestId('att-card-1')).getByTestId('join-reference')).toHaveTextContent('ضغط انضم الآن 18:25 · 3 مرات')
+    expect(screen.getByTestId('att-card-3')).toHaveTextContent('سجّله المدير · 20/12/2026 20:10')
+    await user.click(within(screen.getByTestId('att-card-1')).getByRole('radio', { name: 'حاضر' }))
+    await user.click(within(screen.getByTestId('att-card-2')).getByRole('radio', { name: 'غائب' }))
     expect(screen.getByText('تغييرات غير محفوظة')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /حفظ الكشف \(1\)/ }))
+    await user.click(screen.getByRole('button', { name: /حفظ الكشف \(2\)/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'حفظ الكشف' }))
 
     await waitFor(() =>
-      expect(put).toHaveBeenCalledWith('/admin/programs/7/occurrences/11/attendance', { rows: [{ user_id: 1, status: 'late', source: 'sheet' }] }, expect.anything()),
+      expect(put).toHaveBeenCalledWith(
+        '/admin/programs/7/occurrences/11/attendance',
+        { rows: [{ user_id: 1, status: 'present', source: 'sheet' }, { user_id: 2, status: 'absent', source: 'sheet' }] },
+        expect.anything(),
+      ),
     )
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('تم حفظ الكشف'))
-  })
-
-  it('records a registered participant who is in the meeting directly (source «direct»)', async () => {
-    mockApi()
-    const user = userEvent.setup()
-    put.mockResolvedValueOnce({ data: sheetPayload() })
-    renderPage()
-    await openAttendance(user)
-
-    const layla = screen.getByLabelText('حالة حضور ليلى').closest('li') as HTMLElement
-    await user.click(within(layla).getByRole('button', { name: 'تسجيل حضور مباشر' }))
-    await waitFor(() =>
-      expect(put).toHaveBeenCalledWith('/admin/programs/7/occurrences/11/attendance', { rows: [{ user_id: 2, status: 'present', source: 'direct' }] }, expect.anything()),
-    )
-    // a participant already confirmed has no such action
-    const khaled = screen.getByLabelText('حالة حضور خالد').closest('li') as HTMLElement
-    expect(within(khaled).queryByRole('button', { name: 'تسجيل حضور مباشر' })).not.toBeInTheDocument()
-  })
-
-  it('approves only after a confirmation, then shows who approved and when (Amsterdam time)', async () => {
-    mockApi()
-    const user = userEvent.setup()
-    post.mockResolvedValueOnce({ data: sheetPayload({ approved: true }) })
-    renderPage()
-    await openAttendance(user)
-
-    expect(screen.queryByTestId('approval-info')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'اعتماد الكشف' }))
-    expect(post).not.toHaveBeenCalled()
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('اعتماد كشف الحضور؟')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'اعتماد الكشف' }))
-
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/admin/programs/7/occurrences/11/attendance/approve', {}, expect.anything()))
-    const info = await screen.findByTestId('approval-info')
-    expect(info).toHaveTextContent('اعتمده المدير')
-    expect(info).toHaveTextContent('20/12/2026 21:00')
+    const info = await screen.findByTestId('confirmed-info')
+    expect(info).toHaveTextContent('محفوظ ومؤكد · بواسطة المدير · 20/12/2026 21:00')
     expect(info).toHaveTextContent('بتوقيت هولندا')
-    // a manager can still edit after approval: no lock note, select enabled
+    // a manager can still edit after confirmation
     expect(screen.queryByTestId('locked-note')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('حالة حضور أحمد')).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'اعتماد الكشف' })).not.toBeInTheDocument()
-  })
-
-  it('cannot approve with unsaved changes', async () => {
-    mockApi()
-    const user = userEvent.setup()
-    renderPage()
-    await openAttendance(user)
-
-    await user.selectOptions(screen.getByLabelText('حالة حضور ليلى'), 'absent')
-    expect(screen.getByRole('button', { name: 'اعتماد الكشف' })).toBeDisabled()
+    expect(within(screen.getByTestId('att-card-1')).getByRole('radio', { name: 'حاضر' })).toBeEnabled()
   })
 
   it('a course shows a meeting picker with per-meeting counts and the unique-attended number', async () => {
@@ -511,7 +465,7 @@ describe('«الحضور»: the meeting sheet', () => {
     expect(within(picker).getAllByRole('button')).toHaveLength(2)
     expect(picker).toHaveTextContent('مسجّلون 10')
     expect(picker).toHaveTextContent('حاولوا 8')
-    expect(picker).toHaveTextContent('حضور مؤكد 6')
+    expect(picker).toHaveTextContent('حاضرون 6')
     expect(screen.getAllByText(/حضروا لقاءً واحدًا على الأقل/).some((el) => el.textContent?.includes('7'))).toBe(true)
 
     // the next meeting that has not ended is opened first (the second, in 2099; the first ended in 2025)

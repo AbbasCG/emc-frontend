@@ -1,0 +1,624 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, RefreshCw, X } from 'lucide-react'
+import {
+  fetchProgramsAttendanceOverview,
+  isOverviewForbidden,
+  type OverviewFilters,
+  type OverviewMeeting,
+  type OverviewProgram,
+  type ProgramKind,
+  type ProgramsAttendanceOverview as OverviewData,
+} from '@/api/programsAttendanceOverviewApi'
+import { formatAmsterdamDMY } from '@/utils/amsterdamTime'
+import {
+  activePreset,
+  filtersFromSearchParams,
+  focusFromSearchParams,
+  formatCount,
+  formatRate,
+  matchesFocus,
+  presetRange,
+  programDetailsHref,
+  serverFiltersKey,
+  writeFiltersToSearchParams,
+  type OverviewFocus,
+  type PeriodPreset,
+} from './attendanceOverviewFilters'
+
+type LoadResult =
+  | { key: string; kind: 'ok'; data: OverviewData }
+  | { key: string; kind: 'error' }
+  | { key: string; kind: 'forbidden' }
+
+const PRESETS: { key: PeriodPreset; label: string }[] = [
+  { key: 'week', label: 'هذا الأسبوع' },
+  { key: 'month', label: 'هذا الشهر' },
+  { key: 'last30', label: 'آخر 30 يومًا' },
+]
+
+const TYPES: { key: ProgramKind | null; label: string }[] = [
+  { key: null, label: 'الكل' },
+  { key: 'workshop', label: 'ورش' },
+  { key: 'course', label: 'دورات' },
+]
+
+const FOCUS_LABELS: Record<OverviewFocus, string> = {
+  pending: 'برامج فيها كشوف بانتظار الحفظ',
+  not_joined: 'ورش فيها مشاركون لم ينضموا',
+  absences: 'دورات فيها غياب',
+  evaluations: 'برامج أُرسلت لها تقييمات',
+}
+
+const LIST_ID = 'programs-attendance-list'
+
+const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue'
+
+/**
+ * «الحضور والتقييم» on the programs manager dashboard: totals, filters (in the URL) and one row per program.
+ * Every number opens the program details page on the matching tab; the totals tiles narrow the list.
+ * A caller without access (403) never sees the section.
+ */
+export default function ProgramsAttendanceOverview() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  // the fetch depends on this stable key only: a focus tile or an unrelated dashboard param never refetches
+  const filterKey = serverFiltersKey(searchParams)
+  const filters = useMemo(() => filtersFromSearchParams(new URLSearchParams(filterKey)), [filterKey])
+  const focus = useMemo(() => focusFromSearchParams(searchParams), [searchParams])
+  const [attempt, setAttempt] = useState(0)
+  const requestKey = `${filterKey}#${attempt}`
+
+  const [result, setResult] = useState<LoadResult | null>(null)
+  // the last good answer stays on screen while the next one loads (no skeleton flash on every filter change)
+  const [shown, setShown] = useState<OverviewData | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  // setSearchParams changes identity with every URL change; the fetch effect reads it through a ref so it stays keyed on filterKey
+  const setParamsRef = useRef(setSearchParams)
+  useEffect(() => { setParamsRef.current = setSearchParams }, [setSearchParams])
+
+  useEffect(() => {
+    let alive = true
+    fetchProgramsAttendanceOverview(filters).then(
+      (data) => {
+        if (!alive) return
+        // a page past the end (shared link, fewer programs now): go to the last valid page once. The target is always
+        // <= last_page and pages only go down, so this cannot loop.
+        if (filters.page > data.pagination.last_page) {
+          const lastPage = data.pagination.last_page
+          setParamsRef.current((prev) => writeFiltersToSearchParams(prev, { ...filters, page: lastPage }, focusFromSearchParams(prev)), { replace: true })
+          return
+        }
+        setResult({ key: requestKey, kind: 'ok', data })
+        setShown(data)
+      },
+      (err: unknown) => {
+        if (alive) setResult({ key: requestKey, kind: isOverviewForbidden(err) ? 'forbidden' : 'error' })
+      },
+    )
+    return () => { alive = false }
+  }, [filters, requestKey])
+
+  const update = useCallback(
+    (next: Partial<OverviewFilters>, nextFocus: OverviewFocus | null = null) => {
+      setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page: 1, ...next }, nextFocus), { replace: true })
+    },
+    [filters, setSearchParams],
+  )
+
+  const setFocus = useCallback(
+    (next: OverviewFocus | null) => {
+      setSearchParams((prev) => writeFiltersToSearchParams(prev, filters, next), { replace: true })
+      listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    },
+    [filters, setSearchParams],
+  )
+
+  const current = result?.key === requestKey ? result : null
+  if (current?.kind === 'forbidden' || (result?.kind === 'forbidden' && shown === null)) return null
+
+  const loading = current === null
+  const failed = current?.kind === 'error'
+  const data = current?.kind === 'ok' ? current.data : shown
+
+  return (
+    <section
+      aria-labelledby="programs-attendance-title"
+      data-testid="programs-attendance-overview"
+      className="rounded-2xl border border-navy/6 bg-white p-4 shadow-[0_1px_3px_rgba(12,42,75,0.06),0_8px_24px_-8px_rgba(12,42,75,0.08)] sm:p-5"
+    >
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-customBlue">الحضور والتقييم</p>
+          <h2 id="programs-attendance-title" className="mt-1 text-base font-black text-navy">
+            هل حضر المشاركون؟ وهل قيّموا البرامج؟
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAttempt((a) => a + 1)}
+          disabled={loading}
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-navy/10 px-3 py-1.5 text-[11px] font-black text-navy/75 transition hover:bg-slate-50 disabled:opacity-60 ${focusRing}`}
+        >
+          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} aria-hidden /> تحديث
+        </button>
+      </div>
+
+      <FilterBar filters={filters} instructors={data?.instructors ?? []} onChange={update} />
+
+      {failed ? (
+        <ErrorState onRetry={() => setAttempt((a) => a + 1)} />
+      ) : data === null ? (
+        <OverviewSkeleton />
+      ) : (
+        <div className={`space-y-5 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+          <TotalsTiles data={data} focus={focus} onFocus={setFocus} />
+          <div ref={listRef} id={LIST_ID} className="scroll-mt-4">
+            <ProgramList data={data} focus={focus} onClearFocus={() => setFocus(null)} />
+            {data.pagination.last_page > 1 ? (
+              <Pagination
+                page={data.pagination.page}
+                lastPage={data.pagination.last_page}
+                total={data.pagination.total}
+                onPage={(page) => setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page }, focus), { replace: false })}
+              />
+            ) : null}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ── filters ─────────────────────────────────────────────────────────────────────
+
+function FilterBar({
+  filters,
+  instructors,
+  onChange,
+}: {
+  filters: OverviewFilters
+  instructors: { id: number; name: string }[]
+  onChange: (next: Partial<OverviewFilters>) => void
+}) {
+  const preset = activePreset(filters)
+  const hasFilters = filters.from !== null || filters.to !== null || filters.programType !== null || filters.instructorId !== null
+  // a selected instructor that is not in this answer (e.g. shared link) stays selectable
+  const options = filters.instructorId !== null && !instructors.some((i) => i.id === filters.instructorId)
+    ? [...instructors, { id: filters.instructorId, name: `مدرب #${filters.instructorId}` }]
+    : instructors
+
+  const chip = (active: boolean) =>
+    `h-9 rounded-lg px-3 text-[11px] font-black transition ${focusRing} ${
+      active ? 'bg-navy text-white' : 'border border-navy/10 bg-white text-navy/70 hover:bg-slate-50'
+    }`
+
+  return (
+    <div className="mb-5 space-y-3 rounded-xl border border-navy/6 bg-slate-50/70 p-3" role="group" aria-label="فلاتر الحضور والتقييم">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="فترة سريعة">
+          <CalendarRange size={14} className="text-navy/40" aria-hidden />
+          {PRESETS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              aria-pressed={preset === p.key}
+              onClick={() => onChange(presetRange(p.key))}
+              className={chip(preset === p.key)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1 text-[10px] font-black text-navy/55">
+          من
+          <input
+            type="date"
+            value={filters.from ?? ''}
+            max={filters.to ?? undefined}
+            onChange={(e) => onChange({ from: e.target.value || null })}
+            className={`h-9 rounded-lg border border-navy/12 bg-white px-2 text-[12px] font-bold text-navy ${focusRing}`}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-[10px] font-black text-navy/55">
+          إلى
+          <input
+            type="date"
+            value={filters.to ?? ''}
+            min={filters.from ?? undefined}
+            onChange={(e) => onChange({ to: e.target.value || null })}
+            className={`h-9 rounded-lg border border-navy/12 bg-white px-2 text-[12px] font-bold text-navy ${focusRing}`}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="نوع البرنامج">
+          {TYPES.map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              aria-pressed={filters.programType === t.key}
+              onClick={() => onChange({ programType: t.key })}
+              className={chip(filters.programType === t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex min-w-[12rem] flex-col gap-1 text-[10px] font-black text-navy/55">
+          المدرب
+          <select
+            value={filters.instructorId ?? ''}
+            onChange={(e) => onChange({ instructorId: e.target.value ? Number(e.target.value) : null })}
+            className={`h-9 rounded-lg border border-navy/12 bg-white px-2 text-[12px] font-bold text-navy ${focusRing}`}
+          >
+            <option value="">كل المدربين</option>
+            {options.map((i) => (
+              <option key={i.id} value={i.id}>{i.name}</option>
+            ))}
+          </select>
+        </label>
+        {hasFilters ? (
+          <button
+            type="button"
+            onClick={() => onChange({ from: null, to: null, programType: null, instructorId: null })}
+            className={`inline-flex h-9 items-center gap-1 rounded-lg px-3 text-[11px] font-black text-customBlue hover:underline ${focusRing}`}
+          >
+            <X size={12} aria-hidden /> مسح الفلاتر
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// ── totals ──────────────────────────────────────────────────────────────────────
+
+function Tile({
+  label,
+  value,
+  hint,
+  tone = 'neutral',
+  active = false,
+  onClick,
+  testId,
+}: {
+  label: string
+  value: string
+  hint: string
+  tone?: 'neutral' | 'good' | 'warn' | 'bad'
+  active?: boolean
+  onClick: () => void
+  testId: string
+}) {
+  const toneCls =
+    tone === 'good' ? 'text-emerald-700'
+    : tone === 'warn' ? 'text-amber-700'
+    : tone === 'bad' ? 'text-rose-700'
+    : 'text-navy'
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex min-h-[5.5rem] flex-col items-start justify-between rounded-xl border p-3 text-right transition hover:-translate-y-0.5 hover:shadow-sm ${focusRing} ${
+        active ? 'border-customBlue bg-customBlue/5' : 'border-navy/8 bg-white'
+      }`}
+    >
+      <span className="text-[11px] font-black text-navy/55">{label}</span>
+      <span className={`mt-1 text-xl font-black tabular-nums ${toneCls}`}>{value}</span>
+      <span className="mt-1 text-[10px] font-medium text-navy/45">{hint}</span>
+    </button>
+  )
+}
+
+function TotalsTiles({ data, focus, onFocus }: { data: OverviewData; focus: OverviewFocus | null; onFocus: (f: OverviewFocus | null) => void }) {
+  const t = data.totals
+  const toggle = (f: OverviewFocus) => onFocus(focus === f ? null : f)
+  return (
+    <div className="space-y-3">
+      <p className="text-[11px] font-bold text-navy/55">
+        {formatCount(t.programs)} برنامج في هذه الفترة
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6" role="group" aria-label="مؤشرات الحضور">
+        <Tile testId="tile-registered" label="المسجلون" value={formatCount(t.registered)} hint="عرض البرامج" onClick={() => onFocus(null)} />
+        <Tile testId="tile-present" label="الحاضرون" value={formatCount(t.present)} hint="عرض البرامج" tone="good" onClick={() => onFocus(null)} />
+        <Tile testId="tile-rate" label="نسبة الحضور" value={formatRate(t.attendance_rate)} hint="عرض البرامج" onClick={() => onFocus(null)} />
+        <Tile
+          testId="tile-not-joined"
+          label="لم ينضم (ورش)"
+          value={formatCount(t.workshops_not_joined)}
+          hint="الورش المعنية"
+          tone={t.workshops_not_joined > 0 ? 'warn' : 'neutral'}
+          active={focus === 'not_joined'}
+          onClick={() => toggle('not_joined')}
+        />
+        <Tile
+          testId="tile-absences"
+          label="الغياب (دورات)"
+          value={formatCount(t.absences)}
+          hint="الدورات المعنية"
+          tone={t.absences > 0 ? 'bad' : 'neutral'}
+          active={focus === 'absences'}
+          onClick={() => toggle('absences')}
+        />
+        <Tile
+          testId="tile-pending"
+          label="كشوف بانتظار الحفظ"
+          value={formatCount(t.sheets_pending)}
+          hint="ما يحتاج متابعة"
+          tone={t.sheets_pending > 0 ? 'warn' : 'neutral'}
+          active={focus === 'pending'}
+          onClick={() => toggle('pending')}
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="مؤشرات التقييم">
+        <Tile testId="tile-eval-sent" label="تقييمات أُرسلت" value={formatCount(t.evaluations_sent)} hint="البرامج المعنية" active={focus === 'evaluations'} onClick={() => toggle('evaluations')} />
+        <Tile testId="tile-eval-answered" label="تقييمات أُجيبت" value={formatCount(t.evaluations_answered)} hint="البرامج المعنية" tone="good" active={focus === 'evaluations'} onClick={() => toggle('evaluations')} />
+        <Tile testId="tile-eval-rate" label="نسبة الاستجابة" value={formatRate(t.response_rate)} hint="البرامج المعنية" active={focus === 'evaluations'} onClick={() => toggle('evaluations')} />
+      </div>
+    </div>
+  )
+}
+
+// ── list ────────────────────────────────────────────────────────────────────────
+
+function NumberLink({ to, children, label, className = '' }: { to: string; children: ReactNode; label: string; className?: string }) {
+  return (
+    <Link
+      to={to}
+      aria-label={label}
+      className={`inline-flex min-h-[2rem] items-center rounded-md px-1.5 font-black tabular-nums text-navy underline-offset-4 hover:bg-customBlue/8 hover:text-customBlue hover:underline ${focusRing} ${className}`}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function KindBadge({ kind }: { kind: ProgramKind }) {
+  return kind === 'workshop'
+    ? <span className="rounded-full bg-customOrange/12 px-2 py-0.5 text-[10px] font-black text-amber-800">ورشة</span>
+    : <span className="rounded-full bg-customBlue/10 px-2 py-0.5 text-[10px] font-black text-customBlue">دورة</span>
+}
+
+function PendingBadge() {
+  return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900">بانتظار الحفظ</span>
+}
+
+function programWhen(p: OverviewProgram): string {
+  const start = formatAmsterdamDMY(p.first_starts_at)
+  const end = formatAmsterdamDMY(p.last_ends_at)
+  return start === end || end === '—' ? start : `${start} – ${end}`
+}
+
+function MeetingChip({ meeting, detailsPath }: { meeting: OverviewMeeting; detailsPath: string }) {
+  const cancelled = meeting.status === 'cancelled'
+  const total = meeting.present + meeting.absent + meeting.unmarked
+  const pct = (n: number) => (total > 0 ? `${(n / total) * 100}%` : '0%')
+  const label = cancelled
+    ? `اللقاء ${meeting.sequence}: ملغى`
+    : `اللقاء ${meeting.sequence}: حاضر ${meeting.present}، غائب ${meeting.absent}، غير محدد ${meeting.unmarked}${meeting.awaiting_save ? '، بانتظار الحفظ' : ''}`
+  return (
+    <li>
+      <Link
+        to={programDetailsHref(detailsPath, 'attendance', meeting.occurrence_id)}
+        aria-label={label}
+        title={label}
+        data-testid={`meeting-${meeting.occurrence_id}`}
+        className={`flex w-[4.25rem] flex-col gap-1 rounded-lg border px-1.5 py-1 transition hover:shadow-sm ${focusRing} ${
+          meeting.awaiting_save ? 'border-amber-300 bg-amber-50' : 'border-navy/8 bg-white'
+        } ${cancelled ? 'opacity-50' : ''}`}
+      >
+        <span className="flex items-center justify-between text-[10px] font-black text-navy/60">
+          <span className={cancelled ? 'line-through' : ''}>ل{meeting.sequence}</span>
+          <span className={`tabular-nums ${meeting.absent > 0 ? 'text-rose-700' : 'text-navy/40'}`}>{cancelled ? '—' : `غ ${meeting.absent}`}</span>
+        </span>
+        <span className="flex h-1.5 overflow-hidden rounded-full bg-navy/8" aria-hidden>
+          <span className="bg-emerald-500" style={{ width: pct(meeting.present) }} />
+          <span className="bg-rose-500" style={{ width: pct(meeting.absent) }} />
+          <span className="bg-slate-300" style={{ width: pct(meeting.unmarked) }} />
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+function AttendanceDetail({ p }: { p: OverviewProgram }) {
+  if (p.kind === 'workshop') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[12px]">
+        <span className="text-navy/55">{p.ended ? 'لم ينضم' : 'لم ينضم بعد'}</span>
+        <NumberLink to={programDetailsHref(p.details_path, 'attendance')} label={`${p.ended ? 'لم ينضم' : 'لم ينضم بعد'}: ${p.not_joined ?? 0} — ${p.title}`} className={(p.not_joined ?? 0) > 0 ? 'text-amber-700' : ''}>
+          {formatCount(p.not_joined ?? 0)}
+        </NumberLink>
+      </span>
+    )
+  }
+  if (p.meetings.length === 0) return <span className="text-[11px] text-navy/45">لا لقاءات</span>
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label={`لقاءات ${p.title}`}>
+      {p.meetings.map((m) => <MeetingChip key={m.occurrence_id} meeting={m} detailsPath={p.details_path} />)}
+    </ul>
+  )
+}
+
+function EvaluationNumbers({ p }: { p: OverviewProgram }) {
+  const href = programDetailsHref(p.details_path, 'evaluations')
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1 text-[12px]">
+      <NumberLink to={href} label={`تقييمات أُرسلت: ${p.evaluations.sent} — ${p.title}`}>{formatCount(p.evaluations.sent)}</NumberLink>
+      <span className="text-navy/35">/</span>
+      <NumberLink to={href} label={`تقييمات أُجيبت: ${p.evaluations.answered} — ${p.title}`}>{formatCount(p.evaluations.answered)}</NumberLink>
+      <NumberLink to={href} label={`نسبة الاستجابة: ${formatRate(p.evaluations.response_rate)} — ${p.title}`} className="text-navy/60">
+        ({formatRate(p.evaluations.response_rate)})
+      </NumberLink>
+    </span>
+  )
+}
+
+function ProgramList({ data, focus, onClearFocus }: { data: OverviewData; focus: OverviewFocus | null; onClearFocus: () => void }) {
+  const programs = data.programs.filter((p) => matchesFocus(p, focus))
+
+  return (
+    <div className="space-y-3">
+      {focus !== null ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-customBlue/6 px-3 py-2 text-[11px] font-bold text-navy/75" role="status">
+          <span>يعرض: {FOCUS_LABELS[focus]} (ضمن هذه الصفحة)</span>
+          <button type="button" onClick={onClearFocus} className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-black text-customBlue hover:underline ${focusRing}`}>
+            <X size={11} aria-hidden /> عرض الكل
+          </button>
+        </div>
+      ) : null}
+
+      {data.programs.length === 0 ? (
+        <EmptyState message="لا توجد برامج في هذه الفترة" hint="غيّر الفترة أو نوع البرنامج أو المدرب لعرض نتائج أخرى." />
+      ) : programs.length === 0 ? (
+        <EmptyState message="لا برامج تطابق هذا المؤشر في هذه الصفحة" hint="جرّب الصفحة التالية أو اعرض كل البرامج." />
+      ) : (
+        <>
+          {/* desktop / wide tablet: table */}
+          <div className="hidden overflow-x-auto lg:block" data-testid="overview-table">
+            <table className="w-full min-w-[56rem] text-right text-[12px]">
+              <caption className="sr-only">حضور البرامج وتقييماتها</caption>
+              <thead>
+                <tr className="border-b border-navy/8 text-[10px] font-black text-navy/50">
+                  <th scope="col" className="py-2 pe-3 font-black">البرنامج</th>
+                  <th scope="col" className="px-2 py-2 font-black">المسجلون</th>
+                  <th scope="col" className="px-2 py-2 font-black">الحاضرون</th>
+                  <th scope="col" className="px-2 py-2 font-black">نسبة الحضور</th>
+                  <th scope="col" className="px-2 py-2 font-black">لم ينضم / الغياب لكل لقاء</th>
+                  <th scope="col" className="px-2 py-2 font-black">بانتظار الحفظ</th>
+                  <th scope="col" className="px-2 py-2 font-black">التقييم (أُرسل / أُجيب)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-navy/6">
+                {programs.map((p) => {
+                  const att = programDetailsHref(p.details_path, 'attendance')
+                  return (
+                    <tr key={p.course_id} data-testid={`program-row-${p.course_id}`} className="align-middle">
+                      <td className="py-3 pe-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <KindBadge kind={p.kind} />
+                          <Link to={att} className={`font-black text-navy hover:text-customBlue hover:underline ${focusRing}`}>{p.title}</Link>
+                        </div>
+                        <p className="mt-1 text-[10px] text-navy/50">
+                          {programWhen(p)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
+                        </p>
+                      </td>
+                      <td className="px-2 py-3"><NumberLink to={att} label={`المسجلون: ${p.registered} — ${p.title}`}>{formatCount(p.registered)}</NumberLink></td>
+                      <td className="px-2 py-3"><NumberLink to={att} label={`الحاضرون: ${p.present} — ${p.title}`}>{formatCount(p.present)}</NumberLink></td>
+                      <td className="px-2 py-3"><NumberLink to={att} label={`نسبة الحضور: ${formatRate(p.attendance_rate)} — ${p.title}`}>{formatRate(p.attendance_rate)}</NumberLink></td>
+                      <td className="px-2 py-3"><AttendanceDetail p={p} /></td>
+                      <td className="px-2 py-3">
+                        {p.sheets_pending > 0 ? (
+                          <span className="inline-flex items-center gap-1">
+                            <PendingBadge />
+                            <NumberLink to={att} label={`كشوف بانتظار الحفظ: ${p.sheets_pending} — ${p.title}`}>{formatCount(p.sheets_pending)}</NumberLink>
+                          </span>
+                        ) : <span className="text-navy/35">—</span>}
+                      </td>
+                      <td className="px-2 py-3"><EvaluationNumbers p={p} /></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* mobile / tablet: cards */}
+          <ul className="grid gap-3 sm:grid-cols-2 lg:hidden" data-testid="overview-cards">
+            {programs.map((p) => {
+              const att = programDetailsHref(p.details_path, 'attendance')
+              return (
+                <li key={p.course_id} data-testid={`program-card-${p.course_id}`} className="rounded-xl border border-navy/8 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <KindBadge kind={p.kind} />
+                    {p.sheets_pending > 0 ? <PendingBadge /> : null}
+                  </div>
+                  <Link to={att} className={`mt-1.5 block text-[13px] font-black text-navy hover:text-customBlue ${focusRing}`}>{p.title}</Link>
+                  <p className="mt-0.5 text-[10px] text-navy/50">
+                    {programWhen(p)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-3 gap-1 text-center">
+                    <div className="rounded-lg bg-slate-50 py-1.5">
+                      <dt className="text-[10px] font-bold text-navy/50">المسجلون</dt>
+                      <dd><NumberLink to={att} label={`المسجلون: ${p.registered} — ${p.title}`}>{formatCount(p.registered)}</NumberLink></dd>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 py-1.5">
+                      <dt className="text-[10px] font-bold text-navy/50">الحاضرون</dt>
+                      <dd><NumberLink to={att} label={`الحاضرون: ${p.present} — ${p.title}`}>{formatCount(p.present)}</NumberLink></dd>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 py-1.5">
+                      <dt className="text-[10px] font-bold text-navy/50">النسبة</dt>
+                      <dd><NumberLink to={att} label={`نسبة الحضور: ${formatRate(p.attendance_rate)} — ${p.title}`}>{formatRate(p.attendance_rate)}</NumberLink></dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3"><AttendanceDetail p={p} /></div>
+                  <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-navy/6 pt-2 text-[11px]">
+                    <span className="font-bold text-navy/55">التقييم:</span>
+                    <EvaluationNumbers p={p} />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Pagination({ page, lastPage, total, onPage }: { page: number; lastPage: number; total: number; onPage: (p: number) => void }) {
+  const btn = `inline-flex h-9 items-center gap-1 rounded-lg border border-navy/10 px-3 text-[11px] font-black text-navy/75 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`
+  return (
+    <nav aria-label="صفحات البرامج" className="mt-4 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" className={btn} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <ChevronRight size={13} aria-hidden /> السابق
+      </button>
+      <span className="text-[11px] font-bold text-navy/55">
+        صفحة {formatCount(page)} من {formatCount(lastPage)} · {formatCount(total)} برنامج
+      </span>
+      <button type="button" className={btn} disabled={page >= lastPage} onClick={() => onPage(page + 1)}>
+        التالي <ChevronLeft size={13} aria-hidden />
+      </button>
+    </nav>
+  )
+}
+
+// ── states ──────────────────────────────────────────────────────────────────────
+
+function EmptyState({ message, hint }: { message: string; hint: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-navy/12 bg-slate-50/80 px-5 py-8 text-center">
+      <ClipboardCheck size={22} className="mx-auto text-navy/30" aria-hidden />
+      <p className="mt-2 text-sm font-black text-navy/75">{message}</p>
+      <p className="mx-auto mt-1 max-w-sm text-[12px] font-medium text-navy/50">{hint}</p>
+    </div>
+  )
+}
+
+function ErrorState({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-8 text-center">
+      <AlertTriangle size={22} className="text-rose-500" aria-hidden />
+      <p className="text-[13px] font-bold text-rose-900">تعذّر تحميل بيانات الحضور والتقييم.</p>
+      <button type="button" onClick={onRetry} className={`inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-[11px] font-black text-white hover:bg-rose-700 ${focusRing}`}>
+        <RefreshCw size={12} aria-hidden /> إعادة المحاولة
+      </button>
+    </div>
+  )
+}
+
+function OverviewSkeleton() {
+  return (
+    <div role="status" aria-label="جارٍ تحميل بيانات الحضور والتقييم" className="animate-pulse space-y-3" data-testid="overview-skeleton">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[5.5rem] rounded-xl bg-navy/8" />)}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-[5.5rem] rounded-xl bg-navy/8" />)}
+      </div>
+      {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 rounded-xl bg-navy/6" />)}
+    </div>
+  )
+}

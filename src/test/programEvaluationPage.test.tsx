@@ -204,6 +204,42 @@ describe('/evaluate', () => {
     expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
   })
 
+  it('«not_eligible» on opening: a clear «attended only» page, no form, no retry', async () => {
+    post.mockResolvedValueOnce(ok({ state: 'not_eligible', program: { title: 'ورشة التسويق', kind: 'workshop' }, questions: QUESTIONS }))
+    open(`#t=${'N'.repeat(48)}`)
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', 'not_eligible')
+    expect(box).toHaveTextContent('هذا التقييم متاح لمن حضر البرنامج فقط.')
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-retry')).not.toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('«not_eligible» also arrives as a 403 on opening', async () => {
+    post.mockRejectedValueOnce(failed(403, { success: false, code: 'NOT_ELIGIBLE', message: 'x' }))
+    open(`#t=${'M'.repeat(48)}`)
+
+    expect(await screen.findByTestId('evaluation-unusable')).toHaveAttribute('data-status', 'not_eligible')
+    expect(screen.queryByTestId('evaluation-retry')).not.toBeInTheDocument()
+  })
+
+  it('a submit refused with 403 NOT_ELIGIBLE closes the form on the same page, with no retry loop', async () => {
+    post.mockResolvedValueOnce(ok(OPEN))
+    post.mockRejectedValueOnce(failed(403, { success: false, code: 'NOT_ELIGIBLE', message: 'Forbidden' }))
+    open(`#t=${'L'.repeat(48)}`)
+    await screen.findByTestId('evaluation-form')
+    await answerEverything()
+    await userEvent.click(screen.getByTestId('evaluation-submit'))
+
+    const box = await screen.findByTestId('evaluation-unusable')
+    expect(box).toHaveAttribute('data-status', 'not_eligible')
+    expect(box).toHaveTextContent('هذا التقييم متاح لمن حضر البرنامج فقط.')
+    expect(screen.queryByTestId('evaluation-form')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-retry')).not.toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
   it('a state this client does not know degrades to the invalid screen, never a blank page', async () => {
     post.mockResolvedValueOnce(ok({ state: 'archived_by_future_server', program: null, questions: [] }))
     open(`#t=${'X'.repeat(48)}`)

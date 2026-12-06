@@ -173,9 +173,9 @@ export async function fetchProgramShare(slug: string, code?: string | null): Pro
 // Join
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type JoinErrorCode = 'NOT_ENROLLED' | 'NOT_YET_OPEN' | 'ENDED' | 'CANCELLED' | 'NO_LINK' | 'EMAIL_NOT_VERIFIED' | 'SESSION_REQUIRED'
+export type JoinErrorCode = 'NOT_ENROLLED' | 'NOT_YET_OPEN' | 'ENDED' | 'CANCELLED' | 'NO_LINK' | 'EMAIL_NOT_VERIFIED' | 'SESSION_REQUIRED' | 'IMPERSONATION_READ_ONLY'
 
-const JOIN_CODES: readonly JoinErrorCode[] = ['NOT_ENROLLED', 'NOT_YET_OPEN', 'ENDED', 'CANCELLED', 'NO_LINK', 'EMAIL_NOT_VERIFIED', 'SESSION_REQUIRED']
+const JOIN_CODES: readonly JoinErrorCode[] = ['NOT_ENROLLED', 'NOT_YET_OPEN', 'ENDED', 'CANCELLED', 'NO_LINK', 'EMAIL_NOT_VERIFIED', 'SESSION_REQUIRED', 'IMPERSONATION_READ_ONLY']
 
 /** Why the server refused a join. `code` is null for anything else (network, 5xx, an unauthenticated call). */
 export class ProgramJoinError extends Error {
@@ -200,6 +200,7 @@ export const JOIN_ERROR_AR: Record<JoinErrorCode, string> = {
   NO_LINK: 'لم يُضَف رابط اللقاء بعد. سيصلك إشعار حين يتوفر، أو تواصل مع فريق البرامج.',
   EMAIL_NOT_VERIFIED: 'وثّق بريدك الإلكتروني أولًا ثم عد للانضمام.',
   SESSION_REQUIRED: 'اختر اللقاء الذي تريد الانضمام إليه من القائمة أعلاه، ثم اضغط «انضم الآن» من صفحة اللقاء.',
+  IMPERSONATION_READ_ONLY: 'لا يمكن الانضمام نيابةً عن مشارك أثناء المعاينة.',
 }
 
 /**
@@ -234,8 +235,11 @@ export async function joinProgram(slug: string, code?: string | null, targetCode
 // Evaluation
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** `unavailable`: the program was cancelled or is no longer published, so its evaluation is closed for good (no form, no resubmission). */
-export type EvaluationState = 'open' | 'answered' | 'expired' | 'invalid' | 'unavailable'
+/**
+ * `unavailable`: the program was cancelled or is no longer published, so its evaluation is closed for good (no form, no resubmission).
+ * `not_eligible`: the person no longer qualifies (not recorded present), so the form is never shown and a submit is refused (403 NOT_ELIGIBLE).
+ */
+export type EvaluationState = 'open' | 'answered' | 'expired' | 'invalid' | 'unavailable' | 'not_eligible'
 export type EvaluationQuestionType = 'rating' | 'choice' | 'text' | 'boolean'
 export type EvaluationOption = { value: string; label: string }
 
@@ -286,7 +290,10 @@ function normalizeQuestion(raw: unknown): EvaluationQuestion | null {
 
 function asEvaluationState(v: unknown): EvaluationState {
   // any state this client does not know degrades to the invalid screen, never to a blank page
-  return v === 'open' || v === 'answered' || v === 'expired' || v === 'unavailable' ? v : 'invalid'
+  if (v === 'open' || v === 'answered' || v === 'expired' || v === 'unavailable' || v === 'not_eligible') return v
+
+  // the server may also say it as the refusal code (NOT_ELIGIBLE)
+  return typeof v === 'string' && v.toLowerCase() === 'not_eligible' ? 'not_eligible' : 'invalid'
 }
 
 /** The token travels in the request BODY only (never a URL), so it is in no access log. */
@@ -308,7 +315,7 @@ export async function inspectProgramEvaluation(token: string): Promise<Evaluatio
   } catch (e) {
     const response = (e as { response?: { status?: number; data?: unknown } })?.response
     // the server's own answer for an unusable link says which kind; a network failure or a 5xx is an error to show
-    if (response?.status === 404 || response?.status === 410 || response?.status === 409 || response?.status === 422) {
+    if (response?.status === 403 || response?.status === 404 || response?.status === 410 || response?.status === 409 || response?.status === 422) {
       const d = asRecord(unwrapData<unknown>(response.data)) ?? {}
 
       return { ...none, state: asEvaluationState(d.state ?? asRecord(response.data)?.state ?? asRecord(response.data)?.code) }
@@ -340,7 +347,9 @@ export async function submitProgramEvaluation(token: string, answers: Evaluation
     const message = str(body.message) ?? str(data.message) ?? 'تعذّر إرسال التقييم الآن. حاول مرة أخرى.'
     const hint = String(body.state ?? data.state ?? body.code ?? data.code ?? '').toLowerCase()
 
-    if (hint === 'answered' || hint === 'expired' || hint === 'invalid' || hint === 'unavailable') throw new EvaluationSubmitError(message, { state: hint })
+    if (hint === 'answered' || hint === 'expired' || hint === 'invalid' || hint === 'unavailable' || hint === 'not_eligible') throw new EvaluationSubmitError(message, { state: hint })
+    // a 403 is the person no longer qualifying: the same final page as on opening, never a retry
+    if (response.status === 403) throw new EvaluationSubmitError(message, { state: 'not_eligible' })
     if (response.status === 410) throw new EvaluationSubmitError(message, { state: 'expired' })
     if (response.status === 409) throw new EvaluationSubmitError(message, { state: 'answered' })
     if (response.status === 422) {
