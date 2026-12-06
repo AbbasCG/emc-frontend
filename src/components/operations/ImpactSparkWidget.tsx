@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Sparkles, X } from 'lucide-react'
 import { usePageAccess } from '@/contexts/PageAccessContext'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 /**
  * «ومضة الأثر» — أيقونة عائمة تُخرج كل فترة جملة خاطفة من سياسة التقدير
@@ -64,10 +65,14 @@ export default function ImpactSparkWidget() {
     }
   })
   const counter = useRef(-1)
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Phone (< sm): the bubble never pops by itself (it would cover the page and the assistant button); it opens only on a tap on the
+  // spark button, upward, and closes on the next tap or a tap outside. sm+ keeps the timed sparks.
+  const autoSparks = useMediaQuery('(min-width: 640px)', true)
 
   // دورة الومضات: تظهر، تبقى ثوانيَ، تنسحب — ما لم تُكتم.
   useEffect(() => {
-    if (muted || !canOpenPage) return
+    if (muted || !canOpenPage || !autoSparks) return
     // بذرة عشوائية داخل الأثر لا أثناء render (قاعدة نقاء المكوّنات).
     if (counter.current === -1) counter.current = Math.floor(Math.random() * SPARKS.length)
     let hideTimer: number | undefined
@@ -83,15 +88,48 @@ export default function ImpactSparkWidget() {
       window.clearInterval(loop)
       if (hideTimer) window.clearTimeout(hideTimer)
     }
-  }, [muted, canOpenPage])
+  }, [muted, canOpenPage, autoSparks])
+
+  // Phone: the tapped bubble closes on a tap anywhere outside the widget.
+  const tapOpen = !autoSparks && sparkIndex != null
+  useEffect(() => {
+    if (!tapOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && e.target instanceof Node && !rootRef.current.contains(e.target)) setSparkIndex(null)
+    }
+    document.addEventListener('pointerdown', onDown)
+
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [tapOpen])
+  // crossing the sm line closes whatever bubble is open (adjusted during render, not in an effect)
+  const [sparkMode, setSparkMode] = useState(autoSparks)
+  if (sparkMode !== autoSparks) {
+    setSparkMode(autoSparks)
+    setSparkIndex(null)
+  }
 
   if (!canOpenPage) return null
 
   // على صفحة النقاط نفسها لا معنى للومضة.
   if (pathname.startsWith('/dashboard/operations/impact-points')) return null
 
+  /** Phone: the spark button toggles the bubble instead of navigating (the bubble's own text links to the page). */
+  function onSparkTap(e: MouseEvent<HTMLAnchorElement>) {
+    if (autoSparks) return
+    e.preventDefault()
+    if (sparkIndex != null) {
+      setSparkIndex(null)
+      return
+    }
+    if (counter.current === -1) counter.current = Math.floor(Math.random() * SPARKS.length)
+    counter.current = (counter.current + 1) % SPARKS.length
+    setSparkIndex(counter.current)
+  }
+
   function mute() {
     setSparkIndex(null)
+    // on a phone the X only closes the tapped bubble: nothing pops by itself there, so there is nothing to mute
+    if (!autoSparks) return
     setMuted(true)
     try {
       sessionStorage.setItem(MUTE_KEY, '1')
@@ -101,11 +139,13 @@ export default function ImpactSparkWidget() {
   }
 
   return (
-    <div dir="rtl" className="fixed bottom-5 start-5 z-40 flex items-end gap-3">
+    <div ref={rootRef} dir="rtl" className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] start-3 z-40 flex items-end gap-3 sm:bottom-5 sm:start-5">
       {/* الزر العائم */}
       <Link
         to="/dashboard/operations/impact-points"
         aria-label="نقاط أثر EMC — كل مساهمة تُحسب"
+        aria-expanded={autoSparks ? undefined : sparkIndex != null}
+        onClick={onSparkTap}
         className="group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-customOrange text-white transition-colors hover:bg-ember"
       >
         {!shouldReduce && !muted && (
@@ -122,12 +162,13 @@ export default function ImpactSparkWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.97 }}
             transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}
-            className="relative max-w-[16rem] rounded-2xl rounded-es-md border border-line bg-white p-3.5 pe-8 ring-1 ring-deepBlue/[0.04] sm:max-w-xs"
+            data-testid="impact-spark-bubble"
+            className="absolute bottom-[calc(100%+0.5rem)] start-0 w-max max-w-[min(16rem,calc(100vw-6.5rem))] rounded-2xl rounded-es-md border border-line bg-white p-3.5 pe-8 shadow-lg ring-1 ring-deepBlue/[0.04] sm:relative sm:bottom-auto sm:start-auto sm:w-auto sm:max-w-xs sm:shadow-none"
           >
             <button
               type="button"
               onClick={mute}
-              aria-label="إخفاء ومضات الأثر لهذه الجلسة"
+              aria-label={autoSparks ? 'إخفاء ومضات الأثر لهذه الجلسة' : 'إغلاق'}
               className="absolute end-2 top-2 rounded-lg p-1 text-ink-300 transition hover:text-ink-500"
             >
               <X size={13} />

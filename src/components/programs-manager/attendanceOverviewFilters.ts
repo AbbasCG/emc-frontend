@@ -1,4 +1,6 @@
-import type { OverviewFilters, OverviewProgram, ProgramKind } from '@/api/programsAttendanceOverviewApi'
+import { overviewFocus, type OverviewFilters, type OverviewFocus, type OverviewProgram, type ProgramKind } from '@/api/programsAttendanceOverviewApi'
+
+export type { OverviewFocus } from '@/api/programsAttendanceOverviewApi'
 
 /**
  * The overview filters live in the dashboard URL (shareable view):
@@ -13,11 +15,6 @@ export const FILTER_KEYS = {
   page: 'att_page',
   focus: 'att_focus',
 } as const
-
-/** A totals tile narrows the list it sits above (within the loaded page). */
-export type OverviewFocus = 'pending' | 'not_joined' | 'absences' | 'evaluations'
-
-const FOCUS_VALUES: readonly OverviewFocus[] = ['pending', 'not_joined', 'absences', 'evaluations']
 
 const YMD = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -49,20 +46,14 @@ export function filtersFromSearchParams(sp: URLSearchParams): OverviewFilters {
     to,
     programType,
     instructorId: positiveInt(sp.get(FILTER_KEYS.instructor)),
+    // a totals tile narrows the list on the SERVER (all pages); unknown values are dropped
+    focus: overviewFocus(sp.get(FILTER_KEYS.focus)),
     page: positiveInt(sp.get(FILTER_KEYS.page)) ?? 1,
   }
 }
 
-export function focusFromSearchParams(sp: URLSearchParams): OverviewFocus | null {
-  const v = sp.get(FILTER_KEYS.focus)
-  return FOCUS_VALUES.find((f) => f === v) ?? null
-}
-
-/**
- * Writes the filters into a copy of `base` (other query keys are kept). Changing a filter resets the page
- * (the caller passes page 1) and the focus (a narrowed list of another period would be misleading).
- */
-export function writeFiltersToSearchParams(base: URLSearchParams, filters: OverviewFilters, focus: OverviewFocus | null): URLSearchParams {
+/** Writes the filters (focus included) into a copy of `base`; other query keys are kept. */
+export function writeFiltersToSearchParams(base: URLSearchParams, filters: OverviewFilters): URLSearchParams {
   const next = new URLSearchParams(base)
   const set = (key: string, value: string | null) => {
     if (value) next.set(key, value)
@@ -73,16 +64,16 @@ export function writeFiltersToSearchParams(base: URLSearchParams, filters: Overv
   set(FILTER_KEYS.type, filters.programType)
   set(FILTER_KEYS.instructor, filters.instructorId !== null ? String(filters.instructorId) : null)
   set(FILTER_KEYS.page, filters.page > 1 ? String(filters.page) : null)
-  set(FILTER_KEYS.focus, focus)
+  set(FILTER_KEYS.focus, filters.focus)
   return next
 }
 
 /**
- * A canonical string of ONLY the server filters (from/to/type/instructor/page). It does not change when `att_focus` or any
- * unrelated dashboard param changes, so the overview is fetched again only when the server question really changed.
+ * A canonical string of ONLY the server filters (from/to/type/instructor/focus/page). An unrelated dashboard param never
+ * changes it, so the overview is fetched again only when the server question really changed.
  */
 export function serverFiltersKey(sp: URLSearchParams): string {
-  return writeFiltersToSearchParams(new URLSearchParams(), filtersFromSearchParams(sp), null).toString()
+  return writeFiltersToSearchParams(new URLSearchParams(), filtersFromSearchParams(sp)).toString()
 }
 
 // ── period presets (Europe/Amsterdam calendar, ISO week starting Monday) ──────────
@@ -127,10 +118,25 @@ export function activePreset(filters: OverviewFilters, now: Date = new Date()): 
   }) ?? null
 }
 
-// ── focus (totals tiles) ───────────────────────────────────────────────────────
+// ── focus of the list on screen ────────────────────────────────────────────────
 
-export function matchesFocus(p: OverviewProgram, focus: OverviewFocus | null): boolean {
-  if (focus === null) return true
+/**
+ * Which focus the list on screen really has:
+ * - `server`: the response echoes `filters.focus` → the server narrowed every page; the list is shown as it came.
+ * - `page`: the URL asked for a focus but the echo is null (an older backend ignored it) → narrow the loaded page only.
+ * `requested` is the focus the shown response was REQUESTED with (not the URL now), so a focus still loading never
+ * labels the previous list.
+ */
+export type ListFocus = { focus: OverviewFocus; scope: 'server' | 'page' }
+
+export function resolveListFocus(echo: OverviewFocus | null, requested: OverviewFocus | null): ListFocus | null {
+  if (echo !== null) return { focus: echo, scope: 'server' }
+  if (requested !== null) return { focus: requested, scope: 'page' }
+  return null
+}
+
+/** Fallback only (scope `page`): the client-side narrowing used before the server applied the focus. */
+export function matchesFocus(p: OverviewProgram, focus: OverviewFocus): boolean {
   if (focus === 'pending') return p.sheets_pending > 0
   if (focus === 'not_joined') return p.kind === 'workshop' && (p.not_joined ?? 0) > 0
   if (focus === 'absences') return p.kind === 'course' && p.meetings.some((m) => m.absent > 0)

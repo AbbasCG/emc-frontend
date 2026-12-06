@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router'
 import { AxiosError, AxiosHeaders } from 'axios'
 import apiClient from '@/api/axios'
 import {
@@ -65,11 +65,18 @@ function LocationProbe() {
   return <output data-testid="location">{loc.search}</output>
 }
 
+/** Another part of the dashboard writing its own query param. */
+function UnrelatedParamWriter() {
+  const [, setParams] = useSearchParams()
+  return <button type="button" onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set('other', '2'); return n })}>poke</button>
+}
+
 function renderSection(initial = '/dashboard/programs-manager') {
   return render(
     <MemoryRouter initialEntries={[initial]}>
       <ProgramsAttendanceOverview />
       <LocationProbe />
+      <UnrelatedParamWriter />
     </MemoryRouter>,
   )
 }
@@ -130,6 +137,13 @@ describe('normalizeProgramsAttendanceOverview', () => {
     expect(c.details_path).toBe('/dashboard/admin/programs/10')
   })
 
+  it('reads the echoed focus defensively', () => {
+    expect(normalizeProgramsAttendanceOverview({ filters: { focus: 'absences' } }).filters.focus).toBe('absences')
+    expect(normalizeProgramsAttendanceOverview({ filters: { focus: 'bogus' } }).filters.focus).toBeNull()
+    expect(normalizeProgramsAttendanceOverview({ filters: { focus: 3 } }).filters.focus).toBeNull()
+    expect(normalizeProgramsAttendanceOverview({}).filters.focus).toBeNull()
+  })
+
   it('orders meetings by sequence', () => {
     const n = normalizeProgramsAttendanceOverview(payload())
     expect(n.programs[1].meetings.map((m) => m.sequence)).toEqual([1, 2])
@@ -139,19 +153,20 @@ describe('normalizeProgramsAttendanceOverview', () => {
 describe('filters ↔ query', () => {
   it('maps filters to API params, leaving empty ones out', () => {
     expect(overviewFiltersToParams(EMPTY_OVERVIEW_FILTERS)).toEqual({})
-    expect(overviewFiltersToParams({ from: '2026-12-01', to: '2026-12-31', programType: 'course', instructorId: 3, page: 2 }))
-      .toEqual({ from: '2026-12-01', to: '2026-12-31', program_type: 'course', instructor_id: 3, page: 2 })
+    expect(overviewFiltersToParams({ from: '2026-12-01', to: '2026-12-31', programType: 'course', instructorId: 3, focus: 'pending', page: 2 }))
+      .toEqual({ from: '2026-12-01', to: '2026-12-31', program_type: 'course', instructor_id: 3, focus: 'pending', page: 2 })
     expect(overviewFiltersToParams({ ...EMPTY_OVERVIEW_FILTERS, from: '1/12/2026' })).toEqual({})
   })
 
   it('reads the URL strictly and round-trips it', () => {
     const f = filtersFromSearchParams(new URLSearchParams('att_from=2026-12-31&att_to=2026-12-01&att_type=bogus&att_instructor=3.5&att_page=-1'))
-    expect(f).toEqual({ from: '2026-12-01', to: '2026-12-31', programType: null, instructorId: null, page: 1 })
+    expect(f).toEqual({ from: '2026-12-01', to: '2026-12-31', programType: null, instructorId: null, focus: null, page: 1 })
+    expect(filtersFromSearchParams(new URLSearchParams('att_focus=evil')).focus).toBeNull()
     expect(filtersFromSearchParams(new URLSearchParams('att_from=2026-02-31')).from).toBeNull()
 
-    const sp = writeFiltersToSearchParams(new URLSearchParams('keep=1'), { from: '2026-12-01', to: null, programType: 'workshop', instructorId: 4, page: 3 }, 'pending')
+    const sp = writeFiltersToSearchParams(new URLSearchParams('keep=1'), { from: '2026-12-01', to: null, programType: 'workshop', instructorId: 4, focus: 'pending', page: 3 })
     expect(sp.get('keep')).toBe('1')
-    expect(filtersFromSearchParams(sp)).toEqual({ from: '2026-12-01', to: null, programType: 'workshop', instructorId: 4, page: 3 })
+    expect(filtersFromSearchParams(sp)).toEqual({ from: '2026-12-01', to: null, programType: 'workshop', instructorId: 4, focus: 'pending', page: 3 })
     expect(sp.get('att_focus')).toBe('pending')
   })
 
@@ -236,16 +251,29 @@ describe('ProgramsAttendanceOverview', () => {
     expect(screen.getByRole('button', { name: 'هذا الشهر' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('a totals tile narrows the list (sheets pending → only programs with pending sheets)', async () => {
-    get.mockResolvedValue({ data: payload() })
-    renderSection()
-    await screen.findByTestId('program-row-7')
+  it('a totals tile sends focus to the server and goes back to page 1', async () => {
+    // a current backend: echoes the focus it applied
+    get.mockImplementation((_url: string, cfg: { params: { page?: number; focus?: string } }) => Promise.resolve({
+      data: payload({
+        filters: { from: null, to: null, program_type: 'course', instructor_id: null, focus: cfg.params.focus ?? null },
+        pagination: { page: cfg.params.page ?? 1, per_page: 20, total: 25, last_page: 2 },
+      }),
+    }))
+    renderSection('/dashboard/programs-manager?att_type=course&att_page=2')
+    await screen.findByTestId('program-row-8')
+    expect(lastParams()).toEqual({ program_type: 'course', page: 2 })
+
     fireEvent.click(screen.getByTestId('tile-pending'))
-    await waitFor(() => expect(screen.queryByTestId('program-row-7')).toBeNull())
-    expect(screen.getByTestId('program-row-8')).toBeInTheDocument()
+    await waitFor(() => expect(lastParams()).toEqual({ program_type: 'course', focus: 'pending' }))
     expect(screen.getByTestId('location')).toHaveTextContent('att_focus=pending')
-    fireEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
+    expect(screen.getByTestId('location')).not.toHaveTextContent('att_page')
+    // the list is the server's: nothing is filtered out on the client
     expect(await screen.findByTestId('program-row-7')).toBeInTheDocument()
+    expect(await screen.findByTestId('overview-focus-label')).toHaveTextContent(/^يعرض: برامج فيها كشوف بانتظار الحفظ$/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
+    await waitFor(() => expect(lastParams()).toEqual({ program_type: 'course' }))
+    expect(get).toHaveBeenCalledTimes(3)
   })
 
   it('uses a table on desktop and cards on mobile', async () => {
@@ -258,20 +286,166 @@ describe('ProgramsAttendanceOverview', () => {
     expect(within(cards).getByTestId('program-card-8')).toHaveTextContent('بانتظار الحفظ')
   })
 
-  it('changing att_focus (a totals tile) sends no new request', async () => {
-    get.mockResolvedValue({ data: payload() })
-    renderSection('/dashboard/programs-manager?att_type=course&other=1')
+  it('an older backend that ignores focus (echo null): narrows the loaded page only, with «ضمن هذه الصفحة»', async () => {
+    get.mockResolvedValue({ data: payload() }) // filters.focus missing → null
+    renderSection('/dashboard/programs-manager?att_focus=pending')
     await screen.findByTestId('program-row-8')
-    expect(get).toHaveBeenCalledTimes(1)
+    expect(lastParams()).toEqual({ focus: 'pending' })
+    expect(screen.queryByTestId('program-row-7')).toBeNull() // workshop without pending sheets, narrowed here
+    expect(screen.getByTestId('overview-focus-label')).toHaveTextContent('يعرض: برامج فيها كشوف بانتظار الحفظ (ضمن هذه الصفحة)')
+  })
+
+  it('while a new focus loads, the previous list keeps no new label; it appears with the matching response', async () => {
+    let release: (v: unknown) => void = () => {}
+    get
+      .mockResolvedValueOnce({ data: payload() })
+      .mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
+    renderSection()
+    await screen.findByTestId('program-row-7')
 
     fireEvent.click(screen.getByTestId('tile-pending'))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('att_focus=pending'))
-    fireEvent.click(screen.getByTestId('tile-absences'))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('att_focus=absences'))
-    fireEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
-    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('att_focus'))
+    await waitFor(() => expect(lastParams()).toEqual({ focus: 'pending' }))
+    // still the previous (unfocused) answer on screen: no label over it, nothing narrowed
+    expect(screen.queryByTestId('overview-focus-label')).toBeNull()
+    expect(screen.getByTestId('program-row-7')).toBeInTheDocument()
+    expect(screen.getByTestId('tile-pending')).toHaveAttribute('aria-pressed', 'true')
+
+    release({ data: payload({ filters: { from: null, to: null, program_type: null, instructor_id: null, focus: 'pending' }, programs: [payload().programs[1]] }) })
+    expect(await screen.findByTestId('overview-focus-label')).toHaveTextContent(/^يعرض: برامج فيها كشوف بانتظار الحفظ$/)
+    expect(screen.queryByTestId('program-row-7')).toBeNull()
+    expect(screen.getByTestId('program-row-8')).toBeInTheDocument()
+  })
+
+  it('a server-focused empty list says «في هذه الفترة»', async () => {
+    get.mockResolvedValue({ data: payload({ filters: { focus: 'absences' }, programs: [], pagination: { page: 1, per_page: 20, total: 0, last_page: 1 } }) })
+    renderSection('/dashboard/programs-manager?att_focus=absences')
+    expect(await screen.findByText('لا برامج تطابق هذا المؤشر في هذه الفترة')).toBeInTheDocument()
+    expect(screen.getByTestId('overview-focus-label')).toHaveTextContent(/^يعرض: دورات فيها غياب$/)
+  })
+
+  it('slow API: «التالي» works from the requested page and waits; a second click cannot repeat page 2', async () => {
+    const held: ((v: unknown) => void)[] = []
+    const pageData = (page: number) => {
+      const program = { ...payload().programs[1], course_id: 100 + page, title: `برنامج ${100 + page}`, details_path: `/dashboard/admin/programs/${100 + page}` }
+      return { data: payload({ programs: [program], pagination: { page, per_page: 1, total: 3, last_page: 3 } }) }
+    }
+    get
+      .mockResolvedValueOnce(pageData(1))
+      .mockImplementation(() => new Promise((resolve) => { held.push(resolve) }))
+    renderSection()
+    await screen.findByTestId('program-row-101')
+    const next = () => screen.getByRole('button', { name: 'التالي' })
+
+    fireEvent.click(next())
+    await waitFor(() => expect(lastParams()).toEqual({ page: 2 }))
+    expect(screen.getByTestId('location')).toHaveTextContent('att_page=2')
+    // pending: the pager shows the REQUESTED page, the list is dimmed and busy, both buttons wait
+    expect(screen.getByText(/صفحة 2 من 3 · 3 برنامج · جارٍ التحميل…/)).toBeInTheDocument()
+    expect(screen.getByTestId('overview-loading')).toHaveTextContent('جارٍ التحميل…')
+    expect(screen.getByTestId('overview-loading').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+    expect(next()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'السابق' })).toBeDisabled()
+    fireEvent.click(next())
+    expect(get).toHaveBeenCalledTimes(2)
+
+    held[0](pageData(2))
+    await screen.findByTestId('program-row-102')
+    expect(screen.queryByTestId('overview-loading')).toBeNull()
+    expect(next()).toBeEnabled()
+
+    fireEvent.click(next())
+    await waitFor(() => expect(lastParams()).toEqual({ page: 3 }))
+    expect(get).toHaveBeenCalledTimes(3)
+    held[1](pageData(3))
+    await screen.findByTestId('program-row-103')
+    expect(screen.getByText(/صفحة 3 من 3/)).toBeInTheDocument()
+    expect(next()).toBeDisabled()
+  })
+
+  it('an older response that arrives after a newer one never overwrites it', async () => {
+    const held: ((v: unknown) => void)[] = []
+    get
+      .mockResolvedValueOnce({ data: payload() })
+      .mockImplementation(() => new Promise((resolve) => { held.push(resolve) }))
+    renderSection()
+    await screen.findByTestId('program-row-7')
+
+    fireEvent.click(screen.getByRole('button', { name: 'ورش' })) // request A (older)
+    await waitFor(() => expect(lastParams()).toEqual({ program_type: 'workshop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'دورات' })) // request B (newer)
+    await waitFor(() => expect(lastParams()).toEqual({ program_type: 'course' }))
+
+    const only = (n: number) => ({ data: payload({ programs: [payload().programs[n]] }) })
+    held[1](only(1)) // B answers first: the course
+    await waitFor(() => expect(screen.queryByTestId('program-row-7')).toBeNull())
+    expect(screen.getByTestId('program-row-8')).toBeInTheDocument()
+
+    held[0](only(0)) // A answers late: the workshop must not come back
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('program-row-7')).toBeNull()
+    expect(screen.getByTestId('program-row-8')).toBeInTheDocument()
+    expect(screen.queryByTestId('overview-loading')).toBeNull()
+  })
+
+  it('an unrelated dashboard param sends no new request', async () => {
+    get.mockResolvedValue({ data: payload() })
+    renderSection('/dashboard/programs-manager?att_type=course&att_focus=absences')
+    await screen.findByTestId('program-row-8')
     expect(get).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('location')).toHaveTextContent('other=1')
+    fireEvent.click(screen.getByRole('button', { name: 'poke' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('other=2'))
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('totals never change with the page or the focus (3-page mock); paging keeps the focus', async () => {
+    const fixedTotals = payload().totals
+    get.mockImplementation((_url: string, cfg: { params: { page?: number; focus?: string } }) => {
+      const page = cfg.params.page ?? 1
+      const focused = cfg.params.focus === 'pending'
+      const id = (focused ? 200 : 100) + page
+      const program = { ...payload().programs[1], course_id: id, title: `برنامج ${id}`, details_path: `/dashboard/admin/programs/${id}` }
+      return Promise.resolve({
+        data: payload({
+          filters: { from: null, to: null, program_type: null, instructor_id: null, focus: focused ? 'pending' : null },
+          totals: fixedTotals,
+          programs: [program],
+          pagination: { page, per_page: 1, total: focused ? 2 : 3, last_page: focused ? 2 : 3 },
+        }),
+      })
+    })
+    const tiles = () => ['tile-registered', 'tile-present', 'tile-rate', 'tile-not-joined', 'tile-absences', 'tile-pending', 'tile-eval-sent', 'tile-eval-answered', 'tile-eval-rate']
+      .map((t) => screen.getByTestId(t).textContent)
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
+
+    renderSection()
+    await screen.findByTestId('program-row-101')
+    const base = tiles()
+    expect(base[0]).toContain('15')
+
+    next()
+    await screen.findByTestId('program-row-102')
+    expect(tiles()).toEqual(base)
+    next()
+    await screen.findByTestId('program-row-103')
+    expect(tiles()).toEqual(base)
+    expect(screen.getByText(/صفحة 3 من 3/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('tile-pending'))
+    await screen.findByTestId('program-row-201')
+    expect(lastParams()).toEqual({ focus: 'pending' })
+    expect(tiles()).toEqual(base)
+    expect(screen.getByText(/صفحة 1 من 2/)).toBeInTheDocument()
+
+    next()
+    await screen.findByTestId('program-row-202')
+    expect(lastParams()).toEqual({ focus: 'pending', page: 2 })
+    expect(screen.getByTestId('location')).toHaveTextContent('att_focus=pending')
+    expect(screen.getByTestId('location')).toHaveTextContent('att_page=2')
+    expect(tiles()).toEqual(base)
+
+    fireEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
+    await screen.findByTestId('program-row-101')
+    expect(tiles()).toEqual(base)
   })
 
   it('a page past the end moves once to the last valid page (no loop)', async () => {
@@ -284,7 +458,7 @@ describe('ProgramsAttendanceOverview', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('att_focus=pending')
     expect(await screen.findByText(/صفحة 2 من 2/)).toBeInTheDocument()
     expect(get).toHaveBeenCalledTimes(2)
-    expect(lastParams()).toEqual({ page: 2 })
+    expect(lastParams()).toEqual({ focus: 'pending', page: 2 })
     expect(screen.queryByText('لا توجد برامج في هذه الفترة')).toBeNull()
   })
 

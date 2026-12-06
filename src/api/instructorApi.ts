@@ -574,9 +574,29 @@ export type AttendanceProgramSheet = {
    * the caller cannot approve it. Left out only by an older server that does not send it yet (the link then falls back to `kind`).
    */
   approver?: AttendanceSheetApprover | null
+  /**
+   * The statuses this meeting's sheet accepts (a journey COURSE meeting: present / absent). Left out by an older server; null = not
+   * applicable here (a workshop: read-only on this screen). Read it through `allowedAttendanceStatuses`, which covers both cases.
+   */
+  allowed_statuses?: AttendanceStatus[] | null
 }
 
 export type AttendanceSheetApprover = 'manager' | 'instructor'
+
+const KNOWN_ATTENDANCE_STATUSES: readonly AttendanceStatus[] = ['present', 'absent', 'late', 'excused']
+/** What a program-journey meeting accepts when the server does not say: only «حاضر» / «غائب». */
+export const JOURNEY_ATTENDANCE_STATUSES: readonly AttendanceStatus[] = ['present', 'absent']
+
+/**
+ * The status buttons the legacy screen may offer for this meeting: null = all four (no `program_sheet`, not a program-journey meeting).
+ * A journey meeting offers the server's list. When the list is missing (an older server) or null (the server's "not applicable: read-only
+ * on this screen", a workshop, whose rows the screen already locks), it falls back to «حاضر» / «غائب» so late / excused never show.
+ */
+export function allowedAttendanceStatuses(sheet: AttendanceProgramSheet | null | undefined): readonly AttendanceStatus[] | null {
+  if (!sheet) return null
+
+  return sheet.allowed_statuses && sheet.allowed_statuses.length > 0 ? sheet.allowed_statuses : JOURNEY_ATTENDANCE_STATUSES
+}
 
 export type AttendanceSessionResult = {
   rows: AttendanceRow[]
@@ -612,6 +632,11 @@ export function normalizeAttendanceProgramSheet(raw: unknown): AttendanceProgram
   }
   // absent = an older server (left out); present but not a known value = this caller approves from nowhere
   if (o.approver !== undefined) sheet.approver = o.approver === 'manager' || o.approver === 'instructor' ? o.approver : null
+  // only known statuses are kept; an unusable list is treated as not sent
+  if (o.allowed_statuses !== undefined) {
+    const list = Array.isArray(o.allowed_statuses) ? KNOWN_ATTENDANCE_STATUSES.filter((s) => (o.allowed_statuses as unknown[]).includes(s)) : []
+    sheet.allowed_statuses = list.length > 0 ? list : null
+  }
 
   return sheet
 }

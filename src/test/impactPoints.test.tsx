@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import ImpactPointsPage from '@/pages/operations/ImpactPointsPage'
@@ -639,5 +639,49 @@ describe('ImpactSparkWidget', () => {
     allowedKeys.add('operations.impact_points')
     render(<MemoryRouter initialEntries={['/dashboard']}><ImpactSparkWidget /></MemoryRouter>)
     expect(screen.getByRole('link', { name: /نقاط أثر EMC/ })).toHaveAttribute('href', '/dashboard/operations/impact-points')
+  })
+})
+
+describe('ImpactSparkWidget on a phone (< sm)', () => {
+  const realMatchMedia = window.matchMedia
+  beforeEach(() => {
+    allowedKeys.clear()
+    allowedKeys.add('operations.impact_points')
+    // a phone: (min-width: 640px) does not match
+    window.matchMedia = ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => {
+    window.matchMedia = realMatchMedia
+    vi.useRealTimers()
+  })
+
+  it('never pops the bubble by itself; a tap opens it, the next tap or a tap outside closes it', async () => {
+    vi.useFakeTimers()
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <p>محتوى الصفحة</p>
+        <ImpactSparkWidget />
+      </MemoryRouter>,
+    )
+    act(() => { vi.advanceTimersByTime(60_000) })
+    expect(screen.queryByTestId('impact-spark-bubble')).not.toBeInTheDocument()
+    vi.useRealTimers()
+
+    const spark = screen.getByRole('link', { name: /نقاط أثر EMC/ })
+    expect(spark).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(spark)
+    expect(screen.getByTestId('impact-spark-bubble')).toBeInTheDocument()
+    expect(spark).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.click(spark)
+    await waitFor(() => expect(screen.queryByTestId('impact-spark-bubble')).not.toBeInTheDocument())
+
+    fireEvent.click(spark)
+    expect(screen.getByTestId('impact-spark-bubble')).toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByText('محتوى الصفحة'))
+    await waitFor(() => expect(screen.queryByTestId('impact-spark-bubble')).not.toBeInTheDocument())
   })
 })

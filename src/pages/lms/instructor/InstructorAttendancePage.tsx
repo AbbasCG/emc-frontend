@@ -16,6 +16,7 @@ import DashboardBreadcrumbs from '@/components/ui/DashboardBreadcrumbs'
 import {
   type AttendanceProgramSheet,
   type AttendanceSessionResult,
+  allowedAttendanceStatuses,
   attendanceProgramSheetHref,
   fetchInstructorAttendanceSession,
   fetchInstructorCourses,
@@ -29,7 +30,10 @@ import { InstructorHero } from '@/components/instructor'
 import { formatSessionPickerLabel } from '@/utils/lmsSession'
 import toast from '@/lib/toast'
 import { indexCoursesById, isAttendanceRestricted, isSessionAttendanceRestricted } from '@/utils/instructorProgramKind'
-import { SHEET_LOCKED_AR, WORKSHOP_RESTRICTED_AR, errorCodeOf, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
+import { INCOMPLETE_SHEET_AR, INVALID_STATUS_AR, SHEET_LOCKED_AR, WORKSHOP_RESTRICTED_AR, errorCodeOf, isWorkshopAttendanceRestricted } from '@/api/programAdminApi'
+
+/** Rows that still hold a status this meeting no longer accepts (legacy «متأخر» / «معذور» on a journey course meeting). */
+const HIDDEN_STATUS_AR = 'بعض الطلاب محفوظون بحالة لم تعد متاحة («متأخر» أو «معذور»): غيّرها إلى «حاضر» أو «غائب» قبل الحفظ.'
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
 
@@ -318,6 +322,10 @@ export default function InstructorAttendancePage() {
     setRows((prev) => prev.map((r) => ({ ...r, status: null, notes: null })))
   }
 
+  // a journey meeting offers only the statuses the server accepts (present / absent); null = every status
+  const allowedStatuses = allowedAttendanceStatuses(programSheet)
+  const hiddenStatusCount = allowedStatuses ? rows.filter((r) => r.status && !allowedStatuses.includes(r.status)).length : 0
+
   const hasUnsavedChanges = useMemo(() => {
     if (rows.length !== baseline.length) return true
     const base = new Map(baseline.map((r) => [r.student_id, r]))
@@ -338,6 +346,10 @@ export default function InstructorAttendancePage() {
       toast.error('يرجى تحديد حالة الحضور لكل طالب قبل الحفظ.')
       return
     }
+    if (hiddenStatusCount > 0) {
+      toast.error(HIDDEN_STATUS_AR)
+      return
+    }
     setSaving(true)
     try {
       const { locked } = await putInstructorAttendance(
@@ -356,6 +368,10 @@ export default function InstructorAttendancePage() {
         setLockInfo({ is_locked: true, locked_at: null, locked_by: null })
         // locked behind this screen's back: read the meeting again so the rows, the lock details and the program-sheet hint are the server's
         await loadAttendanceRows(Number(sessionId))
+      } else if (errorCodeOf(err) === 'INVALID_STATUS') {
+        toast.error(INVALID_STATUS_AR)
+      } else if (errorCodeOf(err) === 'INCOMPLETE_SHEET') {
+        toast.error(INCOMPLETE_SHEET_AR)
       } else {
         if (import.meta.env.DEV) console.error('[attendance] save failed:', err)
         toast.error('تعذّر الحفظ تحقق من صلاحياتك أو نقطة النهاية على الخادم.')
@@ -370,6 +386,8 @@ export default function InstructorAttendancePage() {
     rows.forEach((r) => { if (r.status && r.status in counts) counts[r.status as keyof typeof counts]++ })
     return counts
   }, [rows])
+  // the legend shows only the statuses this meeting offers; rows still holding a hidden one get their own warning chip
+  const visibleSummary = Object.entries(attendanceSummary).filter(([status]) => !allowedStatuses || (allowedStatuses as readonly string[]).includes(status))
 
   const markedCount = rows.filter((r) => r.status).length
   const showRoster  = sessionId !== '' && !loadingRows && rows.length > 0
@@ -515,7 +533,12 @@ export default function InstructorAttendancePage() {
                 تغييرات غير محفوظة
               </span>
             ) : null}
-            {Object.entries(attendanceSummary).map(([status, count]) => {
+            {hiddenStatusCount > 0 ? (
+              <span data-testid="hidden-status-chip" className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-black text-amber-800">
+                تحتاج تعديل الحالة: {fmt(hiddenStatusCount)}
+              </span>
+            ) : null}
+            {visibleSummary.map(([status, count]) => {
               if (count === 0) return null
               const cfg = STAT_COLORS[status as keyof typeof STAT_COLORS]
               return (
@@ -589,12 +612,13 @@ export default function InstructorAttendancePage() {
           disabled={saving || lockInfo.is_locked}
           onMarkAllPresent={lockInfo.is_locked ? undefined : markAllPresent}
           onClearAll={lockInfo.is_locked ? undefined : clearAll}
+          allowedStatuses={allowedStatuses}
         />
       )}
 
       {/* Mobile fixed save bar */}
       {showRoster && !lockInfo.is_locked && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_30px_-12px_rgba(15,23,42,0.15)] backdrop-blur-sm lg:hidden">
+        <div className="fixed inset-x-0 bottom-[var(--emc-fab-dock,0px)] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_30px_-12px_rgba(15,23,42,0.15)] backdrop-blur-sm lg:hidden">
           <button
             type="button"
             disabled={saving}

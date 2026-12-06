@@ -10,6 +10,20 @@ import { unwrapData } from '@/api/unwrap'
 
 export type ProgramKind = 'workshop' | 'course'
 
+/**
+ * Server-side narrowing of the program LIST (across all matches, before paging). The totals never follow it.
+ * pending = course sheets awaiting save · not_joined = workshops with participants who did not join ·
+ * absences = courses with an absent row · evaluations = programs with evaluations sent.
+ */
+export type OverviewFocus = 'pending' | 'not_joined' | 'absences' | 'evaluations'
+
+export const OVERVIEW_FOCUS_VALUES: readonly OverviewFocus[] = ['pending', 'not_joined', 'absences', 'evaluations']
+
+/** A known focus value, else null (unknown values are never sent nor trusted). */
+export function overviewFocus(v: unknown): OverviewFocus | null {
+  return OVERVIEW_FOCUS_VALUES.find((f) => f === v) ?? null
+}
+
 export interface OverviewFilters {
   /** Y-m-d (Europe/Amsterdam day) or null = no lower bound */
   from: string | null
@@ -17,10 +31,11 @@ export interface OverviewFilters {
   to: string | null
   programType: ProgramKind | null
   instructorId: number | null
+  focus: OverviewFocus | null
   page: number
 }
 
-export const EMPTY_OVERVIEW_FILTERS: OverviewFilters = { from: null, to: null, programType: null, instructorId: null, page: 1 }
+export const EMPTY_OVERVIEW_FILTERS: OverviewFilters = { from: null, to: null, programType: null, instructorId: null, focus: null, page: 1 }
 
 export interface OverviewInstructor {
   id: number
@@ -81,7 +96,7 @@ export interface OverviewPagination {
 }
 
 export interface ProgramsAttendanceOverview {
-  filters: { from: string | null; to: string | null; program_type: ProgramKind | null; instructor_id: number | null }
+  filters: { from: string | null; to: string | null; program_type: ProgramKind | null; instructor_id: number | null; focus: OverviewFocus | null }
   instructors: OverviewInstructor[]
   totals: OverviewTotals
   programs: OverviewProgram[]
@@ -217,7 +232,7 @@ export function normalizeProgramsAttendanceOverview(payload: unknown): ProgramsA
   const lastPage = Math.max(1, count(p.last_page) || Math.ceil(total / perPage))
 
   return {
-    filters: { from: ymd(f.from), to: ymd(f.to), program_type: kind(f.program_type), instructor_id: positiveId(f.instructor_id) },
+    filters: { from: ymd(f.from), to: ymd(f.to), program_type: kind(f.program_type), instructor_id: positiveId(f.instructor_id), focus: overviewFocus(f.focus) },
     instructors,
     totals: {
       programs: count(t.programs),
@@ -243,6 +258,8 @@ export function overviewFiltersToParams(filters: OverviewFilters): Record<string
   if (filters.to && YMD.test(filters.to)) params.to = filters.to
   if (filters.programType) params.program_type = filters.programType
   if (filters.instructorId !== null && filters.instructorId > 0) params.instructor_id = filters.instructorId
+  const focus = overviewFocus(filters.focus)
+  if (focus) params.focus = focus
   if (filters.page > 1) params.page = filters.page
   return params
 }

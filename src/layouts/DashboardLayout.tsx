@@ -897,7 +897,9 @@ export default function DashboardLayout() {
   return (
     <FinancialRequestProvider>
     <StudentDashboardProvider>
-    <div className="emc-shell min-h-[100dvh] overflow-x-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+    {/* `--emc-fab-dock`: the bottom band reserved on a phone (< sm) for the two floating buttons (assistant + impact spark), safe
+        area included; 0 from sm up. Page content pads by it and page action bars sit above it, so nothing rests under the buttons. */}
+    <div className="emc-shell min-h-[100dvh] overflow-x-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))] [--emc-fab-dock:calc(4.25rem+env(safe-area-inset-bottom,0px))] sm:[--emc-fab-dock:0px]">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_252px] h-full" dir="ltr">
         
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -942,7 +944,7 @@ export default function DashboardLayout() {
       <Link
         to="/ai"
         aria-label="المساعد الذكي"
-        className="group fixed bottom-6 left-6 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-deepBlue via-[#1A3A52] to-customBlue text-white shadow-[0_18px_44px_-10px_rgba(6,24,44,0.55),0_0_0_1px_rgba(0,119,182,0.25)] ring-4 ring-white transition-all duration-300 ease-emc-out hover:scale-[1.05] hover:shadow-[0_22px_52px_-10px_rgba(0,119,182,0.6),0_0_0_1px_rgba(0,119,182,0.35)]"
+        className="group fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] left-3 z-30 flex h-12 w-12 items-center justify-center rounded-2xl sm:bottom-6 sm:left-6 sm:h-14 sm:w-14 bg-gradient-to-br from-deepBlue via-[#1A3A52] to-customBlue text-white shadow-[0_18px_44px_-10px_rgba(6,24,44,0.55),0_0_0_1px_rgba(0,119,182,0.25)] ring-4 ring-white transition-all duration-300 ease-emc-out hover:scale-[1.05] hover:shadow-[0_22px_52px_-10px_rgba(0,119,182,0.6),0_0_0_1px_rgba(0,119,182,0.35)]"
       >
         <span
           aria-hidden
@@ -954,8 +956,10 @@ export default function DashboardLayout() {
         />
         <Bot size={26} className="relative" />
       </Link>
+      {/* phones: an opaque dock behind the floating buttons, so the page scrolls under the dock, never under a button */}
+      <div aria-hidden data-testid="fab-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[var(--emc-fab-dock)] border-t border-slate-200/80 bg-white/95 backdrop-blur sm:hidden" />
 
-        <div className="px-3.5 py-4 sm:px-6 sm:py-6 md:p-7 lg:p-8 pb-24 lg:pb-8">
+        <div className="px-3.5 py-4 pb-[calc(var(--emc-fab-dock)+1.5rem)] sm:px-6 sm:py-6 md:p-7 lg:p-8">
           <ImpersonationBanner />
           <Outlet />
           {/* «ومضة الأثر» — لأدوار الفريق التي يعنيها نظام النقاط */}

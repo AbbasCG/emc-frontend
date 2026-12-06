@@ -14,20 +14,24 @@ import { formatAmsterdamDMY } from '@/utils/amsterdamTime'
 import {
   activePreset,
   filtersFromSearchParams,
-  focusFromSearchParams,
   formatCount,
   formatRate,
-  matchesFocus,
   presetRange,
   programDetailsHref,
+  resolveListFocus,
+  matchesFocus,
+  type ListFocus,
   serverFiltersKey,
   writeFiltersToSearchParams,
   type OverviewFocus,
   type PeriodPreset,
 } from './attendanceOverviewFilters'
 
+/** A response plus the focus it was REQUESTED with (the URL may already ask for another one while it loads). */
+type ShownView = { data: OverviewData; requestedFocus: OverviewFocus | null }
+
 type LoadResult =
-  | { key: string; kind: 'ok'; data: OverviewData }
+  | { key: string; kind: 'ok'; view: ShownView }
   | { key: string; kind: 'error' }
   | { key: string; kind: 'forbidden' }
 
@@ -61,22 +65,24 @@ const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:o
  */
 export default function ProgramsAttendanceOverview() {
   const [searchParams, setSearchParams] = useSearchParams()
-  // the fetch depends on this stable key only: a focus tile or an unrelated dashboard param never refetches
+  // the fetch depends on this stable key of the server filters (focus included); an unrelated dashboard param never refetches
   const filterKey = serverFiltersKey(searchParams)
   const filters = useMemo(() => filtersFromSearchParams(new URLSearchParams(filterKey)), [filterKey])
-  const focus = useMemo(() => focusFromSearchParams(searchParams), [searchParams])
+  const focus = filters.focus
   const [attempt, setAttempt] = useState(0)
   const requestKey = `${filterKey}#${attempt}`
 
   const [result, setResult] = useState<LoadResult | null>(null)
   // the last good answer stays on screen while the next one loads (no skeleton flash on every filter change)
-  const [shown, setShown] = useState<OverviewData | null>(null)
+  const [shown, setShown] = useState<ShownView | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   // setSearchParams changes identity with every URL change; the fetch effect reads it through a ref so it stays keyed on filterKey
   const setParamsRef = useRef(setSearchParams)
   useEffect(() => { setParamsRef.current = setSearchParams }, [setSearchParams])
 
   useEffect(() => {
+    // stale-response guard: a newer request key runs this cleanup first, so an older answer that arrives late never
+    // reaches setResult/setShown (and `result` is keyed by request as well)
     let alive = true
     fetchProgramsAttendanceOverview(filters).then(
       (data) => {
@@ -85,11 +91,12 @@ export default function ProgramsAttendanceOverview() {
         // <= last_page and pages only go down, so this cannot loop.
         if (filters.page > data.pagination.last_page) {
           const lastPage = data.pagination.last_page
-          setParamsRef.current((prev) => writeFiltersToSearchParams(prev, { ...filters, page: lastPage }, focusFromSearchParams(prev)), { replace: true })
+          setParamsRef.current((prev) => writeFiltersToSearchParams(prev, { ...filters, page: lastPage }), { replace: true })
           return
         }
-        setResult({ key: requestKey, kind: 'ok', data })
-        setShown(data)
+        const view: ShownView = { data, requestedFocus: filters.focus }
+        setResult({ key: requestKey, kind: 'ok', view })
+        setShown(view)
       },
       (err: unknown) => {
         if (alive) setResult({ key: requestKey, kind: isOverviewForbidden(err) ? 'forbidden' : 'error' })
@@ -99,15 +106,17 @@ export default function ProgramsAttendanceOverview() {
   }, [filters, requestKey])
 
   const update = useCallback(
-    (next: Partial<OverviewFilters>, nextFocus: OverviewFocus | null = null) => {
-      setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page: 1, ...next }, nextFocus), { replace: true })
+    (next: Partial<OverviewFilters>) => {
+      // a new question starts on page 1; the focus stays (the server applies it to the new period too)
+      setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page: 1, ...next }), { replace: true })
     },
     [filters, setSearchParams],
   )
 
   const setFocus = useCallback(
     (next: OverviewFocus | null) => {
-      setSearchParams((prev) => writeFiltersToSearchParams(prev, filters, next), { replace: true })
+      // the server narrows the whole list (all pages): a focus change fetches again from page 1
+      setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, focus: next, page: 1 }), { replace: true })
       listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
     },
     [filters, setSearchParams],
@@ -118,7 +127,8 @@ export default function ProgramsAttendanceOverview() {
 
   const loading = current === null
   const failed = current?.kind === 'error'
-  const data = current?.kind === 'ok' ? current.data : shown
+  const view = current?.kind === 'ok' ? current.view : shown
+  const data = view?.data ?? null
 
   return (
     <section
@@ -153,13 +163,21 @@ export default function ProgramsAttendanceOverview() {
         <div className={`space-y-5 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
           <TotalsTiles data={data} focus={focus} onFocus={setFocus} />
           <div ref={listRef} id={LIST_ID} className="scroll-mt-4">
-            <ProgramList data={data} focus={focus} onClearFocus={() => setFocus(null)} />
-            {data.pagination.last_page > 1 ? (
+            {loading ? (
+              <p role="status" data-testid="overview-loading" className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-navy/60">
+                <RefreshCw size={11} className="animate-spin" aria-hidden /> جارٍ التحميل…
+              </p>
+            ) : null}
+            <ProgramList data={data} listFocus={resolveListFocus(data.filters.focus, view?.requestedFocus ?? null)} onClearFocus={() => setFocus(null)} />
+            {data.pagination.last_page > 1 || filters.page > 1 ? (
+              // the pager works from the REQUESTED page (URL), not the response on screen: a slow answer never makes
+              // «التالي» ask for the same page twice; both buttons wait while a page is loading
               <Pagination
-                page={data.pagination.page}
+                page={filters.page}
                 lastPage={data.pagination.last_page}
                 total={data.pagination.total}
-                onPage={(page) => setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page }, focus), { replace: false })}
+                pending={loading}
+                onPage={(page) => setSearchParams((prev) => writeFiltersToSearchParams(prev, { ...filters, page }), { replace: false })}
               />
             ) : null}
           </div>
@@ -456,24 +474,32 @@ function EvaluationNumbers({ p }: { p: OverviewProgram }) {
   )
 }
 
-function ProgramList({ data, focus, onClearFocus }: { data: OverviewData; focus: OverviewFocus | null; onClearFocus: () => void }) {
-  const programs = data.programs.filter((p) => matchesFocus(p, focus))
+/**
+ * The label and the empty state follow the focus of the response on screen: narrowed by the server (all pages, echoed in
+ * `filters.focus`), or — when an older backend ignored the focus — narrowed here on the loaded page only. The totals above
+ * never follow it.
+ */
+function ProgramList({ data, listFocus, onClearFocus }: { data: OverviewData; listFocus: ListFocus | null; onClearFocus: () => void }) {
+  const pageOnly = listFocus?.scope === 'page'
+  const programs = listFocus !== null && pageOnly ? data.programs.filter((p) => matchesFocus(p, listFocus.focus)) : data.programs
 
   return (
     <div className="space-y-3">
-      {focus !== null ? (
+      {listFocus !== null ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-customBlue/6 px-3 py-2 text-[11px] font-bold text-navy/75" role="status">
-          <span>يعرض: {FOCUS_LABELS[focus]} (ضمن هذه الصفحة)</span>
+          <span data-testid="overview-focus-label">يعرض: {FOCUS_LABELS[listFocus.focus]}{pageOnly ? ' (ضمن هذه الصفحة)' : ''}</span>
           <button type="button" onClick={onClearFocus} className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-black text-customBlue hover:underline ${focusRing}`}>
             <X size={11} aria-hidden /> عرض الكل
           </button>
         </div>
       ) : null}
 
-      {data.programs.length === 0 ? (
-        <EmptyState message="لا توجد برامج في هذه الفترة" hint="غيّر الفترة أو نوع البرنامج أو المدرب لعرض نتائج أخرى." />
-      ) : programs.length === 0 ? (
+      {programs.length === 0 && listFocus !== null && !pageOnly ? (
+        <EmptyState message="لا برامج تطابق هذا المؤشر في هذه الفترة" hint="اعرض كل البرامج أو غيّر الفترة." />
+      ) : programs.length === 0 && pageOnly && data.programs.length > 0 ? (
         <EmptyState message="لا برامج تطابق هذا المؤشر في هذه الصفحة" hint="جرّب الصفحة التالية أو اعرض كل البرامج." />
+      ) : programs.length === 0 ? (
+        <EmptyState message="لا توجد برامج في هذه الفترة" hint="غيّر الفترة أو نوع البرنامج أو المدرب لعرض نتائج أخرى." />
       ) : (
         <>
           {/* desktop / wide tablet: table */}
@@ -568,17 +594,17 @@ function ProgramList({ data, focus, onClearFocus }: { data: OverviewData; focus:
   )
 }
 
-function Pagination({ page, lastPage, total, onPage }: { page: number; lastPage: number; total: number; onPage: (p: number) => void }) {
+function Pagination({ page, lastPage, total, pending, onPage }: { page: number; lastPage: number; total: number; pending: boolean; onPage: (p: number) => void }) {
   const btn = `inline-flex h-9 items-center gap-1 rounded-lg border border-navy/10 px-3 text-[11px] font-black text-navy/75 hover:bg-slate-50 disabled:opacity-40 ${focusRing}`
   return (
     <nav aria-label="صفحات البرامج" className="mt-4 flex flex-wrap items-center justify-between gap-2">
-      <button type="button" className={btn} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+      <button type="button" className={btn} disabled={pending || page <= 1} onClick={() => onPage(page - 1)}>
         <ChevronRight size={13} aria-hidden /> السابق
       </button>
       <span className="text-[11px] font-bold text-navy/55">
-        صفحة {formatCount(page)} من {formatCount(lastPage)} · {formatCount(total)} برنامج
+        صفحة {formatCount(page)} من {formatCount(lastPage)} · {formatCount(total)} برنامج{pending ? ' · جارٍ التحميل…' : ''}
       </span>
-      <button type="button" className={btn} disabled={page >= lastPage} onClick={() => onPage(page + 1)}>
+      <button type="button" className={btn} disabled={pending || page >= lastPage} onClick={() => onPage(page + 1)}>
         التالي <ChevronLeft size={13} aria-hidden />
       </button>
     </nav>
