@@ -608,3 +608,32 @@ describe('«الإشعارات»', () => {
   })
 })
 
+
+describe('«العودة إلى لوحة إدارة البرامج» (PMD-1)', () => {
+  function renderWithState(state: unknown) {
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: '/dashboard/admin/programs/7', search: '?tab=participants', state }]}>
+        <Routes>
+          <Route path="/dashboard/admin/programs/:courseId" element={<ProgramDetailsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('links back to the dashboard URL it came from (filters kept), also after a tab change', async () => {
+    mockApi()
+    const user = userEvent.setup()
+    renderWithState({ backTo: '/dashboard/programs-manager?att_type=course&att_from=2026-12-01' })
+    const back = await screen.findByTestId('back-to-dashboard')
+    expect(back).toHaveAttribute('href', '/dashboard/programs-manager?att_type=course&att_from=2026-12-01')
+    await user.click(screen.getByRole('tab', { name: 'التقييمات' }))
+    expect(screen.getByTestId('back-to-dashboard')).toHaveAttribute('href', '/dashboard/programs-manager?att_type=course&att_from=2026-12-01')
+  })
+
+  it('ignores any other back target', async () => {
+    mockApi()
+    renderWithState({ backTo: 'https://evil.example/dashboard/programs-manager' })
+    await screen.findByRole('heading', { level: 1, name: 'ورشة تصميم الواجهات' })
+    expect(screen.queryByTestId('back-to-dashboard')).toBeNull()
+  })
+})

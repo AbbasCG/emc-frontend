@@ -326,7 +326,8 @@ export default function ProgramsConsolePage() {
 
   // ── Modal / drawer state ─────────────────────────────────
   const [drawer,              setDrawer]              = useState<{ course: CourseVM; mode: CourseDrawerMode } | null>(null)
-  const [formOpen,            setFormOpen]            = useState(false)
+  // `?create=1` (the programs manager dashboard's «إنشاء برنامج») opens the same create form as the «+ إنشاء برنامج» button
+  const [formOpen,            setFormOpen]            = useState(() => searchParams.get('create') === '1')
   const [formCourse,          setFormCourse]          = useState<Course | null>(null)
   const [assignCourse,        setAssignCourse]        = useState<Course | null>(null)
   const [scheduleCourse,      setScheduleCourse]      = useState<Course | null>(null)
@@ -424,6 +425,12 @@ export default function ProgramsConsolePage() {
       setSearchParams({}, { replace: true })
     })
   }, [deepLinkId, instructorLookup, setSearchParams])
+
+  // the create deep link is used once: drop it from the URL so a refresh or a back navigation does not open the form again
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('create'); return next }, { replace: true })
+  }, [searchParams, setSearchParams])
 
   // ── Param helpers ────────────────────────────────────────
 

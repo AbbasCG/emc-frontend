@@ -26,7 +26,7 @@ import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { amsterdamWallClockParts, amsterdamWallClockToUtc } from '@/utils/amsterdamTime'
 import { cn } from '@/lib/utils'
 import { formatCount, nlStamp } from './detailsFormat'
-import { EFFECTIVE_STATE_AR, NL_SUFFIX, VALIDITY_AR, endsAtText, nlWithSuffix, sendingRule, statusLabel, validityPreview, waitingReasonText } from './evaluationControlCopy'
+import { EFFECTIVE_STATE_AR, NL_SUFFIX, VALIDITY_AR, endsAtText, sendingRule, statusLabel, validityPreview, waitingReasonText, zonedWithSuffix } from './evaluationControlCopy'
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Copy
@@ -70,21 +70,21 @@ function stateExplanation(c: EvaluationControl): string {
   }
 }
 
-function validityText(v: ValiditySnapshot | null): string {
+function validityText(v: ValiditySnapshot | null, timezone?: string | null): string {
   if (!v || !v.mode) return '—'
-  if (v.mode === 'custom') return v.customExpiresAt ? `${VALIDITY_AR.custom} (${nlStamp(v.customExpiresAt)})` : VALIDITY_AR.custom
+  if (v.mode === 'custom') return v.customExpiresAt ? `${VALIDITY_AR.custom} (${timezone ? zonedWithSuffix(v.customExpiresAt, timezone) : nlStamp(v.customExpiresAt)})` : VALIDITY_AR.custom
 
   return VALIDITY_AR[v.mode]
 }
 
 /** The detail lines of one history entry: the validity change only for `validity`; for the other actions the status change, plus the new end when the entry carries one (the first opening fixes it). */
-function historyDetail(h: EvaluationControlHistoryEntry): string[] {
+function historyDetail(h: EvaluationControlHistoryEntry, timezone?: string | null): string[] {
   if (h.action === 'validity') {
-    return h.oldValidity || h.newValidity ? [`الصلاحية: من ${validityText(h.oldValidity)} إلى ${validityText(h.newValidity)}`] : []
+    return h.oldValidity || h.newValidity ? [`الصلاحية: من ${validityText(h.oldValidity, timezone)} إلى ${validityText(h.newValidity, timezone)}`] : []
   }
   const lines: string[] = []
   if (h.fromStatus && h.toStatus && h.fromStatus !== h.toStatus) lines.push(`الحالة: من ${statusLabel(h.fromStatus)} إلى ${statusLabel(h.toStatus)}`)
-  if (h.newValidity?.expiresAt) lines.push(`ينتهي في ${nlWithSuffix(h.newValidity.expiresAt)}`)
+  if (h.newValidity?.expiresAt) lines.push(`ينتهي في ${zonedWithSuffix(h.newValidity.expiresAt, timezone)}`)
 
   return lines
 }
@@ -304,23 +304,29 @@ function CancelDialog({ busy, error, onConfirm, onClose }: { busy: boolean; erro
 
 const HISTORY_PREVIEW = 8
 
-function HistoryList({ history }: { history: EvaluationControlHistoryEntry[] }) {
+function HistoryList({ history, timezone, collapsed = false }: { history: EvaluationControlHistoryEntry[]; timezone?: string | null; collapsed?: boolean }) {
   const [all, setAll] = useState(false)
+  // `collapsed` (the programs manager dashboard): the history opens on demand; the details page shows it open, as before
+  const [open, setOpen] = useState(!collapsed)
   const shown = all ? history : history.slice(0, HISTORY_PREVIEW)
 
   return (
     <section aria-labelledby="evaluation-history-title" className="space-y-2" data-testid="control-history">
       <h3 id="evaluation-history-title" className="flex items-center gap-1.5 text-[13px] font-black text-deepBlue">
         <History className="h-4 w-4 text-deepBlue/50" aria-hidden />
-        سجل التغييرات
+        {collapsed ? (
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="min-h-9 text-right font-black text-deepBlue hover:underline" data-testid="history-toggle">
+            سجل التغييرات ({formatCount(history.length)}) · {open ? 'إخفاء' : 'عرض'}
+          </button>
+        ) : 'سجل التغييرات'}
       </h3>
-      {history.length === 0 ? (
+      {!open ? null : history.length === 0 ? (
         <p className="text-[12px] font-semibold text-deepBlue/45" data-testid="history-empty">لا تغييرات بعد.</p>
       ) : (
         <>
           <ol className="space-y-1.5">
             {shown.map((h, i) => {
-              const details = historyDetail(h)
+              const details = historyDetail(h, timezone)
 
               return (
                 <li key={`${h.createdAt ?? ''}-${i}`} className="rounded-xl bg-slate-50 px-3 py-2 text-[12px] leading-6" data-testid="history-item">
@@ -333,7 +339,7 @@ function HistoryList({ history }: { history: EvaluationControlHistoryEntry[] }) 
                   ))}
                   {h.createdAt ? (
                     <p className="text-[11px] font-semibold text-deepBlue/45">
-                      <time dateTime={h.createdAt}>{nlWithSuffix(h.createdAt)}</time>
+                      <time dateTime={h.createdAt}>{zonedWithSuffix(h.createdAt, timezone)}</time>
                     </p>
                   ) : null}
                 </li>
@@ -368,8 +374,22 @@ const ACTION_ICON: Record<EvaluationControlAction, LucideIcon> = { open: PlayCir
 
 type Notice = { tone: 'ok' | 'warn' | 'error'; text: string } | null
 
-/** The control of ONE program's evaluation: state, dates (Amsterdam), counts, the allowed actions and the history. */
-export default function EvaluationControlCard({ courseId, kind }: { courseId: number; kind?: ProgramKind | null }) {
+/**
+ * The control of ONE program's evaluation: state, dates, counts, the allowed actions and the history. Dates are Amsterdam time; with
+ * `timezone` (the programs manager dashboard) the shown instants are in that zone, named. The validity editor always authors in Amsterdam.
+ */
+export default function EvaluationControlCard({
+  courseId,
+  kind,
+  timezone = null,
+  collapseHistory = false,
+}: {
+  courseId: number
+  kind?: ProgramKind | null
+  timezone?: string | null
+  /** «سجل التغييرات» closed until opened (programs manager dashboard). */
+  collapseHistory?: boolean
+}) {
   const { data, loading, error, refetch } = useFetch(() => fetchEvaluationControl(courseId), [courseId])
   // the answer of the last write; dropped as soon as a newer read arrives
   const [written, setWritten] = useState<{ source: EvaluationControl | null; control: EvaluationControl } | null>(null)
@@ -470,12 +490,12 @@ export default function EvaluationControlCard({ courseId, kind }: { courseId: nu
       ) : null}
 
       <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        <Fact label="فُتح أول مرة" testId="fact-first-opened">{nlWithSuffix(control.firstOpenedAt, 'لم يُفتح بعد')}</Fact>
-        <Fact label="ينتهي في" testId="fact-expires">{endsAtText(control)}</Fact>
+        <Fact label="فُتح أول مرة" testId="fact-first-opened">{zonedWithSuffix(control.firstOpenedAt, timezone, 'لم يُفتح بعد')}</Fact>
+        <Fact label="ينتهي في" testId="fact-expires">{endsAtText(control, timezone)}</Fact>
         <Fact label="الصلاحية" testId="fact-validity">{VALIDITY_AR[control.validityMode]}</Fact>
-        {!control.firstOpenedAt && control.dueAt ? <Fact label="موعد إرسال الدعوات" testId="fact-due">{nlWithSuffix(control.dueAt)}</Fact> : null}
-        {control.effectiveState === 'paused' && control.pausedAt ? <Fact label="أُوقف في" testId="fact-paused">{nlWithSuffix(control.pausedAt)}</Fact> : null}
-        {control.cancelledAt ? <Fact label="أُلغي في" testId="fact-cancelled">{nlWithSuffix(control.cancelledAt)}</Fact> : null}
+        {!control.firstOpenedAt && control.dueAt ? <Fact label="موعد إرسال الدعوات" testId="fact-due">{zonedWithSuffix(control.dueAt, timezone)}</Fact> : null}
+        {control.effectiveState === 'paused' && control.pausedAt ? <Fact label="أُوقف في" testId="fact-paused">{zonedWithSuffix(control.pausedAt, timezone)}</Fact> : null}
+        {control.cancelledAt ? <Fact label="أُلغي في" testId="fact-cancelled">{zonedWithSuffix(control.cancelledAt, timezone)}</Fact> : null}
       </dl>
 
       <dl className="grid grid-cols-3 gap-2" data-testid="control-counts">
@@ -570,7 +590,7 @@ export default function EvaluationControlCard({ courseId, kind }: { courseId: nu
         />
       ) : null}
 
-      <HistoryList history={control.history} />
+      <HistoryList history={control.history} timezone={timezone} collapsed={collapseHistory} />
 
       {confirmingCancel && has('cancel') ? (
         <CancelDialog busy={busy === 'cancel'} error={cancelError} onConfirm={() => void run('cancel', () => cancelEvaluation(courseId))} onClose={() => setConfirmingCancel(false)} />

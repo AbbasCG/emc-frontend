@@ -2,9 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import CookieBanner from '@/components/legal/CookieBanner'
-import ProgramsManagerDashboardView from '@/components/programs-manager/ProgramsManagerDashboardView'
 import SuperAdminOverviewPage from '@/pages/super-admin/SuperAdminOverviewPage'
-import type { ProgramsManagerDashboardPayload } from '@/api/programsManagerApi'
 import { axeCheck } from './axe'
 
 /**
@@ -13,10 +11,8 @@ import { axeCheck } from './axe'
  *     with an orange (#F28C00) policy link: unreadable + orange-text-on-light
  *     violation. Now a solid #0C2A4B card; links are #A6D6F2; orange lives only
  *     on the solid primary "accept" button.
- *  2. ProgramsManagerDashboardView — hero date rendered Arabic-Indic numerals
- *     via 'ar-SA' (also Hijri calendar) and the operations heading mixed raw
- *     English ("هل pipeline التعلم ينمو؟"). Now 'ar-EG-u-nu-latn' (Latin digits,
- *     Gregorian) and clean Arabic wording.
+ *  2. ProgramsManagerDashboardView — the hero/momentum view was replaced in round
+ *     PMD-1; its Latin-digit guard now lives in programsManagerDashboard.test.tsx.
  *  3. SuperAdminOverviewPage — "آخر تحديث" time ("07:25 AM") was reordered by
  *     the RTL bidi algorithm into "AM 07:25". The span is now dir="ltr".
  */
@@ -126,41 +122,6 @@ vi.mock('@/api/financeApi', () => ({
   fetchFinanceDashboard: hoisted.pending,
 }))
 
-const ARABIC_INDIC_DIGITS = /[٠-٩]/
-
-const emptyPayload: ProgramsManagerDashboardPayload = {
-  summary: {
-    programs: 0,
-    published_programs: 0,
-    courses: 0,
-    published_courses: 0,
-    ended_courses: 0,
-    draft_courses: 0,
-    learning_paths: 0,
-    published_paths: 0,
-    registrations: 0,
-    pending_registrations: 0,
-    active_students: 0,
-    active_instructors: 0,
-    upcoming_sessions: 0,
-    pending_assignments: 0,
-    pending_reviews: 0,
-    materials_total: 0,
-    attendance_average: 0,
-    completion_average: 0,
-  },
-  registration_pipeline: [],
-  assignment_stats: { pending_review: 0, needs_resubmission: 0, completed: 0, total_submissions: 0 },
-  analytics: { registrations_monthly: [], courses_monthly: [], sessions_monthly: [], paths_monthly: [] },
-  courses: [],
-  learning_paths: [],
-  pending_registrations: [],
-  upcoming_sessions: [],
-  instructor_activity: [],
-  program_alerts: [],
-  recent_activity: [],
-}
-
 describe('CookieBanner — solid V3 surface, no orange links', () => {
   function renderBanner() {
     return render(
@@ -214,36 +175,6 @@ describe('CookieBanner — solid V3 surface, no orange links', () => {
   it('has no WCAG 2.1 A/AA violations', async () => {
     const { container } = renderBanner()
     expect(await axeCheck(container)).toHaveNoViolations()
-  })
-})
-
-describe('ProgramsManagerDashboardView — Latin digits + clean Arabic heading', () => {
-  function renderView() {
-    return render(
-      <MemoryRouter>
-        <ProgramsManagerDashboardView
-          data={emptyPayload}
-          userName="مدير الاختبار"
-          onRefresh={() => {}}
-          loading={false}
-        />
-      </MemoryRouter>,
-    )
-  }
-
-  it('hero date uses Latin digits — no Arabic-Indic numerals anywhere', () => {
-    const { container } = renderView()
-    // Old locale 'ar-SA' rendered '٢٧ يوليو ...' (and a Hijri year); brand law
-    // requires Latin digits 0-9 everywhere.
-    expect(container.textContent).not.toMatch(ARABIC_INDIC_DIGITS)
-    // The Gregorian year must appear as 4 Latin digits.
-    expect(container.textContent).toMatch(/\d{4}/)
-  })
-
-  it('operations heading is clean Arabic without the raw English word "pipeline"', () => {
-    renderView()
-    expect(screen.getByText('هل مسار التعلّم ينمو؟')).toBeInTheDocument()
-    expect(screen.queryByText(/pipeline/i)).toBeNull()
   })
 })
 

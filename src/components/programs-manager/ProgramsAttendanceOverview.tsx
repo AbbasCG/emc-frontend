@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, RefreshCw, X } from 'lucide-react'
 import {
@@ -11,6 +11,7 @@ import {
   type ProgramsAttendanceOverview as OverviewData,
 } from '@/api/programsAttendanceOverviewApi'
 import { formatAmsterdamDMY } from '@/utils/amsterdamTime'
+import { formatInZone } from '@/utils/userTimezone'
 import {
   activePreset,
   filtersFromSearchParams,
@@ -52,25 +53,47 @@ const FOCUS_LABELS: Record<OverviewFocus, string> = {
   not_joined: 'ورش فيها مشاركون لم ينضموا',
   absences: 'دورات فيها غياب',
   evaluations: 'برامج أُرسلت لها تقييمات',
+  upcoming: 'برامج لها لقاء قادم',
 }
 
 const LIST_ID = 'programs-attendance-list'
 
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue'
 
+/** Router `state` every details link of the table carries (the dashboard puts its own URL there for «العودة إلى اللوحة»). */
+const LinkStateContext = createContext<unknown>(undefined)
+
+export type ProgramsAttendanceOverviewProps = {
+  /**
+   * Inside the programs manager dashboard: the period / type / instructor controls live in the dashboard's own filter bar (the SAME URL
+   * keys), so they are not repeated here; the focus tiles and the pagination stay.
+   */
+  embedded?: boolean
+  /** The viewer's IANA zone: sent as `tz` (from/to = local days in it) and used to show the program dates. Absent = Amsterdam, as before. */
+  tz?: string | null
+  /** Every good answer, so the dashboard can reuse the instructor list and the programs of the page on screen. */
+  onData?: (data: OverviewData) => void
+  /** Router `state` for the details links (back navigation to the dashboard URL). */
+  linkState?: unknown
+  /** Dashboard only: a «الأداء» button per program that opens it in «الأداء والتسويق». */
+  onShowPerformance?: (courseId: number) => void
+}
+
 /**
  * «الحضور والتقييم» on the programs manager dashboard: totals, filters (in the URL) and one row per program.
  * Every number opens the program details page on the matching tab; the totals tiles narrow the list.
  * A caller without access (403) never sees the section.
  */
-export default function ProgramsAttendanceOverview() {
+export default function ProgramsAttendanceOverview({ embedded = false, tz = null, onData, linkState, onShowPerformance }: ProgramsAttendanceOverviewProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
   // the fetch depends on this stable key of the server filters (focus included); an unrelated dashboard param never refetches
   const filterKey = serverFiltersKey(searchParams)
   const filters = useMemo(() => filtersFromSearchParams(new URLSearchParams(filterKey)), [filterKey])
   const focus = filters.focus
   const [attempt, setAttempt] = useState(0)
-  const requestKey = `${filterKey}#${attempt}`
+  const requestKey = `${filterKey}|${tz ?? ''}#${attempt}`
+  const onDataRef = useRef(onData)
+  useEffect(() => { onDataRef.current = onData }, [onData])
 
   const [result, setResult] = useState<LoadResult | null>(null)
   // the last good answer stays on screen while the next one loads (no skeleton flash on every filter change)
@@ -84,7 +107,7 @@ export default function ProgramsAttendanceOverview() {
     // stale-response guard: a newer request key runs this cleanup first, so an older answer that arrives late never
     // reaches setResult/setShown (and `result` is keyed by request as well)
     let alive = true
-    fetchProgramsAttendanceOverview(filters).then(
+    fetchProgramsAttendanceOverview(filters, tz).then(
       (data) => {
         if (!alive) return
         // a page past the end (shared link, fewer programs now): go to the last valid page once. The target is always
@@ -97,13 +120,14 @@ export default function ProgramsAttendanceOverview() {
         const view: ShownView = { data, requestedFocus: filters.focus }
         setResult({ key: requestKey, kind: 'ok', view })
         setShown(view)
+        onDataRef.current?.(data)
       },
       (err: unknown) => {
         if (alive) setResult({ key: requestKey, kind: isOverviewForbidden(err) ? 'forbidden' : 'error' })
       },
     )
     return () => { alive = false }
-  }, [filters, requestKey])
+  }, [filters, requestKey, tz])
 
   const update = useCallback(
     (next: Partial<OverviewFilters>) => {
@@ -153,7 +177,7 @@ export default function ProgramsAttendanceOverview() {
         </button>
       </div>
 
-      <FilterBar filters={filters} instructors={data?.instructors ?? []} onChange={update} />
+      {embedded ? null : <FilterBar filters={filters} instructors={data?.instructors ?? []} onChange={update} />}
 
       {failed ? (
         <ErrorState onRetry={() => setAttempt((a) => a + 1)} />
@@ -168,7 +192,9 @@ export default function ProgramsAttendanceOverview() {
                 <RefreshCw size={11} className="animate-spin" aria-hidden /> جارٍ التحميل…
               </p>
             ) : null}
-            <ProgramList data={data} listFocus={resolveListFocus(data.filters.focus, view?.requestedFocus ?? null)} onClearFocus={() => setFocus(null)} />
+            <LinkStateContext.Provider value={linkState}>
+              <ProgramList data={data} tz={tz} onShowPerformance={onShowPerformance} listFocus={resolveListFocus(data.filters.focus, view?.requestedFocus ?? null)} onClearFocus={() => setFocus(null)} />
+            </LinkStateContext.Provider>
             {data.pagination.last_page > 1 || filters.page > 1 ? (
               // the pager works from the REQUESTED page (URL), not the response on screen: a slow answer never makes
               // «التالي» ask for the same page twice; both buttons wait while a page is loading
@@ -382,9 +408,11 @@ function TotalsTiles({ data, focus, onFocus }: { data: OverviewData; focus: Over
 // ── list ────────────────────────────────────────────────────────────────────────
 
 function NumberLink({ to, children, label, className = '' }: { to: string; children: ReactNode; label: string; className?: string }) {
+  const linkState = useContext(LinkStateContext)
   return (
     <Link
       to={to}
+      state={linkState}
       aria-label={label}
       className={`inline-flex min-h-[2rem] items-center rounded-md px-1.5 font-black tabular-nums text-navy underline-offset-4 hover:bg-customBlue/8 hover:text-customBlue hover:underline ${focusRing} ${className}`}
     >
@@ -403,13 +431,40 @@ function PendingBadge() {
   return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900">بانتظار الحفظ</span>
 }
 
-function programWhen(p: OverviewProgram): string {
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * When the program runs. In the viewer's zone (dashboard) the first start also carries its clock time (24h), so a late-evening
+ * Amsterdam meeting reads as the next day's «01:30» in Riyadh: «الجمعة 11 ديسمبر 2026 · 01:30», then «– <last day>» when it spans days.
+ * A single meeting, or a program whose last meeting ends within 24 h of the first start, also shows the end time:
+ * «… · 22:00–23:00» on the same local day, «… · 23:30 – الجمعة 00:30» across local midnight. Without an end timestamp: the start only.
+ * Without a zone: the Amsterdam days, as before.
+ */
+function programWhen(p: OverviewProgram, tz: string | null): string {
+  if (tz !== null) {
+    const single = p.meetings.length === 1
+    const endIso = p.last_ends_at ?? (single ? p.meetings[0].ends_at : null)
+    const s = p.first_starts_at ? formatInZone(p.first_starts_at, tz) : null
+    const e = endIso ? formatInZone(endIso, tz) : null
+    if (!s) return e ? `${e.dayName} ${e.dateLabel}` : '—'
+    const start = `${s.dayName} ${s.dateLabel} · ${s.startLabel}`
+    if (!e || !p.first_starts_at || !endIso) return start
+    const spanMs = new Date(endIso).getTime() - new Date(p.first_starts_at).getTime()
+    if (spanMs < 0) return start
+    if (single || spanMs <= DAY_MS) {
+      // one sitting: give its end time; across local midnight the end names its day («– الجمعة 00:30»)
+      if (e.dateKey === s.dateKey) return `${start}–${e.startLabel}`
+      return spanMs <= DAY_MS ? `${start} – ${e.dayName} ${e.startLabel}` : `${start} – ${e.dayName} ${e.dateLabel} · ${e.startLabel}`
+    }
+    return e.dateKey !== s.dateKey ? `${start} – ${e.dayName} ${e.dateLabel}` : start
+  }
   const start = formatAmsterdamDMY(p.first_starts_at)
   const end = formatAmsterdamDMY(p.last_ends_at)
   return start === end || end === '—' ? start : `${start} – ${end}`
 }
 
 function MeetingChip({ meeting, detailsPath }: { meeting: OverviewMeeting; detailsPath: string }) {
+  const linkState = useContext(LinkStateContext)
   const cancelled = meeting.status === 'cancelled'
   const total = meeting.present + meeting.absent + meeting.unmarked
   const pct = (n: number) => (total > 0 ? `${(n / total) * 100}%` : '0%')
@@ -420,6 +475,7 @@ function MeetingChip({ meeting, detailsPath }: { meeting: OverviewMeeting; detai
     <li>
       <Link
         to={programDetailsHref(detailsPath, 'attendance', meeting.occurrence_id)}
+        state={linkState}
         aria-label={label}
         title={label}
         data-testid={`meeting-${meeting.occurrence_id}`}
@@ -479,7 +535,34 @@ function EvaluationNumbers({ p }: { p: OverviewProgram }) {
  * `filters.focus`), or — when an older backend ignored the focus — narrowed here on the loaded page only. The totals above
  * never follow it.
  */
-function ProgramList({ data, listFocus, onClearFocus }: { data: OverviewData; listFocus: ListFocus | null; onClearFocus: () => void }) {
+function PerformanceButton({ p, onShow }: { p: OverviewProgram; onShow: (courseId: number) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onShow(p.course_id)}
+      aria-label={`الأداء — ${p.title}`}
+      data-testid={`perf-open-${p.course_id}`}
+      className={`inline-flex min-h-[2rem] items-center rounded-md px-1.5 text-[11px] font-black text-customBlue hover:underline ${focusRing}`}
+    >
+      الأداء
+    </button>
+  )
+}
+
+function ProgramList({
+  data,
+  tz,
+  listFocus,
+  onClearFocus,
+  onShowPerformance,
+}: {
+  data: OverviewData
+  tz: string | null
+  listFocus: ListFocus | null
+  onClearFocus: () => void
+  onShowPerformance?: (courseId: number) => void
+}) {
+  const linkState = useContext(LinkStateContext)
   const pageOnly = listFocus?.scope === 'page'
   const programs = listFocus !== null && pageOnly ? data.programs.filter((p) => matchesFocus(p, listFocus.focus)) : data.programs
 
@@ -525,11 +608,12 @@ function ProgramList({ data, listFocus, onClearFocus }: { data: OverviewData; li
                       <td className="py-3 pe-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <KindBadge kind={p.kind} />
-                          <Link to={att} className={`font-black text-navy hover:text-customBlue hover:underline ${focusRing}`}>{p.title}</Link>
+                          <Link to={att} state={linkState} className={`font-black text-navy hover:text-customBlue hover:underline ${focusRing}`}>{p.title}</Link>
                         </div>
                         <p className="mt-1 text-[10px] text-navy/50">
-                          {programWhen(p)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
+                          {programWhen(p, tz)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
                         </p>
+                        {onShowPerformance ? <PerformanceButton p={p} onShow={onShowPerformance} /> : null}
                       </td>
                       <td className="px-2 py-3"><NumberLink to={att} label={`المسجلون: ${p.registered} — ${p.title}`}>{formatCount(p.registered)}</NumberLink></td>
                       <td className="px-2 py-3"><NumberLink to={att} label={`الحاضرون: ${p.present} — ${p.title}`}>{formatCount(p.present)}</NumberLink></td>
@@ -561,10 +645,11 @@ function ProgramList({ data, listFocus, onClearFocus }: { data: OverviewData; li
                     <KindBadge kind={p.kind} />
                     {p.sheets_pending > 0 ? <PendingBadge /> : null}
                   </div>
-                  <Link to={att} className={`mt-1.5 block text-[13px] font-black text-navy hover:text-customBlue ${focusRing}`}>{p.title}</Link>
+                  <Link to={att} state={linkState} className={`mt-1.5 block text-[13px] font-black text-navy hover:text-customBlue ${focusRing}`}>{p.title}</Link>
                   <p className="mt-0.5 text-[10px] text-navy/50">
-                    {programWhen(p)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
+                    {programWhen(p, tz)}{p.instructor ? ` · ${p.instructor.name}` : ' · بلا مدرب'}
                   </p>
+                  {onShowPerformance ? <PerformanceButton p={p} onShow={onShowPerformance} /> : null}
                   <dl className="mt-3 grid grid-cols-3 gap-1 text-center">
                     <div className="rounded-lg bg-slate-50 py-1.5">
                       <dt className="text-[10px] font-bold text-navy/50">المسجلون</dt>

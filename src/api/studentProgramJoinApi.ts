@@ -109,9 +109,13 @@ export async function fetchProgramJoinCards(): Promise<JoinCards> {
 // Workshop suggestions
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type SuggestionCta = 'register_and_join' | 'details_and_register' | 'pay' | 'request' | 'pending'
+/**
+ * `verify_email`: an unverified account whose earlier GUEST registration (same email) for this workshop can only be linked to it
+ * after verification. Not an engage action: the card offers the verification email instead.
+ */
+export type SuggestionCta = 'register_and_join' | 'details_and_register' | 'pay' | 'request' | 'pending' | 'verify_email'
 
-const CTAS: readonly SuggestionCta[] = ['register_and_join', 'details_and_register', 'pay', 'request', 'pending']
+const CTAS: readonly SuggestionCta[] = ['register_and_join', 'details_and_register', 'pay', 'request', 'pending', 'verify_email']
 
 export type RegistrationMode = 'instant' | 'payment' | 'approval'
 
@@ -122,6 +126,8 @@ export type WorkshopSuggestion = {
   joinOpen: boolean
   registration: { mode: RegistrationMode; price: number | null; currency: string | null; status: 'none' | 'pending' }
   cta: SuggestionCta
+  /** The server's Arabic reason for the action (set with `verify_email`), otherwise null. */
+  reasonAr: string | null
 }
 
 export type WorkshopSuggestions = { serverNow: string | null; timezoneHint: string | null; items: WorkshopSuggestion[] }
@@ -152,6 +158,7 @@ function normalizeSuggestion(raw: unknown): WorkshopSuggestion | null {
     joinOpen: r.join_open === true,
     registration: { mode, price: num(g.price), currency: str(g.currency), status: g.status === 'pending' ? 'pending' : 'none' },
     cta: ctaRaw as SuggestionCta,
+    reasonAr: str(r.reason_ar),
   }
 }
 

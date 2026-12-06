@@ -13,11 +13,12 @@ export type ProgramKind = 'workshop' | 'course'
 /**
  * Server-side narrowing of the program LIST (across all matches, before paging). The totals never follow it.
  * pending = course sheets awaiting save · not_joined = workshops with participants who did not join ·
- * absences = courses with an absent row · evaluations = programs with evaluations sent.
+ * absences = courses with an absent row · evaluations = programs with evaluations sent ·
+ * upcoming = programs with a non-cancelled meeting still to start (the dashboard's «برامج قادمة» card).
  */
-export type OverviewFocus = 'pending' | 'not_joined' | 'absences' | 'evaluations'
+export type OverviewFocus = 'pending' | 'not_joined' | 'absences' | 'evaluations' | 'upcoming'
 
-export const OVERVIEW_FOCUS_VALUES: readonly OverviewFocus[] = ['pending', 'not_joined', 'absences', 'evaluations']
+export const OVERVIEW_FOCUS_VALUES: readonly OverviewFocus[] = ['pending', 'not_joined', 'absences', 'evaluations', 'upcoming']
 
 /** A known focus value, else null (unknown values are never sent nor trusted). */
 export function overviewFocus(v: unknown): OverviewFocus | null {
@@ -251,9 +252,14 @@ export function normalizeProgramsAttendanceOverview(payload: unknown): ProgramsA
   }
 }
 
-/** Filters → API query (empty values are left out; the backend treats a missing key as "no filter"). */
-export function overviewFiltersToParams(filters: OverviewFilters): Record<string, string | number> {
+/**
+ * Filters → API query (empty values are left out; the backend treats a missing key as "no filter").
+ * `tz` (the viewer's IANA zone, sent by the programs manager dashboard) makes the server read from/to as local days in that zone;
+ * without it the server keeps Amsterdam days.
+ */
+export function overviewFiltersToParams(filters: OverviewFilters, tz?: string | null): Record<string, string | number> {
   const params: Record<string, string | number> = {}
+  if (tz) params.tz = tz
   if (filters.from && YMD.test(filters.from)) params.from = filters.from
   if (filters.to && YMD.test(filters.to)) params.to = filters.to
   if (filters.programType) params.program_type = filters.programType
@@ -269,9 +275,9 @@ export function isOverviewForbidden(err: unknown): boolean {
   return axios.isAxiosError(err) && err.response?.status === 403
 }
 
-export async function fetchProgramsAttendanceOverview(filters: OverviewFilters): Promise<ProgramsAttendanceOverview> {
+export async function fetchProgramsAttendanceOverview(filters: OverviewFilters, tz?: string | null): Promise<ProgramsAttendanceOverview> {
   const res = await apiClient.get<unknown>('/admin/programs-attendance/overview', {
-    params: overviewFiltersToParams(filters),
+    params: overviewFiltersToParams(filters, tz),
     skipErrorToast: true,
   })
   return normalizeProgramsAttendanceOverview(res.data)
