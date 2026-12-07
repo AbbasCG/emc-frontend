@@ -6,6 +6,7 @@ import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import type { OverviewFocus } from '@/api/programsAttendanceOverviewApi'
 import { attentionHref, type AttentionItem, type DashboardSummary, type LastFinished, type NowNextItem, type RateKpi } from '@/api/programsDashboardApi'
 import type { ViewerZone } from '@/utils/programTime'
+import { displayProgramPath } from '@/utils/programLinks'
 import { formatCount, formatRate } from '../attendanceOverviewFilters'
 import type { SectionLoad } from './dashboardLoad'
 import { EmptyNote, KindPill, Panel, SectionError, SectionSkeleton, StaleNotice, StatePill, When, focusRing } from './dashboardUi'
@@ -202,13 +203,25 @@ function MeetingCard({ item, live, zone, linkState }: { item: NowNextItem; live:
           فتح التفاصيل <ExternalLink size={11} aria-hidden />
         </Link>
         {item.shareUrl ? (
-          <button
-            type="button"
-            onClick={() => void copyShare(item.shareUrl ?? '', () => setManual(true))}
-            className={`inline-flex min-h-[2.25rem] items-center gap-1 rounded-lg border border-navy/12 px-3 py-1.5 text-[11px] font-black text-navy hover:bg-slate-50 ${focusRing}`}
-          >
-            <Copy size={11} aria-hidden /> نسخ رابط المشاركة
-          </button>
+          <>
+            <a
+              href={item.shareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="open-program-page"
+              className={`inline-flex min-h-[2.25rem] items-center gap-1 rounded-lg border border-navy/12 px-3 py-1.5 text-[11px] font-black text-navy hover:bg-slate-50 ${focusRing}`}
+            >
+              {item.kind === 'course' ? 'فتح صفحة الدورة' : 'فتح صفحة الورشة'} <ExternalLink size={11} aria-hidden />
+              <span className="sr-only">: {item.title} (في تبويب جديد)</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => void copyShare(item.shareUrl ?? '', () => setManual(true))}
+              className={`inline-flex min-h-[2.25rem] items-center gap-1 rounded-lg border border-navy/12 px-3 py-1.5 text-[11px] font-black text-navy hover:bg-slate-50 ${focusRing}`}
+            >
+              <Copy size={11} aria-hidden /> نسخ رابط المشاركة
+            </button>
+          </>
         ) : (
           <span className="self-center text-[11px] font-semibold text-navy/45">لا رابط مشاركة متاح</span>
         )}
@@ -217,9 +230,15 @@ function MeetingCard({ item, live, zone, linkState }: { item: NowNextItem; live:
         <input
           readOnly
           dir="ltr"
-          value={item.shareUrl}
+          value={displayProgramPath(item.shareUrl)}
+          title={item.shareUrl}
           aria-label={`رابط المشاركة — ${item.title}`}
           onFocus={(e) => e.currentTarget.select()}
+          onCopy={(e) => {
+            // the field shows the readable address; a copy from it still gives the real (percent-encoded) one
+            e.clipboardData.setData('text/plain', item.shareUrl ?? '')
+            e.preventDefault()
+          }}
           className={`h-9 w-full min-w-0 rounded-lg border border-navy/12 bg-white px-2 text-[12px] font-semibold text-navy ${focusRing}`}
         />
       ) : null}

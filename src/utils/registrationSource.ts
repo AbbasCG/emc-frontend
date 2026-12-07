@@ -10,6 +10,8 @@
  * program page is remembered for that program (per course id, this browser tab only) and attached by the registration call itself.
  */
 
+import { programPath } from './programLinks'
+
 export type RegistrationSource = 'dashboard_suggestion' | 'whatsapp' | 'share_link' | 'other'
 
 const SOURCES: readonly RegistrationSource[] = ['dashboard_suggestion', 'whatsapp', 'share_link', 'other']
@@ -41,7 +43,7 @@ export function sourceFromProgramPageSearch(search: string): RegistrationSource 
 
 /** `/programs/:slug?src=dashboard`: the program page link a dashboard suggestion opens. */
 export function programPageHrefFromSuggestion(slug: string): string {
-  return `/programs/${encodeURIComponent(slug)}?src=${DASHBOARD_SOURCE_PARAM_VALUE}`
+  return `${programPath(slug)}?src=${DASHBOARD_SOURCE_PARAM_VALUE}`
 }
 
 export function rememberRegistrationSource(courseId: number, source: RegistrationSource): void {

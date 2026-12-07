@@ -40,7 +40,8 @@ import { FormStepper } from '@/components/emc-form-wizard/FormStepper'
 import { EMC_WIZARD_INPUT_BASE } from '@/components/emc-form-wizard/emcWizardTokens'
 import type { Course } from '@/types'
 import { getCourseInstructor } from '@/utils/courseInstructor'
-import { defaultSlugFromTitle, inferProgramKind, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
+import { inferProgramKind, programSlugInputPreview, programSlugPreview, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
+import { programPath } from '@/utils/programLinks'
 import {
   apiListToText,
   COURSE_BULLET_MAX_CHARS,
@@ -779,7 +780,7 @@ export function CourseProgramFormModal({
   useEffect(() => {
     if (!successOpen || !savedCourse?.slug || !lastSavedAsPublished) return
     const id = window.setTimeout(() => {
-      navigate(`/courses/${savedCourse.slug}`)
+      navigate(`/courses/${encodeURIComponent(savedCourse.slug)}`)
       setSuccessOpen(false)
       onSaved()
       onClose()
@@ -790,9 +791,13 @@ export function CourseProgramFormModal({
   const persistDraft = useCallback(() => {
     if (!open || createdDraft || serverDraftCreatedRef.current) return
     const k = draftKey(persistedEditing, initial?.id)
+    // the slug is kept in a draft only as something the admin TYPED, with the saved slug it was typed against
+    const slugBase = String(initial?.slug ?? '').trim()
     const pack = {
       title,
       slug,
+      slugTyped: slug.trim() !== '' && slug.trim() !== slugBase,
+      slugBase,
       description,
       shortDescription,
       courseImage,
@@ -845,6 +850,7 @@ export function CourseProgramFormModal({
     persistedEditing,
     createdDraft,
     initial?.id,
+    initial?.slug,
     title,
     slug,
     description,
@@ -899,7 +905,9 @@ export function CourseProgramFormModal({
       const str = (x: unknown) => (typeof x === 'string' ? x : '')
       const bool = (x: unknown) => (typeof x === 'boolean' ? x : undefined)
       if (str(p.title)) setTitle(str(p.title))
-      if (str(p.slug)) setSlug(str(p.slug))
+      // a draft never moves the program back to an older slug: only a slug the admin typed against the slug saved at that time is restored
+      const draftSlug = str(p.slug).trim()
+      if (p.slugTyped === true && draftSlug !== '' && draftSlug !== str(p.slugBase).trim()) setSlug(draftSlug)
       if (str(p.description)) setDescription(str(p.description))
       if (str(p.shortDescription)) setShortDescription(str(p.shortDescription))
       if (str(p.courseImage)) setCourseImage(str(p.courseImage))
@@ -1126,23 +1134,41 @@ export function CourseProgramFormModal({
 
   const showLocationField = locationType === 'offline' || locationType === 'hybrid'
 
+  // The program's address (`/programs/{slug}`). The server makes the slug from the name when the program is created; the admin may type
+  // one, sent as typed (the server normalizes it with the same rule). An unchanged saved slug is never re-sent. The preview shows a slug
+  // only when this screen knows it exactly (`programSlugPreview`); otherwise «سيُولَّد عند الحفظ».
+  const savedSlug = String(activeCourse?.slug ?? '').trim()
+  const rawSlug = slug.trim()
+  const slugTypedNow = rawSlug !== '' && rawSlug !== savedSlug
+  const typedPreview = slugTypedNow ? programSlugInputPreview(rawSlug) : null
+  /** The typed slug as the server will read it; '' when nothing was typed or the screen cannot know it exactly. */
+  const typedSlug = typedPreview?.exact ? typedPreview.slug : ''
+  /** A typed slug with nothing usable for an address (only symbols): an error, never silently dropped. */
+  const typedSlugUnusable = typedPreview !== null && typedPreview.exact && typedPreview.slug === ''
+  const autoPreview = programSlugPreview(title)
+  const autoSlug = autoPreview.exact ? autoPreview.slug : ''
+  const expectedSlug: string = typedPreview ? typedSlug : savedSlug || autoSlug
+  const slugChangedOnEdit = savedSlug !== '' && slugTypedNow && typedSlug !== savedSlug
+
   function validateStep(step: number): boolean {
     if (step === 1) {
       if (!title.trim()) {
         toast.warning('عنوان البرنامج مطلوب')
         return false
       }
-      const nextSlug = slug.trim() || defaultSlugFromTitle(title)
+      // only a slug the admin TYPED can clash here: an automatic one is made unique by the server (`-2`, `-3`...)
       const nextErrors: Record<string, string> = {}
       if (isDuplicateCourseValue(existingCourses, activeCourse?.id, 'title', title)) {
         nextErrors.title = 'يوجد برنامج بنفس العنوان. يرجى اختيار عنوان مختلف.'
       }
-      if (isDuplicateCourseValue(existingCourses, activeCourse?.id, 'slug', nextSlug)) {
+      if (typedSlugUnusable) {
+        nextErrors.slug = 'هذا المختصر لا يصلح رابطًا: اكتب حروفًا عربية أو لاتينية أو أرقامًا، أو اتركه فارغًا ليُولَّد من الاسم.'
+      } else if (typedSlug && isDuplicateCourseValue(existingCourses, activeCourse?.id, 'slug', typedSlug)) {
         nextErrors.slug = 'هذا المختصر مستخدم بالفعل. يرجى اختيار مختصر مختلف.'
       }
       if (Object.keys(nextErrors).length > 0) {
         setFieldErrors((prev) => ({ ...prev, ...nextErrors }))
-        toast.warning('لا يمكن حفظ برنامج بعنوان أو مختصر مكرر.')
+        toast.warning(typedSlugUnusable ? 'المختصر المكتوب لا يصلح رابطًا.' : 'لا يمكن حفظ برنامج بعنوان أو مختصر مكرر.')
         return false
       }
       return true
@@ -1274,7 +1300,8 @@ export function CourseProgramFormModal({
 
     return {
       title: title.trim(),
-      slug: slug.trim() || defaultSlugFromTitle(title),
+      // sent only when the admin typed one: otherwise the server makes it from the name (unique), and an edit keeps the saved one
+      ...(slugTypedNow ? { slug: rawSlug } : {}),
       description: description.trim() || undefined,
       short_description: shortDescription.trim() || undefined,
       ...(imageFile ?
@@ -1461,7 +1488,7 @@ export function CourseProgramFormModal({
       { label: 'العنوان', value: title.trim() || '—' },
       { label: 'النوع', value: kindLabel },
       { label: 'صورة', value: courseImage.trim() ? 'رابط مضاف' : '—' },
-      { label: 'المختصر (slug)', value: slug.trim() || defaultSlugFromTitle(title) || '—' },
+      { label: 'رابط البرنامج', value: expectedSlug ? programPath(expectedSlug) : '—' },
       { label: 'تنسيق الجلسة', value: sessionFormat },
       { label: 'الإدارة', value: deptLabel },
       { label: 'المسار', value: trackLabel },
@@ -1479,7 +1506,7 @@ export function CourseProgramFormModal({
       title,
       kindLabel,
       courseImage,
-      slug,
+      expectedSlug,
       sessionFormat,
       deptLabel,
       trackLabel,
@@ -1659,9 +1686,24 @@ export function CourseProgramFormModal({
                 setSlug(e.target.value)
                 clearField('slug')
               }}
-              dir="ltr"
-              className={`${EMC_WIZARD_INPUT_BASE} font-mono`}
+              dir="auto"
+              placeholder={autoSlug || undefined}
+              aria-describedby="program-slug-preview program-slug-hint"
+              className={EMC_WIZARD_INPUT_BASE}
             />
+            <span id="program-slug-preview" className="mt-1 block text-[11px] font-bold text-[#0C2A4B]/70" data-testid="program-slug-preview">
+              رابط البرنامج:{' '}
+              {typedSlugUnusable ?
+                <span className="text-rose-600">لا يصلح هذا المختصر رابطًا</span>
+              : expectedSlug ?
+                <bdi dir="ltr">{`/programs/${expectedSlug}`}</bdi>
+              : <span>سيُولَّد عند الحفظ</span>}
+            </span>
+            <span id="program-slug-hint" className="mt-0.5 block text-[11px] font-semibold text-[#0C2A4B]/55" data-testid="program-slug-hint">
+              {slugChangedOnEdit ?
+                'الرابط القديم يبقى يعمل ويحوِّل إلى الجديد'
+              : 'يُولَّد تلقائيًا من الاسم؛ تغيير العنوان لاحقًا لا يغيّر الرابط'}
+            </span>
             {fieldErrors.slug ?
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.slug}</span>
             : null}
@@ -2413,6 +2455,10 @@ export function CourseProgramFormModal({
     currentStep,
     title,
     slug,
+    autoSlug,
+    expectedSlug,
+    slugChangedOnEdit,
+    typedSlugUnusable,
     shortDescription,
     description,
     courseImage,

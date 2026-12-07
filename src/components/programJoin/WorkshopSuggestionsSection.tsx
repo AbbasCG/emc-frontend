@@ -21,6 +21,7 @@ import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { formatPrice } from '@/utils/course'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { formatParticipantInstant, formatParticipantRange } from '@/utils/programTime'
+import { programPath } from '@/utils/programLinks'
 import { programPageHrefFromSuggestion, rememberRegistrationSource } from '@/utils/registrationSource'
 import { JOIN_CARDS_REFRESH_MS } from './joinClock'
 import { JOIN_PRIMARY } from './joinCardUi'
@@ -400,7 +401,7 @@ function RegisterAndJoin({ suggestion, timezoneHint, onRegistered }: { suggestio
             <CheckCircle2 size={14} className="mt-1 shrink-0" aria-hidden />
             {pendingNote}
           </p>
-          <Link to={`/programs/${encodeURIComponent(course.slug)}`} className="underline underline-offset-2">
+          <Link to={programPath(course.slug)} className="underline underline-offset-2">
             أكمل الدفع
           </Link>
         </div>

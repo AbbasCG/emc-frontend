@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { AlertCircle, Ban, CalendarClock, CheckCircle2, Clock, Copy, ExternalLink, Globe2, Loader2, LogIn, MailWarning, SearchX, Video } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
@@ -19,6 +19,7 @@ import {
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { useProgramJoin } from '@/hooks/useProgramJoin'
 import { rememberRegistrationSourceFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
+import { displayProgramUrl, programPath, programUrl, sameSlug } from '@/utils/programLinks'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
@@ -30,7 +31,8 @@ type View =
   | { kind: 'loading' }
   | { kind: 'not_found' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; share: ProgramShare }
+  /** `forSlug`: the route slug this answer was loaded for (an older answer is never used to move the address). */
+  | { kind: 'ready'; share: ProgramShare; forSlug: string }
 
 const CARD = 'mx-auto w-full max-w-2xl rounded-3xl bg-white p-6 text-right shadow-emc-lg ring-1 ring-line sm:p-10'
 const PRIMARY =
@@ -50,13 +52,6 @@ function internalHref(href: string | null): string | null {
   }
 
   return null
-}
-
-/** Only a real http(s) address is ever opened as the meeting link. */
-function sessionShareUrl(slug: string, code: string): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-
-  return `${origin}/programs/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(code)}`
 }
 
 function CopyButton({ text, label = 'نسخ الرابط', testId }: { text: string; label?: string; testId?: string }) {
@@ -154,6 +149,7 @@ function useEffectiveAction(action: ShareAction): ShareAction {
 export default function ProgramSharePage() {
   const { slug = '', code } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const here = location.pathname + location.search
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [reload, setReload] = useState(0)
@@ -166,7 +162,7 @@ export default function ProgramSharePage() {
     void (async () => {
       try {
         const share = await fetchProgramShare(slug, code)
-        if (alive) setView({ kind: 'ready', share })
+        if (alive) setView({ kind: 'ready', share, forSlug: slug })
       } catch (e) {
         if (!alive) return
         setView(e instanceof ProgramNotFoundError ? { kind: 'not_found' } : { kind: 'error', message: getApiErrorMessage(e) })
@@ -182,6 +178,17 @@ export default function ProgramSharePage() {
   const actionType = share?.action.type
   const programId = share?.program.id ?? 0
   const search = location.search
+  const hash = location.hash
+
+  // An old (alias) slug answers too: the address moves to the canonical one, once, keeping the meeting code, `?src=wa` and the hash.
+  // Only an answer loaded for THIS route slug may move it (a stale answer of the previous program never does).
+  const canonicalSlug = view.kind === 'ready' && view.forSlug === slug ? view.share.program.slug : ''
+  const movedFrom = useRef<string | null>(null)
+  useEffect(() => {
+    if (!canonicalSlug || sameSlug(canonicalSlug, slug) || movedFrom.current === slug) return
+    movedFrom.current = slug
+    navigate(programPath(canonicalSlug, code) + search + hash, { replace: true })
+  }, [canonicalSlug, slug, code, search, hash, navigate])
 
   // a registration that starts from this page (on the course page it links to) records where the visitor came in from
   useEffect(() => {
@@ -334,7 +341,7 @@ function ReadyCard({
             {occurrences.map((o) => {
               const focused = (code ?? share.focusCode) === o.code
               const cancelled = o.status === 'cancelled'
-              const url = sessionShareUrl(program.slug, o.code)
+              const url = programUrl(program.slug, o.code)
 
               return (
                 <li
@@ -354,7 +361,7 @@ function ReadyCard({
                   <div className={`mt-2 ${cancelled ? 'line-through decoration-slate-400' : ''}`}>
                     <OccurrenceTimes occ={o} timezone={zone.isFallback ? null : zone.timezone} />
                   </div>
-                  <p className="mt-2 break-all text-[11px] font-semibold text-slate-400" dir="ltr" data-testid={`share-link-${o.code}`}>{url}</p>
+                  <p className="mt-2 break-all text-[11px] font-semibold text-slate-400" dir="ltr" data-testid={`share-link-${o.code}`}>{displayProgramUrl(url)}</p>
                 </li>
               )
             })}

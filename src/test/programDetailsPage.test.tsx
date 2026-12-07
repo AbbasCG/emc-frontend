@@ -253,7 +253,8 @@ describe('«رابط التسجيل والمشاركة»', () => {
     renderPage()
 
     const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })).closest('section') as HTMLElement
-    expect(within(card).getByDisplayValue('https://emc.test/programs/design-ws')).toBeInTheDocument()
+    // the field shows the readable path (the program name stays visible on a phone); copying gives the full URL
+    expect(within(card).getByDisplayValue('/programs/design-ws')).toBeInTheDocument()
     expect(within(card).getByText('التسجيل مفتوح')).toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: 'نسخ الرابط' }))
@@ -267,7 +268,7 @@ describe('«رابط التسجيل والمشاركة»', () => {
     stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
     renderPage()
 
-    const field = await screen.findByDisplayValue('https://emc.test/programs/design-ws')
+    const field = await screen.findByDisplayValue('/programs/design-ws')
     await user.click(screen.getByRole('button', { name: 'نسخ الرابط' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(toast.success).not.toHaveBeenCalled()
@@ -290,8 +291,8 @@ describe('«رابط التسجيل والمشاركة»', () => {
     renderPage()
 
     const links = await screen.findByTestId('meeting-links')
-    expect(within(links).getByDisplayValue('https://emc.test/programs/design-ws/sessions/AB12CD')).toBeInTheDocument()
-    expect(within(links).getByDisplayValue('https://emc.test/programs/design-ws/sessions/ZX98YW')).toBeInTheDocument()
+    expect(within(links).getByDisplayValue('/programs/design-ws/sessions/AB12CD')).toBeInTheDocument()
+    expect(within(links).getByDisplayValue('/programs/design-ws/sessions/ZX98YW')).toBeInTheDocument()
     const buttons = within(links).getAllByRole('button', { name: 'نسخ رابط اللقاء' })
     expect(buttons).toHaveLength(2)
     await user.click(buttons[1])
