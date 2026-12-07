@@ -1691,7 +1691,7 @@ export function CourseProgramFormModal({
               aria-describedby="program-slug-preview program-slug-hint"
               className={EMC_WIZARD_INPUT_BASE}
             />
-            <span id="program-slug-preview" className="mt-1 block text-[11px] font-bold text-[#0C2A4B]/70" data-testid="program-slug-preview">
+            <span id="program-slug-preview" className="mt-1 block text-[11px] font-bold text-navy/70" data-testid="program-slug-preview">
               رابط البرنامج:{' '}
               {typedSlugUnusable ?
                 <span className="text-rose-600">لا يصلح هذا المختصر رابطًا</span>
@@ -1699,7 +1699,7 @@ export function CourseProgramFormModal({
                 <bdi dir="ltr">{`/programs/${expectedSlug}`}</bdi>
               : <span>سيُولَّد عند الحفظ</span>}
             </span>
-            <span id="program-slug-hint" className="mt-0.5 block text-[11px] font-semibold text-[#0C2A4B]/55" data-testid="program-slug-hint">
+            <span id="program-slug-hint" className="mt-0.5 block text-[11px] font-semibold text-navy/55" data-testid="program-slug-hint">
               {slugChangedOnEdit ?
                 'الرابط القديم يبقى يعمل ويحوِّل إلى الجديد'
               : 'يُولَّد تلقائيًا من الاسم؛ تغيير العنوان لاحقًا لا يغيّر الرابط'}

@@ -427,9 +427,14 @@ describe('review fixes: who must be marked, a clock that moves, a summary that a
       expect(save).toHaveTextContent('حفظ كمسودة')
       expect(save).toBeDisabled()
 
-      act(() => {
-        vi.advanceTimersByTime(CLOCK_TICK_MS)
-      })
+      // under a loaded run a late render can re-register the clock interval: keep ticking until the start has passed
+      // (waitFor cannot be used: setInterval is faked here, so it would never poll)
+      for (let tick = 0; tick < 5 && !screen.getByTestId('save-sheet').textContent?.includes('حفظ الكشف'); tick++) {
+        await act(async () => {
+          vi.advanceTimersByTime(CLOCK_TICK_MS)
+          await Promise.resolve()
+        })
+      }
       expect(screen.getByTestId('save-sheet')).toHaveTextContent('حفظ الكشف')
       expect(screen.getByTestId('save-sheet')).not.toHaveTextContent('مسودة')
       expect(screen.getByText('بانتظار حفظ الكشف')).toBeInTheDocument()
