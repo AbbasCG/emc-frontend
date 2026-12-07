@@ -26,6 +26,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/workshops/:slug" element={<><WorkshopDetails /><Where /></>} />
+        <Route path="/courses/:slug" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -63,5 +64,22 @@ describe('WorkshopDetails: canonical address', () => {
     await waitFor(() => expect(fetchBySlug).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.getByTestId('where')).toHaveTextContent('/workshops/legacy')
+  })
+})
+
+describe('WorkshopDetails: a one-session workshop lives on its program page', () => {
+  it('moves /workshops/{slug} of a one_session program to /courses/{slug}, keeping the query and #enroll', async () => {
+    fetchBySlug.mockResolvedValue({ workshop: { ...workshop(CANONICAL), program_type: 'one_session' }, ok: true, canonicalSlug: CANONICAL })
+    renderAt(`/workshops/${encodeURIComponent(CANONICAL)}?src=wa#enroll`)
+
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`/courses/${encodeURIComponent(CANONICAL)}?src=wa#enroll`))
+  })
+
+  it('a legacy workshop row stays on /workshops', async () => {
+    fetchBySlug.mockResolvedValue({ workshop: { ...workshop(CANONICAL), program_type: 'workshop' }, ok: true, canonicalSlug: CANONICAL })
+    renderAt(`/workshops/${encodeURIComponent(CANONICAL)}`)
+    await waitFor(() => expect(fetchBySlug).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId('where')).toHaveTextContent(`/workshops/${encodeURIComponent(CANONICAL)}`)
   })
 })

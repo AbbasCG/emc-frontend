@@ -27,6 +27,8 @@ export type PublicWorkshop = {
   course_id: number | null
   course_slug: string | null
   course_title: string | null
+  /** 'one_session' (how the program form saves a workshop) or a legacy 'workshop': decides the card's detail page (workshopDetailPath). */
+  program_type?: string | null
   price: number | null
   is_free: boolean
   seats_total: number | null
@@ -140,6 +142,7 @@ function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
     course_id: toNum(o.course_id ?? course?.id) ?? (o.course_slug != null && String(o.course_slug) === slug ? id : null),
     course_slug: pickStr(course?.slug, o.course_slug),
     course_title: pickStr(course?.title, o.course_title),
+    program_type: pickStr(o.program_type, course?.program_type),
     price,
     is_free: Boolean(isFree),
     seats_total: totalSpots,

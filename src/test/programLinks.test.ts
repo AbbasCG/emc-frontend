@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayProgramPath, displayProgramUrl, programPath, programUrl, programUrlFromBase, sameSlug, whatsAppShareUrl, withSource } from '@/utils/programLinks'
+import { displayProgramPath, displayProgramUrl, programPath, programUrl, programUrlFromBase, sameSlug, whatsAppShareUrl, withSource, workshopDetailPath } from '@/utils/programLinks'
 import { defaultSlugFromTitle, PROGRAM_SLUG_MAX, programSlugInputPreview, programSlugPreview, slugifyProgramName } from '@/pages/super-admin/crud/programs/programConsoleUtils'
 import { programPageHrefFromSuggestion } from '@/utils/registrationSource'
 import { meetingShareUrl } from '@/api/programAdminApi'
@@ -48,6 +48,14 @@ describe('programLinks: one builder for every program link', () => {
     const wa = whatsAppShareUrl('ورشة التسويق', real)
     expect(wa.startsWith('https://wa.me/?text=')).toBe(true)
     expect(decodeURIComponent(wa.slice('https://wa.me/?text='.length))).toBe(`ورشة التسويق\n${real}?src=wa`)
+  })
+
+  it('workshopDetailPath: a one-session workshop opens its program page, a legacy or untyped workshop its own page', () => {
+    expect(workshopDetailPath({ slug: 'فيتامين-د', program_type: 'one_session' })).toBe(`/courses/${encodeURIComponent('فيتامين-د')}`)
+    expect(workshopDetailPath({ slug: 'old', program_type: 'workshop' })).toBe('/workshops/old')
+    expect(workshopDetailPath({ slug: 'old', program_type: ' Workshop ' })).toBe('/workshops/old')
+    expect(workshopDetailPath({ slug: 'old' })).toBe('/workshops/old')
+    expect(workshopDetailPath({ slug: 'old', program_type: null })).toBe('/workshops/old')
   })
 
   it('sameSlug compares in NFC', () => {

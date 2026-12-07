@@ -99,6 +99,12 @@ describe('fetchCoursesFromApi', () => {
     expect(mockedApi.get).toHaveBeenCalledWith('/courses', { params: { per_page: 200 }, skipErrorToast: true })
   })
 
+  it('asks the server to leave the workshops out only when the /courses page says so', async () => {
+    mockedApi.get.mockResolvedValueOnce({ data: [] })
+    await fetchCoursesFromApi({ excludeWorkshops: true })
+    expect(mockedApi.get).toHaveBeenCalledWith('/courses', { params: { per_page: 200, exclude_workshops: 1 }, skipErrorToast: true })
+  })
+
   it('returns a bare-array body as-is', async () => {
     const rows = [makeCourse(1)]
     mockedApi.get.mockResolvedValueOnce({ data: rows })

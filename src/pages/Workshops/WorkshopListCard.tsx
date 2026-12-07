@@ -11,11 +11,11 @@ import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import {
-  buildWorkshopDetailEnrollHref,
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
 import { rememberFunnelContact, trackFunnelEvent } from '@/lib/funnelEvents'
 import { useNow } from '@/hooks/useNow'
+import { workshopDetailPath } from '@/utils/programLinks'
 
 type Props = {
   workshop: PublicWorkshop
@@ -86,9 +86,9 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     if (isEnded) return
     const proceeded = gatePublicEnrollClick({
       isAuthenticated,
-      redirectPath: buildWorkshopDetailEnrollHref(workshop.slug),
+      redirectPath: `${workshopDetailPath(workshop)}#enroll`,
       navigate,
-      onLearner: () => navigate(buildWorkshopDetailEnrollHref(workshop.slug)),
+      onLearner: () => navigate(`${workshopDetailPath(workshop)}#enroll`),
     })
     if (!proceeded || !workshop.is_free) return
     rememberFunnelContact(user?.email)
@@ -237,7 +237,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link
-              to={`/workshops/${workshop.slug}`}
+              to={workshopDetailPath(workshop)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2.5 text-xs font-black text-deepBlue transition-colors duration-200 hover:border-brand-300 hover:bg-brand-50"
             >
               {t('workshopsPage.card.details')}

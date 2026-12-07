@@ -20,7 +20,7 @@ const EMPTY_WORKSHOPS: WorkshopItem[] = []
 export default function CoursesPage() {
   const { t } = useTranslation()
   const { lang, dir } = useLanguage()
-  const coursesQ = useFetch(() => fetchCourses(), [])
+  const coursesQ = useFetch(() => fetchCourses({ excludeWorkshops: true }), [])
   const pathsQ = useFetch(() => fetchPublicLearningPaths({ per_page: 3 }), [])
   const workshopsQ = useFetch(() => fetchUpcomingWorkshops(), [])
 

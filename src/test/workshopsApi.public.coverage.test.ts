@@ -155,6 +155,7 @@ describe('fetchPublicWorkshopsPage — payload shapes and normalization', () => 
       course_id: null,
       course_slug: null,
       course_title: null,
+      program_type: null,
       price: 250,
       is_free: false,
       seats_total: 30,

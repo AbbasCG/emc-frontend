@@ -49,8 +49,13 @@ export function extractCoursesList(payload: unknown): Course[] {
 }
 
 /** Same unwrap pattern as باقي الواجهات (`unwrapData`) ثم استخراج المصفوفة من أي شكل Laravel شائع */
-export async function fetchCoursesFromApi(): Promise<Course[]> {
-  const res = await apiClient.get('/courses', { params: { per_page: 200 }, skipErrorToast: true })
+/**
+ * `excludeWorkshops`: the public /courses page lists courses only (every workshop, a one-session program too, is on /workshops). Other
+ * readers (registration, search, the student dashboard, related programs) keep the full list.
+ */
+export async function fetchCoursesFromApi(opts: { excludeWorkshops?: boolean } = {}): Promise<Course[]> {
+  const params = opts.excludeWorkshops ? { per_page: 200, exclude_workshops: 1 } : { per_page: 200 }
+  const res = await apiClient.get('/courses', { params, skipErrorToast: true })
   const body = res.data as unknown
   const unwrapped = unwrapData<unknown>(body)
   const candidate = Array.isArray(body) ? body : (unwrapped ?? body)

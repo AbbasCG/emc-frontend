@@ -6,6 +6,7 @@ import type { WorkshopItem } from '@/services/coursesApi'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import { formatEuroInteger } from '@/utils/currency'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
+import { workshopDetailPath } from '@/utils/programLinks'
 
 type WorkshopSpotlightProps = {
   workshops: WorkshopItem[]
@@ -111,7 +112,7 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
   const soldOut = total > 0 && remaining <= 0
   const lowSeats = !soldOut && total > 0 && remaining / total <= 0.2
 
-  const detailHref = `/workshops/${workshop.slug}`
+  const detailHref = workshopDetailPath(workshop)
 
   return (
     <motion.div

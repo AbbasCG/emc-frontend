@@ -311,12 +311,16 @@ export function usePurchasableSearch(type: ManualPaymentPurchasableType, query: 
         } else if (type === 'workshop') {
           const res = await fetchPublicWorkshopsPage({ search: query.trim(), per_page: 20 })
           setResults(
-            res.workshops.map((w) => ({
-              id: w.id,
-              title: w.title,
-              price: w.price,
-              subtitle: w.instructor_name ?? null,
-            })),
+            res.workshops
+              // the public list now also holds one-session programs (course rows, paid for as courses): this tab keeps exactly what it
+              // offered before, the legacy program_type 'workshop' rows
+              .filter((w) => (w.program_type ?? 'workshop').trim().toLowerCase() === 'workshop')
+              .map((w) => ({
+                id: w.id,
+                title: w.title,
+                price: w.price,
+                subtitle: w.instructor_name ?? null,
+              })),
           )
         } else {
           const res = await fetchAdminLearningPaths({ search: query.trim(), per_page: 20 })
