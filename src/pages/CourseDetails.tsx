@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -63,6 +63,7 @@ import PremiumJourney from '@/components/public/course-detail/premium/PremiumJou
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
+import { sameSlug } from '@/utils/programLinks'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -164,6 +165,8 @@ export default function CourseDetails() {
   const [alreadyEnrolled, setAlreadyEnrolled] = useState(false)
   const [courseAccess, setCourseAccess] = useState<StudentCourseAccess | null>(null)
   const [wishlisted, setWishlisted] = useState(false)
+  /** The route slug the shown course was loaded for (an older answer never moves the address). */
+  const [loadedForSlug, setLoadedForSlug] = useState<string | undefined>(undefined)
 
   // Re-arm the loading/error state during render when the route slug changes (react.dev
   // "adjusting state when a prop changes"), so the fetch effect below never writes state
@@ -204,6 +207,7 @@ export default function CourseDetails() {
           return
         }
         setCourse(sanitizeCourseForDisplay(item))
+        setLoadedForSlug(slugKey)
         setWishlisted(readWishlist().includes(item.slug))
       } catch (err) {
         if (axios.isCancel(err)) return
@@ -219,6 +223,17 @@ export default function CourseDetails() {
     })()
     return () => controller.abort()
   }, [slug])
+
+  // An old (alias) slug answers too: the address moves to the course's canonical slug, once, keeping the query (`?src=wa`) and the
+  // hash (`#enroll`). Only a course loaded for THIS route slug may move it.
+  const canonicalCourseSlug = course?.slug && loadedForSlug === slug ? course.slug : ''
+  const movedFromSlug = useRef<string | null>(null)
+  const { search: locationSearch, hash: locationHash } = location
+  useEffect(() => {
+    if (!slug || !canonicalCourseSlug || sameSlug(canonicalCourseSlug, slug) || movedFromSlug.current === slug) return
+    movedFromSlug.current = slug
+    navigate(`/courses/${encodeURIComponent(canonicalCourseSlug)}${locationSearch}${locationHash}`, { replace: true })
+  }, [canonicalCourseSlug, slug, locationSearch, locationHash, navigate])
 
   // §17 — product_view. Fires once per program: the dependency is the loaded
   // course object, which `setCourse` writes exactly once per slug, so a re-render

@@ -409,6 +409,15 @@ describe('fetchPublicWorkshopBySlug', () => {
     expect(res.workshop?.id).toBe(3)
   })
 
+  it('names the canonical slug the detail answer sends for an old (alias) slug, never one guessed by the list fallback', async () => {
+    mockedApi.get.mockResolvedValueOnce({ data: { success: true, data: rawWorkshop(5, { slug: 'new-slug', canonical_slug: 'new-slug', via_alias: true }) } })
+    expect((await fetchPublicWorkshopBySlug('old-slug')).canonicalSlug).toBe('new-slug')
+    mockedApi.get.mockResolvedValueOnce({ data: { success: true, data: rawWorkshop(6), canonical_slug: 'ورشة-القيادة' } })
+    expect((await fetchPublicWorkshopBySlug('leadership-workshop-6')).canonicalSlug).toBe('ورشة-القيادة')
+    mockedApi.get.mockResolvedValueOnce({ data: rawWorkshop(7) })
+    expect((await fetchPublicWorkshopBySlug('leadership-workshop-7')).canonicalSlug).toBeUndefined()
+  })
+
   it('accepts a bare row body (no data wrapper)', async () => {
     mockedApi.get.mockResolvedValueOnce({ data: rawWorkshop(4) })
     const res = await fetchPublicWorkshopBySlug('leadership-workshop-4')

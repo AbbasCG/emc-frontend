@@ -1,5 +1,6 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
+import { programPath } from '@/utils/programLinks'
 
 /**
  * Public side of the program journey: the share page (`/programs/:slug[/sessions/:code]`), the join action, and the evaluation link.
@@ -61,7 +62,10 @@ export type ShareAction = {
 export type ProgramShare = {
   program: {
     id: number
+    /** The CANONICAL slug: the API answers an old (alias) slug too, and always names the current one here. */
     slug: string
+    /** True when the address that was asked for is an old slug of this program (the page then moves to the canonical address). */
+    viaAlias: boolean
     kind: ProgramKind
     title: string
     coverUrl: string | null
@@ -113,7 +117,8 @@ function normalizeShare(body: unknown): ProgramShare {
   return {
     program: {
       id: num(p.id) ?? 0,
-      slug: str(p.slug) ?? '',
+      slug: str(d.canonical_slug) ?? str(p.canonical_slug) ?? str(p.slug) ?? '',
+      viaAlias: d.via_alias === true || p.via_alias === true,
       kind: p.kind === 'course' ? 'course' : 'workshop',
       title: str(p.title) ?? '',
       coverUrl: str(p.cover_url),
@@ -142,13 +147,6 @@ function normalizeShare(body: unknown): ProgramShare {
     registration: { isOpen: r.is_open === true, seatsLeft: num(r.seats_left) },
     links: { shareUrl: str(l.share_url), sessionUrl: str(l.session_url) },
   }
-}
-
-/** The path (under the API) of a program, or of one of its meetings. */
-function programPath(slug: string, code?: string | null): string {
-  const base = `/programs/${encodeURIComponent(slug)}`
-
-  return code ? `${base}/sessions/${encodeURIComponent(code)}` : base
 }
 
 /** Thrown when the program is not public (draft, unpublished, not finance-approved) or does not exist: the page shows one neutral «not found». */

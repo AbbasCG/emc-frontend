@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useLanguage } from '@/i18n/useLanguage'
@@ -22,6 +22,7 @@ import toast from '@/lib/toast'
 import PublicSeo from '@/components/public/PublicSeo'
 import StateMessage from '@/components/StateMessage'
 import { fetchPublicWorkshopBySlug, type PublicWorkshop } from '@/api/workshopsApi.public'
+import { sameSlug } from '@/utils/programLinks'
 import { fetchStudentRegistrations } from '@/api/studentApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
@@ -99,6 +100,10 @@ export default function WorkshopDetailsPage() {
   const { lang, dir } = useLanguage()
   const { slug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  /** The canonical slug the API named, with the route slug it was loaded for (an older answer never moves the address). */
+  const [canonical, setCanonical] = useState<{ forSlug: string; slug: string } | null>(null)
+  const movedFromSlug = useRef<string | null>(null)
   const { isAuthenticated } = useAuth()
   const enrollRef = useRef<HTMLDivElement>(null)
   const nowMs = useNow()
@@ -140,10 +145,20 @@ export default function WorkshopDetailsPage() {
         setWorkshop(res.workshop)
         setNotFound(false)
       }
+      setCanonical(res.canonicalSlug ? { forSlug: slug, slug: res.canonicalSlug } : null)
       setLoading(false)
     })
     return () => { alive = false }
   }, [slug])
+
+  // An old (alias) slug answers too: the address moves to the canonical one, once, keeping the query and the hash.
+  const canonicalSlug = canonical && canonical.forSlug === slug ? canonical.slug : ''
+  const { search: locationSearch, hash: locationHash } = location
+  useEffect(() => {
+    if (!slug || !canonicalSlug || sameSlug(canonicalSlug, slug) || movedFromSlug.current === slug) return
+    movedFromSlug.current = slug
+    navigate(`/workshops/${encodeURIComponent(canonicalSlug)}${locationSearch}${locationHash}`, { replace: true })
+  }, [canonicalSlug, slug, locationSearch, locationHash, navigate])
 
   // Clear the enrolment flag during render when the viewer signs out or the workshop
   // loses its course, then let the effect below only handle the fetching case.

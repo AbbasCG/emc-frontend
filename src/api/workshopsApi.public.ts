@@ -264,7 +264,23 @@ export async function fetchPublicWorkshopsPage(q: WorkshopsQuery = {}): Promise<
   }
 }
 
-export async function fetchPublicWorkshopBySlug(slug: string): Promise<{ workshop: PublicWorkshop | null; ok: boolean }> {
+/** The canonical slug the detail answer names (`canonical_slug`, in the row or beside it); null when the API does not send one. */
+function canonicalSlugOf(...sources: unknown[]): string | null {
+  for (const s of sources) {
+    if (s && typeof s === 'object' && !Array.isArray(s)) {
+      const v = (s as Record<string, unknown>).canonical_slug
+      if (typeof v === 'string' && v.trim() !== '') return v.trim()
+    }
+  }
+
+  return null
+}
+
+/**
+ * One public workshop by slug. An old (alias) slug answers too: `canonicalSlug` is then the current one (only from the detail answer,
+ * never guessed from the list fallback), so the page can move to the canonical address.
+ */
+export async function fetchPublicWorkshopBySlug(slug: string): Promise<{ workshop: PublicWorkshop | null; ok: boolean; canonicalSlug?: string }> {
   const key = slug.trim()
   if (!key) return { workshop: null, ok: false }
 
@@ -276,7 +292,8 @@ export async function fetchPublicWorkshopBySlug(slug: string): Promise<{ worksho
         inner
       : res.data
     const workshop = normalizeWorkshopRow(row)
-    return { workshop, ok: Boolean(workshop) }
+    const canonicalSlug = workshop ? canonicalSlugOf(row, res.data) : null
+    return canonicalSlug ? { workshop, ok: Boolean(workshop), canonicalSlug } : { workshop, ok: Boolean(workshop) }
   } catch {
     const list = await fetchPublicWorkshopsPage({ per_page: 200 })
     const found = list.workshops.find((w) => w.slug === key) ?? null

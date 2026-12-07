@@ -1,6 +1,7 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
 import type { ProgramKind, ProgramOccurrence } from './programJourneyApi'
+import { programUrlFromBase } from '@/utils/programLinks'
 
 /**
  * Staff side of the program journey (workshops + courses): the details page of ONE program (`/admin/programs/{id}/...`) and the attendance
@@ -172,7 +173,7 @@ export function normalizeOverview(body: unknown): AdminProgramOverview {
       occurrences: list(s.occurrences).map(normalizeAdminOccurrence).filter((o): o is AdminOccurrence => o !== null),
     },
     share: {
-      programUrl: str(sh.program_url),
+      programUrl: realProgramUrl(str(sh.program_url)),
       registrationStatusLabel: str(sh.registration_status_label_ar),
       registrationIsOpen: sh.registration_is_open === true,
     },
@@ -186,6 +187,11 @@ export function normalizeOverview(body: unknown): AdminProgramOverview {
       responseRate: ratePercent(invited, responses, c.response_rate),
     },
   }
+}
+
+/** The program address the API sent, as the real (percent-encoded) URL; null when absent. */
+function realProgramUrl(v: string | null): string | null {
+  return v ? programUrlFromBase(v) : null
 }
 
 /** Thrown when the program does not exist (or is not the caller's to see): the page shows one neutral «not found». */
@@ -212,7 +218,7 @@ export async function fetchAdminProgramOverview(courseId: number): Promise<Admin
 
 /** The public address of one meeting: built from the program address so it is always the EMC page, never an external meeting link. */
 export function meetingShareUrl(programUrl: string | null, code: string): string | null {
-  return programUrl ? `${programUrl.replace(/\/+$/, '')}/sessions/${encodeURIComponent(code)}` : null
+  return programUrl ? programUrlFromBase(programUrl, code) : null
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
