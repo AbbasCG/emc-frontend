@@ -1,5 +1,7 @@
+
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { submitContactMessage } from '@/api/contactApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { trackFunnelEvent, type FunnelEventName } from '@/lib/funnelEvents'
@@ -19,16 +21,16 @@ import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
  * dedicated institutional-lead endpoint ships, `sendInquiry` below is the ONLY function
  * to swap — the component keeps its state, validation and success copy.
  *
- * Identity: labels are always visible, validation is inline Arabic, every control is
- * keyboard reachable with a focus-visible ring, and the single orange control is the
- * primary action (§1). No shadows, no emoji, no boxed decoration.
+ * Identity: labels are always visible, validation is inline, every control is
+ * keyboard reachable with a focus-visible ring, and the single orange control is
+ * the primary action (§1). No shadows, no emoji, no boxed decoration.
  */
 
-/** §10 — the three approved audiences. `value` is the analytics key, `label` the UI text. */
+/** §10 — the three approved audiences. `value` is the analytics key. */
 const ORG_TYPES = [
-  { value: 'company', label: 'شركة' },
-  { value: 'university', label: 'جامعة' },
-  { value: 'government', label: 'جهة حكومية' },
+  { value: 'company' },
+  { value: 'university' },
+  { value: 'government' },
 ] as const
 
 type OrgTypeValue = (typeof ORG_TYPES)[number]['value']
@@ -64,12 +66,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const labelCls = 'block text-sm font-black text-navy'
 const helpCls = 'mt-1.5 text-xs font-bold text-danger'
 
-function controlCls(invalid: boolean, extra = ''): string {
+function controlCls(invalid: boolean, isRTL: boolean, extra = ''): string {
   return [
-    'mt-2 h-14 w-full rounded-xl border bg-paper2 px-4 text-right font-semibold text-navy',
+    'mt-2 h-14 w-full rounded-xl border bg-paper2 px-4 font-semibold text-navy',
     'outline-none transition duration-250 ease-emc focus:bg-white',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue focus-visible:ring-offset-2 focus-visible:ring-offset-white',
     invalid ? 'border-danger' : 'border-line focus:border-customBlue',
+    isRTL ? 'text-right' : 'text-left',
     extra,
   ]
     .filter(Boolean)
@@ -83,13 +86,21 @@ function controlCls(invalid: boolean, extra = ''): string {
  */
 const BUSINESS_INQUIRY_EVENT: string = 'business_inquiry'
 
-function validate(values: FormValues): FieldErrors {
+function validate(values: FormValues, t: (key: string) => string): FieldErrors {
   const errors: FieldErrors = {}
-  if (values.orgName.trim().length < 2) errors.orgName = 'اكتب اسم الجهة'
-  if (!ORG_TYPES.some((type) => type.value === values.orgType)) errors.orgType = 'اختر نوع الجهة'
-  if (values.contactName.trim().length < 3) errors.contactName = 'اكتب اسم المسؤول كاملاً'
-  if (!EMAIL_RE.test(values.email.trim())) errors.email = 'اكتب بريداً إلكترونياً صحيحاً'
-  if (values.whatsapp.replace(/\D/g, '').length < 7) errors.whatsapp = 'اكتب رقم واتساب صحيحاً'
+
+  if (values.orgName.trim().length < 2) errors.orgName = t('businessInquiry.validation.orgName')
+  if (!ORG_TYPES.some((type) => type.value === values.orgType)) {
+    errors.orgType = t('businessInquiry.validation.orgType')
+  }
+  if (values.contactName.trim().length < 3) {
+    errors.contactName = t('businessInquiry.validation.contactName')
+  }
+  if (!EMAIL_RE.test(values.email.trim())) errors.email = t('businessInquiry.validation.email')
+  if (values.whatsapp.replace(/\D/g, '').length < 7) {
+    errors.whatsapp = t('businessInquiry.validation.whatsapp')
+  }
+
   return errors
 }
 
@@ -108,6 +119,10 @@ async function sendInquiry(values: FormValues, orgTypeLabel: string): Promise<vo
 }
 
 export default function BusinessInquiryForm() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = language.startsWith('ar')
+
   const [values, setValues] = useState<FormValues>(EMPTY)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [serverError, setServerError] = useState('')
@@ -125,8 +140,9 @@ export default function BusinessInquiryForm() {
     if (submitting) return
     setServerError('')
 
-    const nextErrors = validate(values)
+    const nextErrors = validate(values, t)
     setErrors(nextErrors)
+
     const firstInvalid = FIELD_ORDER.find((key) => nextErrors[key])
     if (firstInvalid) {
       // Event-handler focus move (not an effect) — the visitor lands on the field to fix.
@@ -135,7 +151,8 @@ export default function BusinessInquiryForm() {
     }
 
     const orgType = values.orgType as OrgTypeValue
-    const orgTypeLabel = ORG_TYPES.find((type) => type.value === orgType)?.label ?? ''
+    const orgTypeLabel = t(`businessInquiry.organizationTypes.${orgType}`)
+
     setSubmitting(true)
     try {
       await sendInquiry(values, orgTypeLabel)
@@ -155,22 +172,27 @@ export default function BusinessInquiryForm() {
       <div aria-live="polite">
         {sent ? (
           // Neutral hairline, not an orange rule — orange stays the primary ACTION only (§1)
-          <div className="border-t border-line pt-6">
+          <div className={`border-t border-line pt-6 ${isRTL ? 'text-right' : 'text-left'}`}>
             <p className="font-display text-xl font-black text-navy sm:text-2xl">
-              استلمنا طلبك نعود إليك خلال يومي عمل
+              {t('businessInquiry.success.title')}
             </p>
-            <p className="mt-3 max-w-xl text-sm font-semibold leading-8 text-ink-500">
-              نراجع سياق جهتك قبل الرد، فيصلك تصور مبني على حاجتك أنت لا عرض عام.
+            <p className={`mt-3 max-w-xl text-sm font-semibold leading-8 text-ink-500 ${isRTL ? '' : 'ml-auto'}`}>
+              {t('businessInquiry.success.description')}
             </p>
           </div>
         ) : null}
       </div>
 
       {sent ? null : (
-        <form onSubmit={(event) => void handleSubmit(event)} noValidate className="grid gap-5">
+        <form
+          onSubmit={(event) => void handleSubmit(event)}
+          noValidate
+          dir={isRTL ? 'rtl' : 'ltr'}
+          className="grid gap-5"
+        >
           <div>
             <label className={labelCls} htmlFor={FIELD_IDS.orgName}>
-              اسم الجهة
+              {t('businessInquiry.fields.orgName')}
             </label>
             <input
               id={FIELD_IDS.orgName}
@@ -181,7 +203,7 @@ export default function BusinessInquiryForm() {
               onChange={(event) => setField('orgName', event.target.value)}
               aria-invalid={errors.orgName ? true : undefined}
               aria-describedby={errors.orgName ? `${FIELD_IDS.orgName}-error` : undefined}
-              className={controlCls(Boolean(errors.orgName))}
+              className={controlCls(Boolean(errors.orgName), isRTL)}
             />
             {errors.orgName ? (
               <p id={`${FIELD_IDS.orgName}-error`} className={helpCls}>
@@ -192,7 +214,7 @@ export default function BusinessInquiryForm() {
 
           <div>
             <label className={labelCls} htmlFor={FIELD_IDS.orgType}>
-              نوع الجهة
+              {t('businessInquiry.fields.orgType')}
             </label>
             <select
               id={FIELD_IDS.orgType}
@@ -201,12 +223,12 @@ export default function BusinessInquiryForm() {
               onChange={(event) => setField('orgType', event.target.value)}
               aria-invalid={errors.orgType ? true : undefined}
               aria-describedby={errors.orgType ? `${FIELD_IDS.orgType}-error` : undefined}
-              className={controlCls(Boolean(errors.orgType))}
+              className={controlCls(Boolean(errors.orgType), isRTL)}
             >
-              <option value="">اختر نوع الجهة</option>
+              <option value="">{t('businessInquiry.fields.orgTypePlaceholder')}</option>
               {ORG_TYPES.map((type) => (
                 <option key={type.value} value={type.value}>
-                  {type.label}
+                  {t(`businessInquiry.organizationTypes.${type.value}`)}
                 </option>
               ))}
             </select>
@@ -219,7 +241,7 @@ export default function BusinessInquiryForm() {
 
           <div>
             <label className={labelCls} htmlFor={FIELD_IDS.contactName}>
-              اسم المسؤول
+              {t('businessInquiry.fields.contactName')}
             </label>
             <input
               id={FIELD_IDS.contactName}
@@ -230,7 +252,7 @@ export default function BusinessInquiryForm() {
               onChange={(event) => setField('contactName', event.target.value)}
               aria-invalid={errors.contactName ? true : undefined}
               aria-describedby={errors.contactName ? `${FIELD_IDS.contactName}-error` : undefined}
-              className={controlCls(Boolean(errors.contactName))}
+              className={controlCls(Boolean(errors.contactName), isRTL)}
             />
             {errors.contactName ? (
               <p id={`${FIELD_IDS.contactName}-error`} className={helpCls}>
@@ -241,7 +263,7 @@ export default function BusinessInquiryForm() {
 
           <div>
             <label className={labelCls} htmlFor={FIELD_IDS.email}>
-              البريد
+              {t('businessInquiry.fields.email')}
             </label>
             <input
               id={FIELD_IDS.email}
@@ -254,7 +276,7 @@ export default function BusinessInquiryForm() {
               onChange={(event) => setField('email', event.target.value)}
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? `${FIELD_IDS.email}-error` : undefined}
-              className={controlCls(Boolean(errors.email), 'text-left')}
+              className={controlCls(Boolean(errors.email), isRTL, 'text-left')}
             />
             {errors.email ? (
               <p id={`${FIELD_IDS.email}-error`} className={helpCls}>
@@ -265,7 +287,7 @@ export default function BusinessInquiryForm() {
 
           <div>
             <label className={labelCls} htmlFor={FIELD_IDS.whatsapp}>
-              رقم واتساب
+              {t('businessInquiry.fields.whatsapp')}
             </label>
             <input
               id={FIELD_IDS.whatsapp}
@@ -278,7 +300,7 @@ export default function BusinessInquiryForm() {
               onChange={(event) => setField('whatsapp', event.target.value)}
               aria-invalid={errors.whatsapp ? true : undefined}
               aria-describedby={errors.whatsapp ? `${FIELD_IDS.whatsapp}-error` : undefined}
-              className={controlCls(Boolean(errors.whatsapp), 'text-left')}
+              className={controlCls(Boolean(errors.whatsapp), isRTL, 'text-left')}
             />
             {errors.whatsapp ? (
               <p id={`${FIELD_IDS.whatsapp}-error`} className={helpCls}>
@@ -288,7 +310,11 @@ export default function BusinessInquiryForm() {
           </div>
 
           {serverError ? (
-            <p role="alert" className="text-sm font-bold text-danger">
+            <p
+              role="alert"
+              dir={isRTL ? 'rtl' : 'ltr'}
+              className={`text-sm font-bold text-danger ${isRTL ? 'text-right' : 'text-left'}`}
+            >
               {serverError}
             </p>
           ) : null}
@@ -299,11 +325,15 @@ export default function BusinessInquiryForm() {
             disabled={submitting}
             className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:bg-accent-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto sm:px-10"
           >
-            {submitting ? 'جارٍ الإرسال' : 'أرسل الطلب'}
-            <ArrowLeftIcon size={18} />
+            {submitting
+              ? t('businessInquiry.actions.submitting')
+              : t('businessInquiry.actions.submit')}
+            <ArrowLeftIcon size={18} className={isRTL ? '' : 'rotate-180'} />
           </button>
 
-          <p className="text-xs font-bold text-ink-400">نعود إليك خلال يومي عمل.</p>
+          <p className={`text-xs font-bold text-ink-400 ${isRTL ? 'text-right' : 'text-left'}`}>
+            {t('businessInquiry.replyPromise')}
+          </p>
         </form>
       )}
     </>

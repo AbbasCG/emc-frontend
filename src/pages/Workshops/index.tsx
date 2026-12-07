@@ -1,4 +1,6 @@
+
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, SearchX, X } from 'lucide-react'
 import PublicCatalogHero from '@/components/public/PublicCatalogHero'
@@ -14,6 +16,9 @@ import {
 const PER_PAGE = 200 // load all, filter client-side
 
 export default function WorkshopsPage() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   const [allWorkshops, setAllWorkshops] = useState<PublicWorkshop[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -60,10 +65,12 @@ export default function WorkshopsPage() {
     for (const w of allWorkshops) {
       if (w.instructor_name) seen.set(w.instructor_name, w.instructor_name)
     }
-    const opts: { value: string; label: string }[] = [{ value: 'all', label: 'كل المدربين' }]
+    const opts: { value: string; label: string }[] = [
+      { value: 'all', label: t('workshopsPage.filters.allInstructors') },
+    ]
     for (const [v, label] of seen) opts.push({ value: v, label })
     return opts
-  }, [allWorkshops])
+  }, [allWorkshops, t])
 
   // Client-side filtering
   const filtered = useMemo(() => {
@@ -127,27 +134,30 @@ export default function WorkshopsPage() {
 
   const emptyMessage = useMemo(() => {
     if (loadError) return null
-    if (hasFilters) return 'لا توجد ورش مطابقة لمعايير البحث الحالية.'
-    return 'لا توجد ورش منشورة في الكتالوج حالياً.'
-  }, [loadError, hasFilters])
+    if (hasFilters) return t('workshopsPage.empty.noMatchingMessage')
+    return t('workshopsPage.empty.noPublishedMessage')
+  }, [loadError, hasFilters, t])
 
   return (
-    <div className="min-h-screen bg-slate-50 text-right" dir="rtl">
+    <div
+      className={`min-h-screen bg-slate-50 ${isRTL ? 'text-right' : 'text-left'}`}
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
       <PublicSeo
-        title="الورش التدريبية"
-        description="استكشف ورش EMC القادمة تدريب عملي بالعربية، أونلاين وحضوري، مع شهادات ومسارات مهنية."
+        title={t('workshopsPage.seo.title')}
+        description={t('workshopsPage.seo.description')}
         path="/workshops"
       />
 
       <PublicCatalogHero
-        eyebrow="ورش EMC"
-        title="الورش التدريبية"
-        subtitle="ورش قصيرة مركّزة من الذكاء الاصطناعي إلى المسارات المهنية. سجّل مباشرة أو عبر حسابك في المنصة."
+        eyebrow={t('workshopsPage.hero.eyebrow')}
+        title={t('workshopsPage.hero.title')}
+        subtitle={t('workshopsPage.hero.subtitle')}
         breadcrumbs={[
-          { label: 'الرئيسية', href: '/' },
-          { label: 'الورش' },
+          { label: t('workshopsPage.breadcrumbs.home'), href: '/' },
+          { label: t('workshopsPage.breadcrumbs.workshops') },
         ]}
-        searchPlaceholder="ابحث عن ورشة، مدرب، أو موضوع…"
+        searchPlaceholder={t('workshopsPage.search.placeholder')}
         searchValue={searchInput}
         onSearchChange={setSearchInput}
       />
@@ -157,34 +167,90 @@ export default function WorkshopsPage() {
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           {/* Row 1: chips */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-400">النمط</span>
-            <Chip active={locationFilter === 'all'} onClick={() => setLocationFilter('all')} label="الكل" />
-            <Chip active={locationFilter === 'online'} onClick={() => setLocationFilter('online')} label="أونلاين" />
-            <Chip active={locationFilter === 'offline'} onClick={() => setLocationFilter('offline')} label="حضوري" />
-            <Chip active={locationFilter === 'hybrid'} onClick={() => setLocationFilter('hybrid')} label="هجين" />
+            <span className="text-[11px] font-bold text-slate-400">
+              {t('workshopsPage.filters.mode')}
+            </span>
 
-            <span className="me-1 ms-3 text-[11px] font-bold text-slate-400">السعر</span>
-            <Chip active={priceFilter === 'all'} onClick={() => setPriceFilter('all')} label="الكل" />
-            <Chip active={priceFilter === 'free'} onClick={() => setPriceFilter('free')} label="مجاني" />
-            <Chip active={priceFilter === 'paid'} onClick={() => setPriceFilter('paid')} label="برسوم" />
+            <Chip
+              active={locationFilter === 'all'}
+              onClick={() => setLocationFilter('all')}
+              label={t('workshopsPage.filters.all')}
+            />
+            <Chip
+              active={locationFilter === 'online'}
+              onClick={() => setLocationFilter('online')}
+              label={t('workshopsPage.filters.online')}
+            />
+            <Chip
+              active={locationFilter === 'offline'}
+              onClick={() => setLocationFilter('offline')}
+              label={t('workshopsPage.filters.offline')}
+            />
+            <Chip
+              active={locationFilter === 'hybrid'}
+              onClick={() => setLocationFilter('hybrid')}
+              label={t('workshopsPage.filters.hybrid')}
+            />
 
-            <span className="me-1 ms-3 text-[11px] font-bold text-slate-400">الحالة</span>
-            <Chip active={statusFilter === 'all'} onClick={() => setStatusFilter('all')} label="الكل" />
-            <Chip active={statusFilter === 'published'} onClick={() => setStatusFilter('published')} label="منشورة" />
-            <Chip active={statusFilter === 'scheduled'} onClick={() => setStatusFilter('scheduled')} label="مجدولة" />
-            <Chip active={statusFilter === 'active'} onClick={() => setStatusFilter('active')} label="نشطة" />
+            <span className="me-1 ms-3 text-[11px] font-bold text-slate-400">
+              {t('workshopsPage.filters.price')}
+            </span>
+
+            <Chip
+              active={priceFilter === 'all'}
+              onClick={() => setPriceFilter('all')}
+              label={t('workshopsPage.filters.all')}
+            />
+            <Chip
+              active={priceFilter === 'free'}
+              onClick={() => setPriceFilter('free')}
+              label={t('workshopsPage.filters.free')}
+            />
+            <Chip
+              active={priceFilter === 'paid'}
+              onClick={() => setPriceFilter('paid')}
+              label={t('workshopsPage.filters.paid')}
+            />
+
+            <span className="me-1 ms-3 text-[11px] font-bold text-slate-400">
+              {t('workshopsPage.filters.status')}
+            </span>
+
+            <Chip
+              active={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+              label={t('workshopsPage.filters.all')}
+            />
+            <Chip
+              active={statusFilter === 'published'}
+              onClick={() => setStatusFilter('published')}
+              label={t('workshopsPage.filters.published')}
+            />
+            <Chip
+              active={statusFilter === 'scheduled'}
+              onClick={() => setStatusFilter('scheduled')}
+              label={t('workshopsPage.filters.scheduled')}
+            />
+            <Chip
+              active={statusFilter === 'active'}
+              onClick={() => setStatusFilter('active')}
+              label={t('workshopsPage.filters.active')}
+            />
 
             <span className="ms-auto text-[12px] font-bold text-slate-500">
               {loading
-                ? 'جارٍ التحميل…'
-                : `عرض ${totalFiltered} ورشة`}
+                ? t('workshopsPage.loading')
+                : t('workshopsPage.results.count', { count: totalFiltered })}
             </span>
           </div>
 
           {/* Row 2: Instructor select (only when options exist) */}
           {!loading && instructorOptions.length > 1 && (
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              <span className="text-[11px] font-bold text-slate-400">المدرب</span>
+              <span className="text-[11px] font-bold text-slate-400">
+                {t('workshopsPage.filters.instructor')}
+              </span>
+
               <select
                 value={instructorFilter}
                 onChange={(e) => setInstructorFilter(e.target.value)}
@@ -209,11 +275,12 @@ export default function WorkshopsPage() {
                   className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
                 >
                   <X className="h-3 w-3" />
-                  مسح الفلاتر
+                  {t('workshopsPage.actions.clearFilters')}
                 </button>
               )}
             </div>
           )}
+
           {!loading && instructorOptions.length <= 1 && hasFilters && (
             <div className="mt-2">
               <button
@@ -229,7 +296,7 @@ export default function WorkshopsPage() {
                 className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-100"
               >
                 <X className="h-3 w-3" />
-                مسح الفلاتر
+                {t('workshopsPage.actions.clearFilters')}
               </button>
             </div>
           )}
@@ -240,10 +307,14 @@ export default function WorkshopsPage() {
         {loadError ? (
           <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-            <p>تعذّر تحميل الورش من الخادم. تحقّق من الاتصال ثم أعد تحميل الصفحة.</p>
+            <p>{t('workshopsPage.error.message')}</p>
           </div>
         ) : loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="جارٍ تحميل الورش">
+          <div
+            className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
+            aria-busy="true"
+            aria-label={t('workshopsPage.loading')}
+          >
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="overflow-hidden rounded-3xl border border-line bg-white">
                 <Skeleton className="aspect-video w-full rounded-none" />
@@ -271,18 +342,26 @@ export default function WorkshopsPage() {
             <span className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-customBlue">
               <SearchX className="h-7 w-7" aria-hidden />
             </span>
+
             <h2 className="text-lg font-black text-deepBlue">
-              {hasFilters ? 'لا توجد ورش مطابقة' : 'لا توجد ورش حالياً'}
+              {hasFilters
+                ? t('workshopsPage.empty.noMatchingTitle')
+                : t('workshopsPage.empty.noWorkshopsTitle')}
             </h2>
-            <p className="mt-2 text-sm font-bold leading-7 text-slate-500">{emptyMessage}</p>
+
+            <p className="mt-2 text-sm font-bold leading-7 text-slate-500">
+              {emptyMessage}
+            </p>
+
             <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row">
               <Link
                 to="/courses"
                 className="inline-flex items-center gap-2 rounded-xl bg-customBlue px-6 py-3 text-sm font-black text-white transition-colors duration-200 hover:bg-brand-600"
               >
-                تصفح الدورات التدريبية
-                <ArrowLeft className="h-4 w-4" />
+                {t('workshopsPage.actions.browseCourses')}
+                <ArrowLeft className={`h-4 w-4 ${isRTL ? '' : 'rotate-180'}`} />
               </Link>
+
               {hasFilters && (
                 <button
                   type="button"
@@ -296,7 +375,7 @@ export default function WorkshopsPage() {
                   }}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-6 py-3 text-sm font-bold text-slate-600 transition-colors duration-200 hover:border-customBlue hover:text-customBlue"
                 >
-                  مسح الفلاتر
+                  {t('workshopsPage.actions.clearFilters')}
                 </button>
               )}
             </div>
@@ -317,20 +396,25 @@ export default function WorkshopsPage() {
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-deepBlue disabled:opacity-40"
                 >
-                  <ChevronRight className="h-4 w-4" />
-                  السابق
+                  <ChevronRight className={`h-4 w-4 ${isRTL ? '' : 'rotate-180'}`} />
+                  {t('workshopsPage.pagination.previous')}
                 </button>
+
                 <span className="text-sm font-bold text-slate-600">
-                  صفحة {safePage} من {lastPage}
+                  {t('workshopsPage.pagination.pageOf', {
+                    current: safePage,
+                    total: lastPage,
+                  })}
                 </span>
+
                 <button
                   type="button"
                   disabled={safePage >= lastPage}
                   onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-deepBlue disabled:opacity-40"
                 >
-                  التالي
-                  <ChevronLeft className="h-4 w-4" />
+                  {t('workshopsPage.pagination.next')}
+                  <ChevronLeft className={`h-4 w-4 ${isRTL ? '' : 'rotate-180'}`} />
                 </button>
               </div>
             )}

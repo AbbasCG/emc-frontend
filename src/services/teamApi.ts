@@ -1,3 +1,4 @@
+
 import apiClient from '@/api/axios'
 
 export type TeamMember = {
@@ -7,6 +8,7 @@ export type TeamMember = {
   name_en?: string | null
   position_ar: string
   position_en?: string | null
+  position_nl?: string | null
   role_key?: string | null
   image: string | null
   user_avatar_url?: string | null
@@ -26,8 +28,11 @@ export type Department = {
   id: number
   name_ar: string
   name_en?: string | null
+  name_nl?: string | null
   slug: string
   description_ar: string
+  description_en?: string | null
+  description_nl?: string | null
   icon: string
   sort_order: number
   members: TeamMember[]
@@ -45,6 +50,7 @@ export type AdminTeamProfile = {
   name_en: string | null
   position_ar: string
   position_en: string | null
+  position_nl?: string | null
   role_key: string | null
   bio_ar: string | null
   country: string | null
@@ -57,7 +63,13 @@ export type AdminTeamProfile = {
   image: string | null
   user_avatar_url: string | null
   resolved_photo_url: string | null
-  department: { id: number; name_ar: string; name_en: string | null; slug: string } | null
+  department: {
+    id: number
+    name_ar: string
+    name_en: string | null
+    name_nl?: string | null
+    slug: string
+  } | null
   user: {
     id: number
     name: string
@@ -107,6 +119,7 @@ export type CreateTeamProfilePayload = {
   name_en?: string | null
   position_ar: string
   position_en?: string | null
+  position_nl?: string | null
   department_id?: number | null
   user_id?: number | null
   role_key?: string | null
@@ -154,6 +167,7 @@ function normalizeMember(raw: Record<string, unknown>): TeamMember {
     name_en: raw.name_en != null ? String(raw.name_en) : null,
     position_ar: String(raw.position_ar ?? raw.role_ar ?? raw.position ?? raw.title ?? ''),
     position_en: raw.position_en != null ? String(raw.position_en) : null,
+    position_nl: raw.position_nl != null ? String(raw.position_nl) : null,
     role_key: raw.role_key != null ? String(raw.role_key) : null,
     image: finalImage,
     user_avatar_url:
@@ -189,8 +203,11 @@ function normalizeDepartment(raw: Record<string, unknown>): Department {
     id: Number(raw.id ?? 0),
     name_ar: String(raw.name_ar ?? raw.name ?? ''),
     name_en: raw.name_en != null ? String(raw.name_en) : null,
+    name_nl: raw.name_nl != null ? String(raw.name_nl) : null,
     slug: String(raw.slug ?? ''),
     description_ar: String(raw.description_ar ?? raw.description ?? ''),
+    description_en: raw.description_en != null ? String(raw.description_en) : null,
+    description_nl: raw.description_nl != null ? String(raw.description_nl) : null,
     icon: String(raw.icon ?? ''),
     sort_order: Number(raw.sort_order ?? 0),
     members: rawMembers

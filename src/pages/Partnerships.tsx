@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next'
 import SectionHeader from '@/components/sections/SectionHeader'
 import { CTASection, PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
-import { partnershipTypes } from '@/data/publicPages'
+import { partnershipTypes, t as translateContent } from '@/data/publicPages'
 import { fadeUp, staggerContainer, staggerItem } from '@/utils/motion'
 
 /** M3 i18n: copy lives in the catalogs under partnerships.*. */
@@ -35,7 +35,12 @@ function TypeIcon({ name }: { name: string }) {
 }
 
 export default function Partnerships() {
-  const { t } = useTranslation()
+ const { t, i18n } = useTranslation()
+const currentLocale = (
+  ['ar', 'en', 'nl'].includes(i18n.resolvedLanguage?.split('-')[0] ?? '')
+    ? i18n.resolvedLanguage?.split('-')[0]
+    : 'ar'
+) as 'ar' | 'en' | 'nl'
   return (
     <main className="bg-paper pt-20">
       <PublicSeo
@@ -97,8 +102,13 @@ export default function Partnerships() {
                 <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-customBlue ring-1 ring-customBlue/15">
                   <TypeIcon name={p.icon} />
                 </div>
-                <h3 className="text-lg font-black text-deepBlue">{p.title.ar}</h3>
-                <p className="mt-3 leading-8 text-slate-600">{p.description.ar}</p>
+               <h3 className="text-lg font-black text-deepBlue">
+  {translateContent(p.title, currentLocale)}
+</h3>
+
+<p className="mt-3 leading-8 text-slate-600">
+  {translateContent(p.description, currentLocale)}
+</p>
               </motion.article>
             ))}
           </motion.div>

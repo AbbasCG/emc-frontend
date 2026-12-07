@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Brain, GraduationCap, Languages, Smile, BadgeCheck, Clock } from 'lucide-react'
@@ -23,6 +24,8 @@ function EditorialRow({
   duration,
   href,
   index,
+  isRTL,
+  exploreLabel,
 }: {
   icon: React.ComponentType<{ size?: number; className?: string }>
   title: string
@@ -31,6 +34,8 @@ function EditorialRow({
   duration?: string
   href?: string
   index: number
+  isRTL: boolean
+  exploreLabel: string
 }) {
   return (
     <motion.div
@@ -48,8 +53,7 @@ function EditorialRow({
           size={22}
           className="shrink-0 text-customBlue transition-transform duration-300 group-hover:-translate-y-0.5"
         />
-        <div className="min-w-0 flex-1 text-right">
-          <div className="flex flex-wrap items-baseline gap-x-3">
+<div className={`min-w-0 flex-1 ${isRTL ? 'text-right' : 'text-left'}`}>          <div className="flex flex-wrap items-baseline gap-x-3">
             <h3 className="font-display text-lg font-black leading-snug text-deepBlue transition group-hover:text-customBlue sm:text-xl">
               {title}
             </h3>
@@ -66,7 +70,7 @@ function EditorialRow({
           </span>
         )}
         <span className="emc-cta-line shrink-0 text-xs sm:text-sm">
-          استكشف
+                    {exploreLabel}
           <ArrowLeftIcon size={14} />
         </span>
       </Link>
@@ -75,12 +79,17 @@ function EditorialRow({
 }
 
 export default function HomeLearningTracks() {
-  const [activeTab, setActiveTab] = useState<'professional' | 'academic' | 'languages' | 'children'>('professional')
-
+  const { t, i18n } = useTranslation()
+const isRTL = i18n.language.startsWith('ar')
+const isEnglish = i18n.language.startsWith('en')
+const exploreLabel = t('homeLearningTracks.explore')
+  const [activeTab, setActiveTab] = useState<
+    'professional' | 'academic' | 'languages' | 'children'
+  >('professional')
   return (
     <section
       id="learning-tracks"
-      dir="rtl"
+dir={isRTL ? 'rtl' : 'ltr'}
       className="relative scroll-mt-24 overflow-hidden bg-brand-50/40 px-4 py-20 sm:px-6 lg:px-10 lg:py-28"
     >
       {/* V3 decorative layer flying-pages texture + ghost numeral (scene signatures, max 2) */}
@@ -98,15 +107,19 @@ export default function HomeLearningTracks() {
           transition={{ duration: 0.5, ease: [0.22, 0.61, 0.36, 1] }}
           className="mb-10 text-center"
         >
-          <span className="emc-eyebrow">
-            <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
-            دليل المسارات الرسمي EMC
-          </span>
-          <h2 className="emc-title-arc is-center mt-4 font-display text-3xl font-black tracking-tight text-deepBlue [text-wrap:balance] sm:text-4xl lg:text-[2.75rem]">
-            مسارات التعلّم <span className="text-customBlue">والشهادات المعتمدة</span>
-          </h2>
+         <span className="emc-eyebrow">
+  <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
+  {t('homeLearningTracks.eyebrow')}
+</span>
+
+<h2 className="emc-title-arc is-center mt-4 font-display text-3xl font-black tracking-tight text-deepBlue [text-wrap:balance] sm:text-4xl lg:text-[2.75rem]">
+  {t('homeLearningTracks.title')}
+  <span className="text-customBlue">
+    {' '}{t('homeLearningTracks.titleHighlight')}
+  </span>
+</h2>
           <p className="mx-auto mt-5 max-w-2xl text-base font-semibold leading-relaxed text-ink-400">
-            تأهيل شامل يمتد من 6 إلى 8 أشهر ينتهي بمشروع وتقييم عملي وشهادة معتمدة رسمياً من EMC.
+           {t('homeLearningTracks.description')}
           </p>
         </motion.div>
 
@@ -122,7 +135,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Brain size={18} />
-            <span>المسارات الاحترافية الـ 9</span>
+            <span>{t('homeLearningTracks.professional')}</span>
           </button>
 
           <button
@@ -135,7 +148,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <GraduationCap size={18} />
-            <span>الوحدات التخصصية الأكاديمية</span>
+            <span> {t('homeLearningTracks.academic')}</span>
           </button>
 
           <button
@@ -148,7 +161,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Languages size={18} />
-            <span>معهد اللغات</span>
+            <span> {t('homeLearningTracks.languages')}</span>
           </button>
 
           <button
@@ -161,7 +174,7 @@ export default function HomeLearningTracks() {
             }`}
           >
             <Smile size={18} />
-            <span>الأطفال وعقول المستقبل</span>
+            <span>{t('homeLearningTracks.children')}</span>
           </button>
         </div>
 
@@ -180,12 +193,20 @@ export default function HomeLearningTracks() {
                 <EditorialRow
                   key={track.id}
                   icon={track.icon}
-                  title={track.title}
-                  titleEn={track.titleEn}
-                  desc={track.focus}
-                  duration={track.duration}
+                  title={t(`professionalTracks.${track.id}.title`, {
+  defaultValue: track.title,
+})}
+titleEn={isEnglish ? undefined : track.titleEn}
+desc={t(`professionalTracks.${track.id}.focus`, {
+  defaultValue: track.focus,
+})}
+duration={t(`professionalTracks.${track.id}.duration`, {
+  defaultValue: track.duration,
+})}
                   href={track.landingSlug ? `/tracks/${track.landingSlug}` : undefined}
                   index={i}
+                  isRTL={isRTL}
+exploreLabel={exploreLabel}
                 />
               ))}
             </motion.div>
@@ -201,7 +222,19 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {ACADEMIC_UNITS.map((unit, i) => (
-                <EditorialRow key={unit.title} icon={unit.icon} title={unit.title} desc={unit.desc} index={i} />
+                <EditorialRow
+  key={unit.id}
+  icon={unit.icon}
+  title={t(`academicUnits.${unit.id}.title`, {
+    defaultValue: unit.title,
+  })}
+  desc={t(`academicUnits.${unit.id}.desc`, {
+    defaultValue: unit.desc,
+  })}
+  index={i}
+  isRTL={isRTL}
+  exploreLabel={exploreLabel}
+/>
               ))}
             </motion.div>
           )}
@@ -216,7 +249,19 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {LANGUAGE_PROGRAMS.map((lang, i) => (
-                <EditorialRow key={lang.title} icon={lang.icon} title={lang.title} desc={lang.desc} index={i} />
+                <EditorialRow
+  key={lang.id}
+  icon={lang.icon}
+  title={t(`languagePrograms.${lang.id}.title`, {
+    defaultValue: lang.title,
+  })}
+  desc={t(`languagePrograms.${lang.id}.desc`, {
+    defaultValue: lang.desc,
+  })}
+  index={i}
+  isRTL={isRTL}
+  exploreLabel={exploreLabel}
+/>
               ))}
             </motion.div>
           )}
@@ -231,7 +276,19 @@ export default function HomeLearningTracks() {
             >
               <div aria-hidden className="emc-hairline" />
               {CHILDREN_PROGRAMS.map((prog, i) => (
-                <EditorialRow key={prog.title} icon={prog.icon} title={prog.title} desc={prog.desc} index={i} />
+              <EditorialRow
+  key={prog.id}
+  icon={prog.icon}
+  title={t(`childrenPrograms.${prog.id}.title`, {
+    defaultValue: prog.title,
+  })}
+  desc={t(`childrenPrograms.${prog.id}.desc`, {
+    defaultValue: prog.desc,
+  })}
+  index={i}
+  isRTL={isRTL}
+  exploreLabel={exploreLabel}
+/>
               ))}
             </motion.div>
           )}

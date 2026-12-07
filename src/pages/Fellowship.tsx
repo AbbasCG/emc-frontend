@@ -1,3 +1,5 @@
+
+import { useTranslation } from 'react-i18next'
 import PublicSeo from '@/components/public/PublicSeo'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import FellowshipStages from '@/components/fellowship/FellowshipStages'
@@ -35,12 +37,14 @@ type Specialisation = { id: string; name: string }
 const FIRST_COHORT_SPECIALISATIONS: Specialisation[] = []
 
 function FirstCohortSpecialisations() {
+  const { t } = useTranslation()
+
   if (FIRST_COHORT_SPECIALISATIONS.length === 0) return null
 
   return (
-    <section className="mt-20 text-right">
+    <section className="mt-20 text-start">
       <h2 className="font-display text-2xl font-black text-navy sm:text-3xl">
-        تخصصات الدفعة الأولى
+        {t('fellowshipPage.specialisations.title')}
       </h2>
       <ul className="mt-8 border-t border-line">
         {FIRST_COHORT_SPECIALISATIONS.map((item) => (
@@ -71,38 +75,43 @@ const FOUNDING_PRICE = null as FoundingPrice | null
 
 /** §7.1(c) — the three groups we accept. Nothing is added to what was approved. */
 const ACCEPTED_GROUPS: Array<{ title: string; note?: string }> = [
-  { title: 'خريجو مسارات EMC', note: 'قبول متسارع' },
-  { title: 'مهندسون ومطورون بملف أعمال' },
-  { title: 'طلاب دراسات عليا وباحثون' },
+  { title: 'graduates', note: 'accelerated' },
+  { title: 'engineers' },
+  { title: 'postgraduate' },
 ]
 
 export default function Fellowship() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
-    <main dir="rtl" className="bg-white pb-24">
+    <main dir={isRTL ? 'rtl' : 'ltr'} className="bg-white pb-24">
       <PublicSeo
-        title="زمالة EMC المهنية في الذكاء الاصطناعي"
-        description="زمالة EMC المهنية في الذكاء الاصطناعي: ستة عشر أسبوعاً من العمل الحقيقي بإشراف خبراء، بالقبول فقط."
+        title={t('fellowshipPage.seo.title')}
+        description={t('fellowshipPage.seo.description')}
         path="/fellowship"
       />
 
       {/* ── (a) الترويسة dark, sea-family field (emc-dawn). One decision only. ── */}
       <header className="emc-dawn pt-28">
-        <div className="mx-auto w-full max-w-5xl px-4 pb-16 text-right sm:px-6">
-          <p className="text-xs font-black tracking-[0.18em] text-ice">الزمالة</p>
+        <div className={`mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6 ${isRTL ? 'text-right' : 'text-left'}`}>
+          <p className="text-xs font-black tracking-[0.18em] text-ice">
+            {t('fellowshipPage.hero.eyebrow')}
+          </p>
 
           <h1 className="mt-5 font-display text-3xl font-black leading-tight text-white sm:text-4xl lg:text-[2.75rem]">
-            زمالة EMC المهنية في الذكاء الاصطناعي
+            {t('fellowshipPage.hero.title')}
           </h1>
 
           <p className="mt-6 max-w-2xl text-base font-semibold leading-8 text-ice">
-            {`${toLatinDigits(16)} أسبوعاً من العمل الحقيقي بإشراف خبراء بالقبول فقط`}
+            {t('fellowshipPage.hero.duration', { weeks: toLatinDigits(16) })}
           </p>
 
           <a
             href="#fellowship-apply"
             className="emc-focus-ring mt-9 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03] sm:w-auto sm:px-10"
           >
-            قدّم طلبك
+            {t('fellowshipPage.hero.applyButton')}
             <ArrowLeftIcon size={18} />
           </a>
         </div>
@@ -110,44 +119,54 @@ export default function Fellowship() {
 
       <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
         {/* ── (b) الفارق ─────────────────────────────────────────────────── */}
-        <section className="pt-16 text-right">
+        <section className={`pt-16 ${isRTL ? 'text-right' : 'text-left'}`}>
           <div aria-hidden className="emc-tricolor" />
 
-          <h2 className="mt-8 font-display text-2xl font-black text-navy sm:text-3xl">الفارق</h2>
+          <h2 className="mt-8 font-display text-2xl font-black text-navy sm:text-3xl">
+            {t('fellowshipPage.difference.heading')}
+          </h2>
 
           <p className="mt-5 max-w-3xl font-display text-xl font-black leading-relaxed text-navy sm:text-2xl">
-            المسار يعلّمك كيف تعمل. الزمالة تجعلك تعمل فعلياً.
+            {t('fellowshipPage.difference.statement')}
           </p>
 
           <FellowshipStages />
         </section>
 
         {/* ── (c) من نقبل ────────────────────────────────────────────────── */}
-        <section className="mt-20 text-right">
+        <section className={`mt-20 ${isRTL ? 'text-right' : 'text-left'}`}>
           <div aria-hidden className="emc-hairline" />
 
-          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">من نقبل</h2>
+          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">
+            {t('fellowshipPage.acceptance.heading')}
+          </h2>
 
           <p className="mt-4 max-w-2xl text-sm font-semibold leading-8 text-ink-500">
-            الالتحاق بالقبول فقط، وثلاث خلفيات تدخل التقييم:
+            {t('fellowshipPage.acceptance.description')}
           </p>
 
           <ul className="mt-8 border-t border-line">
             {ACCEPTED_GROUPS.map((group) => (
               <li key={group.title} className="emc-row px-1 py-6">
                 <p className="font-display text-lg font-black leading-snug text-navy">
-                  {group.title}
+                  {t(`fellowshipPage.acceptance.groups.${group.title}`)}
                 </p>
                 {group.note ?
-                  <p className="mt-2 text-sm font-bold text-ocean">{group.note}</p>
+                  <p className="mt-2 text-sm font-bold text-ocean">
+                    {t(`fellowshipPage.acceptance.notes.${group.note}`)}
+                  </p>
                 : null}
               </li>
             ))}
           </ul>
 
           <p className="mt-8 max-w-2xl text-sm font-semibold leading-8 text-ink-500">
-            الالتزام المطلوب منك واضح ومعلن قبل أن تتقدم:{' '}
-            <span className="font-black text-navy">{`${toLatinDigits('12–15')} ساعة أسبوعياً`}</span>
+            {t('fellowshipPage.acceptance.commitmentPrefix')}{' '}
+            <span className="font-black text-navy">
+              {t('fellowshipPage.acceptance.weeklyHours', {
+                hours: toLatinDigits('12–15'),
+              })}
+            </span>
             .
           </p>
         </section>
@@ -156,30 +175,32 @@ export default function Fellowship() {
         <FirstCohortSpecialisations />
 
         {/* ── (e) يوم العرض ──────────────────────────────────────────────── */}
-        <section className="mt-20 text-right">
+        <section className={`mt-20 ${isRTL ? 'text-right' : 'text-left'}`}>
           <div aria-hidden className="emc-hairline" />
 
-          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">يوم العرض</h2>
+          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">
+            {t('fellowshipPage.demoDay.heading')}
+          </h2>
 
           <p className="mt-5 max-w-3xl text-sm font-semibold leading-8 text-ink-500">
-            تختم الزمالة بيوم واحد تعرض فيه ما بنيته أمام حضور مدعوّ من شركات وجامعات: عرض قصير،
-            ثم أسئلة مباشرة على قراراتك الهندسية وعلى نتيجتك الموثّقة، لا على شرائح العرض.
+            {t('fellowshipPage.demoDay.description')}
           </p>
 
           <p className="mt-5 max-w-3xl text-sm font-semibold leading-8 text-ink-500">
-            لا نعلن اسم أي شركة أو جامعة قبل توقيع مشاركتها. حين يُوقَّع، يظهر الاسم هنا.
+            {t('fellowshipPage.demoDay.partnersNote')}
           </p>
         </section>
 
         {/* ── (f) القاعدة الأخلاقية verbatim, at full size. ────────────── */}
-        <section className="mt-20 text-right">
+        <section className={`mt-20 ${isRTL ? 'text-right' : 'text-left'}`}>
           <div aria-hidden className="emc-hairline" />
 
-          <p className="mt-9 text-xs font-black tracking-[0.18em] text-ocean">قاعدة أخلاقية</p>
+          <p className="mt-9 text-xs font-black tracking-[0.18em] text-ocean">
+            {t('fellowshipPage.ethics.eyebrow')}
+          </p>
 
           <p className="mt-4 max-w-3xl font-display text-xl font-black leading-relaxed text-navy sm:text-2xl">
-            إن عمل الزملاء على مشروع تجاري حقيقي، فلهم مقابل موثّق تعلم بالممارسة، لا عمالة
-            مجانية.
+            {t('fellowshipPage.ethics.statement')}
           </p>
 
           <div aria-hidden className="emc-rule-orange" />
@@ -187,25 +208,33 @@ export default function Fellowship() {
 
         {/* ── (g) سعر التأسيس ABSENT until the founder confirms the figure. ── */}
         {FOUNDING_PRICE ?
-          <section className="mt-20 text-right">
+          <section className={`mt-20 ${isRTL ? 'text-right' : 'text-left'}`}>
             <div aria-hidden className="emc-hairline" />
-            <h2 className="mt-9 text-sm font-black text-ink-400">سعر التأسيس</h2>
+            <h2 className="mt-9 text-sm font-black text-ink-400">
+              {t('fellowshipPage.foundingPrice.heading')}
+            </h2>
             <p className="emc-stat-num mt-3 text-3xl sm:text-4xl">
               {`${toLatinDigits(FOUNDING_PRICE.amount)} ${FOUNDING_PRICE.currencyLabel}`}
             </p>
-            <p className="mt-3 text-sm font-semibold text-ink-500">مقاعد مدعومة محدودة برعاية</p>
+            <p className="mt-3 text-sm font-semibold text-ink-500">
+              {t('fellowshipPage.foundingPrice.sponsoredSeats')}
+            </p>
           </section>
         : null}
 
         {/* ── (h) نموذج التقدّم ──────────────────────────────────────────── */}
-        <section id="fellowship-apply" className="mt-20 scroll-mt-28 text-right">
+        <section
+          id="fellowship-apply"
+          className={`mt-20 scroll-mt-28 ${isRTL ? 'text-right' : 'text-left'}`}
+        >
           <div aria-hidden className="emc-hairline" />
 
-          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">قدّم طلبك</h2>
+          <h2 className="mt-9 font-display text-2xl font-black text-navy sm:text-3xl">
+            {t('fellowshipPage.application.heading')}
+          </h2>
 
           <p className="mt-4 max-w-2xl text-sm font-semibold leading-8 text-ink-500">
-            سبعة حقول تفتح ملفك. اكتب بإيجاز ودقّة: نقرأ الطلبات بأنفسنا، وأول ما نقرأه هو ما
-            أنجزته لا ما تنوي إنجازه.
+            {t('fellowshipPage.application.description')}
           </p>
 
           <FellowshipApplicationForm />

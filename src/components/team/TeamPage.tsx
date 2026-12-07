@@ -1,6 +1,8 @@
+
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import DepartmentSection from '@/components/team/DepartmentSection'
 import DepartmentTabs from '@/components/team/DepartmentTabs'
 import ExecutiveSection from '@/components/team/ExecutiveSection'
@@ -32,6 +34,10 @@ async function fetchTeamDepartments(): Promise<Department[]> {
 }
 
 export default function TeamPage() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.language
+  const isRTL = language.startsWith('ar')
+
   const [departments, setDepartments] = useState<Department[] | undefined>(undefined)
   const [fetchError, setFetchError] = useState(false)
   const [activeSlug, setActiveSlug] = useState<'all' | string>('all')
@@ -114,11 +120,15 @@ export default function TeamPage() {
                 </div>
 
                 {activeSlug === EXEC_SLUG && !(executiveDept?.members?.length ?? 0) ? (
-                  <p className="mt-10 text-center text-sm font-semibold text-foreground/50">لا بطاقات في هذا القسم.</p>
+                  <p className="mt-10 text-center text-sm font-semibold text-foreground/50">
+                    {t('teamPage.noCards')}
+                  </p>
                 ) : null}
 
                 {!departmentSections.length && activeSlug !== 'all' && activeSlug !== EXEC_SLUG ? (
-                  <p className="py-14 text-center text-sm font-semibold text-foreground/50">لم يتم العثور على هذا القسم.</p>
+                  <p className="py-14 text-center text-sm font-semibold text-foreground/50">
+                    {t('teamPage.departmentNotFound')}
+                  </p>
                 ) : null}
               </motion.div>
             </AnimatePresence>
@@ -137,17 +147,19 @@ export default function TeamPage() {
               aria-hidden
               className="absolute inset-0 bg-emc-grid bg-grid-32 opacity-[0.09] [mask-image:radial-gradient(ellipse_at_center,rgba(255,255,255,0.75),transparent_65%)]"
             />
-            <div className="relative text-right" dir="rtl">
-              <h2 className="font-display text-2xl font-black sm:text-3xl xl:text-[2.4rem]">معًا نبني EMC V3</h2>
+            <div className={`relative ${isRTL ? 'text-right' : 'text-left'}`} dir={isRTL ? 'rtl' : 'ltr'}>
+              <h2 className="font-display text-2xl font-black sm:text-3xl xl:text-[2.4rem]">
+                {t('teamPage.ctaTitle')}
+              </h2>
               <p className="mt-4 max-w-2xl text-base font-semibold leading-8 text-white/75">
-                فريق واحد، رؤية واحدة، ونظام مؤسسي يقود المرحلة القادمة.
+                {t('teamPage.ctaDescription')}
               </p>
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.99 }} className="mt-8 inline-block">
                 <Link
                   to="/courses"
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-accent-gradient px-8 py-4 text-base font-black text-white shadow-emc-glow-accent transition hover:brightness-105"
                 >
-                  تعرف على برامجنا
+                  {t('teamPage.ctaButton')}
                 </Link>
               </motion.div>
             </div>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import {
   Award,
@@ -24,69 +25,53 @@ import { staggerContainer, staggerItem } from '@/utils/animations'
 const capabilities = [
   {
     id: 'lms',
-    title: 'LMS موحّد للمسارات',
-    desc: 'جلسات ذكية، واجبات تفاعلية، تتبّع تقدّم آني تجربة متعلّم مبنية على بيانات حقيقية.',
     href: '/platform',
     icon: BookOpen,
   },
   {
     id: 'certs',
-    title: 'شهادات رقمية',
-    desc: 'إصدار موثّق قابل للتحقق الفوري، مربوط بالإنجاز الفعلي لكل مسار.',
     href: '/courses',
     icon: Award,
   },
   {
     id: 'admin',
-    title: 'لوحات إدارية',
-    desc: 'رؤية تشغيلية كاملة للبرامج والفرق والامتثال جاهزة للعرض القيادي.',
     href: '/departments',
     icon: LayoutDashboard,
   },
   {
     id: 'portal',
-    title: 'بوابة الطالب',
-    desc: 'تسجيل، جداول، مواد، واجبات كل ما يحتاجه المتعلّم في مكان واحد.',
     href: '/dashboard',
     icon: UserRound,
   },
   {
     id: 'analytics',
-    title: 'تحليلات وتقارير',
-    desc: 'مؤشرات أداء تعليمي متقدمة استخرج القرار من البيانات لا من التخمين.',
     href: '/impact',
     icon: BarChart3,
   },
   {
     id: 'workshops',
-    title: 'ورش مباشرة',
-    desc: 'تنسيق حضور، بث مباشر، وتسجيلات تلقائية كل ورشة موثّقة ومتاحة.',
     href: '/submit-workshop',
     icon: Video,
   },
   {
     id: 'ai',
-    title: 'تكاملات الذكاء الاصطناعي',
-    desc: 'مساعد معرفة، تلخيص تلقائي، وتوصيات مخصصة لكل مسار متعلم.',
     href: '/platform',
     icon: Bot,
   },
   {
     id: 'knowledge',
-    title: 'مجالات المعرفة',
-    desc: 'اثنا عشر محوراً تعريفياً متصلاً بذكاء مع البرامج والمدربين والمخرجات.',
     href: '/tracks',
     icon: Sparkles,
   },
-] as const
+] as const 
 
 type Cap = (typeof capabilities)[number]
 
 const leadHighlights = [
-  'تتبّع تقدّم الطلاب لحظياً',
-  'واجبات وتقييم متكامل',
-  'شهادات إتمام موثّقة',
-  'تكامل مع بوابات المدربين',
+  'progress',
+  'assessment',
+  'certificates',
+  'instructors',
 ] as const
 
 // Dark-field analogue of `.emc-hairline`, whose navy seam is invisible on navy.
@@ -106,6 +91,8 @@ const SKY_BAR =
  */
 function CapabilityRow({ c }: { c: Cap }) {
   const Icon = c.icon
+  const { t } = useTranslation()
+
   return (
     <motion.div
       variants={staggerItem}
@@ -123,10 +110,10 @@ function CapabilityRow({ c }: { c: Cap }) {
         />
         <div className="min-w-0 flex-1 text-right">
           <h3 className="font-display text-base font-black leading-snug text-white transition-colors group-hover:text-ice sm:text-lg">
-            {c.title}
+            {t(`homeEcosystem.capabilities.${c.id}.title`)}
           </h3>
           <p className="mt-1.5 line-clamp-2 text-xs font-semibold leading-6 text-white/50 sm:text-sm">
-            {c.desc}
+            {t(`homeEcosystem.capabilities.${c.id}.desc`)}
           </p>
         </div>
         <ArrowLeftIcon
@@ -145,6 +132,8 @@ function CapabilityRow({ c }: { c: Cap }) {
  */
 function LeadCapability({ c }: { c: Cap }) {
   const Icon = c.icon
+  const { t } = useTranslation()
+
   return (
     <motion.div variants={staggerItem} className="relative border-b border-white/10 lg:col-span-2">
       <div className="flex flex-col gap-6 py-8 ps-3 sm:ps-4 lg:flex-row lg:items-center lg:gap-12 lg:py-10">
@@ -152,10 +141,10 @@ function LeadCapability({ c }: { c: Cap }) {
           <Icon size={30} className="mt-1 shrink-0 text-sky" aria-hidden />
           <div className="min-w-0">
             <h3 className="font-display text-2xl font-black leading-tight text-white sm:text-3xl">
-              {c.title}
+              {t(`homeEcosystem.capabilities.${c.id}.title`)}
             </h3>
             <p className="mt-3 max-w-2xl text-sm font-medium leading-8 text-white/55 sm:text-[15px]">
-              {c.desc}
+              {t(`homeEcosystem.capabilities.${c.id}.desc`)}
             </p>
             <ul className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2.5">
               {leadHighlights.map((item) => (
@@ -164,7 +153,7 @@ function LeadCapability({ c }: { c: Cap }) {
                   className="flex items-center gap-2 text-xs font-bold text-white/45 sm:text-[13px]"
                 >
                   <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-sky" />
-                  {item}
+                  {t(`homeEcosystem.highlights.${item}`)}
                 </li>
               ))}
             </ul>
@@ -174,7 +163,7 @@ function LeadCapability({ c }: { c: Cap }) {
           to={c.href}
           className="emc-cta-line shrink-0 self-start text-sm text-ice/80 transition-colors duration-200 hover:text-white focus-visible:outline-none lg:self-center"
         >
-          استعرض المنصة
+          {t('homeEcosystem.explore')}
           <ArrowLeftIcon size={15} />
         </Link>
       </div>
@@ -189,6 +178,8 @@ function LeadCapability({ c }: { c: Cap }) {
  */
 function ClosingCapability({ c }: { c: Cap }) {
   const Icon = c.icon
+  const { t } = useTranslation()
+
   return (
     <motion.div
       variants={staggerItem}
@@ -206,9 +197,11 @@ function ClosingCapability({ c }: { c: Cap }) {
         />
         <div className="min-w-0 flex-1 text-right">
           <h3 className="font-display text-lg font-black leading-snug text-white transition-colors group-hover:text-ice sm:text-xl">
-            {c.title}
+            {t(`homeEcosystem.capabilities.${c.id}.title`)}
           </h3>
-          <p className="mt-1.5 text-xs font-semibold leading-6 text-white/50 sm:text-sm">{c.desc}</p>
+          <p className="mt-1.5 text-xs font-semibold leading-6 text-white/50 sm:text-sm">
+            {t(`homeEcosystem.capabilities.${c.id}.desc`)}
+          </p>
         </div>
         <ArrowLeftIcon
           size={18}
@@ -220,6 +213,7 @@ function ClosingCapability({ c }: { c: Cap }) {
 }
 
 export default function HomeEcosystemBento() {
+  const { t } = useTranslation()
   const lead = capabilities[0]
   const middle = capabilities.slice(1, 7)
   const closing = capabilities[7]
@@ -255,24 +249,28 @@ export default function HomeEcosystemBento() {
           transition={{ duration: 0.55, ease: [0.22, 0.61, 0.36, 1] }}
           className="mb-12 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end"
         >
-          <div className="text-right">
-            <span className="emc-eyebrow border-sky/25 bg-sky/10 text-sky">قدرات المنصة</span>
-            <h2 className="mt-4 font-display text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl xl:text-[2.8rem]">
-              كل أداة تحتاجها {' '}
-              <span className="bg-gradient-to-r from-ice to-sky bg-clip-text text-transparent">
-                في منظومة واحدة
-              </span>
-            </h2>
-            <p className="mt-5 max-w-xl text-base font-medium leading-8 text-white/55">
-              وحدات متكاملة تعمل كمنصة SaaS تعليمية هوية واحدة، جودة موحّدة، وتكامل تقني بلا احتكاك.
-            </p>
-          </div>
+         <div className="text-right">
+  <span className="emc-eyebrow border-sky/25 bg-sky/10 text-sky">
+    {t('homeEcosystem.eyebrow')}
+  </span>
+
+  <h2 className="mt-4 font-display text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl xl:text-[2.8rem]">
+    {t('homeEcosystem.titleStart')}{' '}
+    <span className="bg-gradient-to-r from-ice to-sky bg-clip-text text-transparent">
+      {t('homeEcosystem.titleHighlight')}
+    </span>
+  </h2>
+
+  <p className="mt-5 max-w-xl text-base font-medium leading-8 text-white/55">
+    {t('homeEcosystem.description')}
+  </p>
+</div>
           {/* De-boxed section action line CTA instead of a glass pill */}
           <Link
             to="/platform"
             className="emc-cta-line shrink-0 self-start text-sm text-ice/80 transition-colors duration-200 hover:text-white focus-visible:outline-none lg:self-end"
           >
-            استعرض المنصة
+            {t('homeEcosystem.explore')} 
             <ArrowLeftIcon size={15} />
           </Link>
         </motion.div>

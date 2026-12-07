@@ -1,14 +1,13 @@
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import { BookOpen, Globe, LayoutGrid, TrendingUp } from 'lucide-react'
 import { fadeUp } from '../../utils/course'
 
-// أرقام معتمدة (V3) — لا تُعرض أي أرقام أخرى على الواجهات العامّة.
 const metrics = [
   {
     icon: TrendingUp,
     value: '+20,000',
-    label: 'مستفيد ومستفيدة',
-    desc: 'دعم للطلاب والمهنيين في مساراتهم',
+    key: 'beneficiaries',
     iconColor: 'text-customBlue',
     iconBg: 'bg-sky-50',
     valueColor: 'text-customBlue',
@@ -16,8 +15,7 @@ const metrics = [
   {
     icon: LayoutGrid,
     value: '+17,000',
-    label: 'مسجّل في المخيمات',
-    desc: 'ورش ودورات ومسارات',
+    key: 'campParticipants',
     iconColor: 'text-customOrange',
     iconBg: 'bg-orange-50',
     valueColor: 'text-customOrange',
@@ -25,8 +23,7 @@ const metrics = [
   {
     icon: Globe,
     value: '+65',
-    label: 'دولة',
-    desc: 'توزيع جغرافي واسع للمشاركين',
+    key: 'countries',
     iconColor: 'text-customBlue',
     iconBg: 'bg-sky-50',
     valueColor: 'text-customBlue',
@@ -34,8 +31,7 @@ const metrics = [
   {
     icon: BookOpen,
     value: '∞',
-    label: 'إمكانية',
-    desc: 'رؤية قابلة للتوسع نحو التأثير العالمي',
+    key: 'potential',
     iconColor: 'text-customOrange',
     iconBg: 'bg-orange-50',
     valueColor: 'text-customOrange',
@@ -43,23 +39,29 @@ const metrics = [
 ]
 
 export default function ImpactSection() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
     <section className="bg-slate-50 px-4 py-20 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mx-auto mb-12 max-w-2xl text-center">
-          <h2 className="text-3xl font-black text-deepBlue sm:text-4xl">أثر EMC</h2>
+          <h2 className="text-3xl font-black text-deepBlue sm:text-4xl">
+            {t('impactSection.title')}
+          </h2>
           <span className="mx-auto mt-4 block h-1 w-20 rounded-full bg-customOrange" />
           <p className="mt-5 text-base leading-8 text-slate-500">
-            أرقام حقيقية تعكس مسيرتنا ورؤيتنا في بناء جيل أكثر تأهيلاً ومهارةً.
+            {t('impactSection.description')}
           </p>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric, i) => {
             const Icon = metric.icon
+
             return (
               <motion.div
-                key={metric.label}
+                key={metric.key}
                 variants={fadeUp}
                 initial="hidden"
                 whileInView="visible"
@@ -72,13 +74,21 @@ export default function ImpactSection() {
                 >
                   <Icon size={28} aria-hidden="true" />
                 </div>
-                <strong className={`block text-4xl font-black tabular-nums ${metric.valueColor}`} dir="ltr">
+
+                <strong
+                  className={`block text-4xl font-black tabular-nums ${metric.valueColor}`}
+                  dir="ltr"
+                >
                   {metric.value}
                 </strong>
+
                 <span className="mt-1 block text-lg font-extrabold text-deepBlue">
-                  {metric.label}
+                  {t(`impactSection.metrics.${metric.key}.label`)}
                 </span>
-                <p className="mt-3 text-sm leading-7 text-slate-500">{metric.desc}</p>
+
+                <p className="mt-3 text-sm leading-7 text-slate-500">
+                  {t(`impactSection.metrics.${metric.key}.description`)}
+                </p>
               </motion.div>
             )
           })}

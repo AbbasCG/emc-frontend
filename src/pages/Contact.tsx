@@ -148,7 +148,8 @@ const GENERAL_CONTACT_HASH = '#general-contact-form'
 const CONTACT_SCROLL_OFFSET = 100
 
 export default function Contact() {
-  const { t } = useTranslation()
+ const { t, i18n } = useTranslation()
+const currentLanguage = (i18n.language.split('-')[0] || 'ar') as 'ar' | 'en' | 'nl'
   const optionCards = useMemo(() => buildOptionCards(t), [t])
   const location = useLocation()
   const highlightTimeoutRef = useRef<number | null>(null)
@@ -470,11 +471,11 @@ export default function Contact() {
                 </li>
                 <li className="flex items-start gap-3">
                   <MapPin size={18} className="mt-0.5 shrink-0 text-customBlue" />
-                  <span className="leading-7">{siteContact.location.ar}</span>
+                  <span className="leading-7">{siteContact.location[currentLanguage]}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <Clock3 size={18} className="mt-0.5 shrink-0 text-customBlue" />
-                  <span className="leading-7">{siteContact.hours.ar}</span>
+                  <span className="leading-7">{siteContact.hours[currentLanguage]}</span>
                 </li>
               </ul>
             </motion.article>
@@ -600,7 +601,7 @@ className="group inline-flex h-14 w-14 items-center justify-center rounded-full 
         <div className="mx-auto max-w-7xl">
           <SectionHeader
             title={t('contact.location.title')}
-            description={siteContact.location.ar}
+            description={siteContact.location[currentLanguage]}
           />
           <motion.div
             variants={fadeUp}

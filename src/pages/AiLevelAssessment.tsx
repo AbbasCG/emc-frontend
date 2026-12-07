@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -13,6 +14,7 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
@@ -73,6 +75,9 @@ function DimensionBar({ label, value }: { label: string; value: number }) {
 }
 
 export default function AiLevelAssessment() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   const [searchParams] = useSearchParams()
   const fromFriend = searchParams.get('ref') != null
 
@@ -97,7 +102,7 @@ export default function AiLevelAssessment() {
     [stage, answers],
   )
 
-  const shareUrl = `${window.location.origin}${ASSESSMENT_PATH}?ref=1`
+  const shareUrl = `${window.location.origin}${ASSESSMENT_PATH}`
 
   function start() {
     setStage('quiz')
@@ -151,7 +156,7 @@ export default function AiLevelAssessment() {
       window.setTimeout(() => setCopied(false), 2000)
       trackFunnelEvent('ai_assessment_share', { channel: 'copy' })
     } catch {
-      toast.error('تعذر النسخ — انسخ الرابط يدوياً')
+      toast.error(t('aiLevelAssessment.messages.copyError'))
     }
   }
 
@@ -166,13 +171,17 @@ export default function AiLevelAssessment() {
     } else if (channel === 'x') {
       window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
     } else if (navigator.share) {
-      void navigator.share({ title: 'EMC AI Level Assessment', text, url: shareUrl }).catch(() => undefined)
+      void navigator.share({
+        title: t('aiLevelAssessment.share.pageTitle'),
+        text,
+        url: shareUrl,
+      }).catch(() => undefined)
     }
   }
 
   async function sendLead() {
     if (!reward || !lead.email.trim()) {
-      toast.error('البريد الإلكتروني لازم لإرسال التقرير')
+      toast.error(t('aiLevelAssessment.messages.emailRequired'))
       return
     }
     setLeadBusy(true)
@@ -189,9 +198,9 @@ export default function AiLevelAssessment() {
     setLeadBusy(false)
     if (ok !== null) {
       setLeadSent(true)
-      toast.success('حُفظ تقريرك — سنرسل خطتك إلى بريدك')
+      toast.success(t('aiLevelAssessment.messages.reportSaved'))
     } else {
-      toast.error('تعذر الحفظ الآن')
+      toast.error(t('aiLevelAssessment.messages.saveError'))
     }
   }
 
@@ -207,10 +216,10 @@ export default function AiLevelAssessment() {
   const plan = result ? recommendPlan(result.level.id, goal) : null
 
   return (
-    <div className="bg-paper pt-20" dir="rtl">
+    <div className="bg-paper pt-20" dir={isRTL ? 'rtl' : 'ltr'}>
       <PublicSeo
-        title="اختبر مستواك في AI"
-        description="15 سؤالاً و3 دقائق ونتيجة فورية: اكتشف مستواك في الذكاء الاصطناعي واحصل على خطتك التالية مع EMC."
+        title={t('aiLevelAssessment.seo.title')}
+        description={t('aiLevelAssessment.seo.description')}
         path={ASSESSMENT_PATH}
       />
 
@@ -219,7 +228,7 @@ export default function AiLevelAssessment() {
         <section className="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6">
           {fromFriend && (
             <p className="mb-6 rounded-xl bg-sky/40 px-4 py-2.5 text-sm font-bold text-deepBlue">
-              صديقك اكتشف مستواه في AI — الآن دورك.
+              {t('aiLevelAssessment.intro.friendMessage')}
             </p>
           )}
           <p className="emc-eyebrow">
@@ -227,21 +236,24 @@ export default function AiLevelAssessment() {
             EMC AI Level Assessment
           </p>
           <h1 className="emc-title-arc is-center mt-4 font-display text-4xl font-black tracking-tight text-deepBlue sm:text-5xl">
-            أين أنت في عالم AI؟
+            {t('aiLevelAssessment.intro.title')}
           </h1>
           <p className="mt-5 max-w-md text-base leading-8 text-ink-500">
-            اكتشف أين أنت الآن، وما خطوتك التالية. لا تحتاج إلى تعلم كل شيء في
-            الذكاء الاصطناعي — تحتاج أولاً إلى معرفة مستواك، ثم اختيار الخطوة الصحيحة.
+            {t('aiLevelAssessment.intro.description')}
           </p>
-          <p className="mt-6 text-sm font-black text-ink-400">15 سؤالاً · 3 دقائق · نتيجة فورية</p>
+          <p className="mt-6 text-sm font-black text-ink-400">
+            {t('aiLevelAssessment.intro.duration')}
+          </p>
           <button
             onClick={start}
             className="emc-focus-ring mt-8 inline-flex h-14 items-center gap-2.5 rounded-2xl bg-customOrange px-10 text-base font-extrabold text-white transition hover:bg-ember"
           >
-            اختبر مستواك
+            {t('aiLevelAssessment.intro.startButton')}
             <ArrowLeftIcon size={18} />
           </button>
-          <p className="mt-4 text-xs font-bold text-ink-300">بلا تسجيل — النتيجة تظهر فوراً</p>
+          <p className="mt-4 text-xs font-bold text-ink-300">
+            {t('aiLevelAssessment.intro.privacyNote')}
+          </p>
         </section>
       )}
 
@@ -250,8 +262,15 @@ export default function AiLevelAssessment() {
         <section className="mx-auto max-w-xl px-4 py-14 sm:px-6">
           {/* شريط التقدم */}
           <div className="mb-2 flex items-baseline justify-between text-[11px] font-black text-ink-400">
-            <span>سؤال {stepIndex + 1} من {totalSteps}</span>
-            <span dir="ltr" className="tabular-nums">{Math.round(((stepIndex + 1) / totalSteps) * 100)}%</span>
+            <span>
+              {t('aiLevelAssessment.quiz.questionProgress', {
+                current: stepIndex + 1,
+                total: totalSteps,
+              })}
+            </span>
+            <span dir="ltr" className="tabular-nums">
+              {Math.round(((stepIndex + 1) / totalSteps) * 100)}%
+            </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div
@@ -302,7 +321,7 @@ export default function AiLevelAssessment() {
                   className="mt-6 inline-flex items-center gap-1.5 text-xs font-black text-ink-400 transition hover:text-deepBlue"
                 >
                   <ArrowRight size={13} aria-hidden />
-                  السؤال السابق
+                  {t('aiLevelAssessment.quiz.previousQuestion')}
                 </button>
               )}
             </motion.div>
@@ -323,18 +342,27 @@ export default function AiLevelAssessment() {
             <p className="font-latin text-[11px] font-black tracking-[0.2em] text-ice/70">
               EMC · AI LEVEL ASSESSMENT
             </p>
-            <p className="mt-5 text-sm font-bold text-ice/80">مستواك في عالم الذكاء الاصطناعي</p>
+            <p className="mt-5 text-sm font-bold text-ice/80">
+              {t('aiLevelAssessment.result.levelLabel')}
+            </p>
             <h1 className="mt-2 font-display text-3xl font-black leading-tight sm:text-4xl">
               {result.level.title}
             </h1>
-            <p className="font-latin mt-1 text-sm font-bold text-ice/70">{result.level.titleEn}</p>
+            <p className="font-latin mt-1 text-sm font-bold text-ice/70">
+              {result.level.titleEn}
+            </p>
             <p dir="ltr" className="emc-stat-num mt-6 text-6xl text-white">
               {result.overall}<span className="text-2xl text-ice/60"> / 100</span>
             </p>
             <p className="mt-3 inline-flex rounded-full bg-white/10 px-4 py-1.5 text-xs font-black tracking-wide">
-              المستوى {result.level.order} من 5
+              {t('aiLevelAssessment.result.levelProgress', {
+                current: result.level.order,
+                total: 5,
+              })}
             </p>
-            <p className="font-latin mt-6 text-[11px] font-bold text-ice/50">edumc.nl{ASSESSMENT_PATH}</p>
+            <p className="font-latin mt-6 text-[11px] font-bold text-ice/50">
+              edumc.nl{ASSESSMENT_PATH}
+            </p>
           </motion.div>
 
           <p className="mx-auto mt-6 max-w-lg text-center text-sm leading-8 text-ink-500">
@@ -345,10 +373,10 @@ export default function AiLevelAssessment() {
           <div className="mt-8 rounded-2xl border border-line bg-white p-6 text-center">
             <h2 className="flex items-center justify-center gap-2 font-display text-lg font-black text-deepBlue">
               <Share2 size={17} className="text-customBlue" aria-hidden />
-              شارك مستواك
+              {t('aiLevelAssessment.share.title')}
             </h2>
             <p className="mt-2 text-xs leading-6 text-ink-400">
-              شارك نتيجتك مع أصدقائك واكتشفوا من وصل إلى أعلى مستوى في عالم AI.
+              {t('aiLevelAssessment.share.description')}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button onClick={() => share('whatsapp')} className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-emerald-600">
@@ -362,25 +390,31 @@ export default function AiLevelAssessment() {
               </button>
               <button onClick={() => void copyLink()} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-4 py-2.5 text-xs font-extrabold text-deepBlue transition hover:border-customBlue">
                 {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                {copied ? 'نُسخ' : 'نسخ الرابط'}
+                {copied
+                  ? t('aiLevelAssessment.share.copied')
+                  : t('aiLevelAssessment.share.copyLink')}
               </button>
             </div>
-            <p className="mt-5 border-t border-line pt-4 text-sm font-black text-deepBlue">تحدَّ أصدقاءك</p>
+            <p className="mt-5 border-t border-line pt-4 text-sm font-black text-deepBlue">
+              {t('aiLevelAssessment.share.challengeTitle')}
+            </p>
             <p className="mt-1 text-xs leading-6 text-ink-400">
-              أرسل لهم الاختبار واعرفوا أين يقف كل واحد منكم في رحلة الذكاء الاصطناعي.
+              {t('aiLevelAssessment.share.challengeDescription')}
             </p>
             <button
               onClick={() => void copyLink()}
               className="mt-3 inline-flex items-center gap-2 rounded-xl border border-customBlue/40 px-5 py-2.5 text-xs font-extrabold text-customBlue transition hover:bg-sky/30"
             >
               <Link2 size={13} aria-hidden />
-              ادعُ صديقاً للاختبار
+              {t('aiLevelAssessment.share.inviteFriend')}
             </button>
           </div>
 
           {/* التحليل التفصيلي */}
           <div className="mt-6 rounded-2xl border border-line bg-white p-6">
-            <h2 className="font-display text-lg font-black text-deepBlue">تحليل نتيجتك</h2>
+            <h2 className="font-display text-lg font-black text-deepBlue">
+              {t('aiLevelAssessment.analysis.title')}
+            </h2>
             <div className="mt-5 space-y-4">
               {DIMENSIONS.map((d) => (
                 <DimensionBar key={d.key} label={d.label} value={result.scores[d.key as DimensionKey]} />
@@ -389,7 +423,9 @@ export default function AiLevelAssessment() {
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               {strengths.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-black text-emerald-600">أنت قوي في</h3>
+                  <h3 className="text-xs font-black text-emerald-600">
+                    {t('aiLevelAssessment.analysis.strengths')}
+                  </h3>
                   <ul className="mt-2 space-y-1.5">
                     {strengths.map((s) => (
                       <li key={s} className="flex items-center gap-2 text-sm font-bold text-ink-600">
@@ -402,7 +438,9 @@ export default function AiLevelAssessment() {
               )}
               {gaps.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-black text-amber-600">تحتاج إلى تطوير</h3>
+                  <h3 className="text-xs font-black text-amber-600">
+                    {t('aiLevelAssessment.analysis.improvements')}
+                  </h3>
                   <ul className="mt-2 space-y-1.5">
                     {gaps.map((g) => (
                       <li key={g} className="flex items-center gap-2 text-sm font-bold text-ink-600">
@@ -416,7 +454,8 @@ export default function AiLevelAssessment() {
             </div>
             {nextLevel && (
               <p className="mt-6 border-t border-line pt-4 text-sm leading-7 text-ink-500">
-                مستواك التالي: <span className="font-black text-deepBlue">{nextLevel.title}</span>
+                {t('aiLevelAssessment.analysis.nextLevel')}:{' '}
+                <span className="font-black text-deepBlue">{nextLevel.title}</span>
                 <span className="font-latin text-xs font-bold text-ink-400"> — {nextLevel.titleEn}</span>
               </p>
             )}
@@ -424,12 +463,14 @@ export default function AiLevelAssessment() {
 
           {/* الخطة الشخصية */}
           <div className="mt-6 rounded-2xl border border-line bg-white p-6">
-            <h2 className="font-display text-lg font-black text-deepBlue">خطوتك التالية</h2>
+            <h2 className="font-display text-lg font-black text-deepBlue">
+              {t('aiLevelAssessment.plan.title')}
+            </h2>
             <ol className="mt-4 space-y-3">
               {[
-                { label: 'ابدأ الآن', value: plan.now },
-                { label: 'بعدها', value: plan.next },
-                { label: 'هدفك', value: plan.target },
+                { label: t('aiLevelAssessment.plan.now'), value: plan.now },
+                { label: t('aiLevelAssessment.plan.next'), value: plan.next },
+                { label: t('aiLevelAssessment.plan.target'), value: plan.target },
               ].map((step, i) => (
                 <li key={step.label} className="flex items-center gap-4 rounded-xl bg-paper2/60 px-4 py-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-deepBlue text-xs font-black text-white">
@@ -448,52 +489,56 @@ export default function AiLevelAssessment() {
           <div className="mt-6 rounded-2xl border-2 border-customOrange/60 bg-white p-6 text-center">
             <p className="inline-flex items-center gap-2 text-xs font-black tracking-wide text-customOrange">
               <BadgePercent size={15} aria-hidden />
-              مكافأة اكتشاف مستواك
+              {t('aiLevelAssessment.reward.eyebrow')}
             </p>
             <p className="mt-3 text-sm leading-7 text-ink-500">
-              لأنك أكملت تقييم EMC لمهارات الذكاء الاصطناعي، حصلت على:
+              {t('aiLevelAssessment.reward.description')}
             </p>
             <p className="mt-2 font-display text-4xl font-black text-deepBlue">
-              خصم 7%
+              {t('aiLevelAssessment.reward.discount')}
             </p>
             <p className="mt-1 text-xs font-bold text-ink-400">
-              على البرامج المقترحة لك في هذه النتيجة · صالح لمدة 72 ساعة
+              {t('aiLevelAssessment.reward.validity')}
             </p>
             {reward ? (
               <p dir="ltr" className="mx-auto mt-4 w-fit rounded-xl border border-dashed border-customOrange/50 bg-paper2/50 px-5 py-2.5 font-latin text-lg font-black tracking-widest text-deepBlue">
                 {reward.reward_code}
               </p>
             ) : (
-              <p className="mt-4 text-xs font-bold text-ink-300">جارٍ إصدار كود المكافأة…</p>
+              <p className="mt-4 text-xs font-bold text-ink-300">
+                {t('aiLevelAssessment.reward.generating')}
+              </p>
             )}
             <Link
               to="/courses"
               onClick={() => trackFunnelEvent('ai_assessment_reward_claim', { level: result.level.id })}
               className="mt-5 inline-flex h-12 items-center gap-2 rounded-xl bg-customOrange px-8 text-sm font-extrabold text-white transition hover:bg-ember"
             >
-              استخدم مكافأتي
+              {t('aiLevelAssessment.reward.claimButton')}
               <ArrowLeftIcon size={15} />
             </Link>
           </div>
 
           {/* حفظ التقرير (اختياري — بعد النتيجة لا قبلها) */}
           <div className="mt-6 rounded-2xl border border-line bg-white p-6">
-            <h2 className="font-display text-lg font-black text-deepBlue">احفظ تقريرك الكامل وخطة التعلم</h2>
+            <h2 className="font-display text-lg font-black text-deepBlue">
+              {t('aiLevelAssessment.lead.title')}
+            </h2>
             {leadSent ? (
               <p className="mt-3 flex items-center gap-2 text-sm font-bold text-emerald-600">
                 <BadgeCheck size={16} aria-hidden />
-                حُفظ تقريرك — سنرسل النتيجة والخطة إلى بريدك.
+                {t('aiLevelAssessment.lead.success')}
               </p>
             ) : (
               <>
                 <p className="mt-2 text-xs leading-6 text-ink-400">
-                  اختياري تماماً — نتيجتك ظاهرة أعلاه بكل الأحوال.
+                  {t('aiLevelAssessment.lead.description')}
                 </p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   <input
                     value={lead.name}
                     onChange={(e) => setLead((l) => ({ ...l, name: e.target.value }))}
-                    placeholder="الاسم"
+                    placeholder={t('aiLevelAssessment.lead.namePlaceholder')}
                     className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-deepBlue outline-none focus:border-customBlue"
                   />
                   <input
@@ -501,14 +546,14 @@ export default function AiLevelAssessment() {
                     type="email"
                     value={lead.email}
                     onChange={(e) => setLead((l) => ({ ...l, email: e.target.value }))}
-                    placeholder="البريد الإلكتروني"
+                    placeholder={t('aiLevelAssessment.lead.emailPlaceholder')}
                     className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-deepBlue outline-none focus:border-customBlue"
                   />
                   <input
                     dir="ltr"
                     value={lead.whatsapp}
                     onChange={(e) => setLead((l) => ({ ...l, whatsapp: e.target.value }))}
-                    placeholder="واتساب (اختياري)"
+                    placeholder={t('aiLevelAssessment.lead.whatsappPlaceholder')}
                     className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-deepBlue outline-none focus:border-customBlue"
                   />
                 </div>
@@ -518,14 +563,18 @@ export default function AiLevelAssessment() {
                   className="mt-4 inline-flex items-center gap-2 rounded-xl bg-deepBlue px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-night disabled:opacity-60"
                 >
                   <Send size={13} aria-hidden />
-                  {leadBusy ? 'جارٍ الحفظ…' : 'أرسل لي النتيجة وخطتي'}
+                  {leadBusy
+                    ? t('aiLevelAssessment.lead.sending')
+                    : t('aiLevelAssessment.lead.submitButton')}
                 </button>
               </>
             )}
           </div>
 
           <p className="mt-10 text-center">
-            <span className="font-display text-lg font-black text-deepBlue">اعرف مستواك. ابدأ خطوتك التالية.</span>
+            <span className="font-display text-lg font-black text-deepBlue">
+              {t('aiLevelAssessment.footer.message')}
+            </span>
           </p>
         </section>
       )}

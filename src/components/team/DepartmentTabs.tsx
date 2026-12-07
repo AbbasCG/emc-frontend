@@ -1,4 +1,6 @@
+
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import type { Department } from '@/services/teamApi'
 
 type Props = {
@@ -8,21 +10,41 @@ type Props = {
 }
 
 export default function DepartmentTabs({ departments, activeSlug, onChange }: Props) {
+  const { i18n, t } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = i18n.dir() === 'rtl'
+
+  const getDepartmentName = (department: Department) => {
+    if (language.startsWith('nl')) {
+      return department.name_nl || department.name_en || department.name_ar
+    }
+
+    if (language.startsWith('en')) {
+      return department.name_en || department.name_ar
+    }
+
+    return department.name_ar
+  }
+
   const tabs = [
-    { slug: 'all' as const, label: 'الكل' },
-    ...departments.map((d) => ({ slug: d.slug, label: d.name_ar })),
+    { slug: 'all' as const, label: t('teamDepartments.all') },
+    ...departments.map((department) => ({
+      slug: department.slug,
+      label: getDepartmentName(department),
+    })),
   ]
 
   return (
-    <div dir="rtl" className="border-b border-deepBlue/[0.07] pb-px">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="border-b border-deepBlue/[0.07] pb-px">
       <div className="relative flex gap-1 overflow-x-auto py-4 scrollbar-hide lg:flex-wrap lg:justify-start lg:gap-2">
-        {tabs.map((t) => {
-          const pressed = activeSlug === t.slug
+        {tabs.map((tab) => {
+          const pressed = activeSlug === tab.slug
+
           return (
             <motion.button
-              key={t.slug === 'all' ? '__all__' : t.slug}
+              key={tab.slug === 'all' ? '__all__' : tab.slug}
               type="button"
-              onClick={() => onChange(t.slug)}
+              onClick={() => onChange(tab.slug)}
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               aria-pressed={pressed}
@@ -39,7 +61,7 @@ export default function DepartmentTabs({ departments, activeSlug, onChange }: Pr
                   transition={{ type: 'spring', stiffness: 420, damping: 35 }}
                 />
               ) : null}
-              <span className="relative z-10">{t.label}</span>
+              <span className="relative z-10">{tab.label}</span>
             </motion.button>
           )
         })}

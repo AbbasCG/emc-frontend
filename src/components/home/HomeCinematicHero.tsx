@@ -1,3 +1,4 @@
+
 import { Link } from 'react-router'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
@@ -23,49 +24,56 @@ import {
 } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 
-/**
- * Hero actions: short labels, one distinctive icon each, no boxes. The third one
- * scrolls to the tracks section rather than navigating away.
- */
+type ThemeKey =
+  | 'academic'
+  | 'global'
+  | 'language'
+  | 'ai'
+  | 'career'
+  | 'leadership'
+  | 'awareness'
+  | 'wellbeing'
+  | 'finance'
+  | 'experiential'
+  | 'children'
+  | 'partnerships'
+
 const HERO_ACTIONS = [
-  { key: 'explore', label: 'استكشف البرامج', href: '/courses', anchor: null as string | null, Icon: Compass },
-  { key: 'join', label: 'ابدأ مجاناً', href: '/signup', anchor: null as string | null, Icon: UserPlus },
-  { key: 'tracks', label: 'المسارات والشهادات', href: '#', anchor: 'learning-tracks', Icon: Award },
+  { key: 'explore', href: '/courses', anchor: null as string | null, Icon: Compass },
+  { key: 'join', href: '/signup', anchor: null as string | null, Icon: UserPlus },
+  { key: 'tracks', href: '#', anchor: 'learning-tracks', Icon: Award },
 ] as const
 
-/**
- * The three sibling platforms of the EMC ecosystem. External destinations, so
- * they open in a new tab and carry rel=noreferrer.
- */
 const ECOSYSTEM = [
-  { key: 'sadeem', label: 'مجتمع سديم', href: 'https://www.skool.com/emc', Icon: Users },
-  { key: 'english', label: 'معهد الإنجليزية', href: 'https://english.edumc.nl/', Icon: Languages },
-  { key: 'kids', label: 'فيوتشر مايندز للأطفال', href: 'https://futureminds.space/', Icon: Smile },
+  { key: 'sadeem', href: 'https://www.skool.com/emc', Icon: Users },
+  { key: 'english', href: 'https://english.edumc.nl/', Icon: Languages },
+  { key: 'kids', href: 'https://futureminds.space/', Icon: Smile },
 ] as const
-
-
-// ── 12 EMC Core Themes Orbit (Matching Image 1) ─────────────────────────────
 
 const EMC_12_THEMES = [
-  { id: 'academic', num: '01', title: 'المسارات الأكاديمية', desc: 'إرشاد أكاديمي منظم من المدرسة إلى الجامعة وما بعدها.', icon: GraduationCap, color: '#0077B6', link: '/tracks#academic' },
-  { id: 'global', num: '02', title: 'التعلّم العالمي', desc: 'برامج وفرص تعلّم دولية عابرة للحدود لتوسيع الآفاق.', icon: Globe, color: '#F28C00', link: '/tracks#global' },
-  { id: 'language', num: '03', title: 'معهد اللغات', desc: 'تعزيز المهارات اللغوية والتواصلية المتعددة.', icon: Languages, color: '#0077B6', link: '/tracks#language' },
-  { id: 'ai', num: '04', title: 'الذكاء الاصطناعي والتمكين الرقمي', desc: 'بناء قدرات الذكاء الاصطناعي والتكنولوجيا الحديثة.', icon: Bot, color: '#FFA733', link: '/tracks#ai' },
-  { id: 'career', num: '05', title: 'المهارات والتطوير المهني', desc: 'إعداد الكوادر لسوق العمل وصقل المهارات.', icon: Briefcase, color: '#0E5A8A', link: '/tracks#career' },
-  { id: 'leadership', num: '06', title: 'القيادة (روّاد)', desc: 'تمكين قادة وروّاد المستقبل بالمهارات القيادية.', icon: Crown, color: '#B3401E', link: '/tracks#leadership' },
-  { id: 'awareness', num: '07', title: 'الوعي والمعرفة', desc: 'إثراء الفكر ونشر المعرفة التخصصية الشاملة.', icon: Sparkles, color: '#0077B6', link: '/tracks#awareness' },
-  { id: 'wellbeing', num: '08', title: 'الرفاه والصحة', desc: 'تعزيز التوازن النفسي والرفاه المتكامل.', icon: Heart, color: '#F28C00', link: '/tracks#wellbeing' },
-  { id: 'finance', num: '09', title: 'الوعي المالي', desc: 'ثقافة الإدارة المالية الشخصية والاستثمار الواعي.', icon: TrendingUp, color: '#0E5A8A', link: '/tracks#finance' },
-  { id: 'experiential', num: '10', title: 'التعلّم التجريبي التطبيقي', desc: 'تطبيقات عمليّة وورش تفاعلية ومشاريع ميدانية.', icon: FlaskConical, color: '#F28C00', link: '/tracks#experiential' },
-  { id: 'children', num: '11', title: 'الأطفال (عقول المستقبل)', desc: 'برامج مبتكرة لتنمية شغف التفكير لدى الناشئة.', icon: Smile, color: '#0C2A4B', link: '/tracks#children' },
-  { id: 'partnerships', num: '12', title: 'الشراكات والتحالفات', desc: 'تعاون مؤسسي وأكاديمي دولي ذو أثر.', icon: Handshake, color: '#FFA733', link: '/tracks#partnerships' },
+  { id: 'academic', num: '01', icon: GraduationCap, color: '#0077B6', link: '/tracks#academic' },
+  { id: 'global', num: '02', icon: Globe, color: '#F28C00', link: '/tracks#global' },
+  { id: 'language', num: '03', icon: Languages, color: '#0077B6', link: '/tracks#language' },
+  { id: 'ai', num: '04', icon: Bot, color: '#FFA733', link: '/tracks#ai' },
+  { id: 'career', num: '05', icon: Briefcase, color: '#0E5A8A', link: '/tracks#career' },
+  { id: 'leadership', num: '06', icon: Crown, color: '#B3401E', link: '/tracks#leadership' },
+  { id: 'awareness', num: '07', icon: Sparkles, color: '#0077B6', link: '/tracks#awareness' },
+  { id: 'wellbeing', num: '08', icon: Heart, color: '#F28C00', link: '/tracks#wellbeing' },
+  { id: 'finance', num: '09', icon: TrendingUp, color: '#0E5A8A', link: '/tracks#finance' },
+  { id: 'experiential', num: '10', icon: FlaskConical, color: '#F28C00', link: '/tracks#experiential' },
+  { id: 'children', num: '11', icon: Smile, color: '#0C2A4B', link: '/tracks#children' },
+  { id: 'partnerships', num: '12', icon: Handshake, color: '#FFA733', link: '/tracks#partnerships' },
 ] as const
 
 function OrbitalVisual() {
+  const { t, i18n } = useTranslation()
+  const translate = (key: string) =>
+    t(`homeCinematicHero.${key}`, { lng: i18n.language })
+
   const shouldReduce = useReducedMotion()
   const [activeIndex, setActiveIndex] = useState(0)
+  const isRTL = i18n.dir() === 'rtl'
 
-  // Auto-rotate selected node every 4 seconds (paused for reduced motion)
   useEffect(() => {
     if (shouldReduce) return
     const timer = setInterval(() => {
@@ -75,26 +83,24 @@ function OrbitalVisual() {
   }, [shouldReduce])
 
   const activeItem = EMC_12_THEMES[activeIndex]
-  const R = 195 // orbit radius in pixels
+  const activeTitle = translate(`themes.${activeItem.id}.title`)
+  const activeDescription = translate(`themes.${activeItem.id}.description`)
+  const R = 195
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* 12-Theme Orbital Canvas Container */}
       <div className="relative flex h-[480px] w-[480px] items-center justify-center sm:h-[530px] sm:w-[530px]">
-        {/* Top Orbit Header Label */}
-        <div className="absolute top-2 inset-x-0 z-20 flex items-center justify-between px-6 text-[10px] uppercase tracking-widest text-white/60">
+        <div className="absolute inset-x-0 top-2 z-20 flex items-center justify-between px-6 text-[10px] uppercase tracking-widest text-white/60">
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-customOrange animate-pulse" />
-            <span className="font-black text-white/90">منظومة EMC</span>
+            <span className="font-black text-white/90">{translate('ecosystem')}</span>
           </div>
           <span className="font-latin font-bold text-white/80">{activeItem.num} / 12</span>
         </div>
 
-        {/* Orbit Background Circles */}
         <div aria-hidden className="absolute inset-8 rounded-full border border-white/10" />
         <div aria-hidden className="absolute inset-16 rounded-full border border-white/[0.06] stroke-dash-2" />
 
-        {/* Rotating ambient glow ring */}
         <motion.div
           aria-hidden
           animate={shouldReduce ? {} : { rotate: 360 }}
@@ -109,7 +115,6 @@ function OrbitalVisual() {
           />
         </motion.div>
 
-        {/* Center EMC Sphere */}
         <motion.div
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -117,10 +122,9 @@ function OrbitalVisual() {
           className="relative z-10 flex h-32 w-32 flex-col items-center justify-center rounded-full border border-white/30 bg-gradient-to-br from-navy via-customBlue to-ocean p-3 text-center backdrop-blur-md"
         >
           <img src="/brand/logos/logo_icon_white.png" alt="EMC" className="h-9 w-auto" />
-          <span className="mt-1 text-[9px] font-black text-white/90">اثنا عشر محوراً</span>
+          <span className="mt-1 text-[9px] font-black text-white/90">{translate('orbit.center')}</span>
         </motion.div>
 
-        {/* SVG Connecting Ray Line to Active Node */}
         <svg className="absolute inset-0 h-full w-full pointer-events-none z-0" viewBox="0 0 530 530">
           {(() => {
             const angleDeg = activeIndex * (360 / 12) - 90
@@ -144,7 +148,6 @@ function OrbitalVisual() {
           })()}
         </svg>
 
-        {/* 12 Orbital Radial Node Buttons */}
         {EMC_12_THEMES.map((item, i) => {
           const angleDeg = i * (360 / 12) - 90
           const rad = (angleDeg * Math.PI) / 180
@@ -152,6 +155,7 @@ function OrbitalVisual() {
           const cy = Math.sin(rad) * R
           const isActive = i === activeIndex
           const Icon = item.icon
+          const title = translate(`themes.${item.id}.title`)
 
           return (
             <div
@@ -167,7 +171,7 @@ function OrbitalVisual() {
                     ? 'h-[3.25rem] w-[3.25rem] rounded-full bg-navy ring-2 ring-white scale-110'
                     : 'h-10 w-10 rounded-full bg-white ring-1 ring-line hover:scale-110'
                 }`}
-                aria-label={item.title}
+                aria-label={title}
               >
                 <Icon
                   size={isActive ? 22 : 18}
@@ -175,7 +179,6 @@ function OrbitalVisual() {
                   className="transition-transform group-hover:scale-110"
                 />
 
-                {/* Active Pill Badge Number */}
                 {isActive && (
                   <motion.span
                     initial={{ scale: 0, y: 5 }}
@@ -191,9 +194,6 @@ function OrbitalVisual() {
         })}
       </div>
 
-      {/* Active theme readout the glass card lost its frame: the content now sits
-          on a single hairline seat under the orbit. The switcher bar and the
-          «استكشف» action below it stay boxed, since both are functional controls. */}
       <div className="relative mt-6 w-full max-w-lg border-t border-white/15 pt-5">
         <AnimatePresence mode="wait">
           <motion.div
@@ -202,7 +202,7 @@ function OrbitalVisual() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="flex items-center justify-between gap-4 text-right"
+            className={`flex items-center justify-between gap-4 ${isRTL ? 'text-right' : 'text-left'}`}
           >
             <div className="flex items-center gap-3">
               <div
@@ -212,15 +212,11 @@ function OrbitalVisual() {
                 <activeItem.icon size={22} />
               </div>
               <div>
-                {/* Sky, not the per-theme hex: with the glass fill removed this label
-                    sits straight on the navy field, where the darker theme colours
-                    (navy, ocean, ember) would have gone invisible. The tile below
-                    still carries the theme's colour. */}
                 <span className="text-[10px] font-black uppercase tracking-wider text-sky">
-                  المحور {activeItem.num} / 12
+                  {translate('orbit.axis')} {activeItem.num} / 12
                 </span>
-                <h3 className="text-base font-black text-white">{activeItem.title}</h3>
-                <p className="mt-0.5 line-clamp-1 text-xs text-white/70">{activeItem.desc}</p>
+                <h3 className="text-base font-black text-white">{activeTitle}</h3>
+                <p className="mt-0.5 line-clamp-1 text-xs text-white/70">{activeDescription}</p>
               </div>
             </div>
 
@@ -228,13 +224,12 @@ function OrbitalVisual() {
               to={activeItem.link}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-customOrange px-4 py-2 text-xs font-black text-white transition hover:bg-customOrange/90"
             >
-              استكشف
+              {translate('orbit.explore')}
               <ArrowLeftIcon size={13} />
             </Link>
           </motion.div>
         </AnimatePresence>
 
-        {/* 12 Switcher Indicator Bar */}
         <div className="mt-4 flex items-center justify-center gap-1">
           {EMC_12_THEMES.map((theme, idx) => (
             <button
@@ -244,7 +239,7 @@ function OrbitalVisual() {
               className={`h-1.5 rounded-full transition-all duration-300 ${
                 idx === activeIndex ? 'w-6 bg-customBlue' : 'w-2 bg-white/20 hover:bg-white/40'
               }`}
-              aria-label={theme.title}
+              aria-label={translate(`themes.${theme.id}.title`)}
             />
           ))}
         </div>
@@ -252,8 +247,6 @@ function OrbitalVisual() {
     </div>
   )
 }
-
-// ── Animated dot grid ─────────────────────────────────────────────────────────
 
 function DotGrid() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -308,16 +301,9 @@ function DotGrid() {
   )
 }
 
-// ── Hero stat ─────────────────────────────────────────────────────────────────
-
-// Design Language 2.0 — the three glass KPI pills (rounded-2xl + border-white/10
-// + bg-white/[0.06] + backdrop blur) became one typographic line-up: serif
-// numbers on the field, separated by 1px hairlines. `text-white` overrides
-// emc-stat-num's light-surface navy, exactly as HomeImpactMetrics does.
-// The value stays a single text node — «+20,000» is e2e-pinned.
 function HeroStat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="text-right">
+    <div className="text-start">
       <span
         className="emc-stat-num block font-display text-[2rem] text-white sm:text-4xl"
         dir="ltr"
@@ -329,22 +315,20 @@ function HeroStat({ value, label }: { value: string; label: string }) {
   )
 }
 
-// ── Hero ──────────────────────────────────────────────────────────────────────
-
 export default function HomeCinematicHero() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const translate = (key: string) =>
+    t(`homeCinematicHero.${key}`, { lng: i18n.language })
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
     <section
-      dir="rtl"
+      dir={i18n.dir()}
       className="relative isolate min-h-[100svh] overflow-hidden bg-deepBlue pt-[4.75rem] lg:pt-[5.25rem]"
     >
-      {/* V3 signature (the scene's one brand mark): tricolor hairline pinned to the top edge */}
       <div aria-hidden className="emc-tricolor-on-dark absolute inset-x-0 top-0 z-10" />
-
-      {/* Canvas dot grid */}
       <DotGrid />
 
-      {/* Ambient glow orbs */}
       <div
         aria-hidden
         className="pointer-events-none absolute right-[-10%] top-[-5%] h-[42rem] w-[42rem] rounded-full bg-customBlue/[0.18] blur-[120px]"
@@ -353,24 +337,21 @@ export default function HomeCinematicHero() {
         aria-hidden
         className="pointer-events-none absolute bottom-[-10%] left-[-5%] h-[32rem] w-[32rem] rounded-full bg-customOrange/[0.1] blur-[100px]"
       />
-      {/* Gradient fade to bottom */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-deepBlue to-transparent"
       />
 
       <div className="relative mx-auto grid max-w-[1540px] items-center gap-10 px-4 pb-16 pt-12 sm:px-6 lg:min-h-[calc(100svh-5.25rem)] lg:grid-cols-[1fr_auto] lg:gap-8 lg:px-10 lg:pb-20">
-        {/* ── Text column ── */}
         <motion.div
           initial="hidden"
           animate="visible"
           variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
-          className="flex flex-col text-right"
+          className={`flex flex-col ${isRTL ? 'text-right' : 'text-left'}`}
         >
-          {/* Eyebrow badge */}
           <motion.div
             variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45 } } }}
-            className="mb-8 flex justify-start"
+            className={`mb-8 flex ${isRTL ? 'justify-start' : 'justify-end'}`}
           >
             <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.08] px-5 py-2.5 text-xs font-black tracking-wide text-white/80 backdrop-blur-md">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-customOrange" aria-hidden />
@@ -378,7 +359,6 @@ export default function HomeCinematicHero() {
             </span>
           </motion.div>
 
-          {/* Headline */}
           <motion.h1
             variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 0.61, 0.36, 1] } } }}
             className="font-display text-[2.5rem] font-black leading-[1.1] tracking-tight text-white [text-wrap:balance] sm:text-[3rem] lg:text-[3.4rem] xl:text-[3.8rem]"
@@ -395,7 +375,6 @@ export default function HomeCinematicHero() {
             {t('home.hero.titleLine3')}
           </motion.h1>
 
-          {/* Subheadline */}
           <motion.p
             variants={{ hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 0.61, 0.36, 1] } } }}
             className="mt-7 max-w-lg text-lg font-medium leading-9 text-white/60 lg:text-xl"
@@ -403,21 +382,18 @@ export default function HomeCinematicHero() {
             {t('home.hero.subtitle')}
           </motion.p>
 
-          {/* CTAs */}
           <motion.div
             variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45 } } }}
-            className="mt-10 flex flex-wrap justify-start gap-3"
+            className={`mt-10 flex flex-wrap gap-3 ${isRTL ? 'justify-start' : 'justify-end'}`}
           >
-            {/* Three short line-actions: the boxes are gone, each keeps its own
-                icon so the choice is read by shape as much as by word. */}
-            {HERO_ACTIONS.map(({ key, label, href, anchor, Icon }) => {
+            {HERO_ACTIONS.map(({ key, href, anchor, Icon }) => {
               const inner = (
                 <>
                   <Icon size={17} className="shrink-0 text-amber" aria-hidden />
-                  <span>{label}</span>
+                  <span>{translate(`actions.${key}`)}</span>
                   <ArrowLeftIcon
                     size={15}
-                    className="shrink-0 opacity-60 transition-transform duration-300 group-hover:-translate-x-1 group-hover:opacity-100"
+                    className={`shrink-0 opacity-60 transition-transform duration-300 group-hover:opacity-100 ${isRTL ? 'group-hover:-translate-x-1' : 'rotate-180 group-hover:translate-x-1'}`}
                   />
                 </>
               )
@@ -445,13 +421,14 @@ export default function HomeCinematicHero() {
             })}
           </motion.div>
 
-          {/* The three sibling platforms of the ecosystem, each with its own mark. */}
           <motion.div
             variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45, delay: 0.06 } } }}
             className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3"
           >
-            <span className="text-[11px] font-black tracking-[0.14em] text-white/40">منظومة EMC</span>
-            {ECOSYSTEM.map(({ key, label, href, Icon }) => (
+            <span className="text-[11px] font-black tracking-[0.14em] text-white/40">
+              {translate('ecosystem')}
+            </span>
+            {ECOSYSTEM.map(({ key, href, Icon }) => (
               <a
                 key={key}
                 href={href}
@@ -460,17 +437,15 @@ export default function HomeCinematicHero() {
                 className="group inline-flex items-center gap-2 text-[13.5px] font-bold text-white/70 transition-colors duration-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky/70 focus-visible:ring-offset-4 focus-visible:ring-offset-deepBlue"
               >
                 <Icon size={15} className="shrink-0 text-sky transition-colors group-hover:text-amber" aria-hidden />
-                {label}
+                {translate(`platforms.${key}`)}
               </a>
             ))}
           </motion.div>
 
-          {/* Stats row typographic line-up seated on hairlines, no pills */}
           <motion.div
             variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { duration: 0.45, delay: 0.1 } } }}
-            className="mt-12 flex flex-wrap items-stretch justify-start gap-x-7 gap-y-8 border-t border-white/[0.08] pt-10"
+            className={`mt-12 flex flex-wrap items-stretch gap-x-7 gap-y-8 border-t border-white/[0.08] pt-10 ${isRTL ? 'justify-start' : 'justify-end'}`}
           >
-            {/* e2e-pinned: ar values are verbatim; numbers stay Latin digits inside the dir=ltr span */}
             <HeroStat value={t('home.hero.stats.beneficiaries.value')} label={t('home.hero.stats.beneficiaries.label')} />
             <div aria-hidden className="hidden w-px self-stretch bg-white/15 sm:block" />
             <HeroStat value={t('home.hero.stats.campRegistrants.value')} label={t('home.hero.stats.campRegistrants.label')} />
@@ -479,7 +454,6 @@ export default function HomeCinematicHero() {
           </motion.div>
         </motion.div>
 
-        {/* ── Orbital visual column ── */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -490,15 +464,12 @@ export default function HomeCinematicHero() {
         </motion.div>
       </div>
 
-      {/* Scroll cue existing soft-float keyframes; global reduced-motion CSS stills it */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-5 z-10 hidden justify-center lg:flex">
-        {/* De-glassed: the scroll cue is the chevron itself, not a bordered chip */}
         <span className="animate-soft-float flex h-9 w-9 items-center justify-center text-white/45">
           <ChevronDown size={22} />
         </span>
       </div>
 
-      {/* Bottom edge gradient */}
       <div
         aria-hidden
         className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-l from-transparent via-customBlue/30 to-transparent"

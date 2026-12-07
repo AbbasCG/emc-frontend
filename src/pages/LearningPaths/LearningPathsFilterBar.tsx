@@ -1,4 +1,6 @@
+
 import { AlertCircle, ChevronDown, Star } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toLatinDigits } from '@/utils/publicDetailFormat'
 
 type SelectOption = { value: string; label: string }
@@ -19,19 +21,6 @@ type Props = {
   apiEmpty: boolean
 }
 
-const priceFilters = [
-  { value: 'all', label: 'كل الأسعار' },
-  { value: 'free', label: 'مجاني' },
-  { value: 'paid', label: 'مدفوع' },
-]
-
-const enrollmentFilters = [
-  { value: 'all', label: 'كل الحالات' },
-  { value: 'open', label: 'تسجيل مفتوح' },
-  { value: 'closed', label: 'التسجيل مغلق' },
-]
-
-/** Text dropdown — a bare select styled as typography, no boxed control. */
 function TextSelect({
   value,
   onChange,
@@ -63,12 +52,8 @@ function TextSelect({
 }
 
 /**
- * §6.1 — one quiet hairline toolbar. The spec asks for no complex filtering to
- * distract from the choice, so this stays a single typographic line seated on a
- * hairline: text dropdowns separated by thin seams, the count as plain text.
- *
- * Identity law §1: no shadow, no orange (orange is reserved for the primary
- * action), and every digit rendered through `toLatinDigits`.
+ * §6.1 — one quiet hairline toolbar.
+ * Identity law §1: no shadow, no orange, and every digit rendered through toLatinDigits.
  */
 export default function LearningPathsFilterBar({
   activeLevel,
@@ -85,6 +70,23 @@ export default function LearningPathsFilterBar({
   loadError,
   apiEmpty,
 }: Props) {
+  const { t, i18n } = useTranslation()
+
+  const translate = (key: string) =>
+    t(`learningPathsFilterBar.${key}`, { lng: i18n.language })
+
+  const priceFilters: SelectOption[] = [
+    { value: 'all', label: translate('allPrices') },
+    { value: 'free', label: translate('free') },
+    { value: 'paid', label: translate('paid') },
+  ]
+
+  const enrollmentFilters: SelectOption[] = [
+    { value: 'all', label: translate('allStatuses') },
+    { value: 'open', label: translate('open') },
+    { value: 'closed', label: translate('closed') },
+  ]
+
   const featuredOnly = activeFeatured === 'featured'
 
   return (
@@ -93,20 +95,26 @@ export default function LearningPathsFilterBar({
         {loadError && (
           <p className="mb-2 flex items-start gap-2 text-sm font-bold text-danger">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span>تعذّر تحميل المسارات. تحقق من الاتصال ثم أعد تحميل الصفحة.</span>
+            <span>{translate('loadError')}</span>
           </p>
         )}
+
         {apiEmpty && !loadError && (
-          <p className="mb-2 text-sm font-semibold text-muted-500">لا توجد مسارات منشورة حالياً.</p>
+          <p className="mb-2 text-sm font-semibold text-muted-500">
+            {translate('apiEmpty')}
+          </p>
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <TextSelect value={activePrice} onChange={onPriceChange} options={priceFilters} ariaLabel="السعر" />
+          <TextSelect
+            value={activePrice}
+            onChange={onPriceChange}
+            options={priceFilters}
+            ariaLabel={translate('price')}
+          />
 
           <span className="h-4 w-px bg-line" aria-hidden />
 
-          {/* Featured text toggle. Active state in the sea family: orange is the
-              primary action's colour only. */}
           <button
             type="button"
             aria-pressed={featuredOnly}
@@ -116,14 +124,19 @@ export default function LearningPathsFilterBar({
             }`}
           >
             <Star className={`h-3 w-3 ${featuredOnly ? 'fill-current' : ''}`} aria-hidden />
-            مميز فقط
+            {translate('featuredOnly')}
           </button>
 
           <span className="h-4 w-px bg-line" aria-hidden />
 
           {levelOptions.length > 1 && (
             <>
-              <TextSelect value={activeLevel} onChange={onLevelChange} options={levelOptions} ariaLabel="المستوى" />
+              <TextSelect
+                value={activeLevel}
+                onChange={onLevelChange}
+                options={levelOptions}
+                ariaLabel={translate('level')}
+              />
               <span className="h-4 w-px bg-line" aria-hidden />
             </>
           )}
@@ -132,19 +145,21 @@ export default function LearningPathsFilterBar({
             value={activeEnrollment}
             onChange={onEnrollmentChange}
             options={enrollmentFilters}
-            ariaLabel="حالة التسجيل"
+            ariaLabel={translate('enrollmentStatus')}
           />
 
-          {/* Count plain text */}
           <span className="ms-auto hidden whitespace-nowrap text-xs font-medium text-muted-500 sm:block">
             <span dir="ltr" className="font-black tabular-nums text-deepBlue">
               {toLatinDigits(resultCount)}
             </span>
-            {' من '}
+            {' '}
+            {translate('of')}
+            {' '}
             <span dir="ltr" className="font-black tabular-nums text-deepBlue">
               {toLatinDigits(totalCount)}
             </span>
-            {' مسار'}
+            {' '}
+            {translate('path')}
           </span>
         </div>
       </div>

@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
-import { departments10, volunteerLead } from '@/data/publicPages'
+import { departments10, volunteerLead, t as contentT, type Locale } from '@/data/publicPages'
 import { fadeUp, staggerContainer, staggerItem } from '@/utils/motion'
 
 /** M3 i18n: copy lives in the catalogs under volunteer.*. */
@@ -115,17 +115,19 @@ function buildCommitmentBlocks(t: TFunction) {
 }
 
 export default function Volunteer() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+
+  const locale = (i18n.resolvedLanguage ?? i18n.language).split('-')[0] as Locale
+  const isRTL = locale === 'ar'
   const journey = useMemo(() => buildJourney(t), [t])
   const whyItems = useMemo(() => buildWhyItems(t), [t])
   const commitmentBlocks = useMemo(() => buildCommitmentBlocks(t), [t])
   return (
-    <main className="bg-paper pt-20">
-      <PublicSeo
-        title="التطوع والانضمام للفريق"
-        description="انضم لفريق EMC التطوعي وساهم في برامج تعليمية بجودة عالية تعلم عملي، خبرة مهنية في تنظيم البرامج، ومجتمع داعم بحدود واضحة للوقت والمهام."
-        path="/volunteer"
-      />
+<main dir={isRTL ? 'rtl' : 'ltr'} className="bg-paper pt-20">     <PublicSeo
+  title={t('seo.volunteerTitle')}
+  description={t('seo.volunteerDescription')}
+  path="/volunteer"
+/>
       <PublicPageHero
         eyebrow={t('volunteer.hero.eyebrow')}
         title={t('volunteer.hero.title')}
@@ -145,8 +147,13 @@ export default function Volunteer() {
             <span className="h-1.5 w-1.5 rounded-full bg-customBlue" />
             {t('volunteer.why.badge')}
           </div>
-          <p className="mb-10 mt-4 max-w-2xl text-sm leading-8 text-slate-600">{volunteerLead.ar}</p>
-
+<p
+  className={`mb-10 mt-4 max-w-2xl text-sm leading-8 text-slate-600 ${
+    isRTL ? 'text-right' : 'text-left'
+  }`}
+>
+  {contentT(volunteerLead, locale)}
+</p>
           <motion.div
             variants={staggerContainer}
             initial="hidden"
@@ -157,11 +164,13 @@ export default function Volunteer() {
             {whyItems.map((item) => {
               const Icon = item.icon
               return (
-                <motion.div
-                  key={item.key}
-                  variants={staggerItem}
-                  className="group relative overflow-hidden rounded-3xl bg-white p-8 text-right ring-1 ring-line transition-all duration-300 hover:-translate-y-1 hover:ring-customBlue/25"
-                >
+               <motion.div
+  key={item.key}
+  variants={staggerItem}
+  className={`group relative overflow-hidden rounded-3xl bg-white p-8 ${
+    isRTL ? 'text-right' : 'text-left'
+  } ring-1 ring-line transition-all duration-300 hover:-translate-y-1 hover:ring-customBlue/25`}
+>
                   <div className={`absolute inset-x-0 top-0 h-[3px] ${item.accentBar}`} />
                   <div
                     className={`mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border ${item.accentBg} ${item.accentBorder}`}
@@ -187,9 +196,13 @@ export default function Volunteer() {
           <h2 className="emc-title-arc mb-2 mt-4 text-2xl font-black text-deepBlue sm:text-3xl">
             {t('volunteer.roles.title')}
           </h2>
-          <p className="mb-10 max-w-2xl text-sm leading-8 text-slate-600">
-            {t('volunteer.roles.description')}
-          </p>
+<p
+  className={`mb-10 max-w-2xl text-sm leading-8 text-slate-600 ${
+    isRTL ? 'text-right' : 'text-left'
+  }`}
+>
+  {t('volunteer.roles.description')}
+</p>
 
           <motion.div
             className="grid gap-4 md:grid-cols-2"
@@ -199,25 +212,34 @@ export default function Volunteer() {
             viewport={{ once: true, amount: 0.1 }}
           >
             {departments10.map((dept, i) => (
-              <motion.article
-                key={dept.id}
-                variants={staggerItem}
-                className="group relative overflow-hidden rounded-2xl bg-white p-6 text-right ring-1 ring-line transition-all duration-300 hover:ring-customBlue/20"
-              >
-                <div className="absolute inset-y-0 right-0 w-[3px] rounded-r-2xl bg-gradient-to-b from-customBlue/60 to-customBlue/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-                <div className="flex items-start gap-4">
+             <motion.article
+  key={dept.id}
+  variants={staggerItem}
+  className={`group relative overflow-hidden rounded-2xl bg-white p-6 ${
+    isRTL ? 'text-right' : 'text-left'
+  } ring-1 ring-line transition-all duration-300 hover:ring-customBlue/20`}
+>
+  <div
+    className={`absolute inset-y-0 ${
+      isRTL ? 'right-0 rounded-r-2xl' : 'left-0 rounded-l-2xl'
+    } w-[3px] bg-gradient-to-b from-customBlue/60 to-customBlue/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
+  />            <div className="flex items-start gap-4">
                   <span className="emc-num mt-0.5 shrink-0 text-xs font-black tabular-nums text-slate-300">
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-base font-black text-deepBlue">{dept.title.ar}</h3>
-                    <p className="mt-1.5 text-sm leading-7 text-slate-600">{dept.description.ar}</p>
-                    {dept.responsibilities[0]?.ar && (
-                      <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-customBlue/[0.08] px-3 py-1 text-xs font-bold text-customBlue">
-                        <span className="h-1 w-1 rounded-full bg-customBlue" />
-                        {dept.responsibilities[0].ar}
-                      </span>
-                    )}
+<h3 className={`text-base font-black text-deepBlue ${isRTL ? 'text-right' : 'text-left'}`}>
+  {contentT(dept.title, locale)}
+</h3>
+
+<p className={`mt-1.5 text-sm leading-7 text-slate-600 ${isRTL ? 'text-right' : 'text-left'}`}>
+  {contentT(dept.description, locale)}
+</p>               {dept.responsibilities[0] && (
+  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-customBlue/[0.08] px-3 py-1 text-xs font-bold text-customBlue">
+    <span className="h-1 w-1 rounded-full bg-customBlue" />
+    {contentT(dept.responsibilities[0], locale)}
+  </span>
+)}
                   </div>
                 </div>
               </motion.article>
@@ -234,14 +256,14 @@ export default function Volunteer() {
             {t('volunteer.journey.badge')}
           </div>
           <h2 className="emc-title-arc mb-2 mt-4 text-2xl font-black text-deepBlue sm:text-3xl">{t('volunteer.journey.title')}</h2>
-          <p className="mb-12 max-w-2xl text-sm leading-8 text-slate-600">
-            {t('volunteer.journey.description')}
+<p className={`mb-12 max-w-2xl text-sm leading-8 text-slate-600 ${isRTL ? 'text-right' : 'text-left'}`}>            {t('volunteer.journey.description')}
           </p>
 
           <div className="relative">
             {/* Vertical connector line */}
-            <div className="absolute right-5 top-12 h-[calc(100%-5rem)] w-px bg-gradient-to-b from-customBlue/40 via-customBlue/15 to-transparent sm:right-6" />
-
+<div
+  className={`absolute ${isRTL ? 'right-5 sm:right-6' : 'left-5 sm:left-6'} top-12 h-[calc(100%-5rem)] w-px bg-gradient-to-b from-customBlue/40 via-customBlue/15 to-transparent`}
+/>
             <div className="grid gap-5">
               {journey.map((step, i) => (
                 <motion.div
@@ -251,15 +273,12 @@ export default function Volunteer() {
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.4, delay: i * 0.08 }}
-                  className="flex items-start gap-5 sm:gap-6"
-                >
-                  <div className="relative shrink-0">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-deepBlue text-white sm:h-12 sm:w-12">
+className="flex items-start gap-5 sm:gap-6">
+  <div className="relative shrink-0">                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-deepBlue text-white sm:h-12 sm:w-12">
                       <span className="emc-num text-sm font-black tabular-nums">{step.step}</span>
                     </div>
                   </div>
-                  <div className="flex-1 rounded-2xl bg-white p-5 text-right ring-1 ring-line sm:p-6">
-                    <h3 className="text-base font-black text-deepBlue">{step.title}</h3>
+<div className={`flex-1 rounded-2xl bg-white p-5 ${isRTL ? 'text-right' : 'text-left'} ring-1 ring-line sm:p-6`}>                    <h3 className="text-base font-black text-deepBlue">{step.title}</h3>
                     <p className="mt-2 text-sm leading-7 text-slate-600">{step.description}</p>
                   </div>
                 </motion.div>
@@ -277,8 +296,7 @@ export default function Volunteer() {
             {t('volunteer.commitment.badge')}
           </div>
           <h2 className="emc-title-arc mb-2 mt-4 text-2xl font-black text-deepBlue sm:text-3xl">{t('volunteer.commitment.title')}</h2>
-          <p className="mb-10 max-w-2xl text-sm leading-8 text-slate-600">
-            {t('volunteer.commitment.description')}
+<p className={`mb-10 max-w-2xl text-sm leading-8 text-slate-600 ${isRTL ? 'text-right' : 'text-left'}`}>            {t('volunteer.commitment.description')}
           </p>
 
           <div className="grid gap-6 md:grid-cols-2">
@@ -292,8 +310,7 @@ export default function Volunteer() {
                   whileInView="visible"
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.45 }}
-                  className="rounded-3xl bg-white p-8 text-right ring-1 ring-line"
-                >
+className={`rounded-3xl bg-white p-8 ${isRTL ? 'text-right' : 'text-left'} ring-1 ring-line`}                >
                   <div
                     className={`mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl ${block.accentBg}`}
                   >
@@ -323,8 +340,7 @@ export default function Volunteer() {
             {t('volunteer.skills.badge')}
           </div>
           <h2 className="emc-title-arc mb-2 mt-4 text-2xl font-black text-deepBlue sm:text-3xl">{t('volunteer.skills.title')}</h2>
-          <p className="mb-8 max-w-2xl text-sm leading-8 text-slate-600">
-            {t('volunteer.skills.description')}
+<p className={`mb-8 max-w-2xl text-sm leading-8 text-slate-600 ${isRTL ? 'text-right' : 'text-left'}`}>            {t('volunteer.skills.description')}
           </p>
 
           <motion.ul
@@ -356,12 +372,25 @@ export default function Volunteer() {
           whileInView="visible"
           viewport={{ once: true, amount: 'some', margin: '0px 0px -96px 0px' }}
           transition={{ duration: 0.5 }}
-          className="relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-deepBlue text-right text-white"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_110%_-10%,rgba(0,119,182,0.38),transparent_55%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_40%_at_-10%_110%,rgba(242,140,0,0.18),transparent_52%)]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-customBlue/40 to-transparent" />
+className={`relative mx-auto max-w-7xl overflow-hidden rounded-3xl bg-deepBlue ${isRTL ? 'text-right' : 'text-left'} text-white`}
+>
+ <div
+  className="absolute inset-0"
+  style={{
+    background: `radial-gradient(ellipse 70% 60% at ${
+      isRTL ? '110%' : '-10%'
+    } -10%, rgba(0,119,182,0.38), transparent 55%)`,
+  }}
+/>
 
+<div
+  className="absolute inset-0"
+  style={{
+    background: `radial-gradient(ellipse 50% 40% at ${
+      isRTL ? '-10%' : '110%'
+    } 110%, rgba(242,140,0,0.18), transparent 52%)`,
+  }}
+/>
           <div className="relative px-8 py-12 lg:px-14 lg:py-14">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-4 py-1.5 text-xs font-black text-white/90 backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-customOrange" />
@@ -379,8 +408,10 @@ export default function Volunteer() {
                 className="inline-flex items-center gap-2 rounded-2xl bg-customOrange px-7 py-4 text-sm font-extrabold text-white transition hover:brightness-110"
               >
                 {t('volunteer.cta.primary')}
-                <ArrowLeft size={16} />
-              </Link>
+<ArrowLeft
+  size={16}
+  className={isRTL ? '' : 'rotate-180'}
+/>              </Link>
               <Link
                 to="/team"
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/[0.08] px-7 py-4 text-sm font-extrabold text-white backdrop-blur-sm transition hover:border-white/40 hover:bg-white/[0.14]"

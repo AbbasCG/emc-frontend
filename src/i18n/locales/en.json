@@ -4,6 +4,905 @@
     "approvedOn": "2026-08-07",
     "approvedBy": "founder"
   },
+  "knowledge": {
+    "seoTitle": "Knowledge Base",
+    "seoDescription": "The EMC knowledge base: policies, guides, templates, reports, and lessons learned, with instant article search and category filtering in an organized Arabic workspace.",
+    "title": "Knowledge Base",
+    "subtitle": "Policies, guides, templates, reports, and lessons learned — a Notion-inspired workspace with the EMC spirit.",
+    "home": "Home",
+    "searchPlaceholder": "Search articles...",
+    "searchInfo": "Instant results across the interface and API",
+    "emptyTitle": "No articles found",
+    "emptyFiltered": "Try a different filter or reset your current filters.",
+    "emptyDefault": "No articles have been published yet. Check back later or contact the support team.",
+    "resetFilters": "Reset filters",
+    "contactSupport": "Contact Support",
+    "filter": "FILTER",
+    "categories": "Categories",
+    "allArticles": "All Articles"
+  },
+  "learningPathDetail": {
+    "home": "Home",
+    "learningPaths": "Learning Paths",
+    "educationalPath": "Learning Path",
+    "featuredPath": "Featured Path",
+    "level": "Level {{level}}",
+    "coursesCount": "{{count}} courses",
+    "students": "Students",
+    "completionCertificate": "Completion Certificate",
+    "free": "Free",
+    "emcAccessPrice": "EMC access price",
+    "reserveSeat": "Reserve your seat",
+    "enrollmentClosed": "Enrollment is currently closed",
+    "enterMyPath": "Enter My Learning Path"
+  },
+  "professionalTracks": {
+    "ai-engineer": {
+      "title": "AI Engineer Path",
+      "focus": "Introduction to artificial intelligence, Python, data fundamentals, machine learning and deep learning, and developing real-world project environments.",
+      "duration": "6–8 months"
+    },
+    "data-scientist": {
+      "title": "Data Scientist Path",
+      "focus": "Data analysis, statistics, data visualization, model building, and extracting practical insights to support decision-making.",
+      "duration": "6–8 months"
+    },
+    "data-engineer": {
+      "title": "Data Engineer Path",
+      "focus": "SQL and databases, data pipelines, ETL processes, cloud technologies, and preparing data for analytics and artificial intelligence.",
+      "duration": "6–8 months"
+    },
+    "data-analyst": {
+      "title": "Data Analyst Path",
+      "focus": "Excel, SQL, Power BI or Tableau, reporting, dashboards, and key performance indicators.",
+      "duration": "4–6 months"
+    },
+    "generative-ai": {
+      "title": "Generative AI Path",
+      "focus": "Prompt engineering, AI tools, productivity, content creation, automation, and AI agents.",
+      "duration": "4–6 months"
+    },
+    "ai-business": {
+      "title": "AI for Business Path",
+      "focus": "Applying artificial intelligence to marketing, management, operations, customer service, decision-making, and digital transformation.",
+      "duration": "4–6 months"
+    },
+    "entrepreneurship": {
+      "title": "Entrepreneurship Path",
+      "focus": "Turning ideas into businesses, business models, market research, branding, marketing, funding, and launching the first product.",
+      "duration": "4–6 months"
+    },
+    "professional-advancement": {
+      "title": "Professional Advancement Path",
+      "focus": "CV writing, LinkedIn, interviews, professional communication, job searching, and building a professional identity.",
+      "duration": "8–12 weeks"
+    },
+    "academic-advancement": {
+      "title": "Academic Advancement Path",
+      "focus": "Choosing a field of study, study skills, academic writing, scientific research, and applying to universities and scholarships.",
+      "duration": "6–8 months"
+    }
+  },
+  "academicUnits": {
+    "medical": {
+      "title": "Medical Unit",
+      "desc": "Programs and skill development for medical specialties and allied health sciences."
+    },
+    "engineering": {
+      "title": "Engineering Unit",
+      "desc": "Modern engineering principles and skills, including engineering and software design."
+    },
+    "administrative-financial": {
+      "title": "Administrative and Financial Unit",
+      "desc": "Business management, financial planning, accounting, and administrative sciences."
+    },
+    "law-politics": {
+      "title": "Law and Politics Unit",
+      "desc": "Legal systems, governance, public policy, and political science."
+    },
+    "humanities-social-sciences": {
+      "title": "Humanities and Social Sciences Unit",
+      "desc": "Studies of human behavior, society, psychology, and education."
+    }
+  },
+  "languagePrograms": {
+    "english": {
+      "title": "English Language Learning Paths",
+      "desc": "From foundational skills to full proficiency for academic and professional purposes."
+    },
+    "dutch": {
+      "title": "Dutch Language Learning Paths",
+      "desc": "Learn Dutch through a structured approach for integration, work, and study in the Netherlands."
+    },
+    "arabic": {
+      "title": "Arabic Language Learning Paths",
+      "desc": "Arabic language programs for native and non-native speakers, following the highest standards."
+    },
+    "ielts-nt2": {
+      "title": "IELTS and NT2 Exam Preparation",
+      "desc": "Intensive courses and practice exams to help learners pass international language proficiency tests."
+    }
+  },
+  "childrenPrograms": {
+    "programming-games": {
+      "title": "Programming and Game Development",
+      "desc": "Teaching programming logic and languages such as Scratch and Python to children in an engaging way."
+    },
+    "ai-robotics": {
+      "title": "Artificial Intelligence and Robotics",
+      "desc": "Exploring smart technologies, robot control, and future applications."
+    },
+    "mental-math-digital-safety": {
+      "title": "Mental Math and Digital Safety",
+      "desc": "Developing rapid mathematical thinking skills and reinforcing digital safety principles."
+    }
+  },
+  "homeEcosystem": {
+    "eyebrow": "Platform Capabilities",
+    "titleStart": "Every tool you need",
+    "titleHighlight": "in one ecosystem",
+    "description": "Integrated modules working as one educational SaaS platform, with a unified identity, consistent quality, and seamless technical integration.",
+    "explore": "Explore the Platform",
+    "highlights": {
+      "progress": "Real-time student progress tracking",
+      "assessment": "Integrated assignments and assessment",
+      "certificates": "Verified completion certificates",
+      "instructors": "Integration with instructor portals"
+    },
+    "capabilities": {
+      "lms": {
+        "title": "Unified Learning Management System",
+        "desc": "Smart sessions, interactive assignments, real-time progress tracking, and a learner experience built on real data."
+      },
+      "certs": {
+        "title": "Digital Certificates",
+        "desc": "Verified certificates that can be validated instantly and are linked to actual achievements in each learning path."
+      },
+      "admin": {
+        "title": "Administrative Dashboards",
+        "desc": "A complete operational view of programs, teams, and compliance, ready for leadership reporting."
+      },
+      "portal": {
+        "title": "Student Portal",
+        "desc": "Registration, schedules, learning materials, and assignments — everything learners need in one place."
+      },
+      "analytics": {
+        "title": "Analytics and Reports",
+        "desc": "Advanced educational performance indicators that support data-driven decisions instead of guesswork."
+      },
+      "workshops": {
+        "title": "Live Workshops",
+        "desc": "Attendance coordination, live streaming, and automatic recordings — every workshop documented and accessible."
+      },
+      "ai": {
+        "title": "AI Integrations",
+        "desc": "A knowledge assistant, automatic summarization, and personalized recommendations for every learner and learning path."
+      },
+      "knowledge": {
+        "title": "Knowledge Domains",
+        "desc": "Twelve introductory domains intelligently connected to programs, instructors, and learning outcomes."
+      }
+    }
+  },
+  "homeWhyBand": {
+    "title": "Why EMC",
+    "reasons": {
+      "methodology": {
+        "title": "A Pathway to Deep Learning",
+        "sub": "Structured content that builds understanding progressively instead of scattering it."
+      },
+      "instructors": {
+        "title": "Specialized Instructors",
+        "sub": "Real-world professional experience behind every program."
+      },
+      "platform": {
+        "title": "LMS + Artificial Intelligence",
+        "sub": "Track your progress moment by moment with intelligent tools."
+      },
+      "certificates": {
+        "title": "Verified Achievement Certificates",
+        "sub": "A verifiable record documenting what you have completed on the platform."
+      }
+    }
+  },
+  "homeTestimonials": {
+    "eyebrow": "An Experience You Can Trust",
+    "titleStart": "A",
+    "titleHighlight": "Clearer",
+    "titleEnd": " Learning Decision, from Start to Achievement",
+    "description": "We do not rely on anonymous marketing testimonials. We build the experience around clear information, measurable progress, and a feedback channel that continuously improves every program.",
+    "signals": {
+      "path": {
+        "title": "A Clear Path Before Enrollment",
+        "description": "Level, duration, cost, and learning outcomes are presented before you make a decision."
+      },
+      "feedback": {
+        "title": "Feedback Throughout Learning",
+        "description": "Content-linked assessments and feedback help the team continuously improve the learning experience."
+      },
+      "progress": {
+        "title": "Trackable Progress",
+        "description": "The learner dashboard brings enrollment, achievements, and the next step together in one place."
+      }
+    }
+  },
+  "homePartners": {
+    "eyebrow": "For Organizations and Institutions",
+    "title": "Build a Learning Experience with Us That Serves Your Organization's Goals",
+    "description": "We start with a clearly defined need, establish responsibilities and outcomes, then review the request before opening a shared workspace.",
+    "paths": {
+      "educational": {
+        "title": "Educational Partnership",
+        "description": "Design a joint course or learning path for a specific audience with measurable outcomes."
+      },
+      "teams": {
+        "title": "Team Development",
+        "description": "Programs and workshops tailored to the organization's needs, team level, and schedule."
+      },
+      "initiative": {
+        "title": "Initiative Sponsorship",
+        "description": "Support an educational or community initiative with clearly defined scope, goals, and responsibilities."
+      }
+    },
+    "apply": "Apply for a Partnership",
+    "learnMore": "Learn About the Collaboration Process"
+  },
+  "homeFaq": {
+    "eyebrow": "Frequently Asked Questions",
+    "titleStart": "Everything You Need",
+    "titleEnd": "to Know Before Getting Started",
+    "description": "Clear answers about enrollment, programs, and the learning experience across the EMC ecosystem.",
+    "trustBullets": {
+      "allLevels": "A platform for all experience levels",
+      "arabicSupport": "Direct support in Arabic",
+      "certificates": "Verifiable accredited certificates"
+    },
+    "contact": "Have Another Question? Contact Us",
+    "questions": {
+      "platform": {
+        "q": "Is EMC just a course platform?",
+        "a": "No. EMC is an integrated educational operating ecosystem that brings together program management, enrollment, learning paths, digital certificates, and live workshops with a professional built-in LMS."
+      },
+      "payment": {
+        "q": "How do I enroll in a paid course?",
+        "a": "Choose your course, complete your details, and select your preferred payment provider. The process is simple and takes only a few minutes, with instant confirmation after payment."
+      },
+      "workshops": {
+        "q": "Can organizations request customized workshops?",
+        "a": "Yes. Use the Workshop Request form to submit your requirements. After an internal review, our team will contact you to design a program that suits your organization."
+      },
+      "audience": {
+        "q": "Who can benefit from EMC programs?",
+        "a": "University students, graduates, professionals seeking growth, entrepreneurs, and organizational teams — anyone looking to build practical, applicable skills."
+      },
+      "account": {
+        "q": "How do I create a student account?",
+        "a": "Go to the Create Account page and enter your details, then access the learner dashboard to follow your enrollments, sessions, and materials — everything in one place."
+      }
+    }
+  },
+  "tracksPreview": {
+    "eyebrow": "Learning Areas",
+    "title": "Twelve Areas That Shape the EMC Ecosystem",
+    "description": "Connected areas that create an integrated learning experience, from languages and academic pathways to artificial intelligence and community awareness.",
+    "exploreField": "Explore Area",
+    "exploreAll": "Explore All Areas and Details"
+  },
+  "homeLearningTracks": {
+    "eyebrow": "EMC Official Learning Tracks Guide",
+    "title": "Learning Paths",
+    "titleHighlight": "and Accredited Certificates",
+    "description": "Comprehensive training lasting 6 to 8 months, culminating in a project, practical assessment, and an officially accredited EMC certificate.",
+    "professional": "9 Professional Tracks",
+    "academic": "Academic Specialization Units",
+    "languages": "Language Institute",
+    "children": "Children and Future Minds",
+    "explore": "Explore"
+  },
+  "expertApply": {
+    "ui": {
+      "section": "Section {{number}}",
+      "step": "Step",
+      "of": "of",
+      "completed": "Completed",
+      "optional": "Optional",
+      "errorSummary": "Please review the following fields:",
+      "multipleChoice": "You can select more than one answer",
+      "previous": "Previous",
+      "next": "Next",
+      "submitting": "Submitting your application...",
+      "submit": "Submit Application",
+      "success": "Your application has been submitted successfully.",
+      "reviewFields": "Please review the required fields before submitting your application.",
+      "submitError": "An error occurred while submitting your application. Please try again."
+    },
+    "title": "Trainers and Experts Community",
+    "pageTitle": "Join Us as a Trainer or Expert",
+    "pageDescription": "Join EMC's community of trainers, experts, consultants, and specialists.",
+    "home": "Home",
+    "breadcrumb": "Join as a Trainer",
+    "steps": {
+      "basicInfo": "Basic Information",
+      "professional": "Professional Background",
+      "expertise": "Areas of Expertise",
+      "roles": "Contribution Roles",
+      "trainer": "For Trainers",
+      "expert": "For Experts",
+      "consultant": "For Consultants",
+      "events": "For Events",
+      "mentor": "For Mentors",
+      "evaluator": "For Evaluators",
+      "participant": "For Initiatives",
+      "availability": "Availability and Collaboration",
+      "about": "About You",
+      "consent": "Consent and Submission"
+    },
+    "options": {
+      "diploma": "Diploma",
+      "bachelor": "Bachelor's Degree",
+      "master": "Master's Degree",
+      "doctorate": "Doctorate",
+      "professionalCertificate": "Professional Certificate",
+      "other": "Other",
+      "lessThanYear": "Less than 1 year",
+      "oneToThreeYears": "1–3 years",
+      "threeToFiveYears": "3–5 years",
+      "fiveToTenYears": "5–10 years",
+      "moreThanTenYears": "More than 10 years",
+      "artificialIntelligence": "Artificial Intelligence",
+      "dataAndBusinessAnalytics": "Data and Business Analytics",
+      "programmingAndDevelopment": "Programming and Development",
+      "cybersecurity": "Cybersecurity",
+      "digitalTransformation": "Digital Transformation",
+      "designAndUX": "Design and User Experience",
+      "digitalMarketingAndMedia": "Digital Marketing and Media",
+      "mediaProduction": "Media Production",
+      "salesAndCustomerService": "Sales and Customer Service",
+      "professionalQualification": "Professional Development",
+      "entrepreneurship": "Entrepreneurship",
+      "leadershipAndManagement": "Leadership and Management",
+      "childrenAndYouth": "Children and Youth",
+      "languagesAndSoftSkills": "Languages and Soft Skills",
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced",
+      "expert": "Expert",
+      "professionalSpecialist": "Professional Specialist",
+      "trainer": "Trainer",
+      "specialistExpert": "Expert",
+      "consultant": "Consultant",
+      "eventsSpecialist": "Events and Conferences Specialist",
+      "mentor": "Mentor",
+      "evaluator": "Project and Challenge Evaluator",
+      "initiativeParticipant": "Initiative and Project Participant",
+      "yes": "Yes",
+      "no": "No",
+      "shortWorkshops": "Short Workshops",
+      "professionalPrograms": "Professional Programs",
+      "trainingPaths": "Training Paths",
+      "diplomas": "Diplomas",
+      "lecturesAndSeminars": "Lectures and Seminars",
+      "professionalQualificationPrograms": "Professional Development Programs",
+      "corporateTrainingPrograms": "Corporate Training Programs",
+      "appliedProjects": "Applied Projects",
+      "schoolStudents": "School Students",
+      "universityStudents": "University Students",
+      "jobSeekers": "Job Seekers",
+      "businessOwners": "Business Owners",
+      "specialists": "Specialists",
+      "professionals": "Professionals",
+      "completeTrainingCurriculum": "Yes, I have a complete training curriculum",
+      "partialTrainingContent": "I have partially developed training content",
+      "canPrepareContent": "I have the experience and can develop the content",
+      "developContentWithEMC": "No, I would like to develop the content with EMC",
+      "strategicConsulting": "Strategic Consulting",
+      "digitalTransformationConsulting": "Digital Transformation Consulting",
+      "aiConsulting": "Artificial Intelligence Consulting",
+      "eventIdeaDesign": "Event Concept Design",
+      "eventAgendaDevelopment": "Event Agenda Development",
+      "participantExperienceDesign": "Participant Experience Design",
+      "projectReview": "Project Review",
+      "careerGuidance": "Career Guidance",
+      "entrepreneurialGuidance": "Entrepreneurial Guidance",
+      "planReview": "Plan Review",
+      "careerPathDevelopment": "Career Path Development",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "weekend": "Weekend",
+      "byAgreement": "By Agreement",
+      "both": "Both",
+      "inPerson": "In Person",
+      "remote": "Remote",
+      "regularlyAvailable": "Regularly Available",
+      "availableByProgramSchedule": "Available According to Program Schedule",
+      "availableForSuitableOpportunities": "Available for Suitable Opportunities",
+      "shortProjectsOnly": "Available for Short Projects and Programs Only",
+      "ongoingCollaboration": "Ongoing Collaboration",
+      "programBasedCollaboration": "Program-Based Collaboration",
+      "shortProjects": "Short-Term Projects",
+      "initiativesAndEvents": "Initiatives and Events",
+      "consulting": "Consulting",
+      "training": "Training",
+      "knowledgePartnerships": "Knowledge Partnerships",
+      "trainingCourses": "Training Courses",
+      "diplomaPrograms": "Diploma Programs",
+      "trainingCamps": "Training Camps",
+      "practicalProjects": "Practical Projects",
+      "graduates": "Graduates",
+      "employees": "Employees",
+      "entrepreneurs": "Entrepreneurs",
+      "beginners": "Beginners",
+      "canDevelopTrainingContent": "I have the experience and can develop the training content",
+      "needContentDevelopment": "No, I would like to develop the content with EMC",
+      "programReviewAndEvaluation": "Program Review and Evaluation",
+      "programAndPathwayDevelopment": "Program and Learning Pathway Development",
+      "academicContentReview": "Academic Content Review",
+      "professionalExpertise": "Providing Professional Expertise",
+      "studiesAndResearch": "Studies and Research",
+      "projectEvaluation": "Project Evaluation",
+      "specializedCommittees": "Participation in Specialized Committees",
+      "technicalAdviceAndConsulting": "Technical Advice and Consulting",
+      "initiativeDevelopment": "Initiative Development",
+      "strategy": "Strategy",
+      "business": "Business Management",
+      "marketing": "Marketing",
+      "data": "Data",
+      "technology": "Technology",
+      "humanResources": "Human Resources",
+      "projectManagement": "Project Management",
+      "educationAndTraining": "Education and Training",
+      "technicalConsulting": "Technical Consulting",
+      "businessConsulting": "Business Consulting",
+      "marketingConsulting": "Marketing Consulting",
+      "projectConsulting": "Project Consulting",
+      "trainingAndDevelopmentConsulting": "Training and Development Consulting",
+      "projectAssessmentAndDevelopment": "Project Assessment and Development",
+      "individuals": "Individuals",
+      "companies": "Companies",
+      "institutions": "Institutions",
+      "universities": "Universities",
+      "schools": "Schools",
+      "governmentEntities": "Government Entities",
+      "nonprofitOrganizations": "Nonprofit Organizations",
+      "startups": "Startups",
+      "conferences": "Conferences",
+      "forums": "Forums",
+      "discussionForums": "Discussion Forums",
+      "workshops": "Workshops",
+      "competitionsAndChallenges": "Competitions and Challenges",
+      "hackathons": "Hackathons",
+      "seminars": "Seminars",
+      "communityEvents": "Community Events",
+      "onlineEvents": "Online Events",
+      "inPersonEvents": "In-person Events",
+      "eventConceptDesign": "Event Concept Design",
+      "eventAgendaPlanning": "Event Agenda Planning",
+      "eventManagementAndOrganization": "Event Management and Organization",
+      "speakerAndExpertCoordination": "Speaker and Expert Coordination",
+      "sessionManagement": "Session Management",
+      "operationsManagement": "Operations Management",
+      "onlineEventManagement": "Online Event Management",
+      "competitionAndChallengeDesign": "Competition and Challenge Design",
+      "eventTeamManagement": "Event Team Management",
+      "professionalDevelopment": "Professional Development",
+      "careerPath": "Career Path",
+      "projectBuilding": "Project Development",
+      "freelancing": "Freelancing",
+      "leadership": "Leadership",
+      "students": "Students",
+      "aspiringEntrepreneurs": "Aspiring Entrepreneurs",
+      "individualSessions": "Individual Sessions",
+      "groupSessions": "Group Sessions",
+      "careerMentoring": "Career Mentoring",
+      "entrepreneurshipMentoring": "Entrepreneurship Mentoring",
+      "programming": "Programming",
+      "innovation": "Innovation",
+      "design": "Design",
+      "technologyProjects": "Technology Projects",
+      "ideaEvaluation": "Idea Evaluation",
+      "presentationEvaluation": "Presentation Evaluation",
+      "prototypeEvaluation": "Prototype Evaluation",
+      "competitionAndChallengeEvaluation": "Competition and Challenge Evaluation",
+      "finalProjectEvaluation": "Final Project Evaluation",
+      "hackathonJudging": "Hackathon Judging",
+      "educationalInitiatives": "Educational Initiatives",
+      "technologyInitiatives": "Technology Initiatives",
+      "aiInitiatives": "Artificial Intelligence Initiatives",
+      "communityInitiatives": "Community Initiatives",
+      "researchProjects": "Research Projects",
+      "youthPrograms": "Youth Programs",
+      "entrepreneurshipProjects": "Entrepreneurship Projects",
+      "digitalTransformationProjects": "Digital Transformation Projects",
+      "regularAvailability": "Regularly Available",
+      "programScheduleAvailability": "Available According to the Program Schedule",
+      "opportunityBasedAvailability": "Available for Suitable Opportunities",
+      "shortTermAvailability": "Available for Short-Term Projects and Programs Only",
+      "shortTermProjects": "Short-Term Projects"
+    },
+    "intro": {
+      "title": "Join EMC's Community of Trainers and Experts",
+      "paragraph1": "EMC aims to build a community of trainers, experts, consultants, and specialists across various fields. This community will contribute to delivering high-quality training programs, professional development paths, consultations, events, initiatives, and knowledge-based projects that respond to learners' needs and labor market demands.",
+      "paragraph2": "If you have professional or academic experience in training, consulting, mentoring, or designing and managing events and conferences, we invite you to share your experience and areas of interest.",
+      "highlight": "The information you provide will help us understand your expertise, classify your profile within the EMC community, and contact you when suitable opportunities or projects become available."
+    },
+    "hints": {
+      "multipleChoice": "Multiple selection",
+      "contributionRoles": "You can select more than one role. Questions related to your selected roles will appear in the following steps.",
+      "bio": "Tell us about yourself and your professional or academic experience, highlight your areas of expertise, and describe the value you can bring to the EMC community."
+    },
+    "placeholders": {
+      "primarySpecialty": "Example: Artificial Intelligence, Cybersecurity, Marketing...",
+      "toolsTechnologies": "Example: Python, Power BI, Figma, AWS...",
+      "previousCourses": "List your most important workshops and programs...",
+      "expertSpecialtyAreas": "Describe your areas of specialization...",
+      "bio": "Write a comprehensive summary of your experience...",
+      "uniqueValue": "Describe the unique value you aim to contribute..."
+    },
+    "validation": {
+      "fullName": "Full name is required",
+      "country": "Please select a country",
+      "city": "City is required",
+      "whatsapp": "WhatsApp number is required",
+      "email": "Email address is required",
+      "primarySpecialty": "Primary specialty is required",
+      "academicQualification": "Academic qualification is required",
+      "jobTitle": "Current job title is required",
+      "yearsOfExperience": "Years of experience are required",
+      "expertiseFields": "Please select at least one area of expertise",
+      "expertiseLevel": "Expertise level is required",
+      "toolsTechnologies": "Tools and technologies are required",
+      "contributionRoles": "Please select at least one contribution role",
+      "availabilityTimes": "Please specify your availability times",
+      "availabilityLevel": "Availability level is required",
+      "collaborationPreferences": "Please select your preferred collaboration type",
+      "bio": "Professional biography is required",
+      "uniqueValue": "Your unique value contribution is required",
+      "agreeToContact": "You must agree to be contacted",
+      "agreeToStoreData": "You must agree to data retention"
+    },
+    "questions": {
+      "fullName": "1. Full Name",
+      "country": "2. Country",
+      "city": "3. City",
+      "whatsapp": "4. WhatsApp Number",
+      "email": "5. Email Address",
+      "linkedin": "6. LinkedIn or Portfolio URL",
+      "primarySpecialty": "7. What is your primary professional specialty or field?",
+      "academicQualification": "8. What is your academic qualification?",
+      "currentEmployer": "9. What is your current or most recent employer?",
+      "jobTitle": "10. What is your current job title?",
+      "yearsOfExperience": "11. How many years of professional experience do you have in your field?",
+      "expertiseFields": "12. Which fields do you have experience in?",
+      "expertiseLevel": "13. What is your level of expertise in your primary field?",
+      "toolsTechnologies": "14. Which tools, technologies, or software are you proficient in?",
+      "contributionRoles": "15. How can you contribute to the EMC community?",
+      "trainerFields": "16. Which fields can you provide training in?",
+      "trainerProgramTypes": "17. What types of training programs can you deliver?",
+      "trainerTargetAudiences": "18. Which audiences can you train?",
+      "trainerDeliveryMode": "19. Which training formats can you offer?",
+      "trainerExperience": "20. Do you have previous experience in training or teaching?",
+      "trainerYearsExperience": "21. How many years of training experience do you have?",
+      "trainerPreviousCourses": "22. What are the most notable courses, workshops, or programs you have delivered?",
+      "trainerContentReadiness": "23. Do you have ready-made training content or a curriculum?",
+      "expertSpecialtyAreas": "24. In which field or fields do you have specialized expertise?",
+      "expertContributionTypes": "25. What types of expertise or contributions can you offer to EMC?",
+      "expertAchievements": "26. What are your most notable projects or achievements related to your expertise?",
+      "expertCertifications": "27. Do you hold any professional certifications or credentials related to your field?",
+      "expertCertificationsDetails": "28. Please list your most important certifications or credentials.",
+      "consultantFields": "29. In which fields can you provide consulting services?",
+      "consultantTypes": "30. What types of consulting services can you provide?",
+      "consultantPreviousClients": "31. What are the most notable projects or organizations you have previously provided consulting services to?",
+      "consultantTargetClients": "32. What types of clients or organizations can you work with?",
+      "eventsTypes": "33. What types of events do you have experience designing or managing?",
+      "eventsContributionAreas": "34. In which areas of event planning and management can you contribute?",
+      "eventsPreviousEvents": "35. List the most notable events or conferences you have helped organize or manage.",
+      "mentorFields": "36. In which fields can you provide mentoring and guidance?",
+      "mentorTargetAudiences": "37. Which groups of people can you mentor?",
+      "mentorSessionTypes": "38. What types of mentoring can you provide?",
+      "evaluatorFields": "39. In which fields can you evaluate projects?",
+      "evaluatorTypes": "40. What types of evaluation can you provide?",
+      "participantProjectTypes": "41. What types of initiatives or projects would you like to participate in?",
+      "participantContributionMethod": "42. How can you contribute?",
+      "availabilityTimes": "43. At what times are you available to collaborate?",
+      "availabilityLevel": "44. What is your level of availability to participate with EMC?",
+      "collaborationPreferences": "45. What type of collaboration do you prefer with EMC?",
+      "bio": "46. Professional and Personal Introduction",
+      "uniqueValue": "47. What makes you unique, and what value can you bring to EMC?",
+      "agreeToContact": "48. Do you agree to be contacted by the EMC team when an opportunity or project matching your expertise and interests becomes available?",
+      "agreeToStoreData": "49. Do you agree to have your information stored in the EMC community database of trainers, experts, and specialists?"
+    }
+  },
+  "verify": {
+    "seoTitle": "Certificate Verification",
+    "seoDescription": "Verify the authenticity of any certificate issued by EMC using its certificate number. Review the holder's name, program, issue date, training hours, and award criteria.",
+    "eyebrow": "Verification",
+    "title": "Verify an EMC Certificate",
+    "description": "Enter the certificate number to view its official record, including the holder, program, issue date, training hours, and award criteria.",
+    "certificateNumber": "Certificate Number",
+    "notInRecord": "Not listed in this certificate's record",
+    "hoursValue": "{{value}} hours",
+    "buttons": {
+      "checking": "Verifying...",
+      "submit": "Verify Now"
+    },
+    "result": {
+      "valid": "Valid Certificate in the EMC Registry",
+      "name": "Name",
+      "program": "Program",
+      "date": "Issue Date",
+      "hours": "Training Hours",
+      "certificateNumber": "Certificate Number",
+      "criteria": "Award Criteria",
+      "notFoundTitle": "No Certificate Found with This Number",
+      "notFoundDescription": "Check the number as printed on the certificate and try again."
+    }
+  },
+  "support": {
+    "seoTitle": "Help Center",
+    "seoDescription": "EMC Help Center: Submit a support ticket for general inquiries, technical support, partnerships, or volunteering. Our team will get back to you as soon as possible.",
+    "title": "Help Center",
+    "subtitle": "Send your request and the EMC team will get back to you as soon as possible.",
+    "breadcrumbs": {
+      "home": "Home",
+      "support": "Support"
+    },
+    "fields": {
+      "fullName": "Full Name",
+      "email": "Email Address",
+      "phone": "Phone Number",
+      "requestType": "Request Type",
+      "requestTypePlaceholder": "Select a request type",
+      "subject": "Subject",
+      "message": "Message",
+      "messagePlaceholder": "Write your message in detail..."
+    },
+    "requestTypes": {
+      "general": "General Inquiry",
+      "technical": "Technical Support",
+      "partnership": "Partnership",
+      "volunteer": "Volunteering"
+    },
+    "validation": {
+      "fullNameRequired": "Full name is required",
+      "emailRequired": "Email address is required",
+      "emailInvalid": "Please enter a valid email address",
+      "phoneRequired": "Phone number is required",
+      "requestTypeRequired": "Request type is required",
+      "subjectRequired": "Subject is required",
+      "messageRequired": "Message is required"
+    },
+    "errors": {
+      "submitFailed": "Unable to submit your ticket. Please try again later or contact us through the contact page."
+    },
+    "success": {
+      "title": "Your Request Has Been Received",
+      "description": "Our team will contact you shortly.",
+      "newRequest": "Submit a New Request"
+    },
+    "buttons": {
+      "submitting": "Submitting...",
+      "submit": "Submit Ticket"
+    }
+  },
+  "tracksComparison": {
+    "title": "Compare Learning Paths",
+    "description": "Explore the nine official professional tracks in the EMC catalogue: what you will learn, how long each track takes, and which accredited certificate you can earn.",
+    "caption": "Comparison of the nine professional tracks by content, duration, and accredited certificate",
+    "columns": {
+      "track": "Track",
+      "focus": "What You Will Learn",
+      "duration": "Duration",
+      "certificate": "Accredited Certificate"
+    },
+    "explore": "Explore Learning Path Programs"
+  },
+  "homeLearningJourney": {
+    "eyebrow": "Learning Journey",
+    "title": "Four Steps to Certification",
+    "description": "Start with a single workshop and finish with an accredited certificate. Each stage builds on the previous one.",
+    "stations": {
+      "workshop": {
+        "title": "Workshop",
+        "description": "A focused, hands-on learning experience"
+      },
+      "course": {
+        "title": "Course",
+        "description": "A structured foundation for building skills"
+      },
+      "path": {
+        "title": "Learning Path",
+        "description": "A complete specialization with practical projects"
+      },
+      "certificate": {
+        "title": "Accredited Certificate",
+        "description": "Official recognition of your achievements"
+      }
+    }
+  },
+  "learn": {
+    "placement": {
+      "heading": "Find Your Starting Point",
+      "description": "Five short questions lead to one stage that fits you. Your result appears immediately, without an email or an account.",
+      "progress": "Question {{current}} of {{total}}",
+      "showResult": "Show My Result",
+      "next": "Next",
+      "previous": "Previous",
+      "restart": "Find Your Starting Point Again",
+      "questions": {
+        "goal": {
+          "name": "Goal",
+          "title": "What do you want to achieve?",
+          "options": {
+            "explore": "Explore the field before committing to anything",
+            "skill": "Master one practical skill I can use in my work",
+            "shift": "Transition into an entirely new career path",
+            "build": "Work on a real project under expert supervision"
+          }
+        },
+        "background": {
+          "name": "Background",
+          "title": "Where are you today in your AI journey?",
+          "options": {
+            "none": "I haven't started yet",
+            "tools": "I use ready-made tools without structured study",
+            "course": "I have completed at least one course",
+            "professional": "I work in the field and want to go deeper"
+          }
+        },
+        "time": {
+          "name": "Available Time",
+          "title": "How many hours can you dedicate to learning each week?",
+          "options": {
+            "under-2": "Less than 2 hours",
+            "2-5": "2 to 5 hours",
+            "6-10": "6 to 10 hours",
+            "over-10": "More than 10 hours"
+          }
+        },
+        "field": {
+          "name": "Field of Interest",
+          "title": "In which area do you want AI to support you?",
+          "options": {
+            "undecided": "I haven't chosen a direction yet",
+            "daily-work": "My current work and daily productivity",
+            "decision": "Decision-making and management",
+            "data": "Data and analytics",
+            "engineering": "Engineering and building systems"
+          }
+        },
+        "coding": {
+          "name": "Programming Level",
+          "title": "What is your programming level?",
+          "options": {
+            "none": "I don't code",
+            "read": "I can read and modify code",
+            "script": "I write Python scripts myself",
+            "ship": "I build and deploy complete applications"
+          }
+        }
+      },
+      "results": {
+        "L0": {
+          "title": "Start with Free Workshops",
+          "reason": "You are still exploring. The easiest way to begin is to experience the field firsthand in a single session before committing to anything.",
+          "cta": "Explore Free Workshops"
+        },
+        "L1": {
+          "title": "Start with Bootcamps",
+          "reason": "You have some initial experience with the tools and need a short, intensive experience that produces something tangible you can show others.",
+          "cta": "Discover Bootcamps"
+        },
+        "L2": {
+          "title": "Start with Courses",
+          "reason": "You have the foundations. Your next meaningful step is to master one skill and complete a project you can publish under your name.",
+          "cta": "Explore Courses"
+        },
+        "L3": {
+          "title": "Start with Learning Paths",
+          "reason": "You are aiming for a complete career transition, not just one skill. A learning path organizes courses into a sequence that leads to a complete portfolio.",
+          "cta": "Explore Learning Paths"
+        },
+        "L4": {
+          "title": "Start with the Fellowship",
+          "reason": "Your experience goes beyond theoretical learning. Your next step is real work under expert supervision, resulting in documented impact.",
+          "cta": "Discover the Fellowship"
+        }
+      },
+      "email": {
+        "heading": "Send the result to my email",
+        "description": "Optional. Your full result is already visible. Email simply gives you a copy to keep.",
+        "submit": "Send"
+      }
+    },
+    "seoTitle": "Start Your Learning Journey",
+    "seoDescription": "Explore the five learning stages at EMC, from free workshops to fellowship, and answer five short questions to discover your ideal starting point.",
+    "eyebrow": "Getting Started Guide",
+    "title": "Start Where You Are, Not from Scratch",
+    "description": "The EMC learning journey consists of five clear stages. You do not need to go through all of them. You only need the stage that reflects where you are today. This page introduces all five stages and helps you identify the right one for you.",
+    "startButton": "Find Your Starting Point",
+    "timeline": {
+      "heading": "The Learning Journey",
+      "description": "Five stages, each an independent entry point. Choose the stage that describes where you are today, not necessarily the first one.",
+      "audienceLabel": "Who is it for?",
+      "stations": {
+        "L0": {
+          "name": "Free Workshops",
+          "sentence": "A single session where you experience the field firsthand, at no cost.",
+          "who": "For those who have not started yet and want to explore before making a commitment.",
+          "cta": "Explore Free Workshops"
+        },
+        "L1": {
+          "name": "Bootcamps",
+          "sentence": "Intensive consecutive days in which you build your first real deliverable under your own name.",
+          "who": "For those who have tried the tools and want a short experience that leads to a tangible result.",
+          "cta": "Contact the Team"
+        },
+        "L2": {
+          "name": "Courses",
+          "sentence": "Master one practical skill through a course and finish with a project you can publish.",
+          "who": "For those who have chosen their direction and want to develop deeper expertise in one skill.",
+          "cta": "Explore Courses"
+        },
+        "L3": {
+          "name": "Learning Paths",
+          "sentence": "A structured sequence of courses that takes you from the fundamentals to a complete portfolio.",
+          "who": "For those seeking a career transition, not just an individual skill.",
+          "cta": "Explore Learning Paths"
+        },
+        "L4": {
+          "name": "Fellowship",
+          "sentence": "16 weeks of real-world work under expert supervision, with admission by selection only.",
+          "who": "For professionals who want documented impact rather than another certificate.",
+          "cta": "Discover the Fellowship"
+        }
+      }
+    },
+    "independent": {
+      "title": "You Don't Have to Start from Scratch",
+      "paragraph1": "The five stages provide a clear structure; they are not a ladder you must climb one step at a time. Someone with years of experience in the field can enter directly at the fourth stage, while someone who has already completed a course does not need to repeat the basics.",
+      "paragraph2": "Each stage is an independent entry point: you can join it without having to complete the previous stages. If you are unsure which of two stages is right for you, the five questions below will help you decide in just two minutes."
+    },
+    "closing": {
+      "statement": "Once you identify your stage, you have completed the hardest part. All that remains is one step: open the stage page and get started.",
+      "enrollmentStatus": "EMC's paid programs are currently {{label}}. You can reserve your place whenever you are ready."
+    }
+  },
+  "search": {
+    "label": "Quick Search",
+    "ariaLabel": "Quick Search (Ctrl + K)"
+  },
+  "siteIndex": {
+    "navigationLabel": "Site sections",
+    "learning": "Learning",
+    "learningJourney": "Learning Journey",
+    "testAiLevel": "AI Level Assessment",
+    "courses": "Courses",
+    "learningPaths": "Learning Paths",
+    "freeWorkshops": "Free Workshops",
+    "fellowship": "Fellowship",
+    "fields": "Fields",
+    "center": "The Center",
+    "aboutCenter": "About the Center",
+    "impact": "Our Impact",
+    "emcTeam": "EMC Team",
+    "instructors": "Instructors",
+    "departments": "Departments",
+    "platform": "Platform",
+    "joinUs": "Join Us",
+    "joinAsTrainer": "Join as a Trainer",
+    "partnerships": "Partnerships",
+    "institutions": "Institutions",
+    "applyAsConsultant": "Apply as a Consultant",
+    "volunteering": "Volunteering",
+    "emcAmbassadors": "EMC Ambassadors",
+    "submitWorkshop": "Submit a Workshop",
+    "services": "Services & Support",
+    "verifyCertificates": "Verify Certificates",
+    "support": "Support",
+    "knowledgeBase": "Knowledge Base",
+    "contactUs": "Contact Us"
+  },
   "brand": {
     "logoAlt": "EMC Educational Mastar Central"
   },
@@ -14,6 +913,7 @@
     "fellowship": "Fellowship",
     "workshops": "Free Workshops",
     "startJourney": "Start Your Journey",
+    "label":"Quick Search",
     "aria": {
       "homeLink": "EMC Home page",
       "mainMenu": "Main menu",
@@ -381,7 +1281,9 @@
     },
     "eyebrow": "Tracks",
     "intro": "A modern, organized tracks experience: the same twelve-part system, with cards designed for easy reading and quick access to the programs. Pick the track that starts from your current need; every card links you directly to the programs and courses catalog without leaving EMC's institutional style.",
-    "exploreCta": "Explore Programs"
+    "exploreCta": "Explore Programs",
+    "seoTitle": "EMC's Twelve Learning Areas",
+    "seoDescription": "Discover EMC's twelve official learning areas, from artificial intelligence and technology to academic and professional development."
   },
   "departments": {
     "hero": {
@@ -943,7 +1845,1334 @@
       "volunteer": "Volunteer"
     }
   },
-  "seo": {
-    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development."
+  "courses": {
+    "cta": {
+  "eyebrow": "EMC Smart Education",
+  "title": "Not sure where to start?",
+  "description": "Book a free 15-minute consultation, and we'll help you map out a learning path that fits your goals and current level.",
+  "bookButton": "Book Your Free Consultation",
+  "pathsButton": "Explore All Learning Paths",
+  "trust": {
+    "duration": "15 min",
+    "durationLabel": "A brief session when available",
+    "clarity": "Clarity",
+    "clarityLabel": "A suitable next-step plan for your stage",
+    "professionalism": "Professionalism",
+    "professionalismLabel": "No exaggerated promises"
   }
+},
+    "hero": {
+      "title": "Explore Our Programs",
+      "subtitle": "Workshops · Courses · Learning paths designed to take you from beginner to professional certification",
+      "searchPlaceholder": "Search for a course or instructor…",
+      "browseCourses": "Browse Courses",
+      "exploreWorkshops": "Explore Workshops",
+      "choosePath": "Choose a Complete Learning Path",
+      "stats": {
+        "totalCourses": "Programs in the catalog",
+        "registrations": "Registrations",
+        "instructors": "Instructors",
+        "learningPaths": "Learning paths open for enrollment"
+      }
+    },
+    "grid": {
+      "empty": {
+        "catalogTitle": "No courses in the catalog",
+        "catalogDescription": "No published programs were found. The catalog updates automatically when new courses are published from the admin dashboard.",
+        "noResultsTitle": "No programs match your filters",
+        "noResultsDescription": "Try adjusting your search or resetting the filters.",
+        "resetFilters": "Clear filters"
+      },
+      "loadMore": "Load More",
+      "showing": "Showing",
+      "of": "of",
+      "courses": "courses",
+      "embeddedCount": "Showing {{count}} courses",
+      "sectionEyebrow": "All Courses",
+      "sectionTitle": "Available Courses"
+    },
+    "filters": {
+      "price": "Price",
+      "free": "Free",
+      "paid": "Paid",
+      "availability": "Availability",
+      "available": "Available",
+      "ended": "Ended",
+      "all": "All",
+"allPatterns": "All formats",
+"online": "Online",
+"offline": "In person",
+"hybrid": "Hybrid",
+"allLevels": "All levels",
+"beginner": "Beginner",
+"intermediate": "Intermediate",
+"advanced": "Advanced",
+"allTypes": "All types",
+"course": "Courses",
+"workshop": "Workshops",
+      "sort": {
+        "popular": "Most Registered",
+        "newest": "Newest",
+        "soonest": "Starting Soon",
+        "priceLow": "Price: Low to High",
+        "priceHigh": "Price: High to Low",
+        "duration": "Duration",
+        "nameAZ": "Name A–Z",
+        "label": "Sort results"
+      },
+      "level": "Level",
+      "delivery": "Delivery mode",
+      "programType": "Program type",
+      "category": "Category",
+      "language": "Language",
+      "instructor": "Instructor",
+      "loadError": "Could not load the catalog from the server. Check your connection and reload the page.",
+      "apiEmpty": "There are currently no published courses in the catalog. The list updates automatically when new programs are added.",
+      "searchPlaceholder": "Search by name, instructor, or category...",
+      "clearSearch": "Clear search",
+      "countSeparator": "of",
+      "countSuffix": "courses",
+      "reset": "Clear filters"
+    },
+    "workshopSpotlight": {
+      "eyebrow": "Workshops",
+      "title": "Featured Workshops from the Catalog",
+      "allWorkshops": "All Workshops",
+      "withTrainer": "With {{name}}",
+      "dateNotSet": "Date to be announced",
+      "hours": "hours",
+      "online": "Online",
+      "inPerson": "In Person",
+      "free": "Free",
+      "soldOut": "Fully Booked",
+      "spotsRemaining": "Remaining",
+      "outOf": "of",
+      "viewDetails": "View Details",
+      "register": "Register for Workshop"
+    }
+  },
+  "seo": {
+    "defaultDescription": "The EMC learning platform: courses, workshops, and Arabic-language learning paths from the Netherlands professional education and skills development.",
+    "volunteerTitle": "Volunteer with the EMC Team",
+    "volunteerDescription": "Join the EMC volunteer team and contribute to high-quality educational programs while gaining practical and professional experience in a supportive volunteer community."
+  },
+  "workshopsPage": {
+    "seo": {
+      "title": "Workshops",
+      "description": "Explore upcoming EMC workshops with practical training in Arabic, online and in person, with certificates and professional pathways."
+    },
+    "hero": {
+      "eyebrow": "EMC Workshops",
+      "title": "Training Workshops",
+      "subtitle": "Focused short workshops, from artificial intelligence to professional pathways. Register directly or through your platform account."
+    },
+    "breadcrumbs": {
+      "home": "Home",
+      "workshops": "Workshops"
+    },
+    "search": {
+      "placeholder": "Search for a workshop, instructor, or topic?"
+    },
+    "filters": {
+      "mode": "Format",
+      "all": "All",
+      "online": "Online",
+      "offline": "In person",
+      "hybrid": "Hybrid",
+      "price": "Price",
+      "free": "Free",
+      "paid": "Paid",
+      "status": "Status",
+      "published": "Published",
+      "scheduled": "Scheduled",
+      "active": "Active",
+      "instructor": "Instructor",
+      "allInstructors": "All instructors"
+    },
+    "loading": "Loading?",
+    "results": {
+      "count": "Showing {{count}} workshops"
+    },
+    "actions": {
+      "clearFilters": "Clear filters",
+      "browseCourses": "Browse training courses"
+    },
+    "empty": {
+      "noMatchingMessage": "No workshops match your current search criteria.",
+      "noPublishedMessage": "There are currently no published workshops in the catalog.",
+      "noMatchingTitle": "No matching workshops",
+      "noWorkshopsTitle": "No workshops available"
+    },
+    "error": {
+      "message": "Unable to load workshops from the server. Check your connection and reload the page."
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{current}} of {{total}}"
+    }
+  },
+  "tracksPageContinued": {
+    "stats": {
+      "items": {
+        "network": {
+          "value": "12 Areas",
+          "label": "One interconnected educational network"
+        },
+        "platform": {
+          "value": "1 Platform",
+          "label": "Tracks, programs, and services within one institutional experience"
+        },
+        "direction": {
+          "value": "Full RTL",
+          "label": "A reading experience and interface designed for Arabic"
+        }
+      }
+    },
+    "journey": {
+      "eyebrow": "Learning Journey",
+      "title": "Three Simple Steps",
+      "description": "From choosing an area to finding the right program, without complexity.",
+      "steps": {
+        "choose": {
+          "title": "Choose an Area",
+          "body": "Identify the starting point that best suits your current needs."
+        },
+        "learn": {
+          "title": "Learn the EMC Way",
+          "body": "Clear learning pathways that connect knowledge with practical application."
+        },
+        "programs": {
+          "title": "Explore Programs",
+          "body": "Register for a program or contact us about institutional solutions."
+        }
+      }
+    },
+    "cta": {
+      "eyebrow": "What's Next",
+      "title": "Start with the Area That Suits You",
+      "description": "Explore available programs or contact us to design an institutional learning experience across these areas.",
+      "courses": "Explore Programs",
+      "partnerships": "Partnerships"
+    }
+  },
+  "aiLevelAssessment": {
+    "seo": {
+      "title": "Test Your AI Level",
+      "description": "15 questions, 3 minutes, and an instant result. Discover your artificial intelligence level and get your next-step plan with EMC."
+    },
+    "intro": {
+      "friendMessage": "Your friend discovered their AI level ? now it's your turn.",
+      "title": "Where Are You in the World of AI?",
+      "description": "Discover where you are now and what your next step should be. You don't need to learn everything about artificial intelligence ? first, understand your level, then choose the right next step.",
+      "duration": "15 questions ? 3 minutes ? Instant result",
+      "startButton": "Test Your Level",
+      "privacyNote": "No registration ? your result appears instantly"
+    },
+    "messages": {
+      "copyError": "Unable to copy ? please copy the link manually",
+      "emailRequired": "An email address is required to send your report",
+      "reportSaved": "Your report has been saved ? we'll send your plan to your email",
+      "saveError": "Unable to save right now"
+    },
+    "quiz": {
+      "questionProgress": "Question {{current}} of {{total}}",
+      "previousQuestion": "Previous question"
+    },
+    "result": {
+      "levelLabel": "Your Level in Artificial Intelligence",
+      "levelProgress": "Level {{current}} of {{total}}"
+    },
+    "share": {
+      "pageTitle": "EMC AI Level Assessment",
+      "title": "Share Your Level",
+      "description": "Share your result with friends and find out who has reached the highest level in AI.",
+      "copied": "Copied",
+      "copyLink": "Copy Link",
+      "challengeTitle": "Challenge Your Friends",
+      "challengeDescription": "Send them the assessment and discover where each of you stands on your AI journey.",
+      "inviteFriend": "Invite a Friend to Take the Assessment"
+    },
+    "analysis": {
+      "title": "Your Results Analysis",
+      "strengths": "Your Strengths",
+      "improvements": "Areas to Improve",
+      "nextLevel": "Your Next Level"
+    },
+    "plan": {
+      "title": "Your Next Steps",
+      "now": "Start Now",
+      "next": "Next",
+      "target": "Your Goal"
+    },
+    "reward": {
+      "eyebrow": "Your Level Discovery Reward",
+      "description": "Because you completed the EMC AI skills assessment, you've earned:",
+      "discount": "7% OFF",
+      "validity": "On the programs recommended in your results ? Valid for 72 hours",
+      "generating": "Generating your reward code?",
+      "claimButton": "Claim My Reward"
+    },
+    "lead": {
+      "title": "Save Your Full Report and Learning Plan",
+      "success": "Your report has been saved ? we'll send your results and plan to your email.",
+      "description": "Completely optional ? your result is visible above either way.",
+      "namePlaceholder": "Name",
+      "emailPlaceholder": "Email address",
+      "whatsappPlaceholder": "WhatsApp (optional)",
+      "sending": "Saving?",
+      "submitButton": "Send Me My Results and Plan"
+    },
+    "footer": {
+      "message": "Know your level. Take your next step."
+    }
+  },
+  "fellowshipPage": {
+    "seo": {
+      "title": "EMC Professional AI Fellowship",
+      "description": "The EMC Professional AI Fellowship: sixteen weeks of real-world work under expert supervision. Admission by selection only."
+    },
+    "hero": {
+      "eyebrow": "The Fellowship",
+      "title": "EMC Professional AI Fellowship",
+      "duration": "{{weeks}} weeks of real-world work under expert supervision. Admission by selection only.",
+      "applyButton": "Apply Now"
+    },
+    "difference": {
+      "heading": "The Difference",
+      "statement": "A learning path teaches you how to work. The fellowship puts you to work."
+    },
+    "acceptance": {
+      "heading": "Who We Accept",
+      "description": "Admission is by selection only. We assess candidates from three backgrounds:",
+      "groups": {
+        "graduates": "Graduates of EMC Learning Paths",
+        "engineers": "Engineers and Developers with a Portfolio",
+        "postgraduate": "Postgraduate Students and Researchers"
+      },
+      "notes": {
+        "accelerated": "Accelerated Admission"
+      },
+      "commitmentPrefix": "The commitment required of you is clear and stated before you apply:",
+      "weeklyHours": "{{hours}} hours per week"
+    },
+    "specialisations": {
+      "title": "First Cohort Specialisations"
+    },
+    "demoDay": {
+      "heading": "Demo Day",
+      "description": "The fellowship concludes with a dedicated day where you present what you have built to invited representatives from companies and universities: a short presentation followed by direct questions about your engineering decisions and documented results, not your slides.",
+      "partnersNote": "We do not announce the name of any company or university before its participation is formally signed. Once confirmed, its name will appear here."
+    },
+    "ethics": {
+      "eyebrow": "Ethical Commitment",
+      "statement": "When fellows work on a real commercial project, they receive documented compensation for learning through practice?not free labour."
+    },
+    "foundingPrice": {
+      "heading": "Founding Price",
+      "sponsoredSeats": "A limited number of sponsored seats"
+    },
+    "application": {
+      "heading": "Apply Now",
+      "description": "Seven fields open your application file. Write briefly and precisely: we review applications ourselves, and the first thing we look at is what you have accomplished, not what you intend to accomplish."
+    }
+  },
+  "fellowshipStages": {
+    "ariaLabel": "Fellowship stages",
+    "evaluation": "Assessment",
+    "expertLabs": "Expert Labs",
+    "appliedResidency": "Applied Residency",
+    "verification": "Verification",
+    "demoDay": "Demo Day"
+  },
+  "fellowshipApplication": {
+    "ariaLabel": "EMC Fellowship application form",
+    "requiredNote": "All fields are required except those marked (optional).",
+    "fields": {
+      "fullName": "Full name",
+      "email": "Email address",
+      "whatsapp": "WhatsApp number",
+      "country": "Country",
+      "background": "Professional background",
+      "motivation": "Why are you applying?",
+      "portfolioUrl": "GitHub or CV link"
+    },
+    "hints": {
+      "whatsapp": "Use international format, as the technical assessment step is coordinated through WhatsApp.",
+      "motivation": "What do you want to accomplish in sixteen weeks, and why now?",
+      "portfolioUrl": "One link is enough: a repository, portfolio, or published CV."
+    },
+    "options": {
+      "placeholder": "Select your background",
+      "emcTrackGraduate": "Graduate of an EMC track",
+      "engineerDeveloper": "Engineer or developer with a portfolio",
+      "graduateResearcher": "Postgraduate student or researcher",
+      "other": "Other background"
+    },
+    "optional": "Optional",
+    "validation": {
+      "fullName": "Enter your full name.",
+      "email": "Enter a valid email address.",
+      "whatsapp": "Enter a valid WhatsApp number in international format.",
+      "country": "Enter your country.",
+      "background": "Select your professional background.",
+      "motivation": "Write at least {{count}} characters explaining your motivation.",
+      "portfolioUrl": "Enter a complete URL beginning with https.",
+      "summary": "Please review the highlighted fields below and submit again."
+    },
+    "messages": {
+      "submitError": "Your application could not be submitted right now. Please try again shortly.",
+      "success": "We will review your application and get back to you within {{days}} days with the next step: the technical assessment."
+    },
+    "actions": {
+      "submitting": "Submitting...",
+      "submit": "Submit your application"
+    }
+  },
+  "learningPathsHero": {
+    "eyebrow": "Learning Paths ? EMC",
+    "title": "Complete Learning Journeys",
+    "description": "Choose your path and progress step by step through structured courses and career guidance in one journey.",
+    "search": {
+      "ariaLabel": "Search learning paths",
+      "placeholder": "Search by path, description, or instructor"
+    },
+    "stats": {
+      "totalPaths": "Available Paths",
+      "openCount": "Open Enrollments",
+      "featuredCount": "Featured Paths"
+    }
+  },
+  "teamHero": {
+    "breadcrumb": {
+      "home": "Home",
+      "team": "Our Team"
+    },
+    "title": "The EMC V3 Team",
+    "subtitle": "The official administrative structure of EMC for 2026",
+    "description": "We work as one team to build a strong, well-organized educational and administrative platform capable of creating a meaningful impact on society."
+  },
+  "teamDepartments": {
+    "all": "All"
+  },
+  "teamDepartment": {
+    "memberCount": "{{count}} members",
+    "emptyMembers": "Members of this department will appear here as soon as their profiles are published."
+  },
+  "teamMember": {
+    "leader": "Department Lead",
+    "executive": "Executive Leadership"
+  },
+  "executiveSection": {
+    "title": "Executive Leadership",
+    "badge": "EMC V3 Administrative Board",
+    "empty": "Member profiles for this department have not been published yet."
+  },
+  "organizationChart": {
+    "title": "Simplified Organizational Chart",
+    "executiveFallback": "EMC Senior Leadership",
+    "publishedCount": "{{count}} published profiles",
+    "memberCount": "{{count}} members",
+    "executiveLabel": "Executive Management"
+  },
+  "hrTeam": {
+    "loading": "Loading team members...",
+    "title": "Team Members",
+    "description": "View EMC team members by the departments listed in the public platform directory.",
+    "notConnected": "This section has not been connected to the data yet.",
+    "empty": "There are no groups in the team directory."
+  },
+  "teamPage": {
+    "departmentNotFound": "This department could not be found.",
+    "ctaTitle": "Together, We Build EMC V3",
+    "ctaDescription": "One team, one vision, and an institutional system leading the next stage.",
+    "ctaButton": "Explore Our Programs",
+    "noCards": "There are no cards in this department."
+  },
+  "departmentsBentoMetrics": {
+    "header": {
+      "eyebrow": "Key Metrics",
+      "title": "Operational Metrics Inspired by Leading Learning Platforms",
+      "description": "A bento layout highlighting key operational pillars without fabricated numbers, focusing on quality, security, and coordination across teams."
+    },
+    "tiles": {
+      "improvement": {
+        "label": "Improvement Cycle",
+        "hint": "Quality & Feedback",
+        "value": "Continuous"
+      },
+      "governance": {
+        "label": "Governance",
+        "hint": "Policies & Documentation",
+        "value": "Active"
+      },
+      "digital": {
+        "label": "Digital Infrastructure",
+        "hint": "Unified Platform Experience",
+        "value": "Secure"
+      },
+      "coordination": {
+        "label": "Organizational Coordination",
+        "hint": "Specialized Departments",
+        "value": "10"
+      }
+    }
+  },
+  "departmentsOrgEcosystem": {
+    "spotlight": {
+      "close": "Close",
+      "preview": "Explore Department",
+      "responsibilities": "Key Responsibilities"
+    },
+    "executiveLabel": "Executive Management",
+    "header": {
+      "eyebrow": "Organizational Ecosystem",
+      "title": "Departments Working as One Integrated Ecosystem",
+      "description": "Discover the specialized departments, their responsibilities, and their role in building the EMC ecosystem."
+    },
+    "exploration": {
+      "title": "Discover the Ecosystem Departments",
+      "description": "Select any department to learn about its role and responsibilities within the ecosystem.",
+      "badgeTwo": "Integrated Organizational Work",
+      "mode": "Explore Mode",
+      "badgeOne": "Specialized Departments"
+    },
+    "hubSubtitle": "An interconnected ecosystem of specialized departments"
+  },
+  "departmentsLayerTabs": {
+    "tabs": {
+      "ops": {
+        "label": "Operational Layer",
+        "bullets": [
+          "Pathway Design",
+          "Event Operations",
+          "Campaigns and Media"
+        ],
+        "body": "Programs, operations, and marketing form the engine of daily delivery: schedules, participant experience, and content delivered transparently."
+      },
+      "mesh": {
+        "label": "Support Layer",
+        "bullets": [
+          "Disciplined Financial Resources",
+          "Secure Technology Infrastructure",
+          "Institutional Partnerships"
+        ],
+        "body": "Finance, technology, human resources, and partnerships connect resources to impact through sustainability, security, and a professional network."
+      },
+      "strategy": {
+        "label": "Strategic Layer",
+        "bullets": [
+          "Policy Approval",
+          "Quality Indicators",
+          "Institutional Representation"
+        ],
+        "body": "Executive management and quality set the framework: priorities, risks, and commitment to the mission. This is where vision becomes actionable program decisions."
+      }
+    },
+    "header": {
+      "eyebrow": "Operational Layers",
+      "title": "Three Layers of Coordinated Interaction",
+      "description": "Choose a layer to see how roles overlap: not isolated boxes, but a connected network of responsibilities linked to executive management."
+    }
+  },
+  "departmentsFaqAccordion": {
+    "questions": {
+      "collaboration": {
+        "question": "How do departments collaborate without complicating the participant experience?",
+        "answer": "Through unified participant handoff points: registration, support, and follow-up move through defined channels, even when several departments collaborate behind the scenes."
+      },
+      "contact": {
+        "question": "Can I contact a specific department directly?",
+        "answer": "For general requests, it is preferable to use the contact page and specify the subject. The message will then be routed internally to the appropriate team."
+      },
+      "structure": {
+        "question": "Why is EMC divided into ten departments?",
+        "answer": "To ensure that every area, from programs to technology and quality, has a clear owner, while reducing duplication and improving decision-making speed."
+      },
+      "quality": {
+        "question": "How are quality and governance managed in practice?",
+        "answer": "Through documented policies, regular reviews of content and the participant experience, and feedback channels that support continuous improvement."
+      }
+    },
+    "header": {
+      "eyebrow": "Frequently Asked Questions",
+      "title": "About the Structure and Operations",
+      "description": "Concise answers presented in an institutional style. The content can be expanded later through the admin panel when connected to an API."
+    }
+  },
+  "impactDashboardHero": {
+    "breadcrumb": {
+      "home": "Home",
+      "current": "Impact & Achievements"
+    },
+    "description": "Real figures reflecting EMC's growth and its educational and community impact.",
+    "footer": "The cards below are updated periodically using program and attendance records, maintaining transparency in classification and sourcing.",
+    "badge": "Provisional reports approved within EMC",
+    "stats": {
+      "camp-registrations": "Camp registrations",
+      "beneficiaries": "Beneficiaries",
+      "countries": "Countries"
+    },
+    "title": "Impact & Achievements"
+  },
+  "impactOverviewSection": {
+    "header": {
+      "eyebrow": "Overview",
+      "title": "Key Impact Indicators",
+      "description": "Verified figures reflecting the scale of the ecosystem: registrations, delivery, geographic reach, and partnerships."
+    },
+    "stats": {
+      "camp-registrations": {
+        "hint": "Confirmed records across the ecosystem",
+        "label": "Camp Registrations"
+      },
+      "beneficiaries": {
+        "hint": "Workshops, courses, and learning paths",
+        "label": "Beneficiaries"
+      },
+      "countries": {
+        "hint": "Geographic distribution of participants",
+        "label": "Countries"
+      },
+      "cities": {
+        "hint": "Cities reached by participants",
+        "label": "Cities"
+      }
+    }
+  },
+  "impactDashboardCta": {
+    "title": "Towards Greater Impact",
+    "description": "We expand our learning community and partnerships through a clear, measurable experience. Join the ecosystem as a student, partner, or volunteer.",
+    "button": "Join EMC"
+  },
+  "instructors": {
+    "errors": {
+      "loadFailed": "Unable to load the instructors list."
+    },
+    "seo": {
+      "description": "Meet EMC's teaching team: experts leading sessions and learning paths with institutional quality, featuring each instructor's profile and associated courses and paths.",
+      "title": "Instructors"
+    },
+    "breadcrumbs": {
+      "home": "Home",
+      "current": "Instructors"
+    },
+    "hero": {
+      "eyebrow": "Our Teaching Team",
+      "title": "Instructors Creating Real Impact",
+      "subtitle": "Meet the EMC experts leading sessions and learning paths through institutional quality and a modern learning experience."
+    },
+    "card": {
+      "paths": "paths",
+      "viewProfile": "View Profile",
+      "emcInstructor": "EMC Instructor",
+      "certified": "Certified Instructor",
+      "courses": "courses"
+    },
+    "search": {
+      "placeholder": "Search by name or specialization...",
+      "clear": "Clear search"
+    },
+    "catalog": {
+      "description": "Choose an instructor to explore their biography and associated courses.",
+      "title": "Catalog"
+    },
+    "empty": {
+      "noResults": "No matching results found",
+      "browseCourses": "Browse Courses",
+      "noInstructors": "No instructors are currently available"
+    }
+  },
+  "business": {
+    "seo": {
+      "title": "EMC for Institutions",
+      "description": "EMC institutional programs for companies, universities, and government entities: training tailored to your team's context, with a proposal delivered within two business days."
+    },
+    "hero": {
+      "eyebrow": "EMC for Institutions",
+      "title": "Institutional Training Built Around Your Team's Needs",
+      "description": "Tell us about your organization and its needs, and we'll respond with a tailored proposal rather than a generic offer."
+    },
+    "audiences": {
+      "title": "Who We Work With",
+      "items": {
+        "company": {
+          "title": "Companies",
+          "description": "Equip your teams with practical skills through schedules that fit working hours, and measure what changes after training."
+        },
+        "university": {
+          "title": "Universities",
+          "description": "Complement academic programs with practical skills sought by the job market, and open a pathway for your students after graduation."
+        },
+        "government": {
+          "title": "Government Entities",
+          "description": "Build your employees' capabilities in digital transformation, data analytics, and artificial intelligence through professional Arabic-language training."
+        }
+      }
+    },
+    "products": {
+      "title": "Institutional Programs",
+      "description": "Six institutional programs. Scope and cost are determined after understanding your team's needs, so no price is listed here in advance.",
+      "pendingNote": "To be completed from the approved catalogue",
+      "items": {
+        "1": "Institutional Program One",
+        "2": "Institutional Program Two",
+        "3": "Institutional Program Three",
+        "4": "Institutional Program Four",
+        "5": "Institutional Program Five",
+        "6": "Institutional Program Six"
+      }
+    },
+    "inquiry": {
+      "title": "Request a Proposal for Your Team",
+      "description": "Five fields are all we need to start the right conversation.",
+      "replyPromise": "We'll get back to you within two business days"
+    }
+  },
+  "businessInquiry": {
+    "organizationTypes": {
+      "company": "Company",
+      "university": "University",
+      "government": "Government Entity"
+    },
+    "fields": {
+      "orgName": "Organization Name",
+      "orgType": "Organization Type",
+      "orgTypePlaceholder": "Select organization type",
+      "contactName": "Contact Person",
+      "email": "Email Address",
+      "whatsapp": "WhatsApp Number"
+    },
+    "validation": {
+      "orgName": "Enter the organization name",
+      "orgType": "Select the organization type",
+      "contactName": "Enter the full name of the contact person",
+      "email": "Enter a valid email address",
+      "whatsapp": "Enter a valid WhatsApp number"
+    },
+    "success": {
+      "title": "We've received your request. We'll get back to you within two business days.",
+      "description": "We review your organization's context before responding, so you receive a proposal tailored to your needs rather than a generic offer."
+    },
+    "actions": {
+      "submitting": "Sending...",
+      "submit": "Send Request"
+    },
+    "replyPromise": "We'll get back to you within two business days."
+  },
+  "workshopSubmit": {
+    "seo": {
+      "title": "Submit a Workshop",
+      "description": "Submit a workshop request to the EMC team and share your expertise with the community through an organized form."
+    },
+    "breadcrumb": {
+      "ariaLabel": "Breadcrumb",
+      "home": "Home",
+      "current": "Submit a Workshop"
+    },
+    "hero": {
+      "title": "Submit a Workshop",
+      "description": "Share your expertise with the EMC community through a clear, organized request sent directly to the relevant team."
+    },
+    "steps": {
+      "requester": {
+        "title": "Requester Information",
+        "hint": "Contact and request follow-up"
+      },
+      "workshop": {
+        "title": "Workshop Information",
+        "hint": "Program, speaker, and categories"
+      },
+      "execution": {
+        "title": "Delivery Details",
+        "hint": "Topics, audience, date, and location"
+      },
+      "review": {
+        "title": "Review and Submit",
+        "hint": "Pricing and final submission"
+      }
+    },
+    "progress": {
+      "label": "Request progress"
+    },
+    "stepCounter": "Step {{current}} of 4",
+    "sections": {
+      "requesterDescription": "The contact details the EMC team will use to follow up on your request.",
+      "workshopDescription": "Describe the program, speaker, and categories that represent your content.",
+      "executionDescription": "Topics, target audience, proposed date, and delivery method.",
+      "reviewDescription": "Choose the pricing type, then submit your request after the final review."
+    },
+    "fields": {
+      "requesterName": "Full name",
+      "email": "Email address",
+      "phone": "Phone number",
+      "department": "Department or organization",
+      "programName": "Program name / Workshop title",
+      "categories": "Program categories",
+      "speakerName": "Speaker name",
+      "speakerJobTitle": "Job title",
+      "speakerPhoto": "Speaker photo",
+      "topics": "Topics and key points",
+      "targetAudience": "Target audience",
+      "date": "Date",
+      "startTime": "Start time",
+      "endTime": "End time",
+      "locationTypes": "Delivery method or location",
+      "priceType": "Pricing type",
+      "priceAmount": "Price amount"
+    },
+    "placeholders": {
+      "requesterName": "Enter your full name",
+      "phone": "+966 5X XXX XXXX",
+      "department": "Example: College of Business",
+      "programName": "Example: A Practical Introduction to Artificial Intelligence",
+      "speakerName": "Main speaker's name",
+      "speakerJobTitle": "Example: Career Development Consultant",
+      "topics": "Write the main topics the workshop will cover.",
+      "targetAudience": "Example: First-year students, graduates, or aspiring entrepreneurs.",
+      "priceAmount": "Enter the amount in euros (€)"
+    },
+    "hints": {
+      "speakerPhoto": "JPG or PNG; preferably no larger than 5MB"
+    },
+    "categories": {
+      "academic": "Academic and Professional Tracks",
+      "international": "International Learning and Exchange",
+      "language": "Language and Communication Institute",
+      "ai": "Artificial Intelligence and Digital Empowerment",
+      "career": "Skills and Career Development",
+      "leadership": "Leadership and Entrepreneurship",
+      "knowledge": "Awareness and Knowledge Spaces",
+      "wellbeing": "Mental Health and Lifestyle",
+      "finance": "Financial Awareness",
+      "experiential": "Experiential Learning and Field Activities",
+      "futureMinds": "Children and Youth Development – Future Minds",
+      "partnerships": "Strategic Partnerships and Collaboration"
+    },
+    "locations": {
+      "center": "EMC Center",
+      "googleMeet": "Google Meet",
+      "zoom": "Zoom",
+      "other": "Other"
+    },
+    "schedule": {
+      "heading": "Proposed dates: one option is required; the other two are optional",
+      "copyToAll": "Copy to all three dates",
+      "options": {
+        "1": "Option 1",
+        "2": "Option 2",
+        "3": "Option 3"
+      }
+    },
+    "common": {
+      "optional": "Optional",
+      "listSeparator": ", "
+    },
+    "price": {
+      "free": "Free",
+      "paid": "Paid"
+    },
+    "review": {
+      "readyTitle": "Ready to submit?",
+      "readyDescription": "Review the summary on the side before confirming your request."
+    },
+    "actions": {
+      "previous": "Previous",
+      "next": "Next",
+      "submitting": "Submitting request...",
+      "submit": "Submit request"
+    },
+    "preview": {
+      "title": "Request Summary",
+      "description": "Updates as you complete each step",
+      "live": "Live",
+      "empty": "No information has been entered yet",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone number",
+      "program": "Workshop title",
+      "category": "Category",
+      "location": "Delivery method",
+      "firstDate": "First proposed date"
+    },
+    "help": {
+      "ariaLabel": "Go to the general contact form",
+      "title": "Need help?",
+      "description": "The EMC team will review your request and contact you after submission."
+    },
+    "checklist": {
+      "title": "Checklist"
+    },
+    "validation": {
+      "requesterName": "Please enter the requester's name.",
+      "requesterEmail": "Please enter your email address.",
+      "requesterPhone": "Please enter your phone number.",
+      "requesterDepartment": "Please enter your department or organization.",
+      "programName": "Please enter the program name.",
+      "speakerName": "Please enter the speaker's name.",
+      "speakerJobTitle": "Please enter the speaker's job title.",
+      "categories": "Please select at least one category.",
+      "topics": "Please enter the workshop topics.",
+      "targetAudience": "Please specify the target audience.",
+      "date1": "Please select a date for the first option.",
+      "startTime1": "Please select a start time for the first option.",
+      "endTime1": "Please select an end time for the first option.",
+      "locationTypes": "Please select at least one delivery method.",
+      "endAfterStart": "The end time must be after the start time.",
+      "priceAmount": "Please enter the price for a paid workshop.",
+      "completeStep": "Please complete the required fields in this step before continuing.",
+      "reviewBeforeSubmit": "Please review the required fields before submitting your request."
+    },
+    "errors": {
+      "alertTitle": "Notice",
+      "invalidData": "Please check the information you entered.",
+      "submitFailed": "Your request could not be submitted right now. Please try again later."
+    },
+    "success": {
+      "title": "Request received successfully",
+      "description": "Your workshop request has been submitted successfully. The EMC team will contact you after reviewing the information.",
+      "home": "Back to Home",
+      "newRequest": "Submit a New Request"
+    }
+  },
+  "consultantApply": {
+    "seo": {
+      "title": "Apply as a Consultant",
+      "description": "Join EMC?s Advisory Department: one weekly meeting to review the department?s work and share your expertise."
+    },
+    "pageTitle": "Apply as a Consultant",
+    "intro": {
+      "title": "What is an EMC Consultant?",
+      "description": "A consultant brings experience to one of the center?s departments through advice, not a major time commitment. The idea is simple:",
+      "highlight": "one meeting per week",
+      "continuation": ", where the department team reviews everything with you ? what they have accomplished, what they are planning, and the challenges they face ? and you share your advice and guidance. Your experience can save them months of trial and error."
+    },
+    "roleModel": {
+      "weekly": {
+        "title": "One Meeting a Week",
+        "description": "Just one regular session with the department you advise, scheduled at a time that suits you."
+      },
+      "guidance": {
+        "title": "The Team Presents, You Guide",
+        "description": "The team shares its achievements, plans, and challenges, and you offer your experienced perspective and guidance."
+      },
+      "advisory": {
+        "title": "Advice Without Operational Duties",
+        "description": "You have no operational tasks. Your role is to advise, review, and open new perspectives; the team handles execution."
+      }
+    },
+    "departments": {
+      "title": "Explore the Departments",
+      "description": "These are the departments you can advise. Explore each department?s work, then choose one directly from its card or from the form below.",
+      "selected": "Selected",
+      "choose": "Advise this department",
+      "executive": {
+        "title": "Executive Management",
+        "description": "Executive leadership, major center-wide decisions, and overall supervision."
+      },
+      "strategy": {
+        "title": "Strategy & Institutional Planning",
+        "description": "Long-term vision, institutional plans, and measuring progress toward goals."
+      },
+      "programs": {
+        "title": "Programs & Tracks",
+        "description": "Designing courses, learning tracks, and curricula, with academic oversight of content."
+      },
+      "operations": {
+        "title": "Operations",
+        "description": "Daily workflows, schedules, team coordination, and implementation follow-up."
+      },
+      "finance": {
+        "title": "Finance",
+        "description": "Budgets, payments, financial approvals, and periodic reports."
+      },
+      "wellbeing": {
+        "title": "Mental Wellbeing & Awareness",
+        "description": "Supporting the psychological wellbeing of the team and community, and promoting health and social awareness."
+      },
+      "technology": {
+        "title": "Technology & Technical",
+        "description": "The platform, systems, technical support, and the center?s digital infrastructure."
+      },
+      "quality": {
+        "title": "Quality & Governance",
+        "description": "Quality standards, evaluation, policies, and institutional compliance."
+      },
+      "partnerships": {
+        "title": "Partnerships & Relations",
+        "description": "Building alliances with academic and institutional partners and managing relationships."
+      },
+      "hrLegal": {
+        "title": "HR & Legal Affairs",
+        "description": "Recruiting and developing team members and volunteers, and managing legal affairs and contracts."
+      },
+      "media": {
+        "title": "Media & Marketing",
+        "description": "Campaigns, content, visual identity, and communication channels with the public."
+      },
+      "ai": {
+        "title": "AI & Digital Transformation",
+        "description": "Applying artificial intelligence, automating processes, and leading digital transformation."
+      },
+      "ambassadors": {
+        "title": "Digital Transformation Ambassadors",
+        "description": "Leading the digital transformation ambassadors network and spreading digital knowledge across institutions and universities."
+      },
+      "multiple": {
+        "title": "Multiple Departments / As Needed",
+        "description": "I offer advice wherever the organization needs me, without being tied to a single department."
+      }
+    },
+    "formIntro": {
+      "title": "Your Experience Creates Impact",
+      "description": "A few hours of your time can make a difference for thousands of learners. Submit your application, and the EMC team will contact you after reviewing it.",
+      "benefits": {
+        "guidance": "Strategic guidance for the department you choose",
+        "meeting": "Just one flexible weekly meeting",
+        "membership": "Recognized membership in the Advisory Department and a contribution certificate"
+      }
+    },
+    "success": {
+      "title": "Your Application Has Been Received",
+      "description": "The EMC team will review your application and contact you by email after the review.",
+      "home": "Back to Home"
+    },
+    "fields": {
+      "fullName": "Full Name *",
+      "email": "Email Address *",
+      "phone": "Mobile Number (WhatsApp)",
+      "country": "Country",
+      "specialty": "Consulting Specialty *",
+      "experience": "Years of Experience",
+      "desiredDepartment": "Which department would you like to advise?",
+      "departmentPlaceholder": "Choose from the departments above?",
+      "cv": "CV (PDF or Word, up to {{size}}MB)",
+      "removeFile": "Remove file",
+      "uploadCv": "Upload your CV",
+      "linkedin": "LinkedIn or Portfolio URL",
+      "motivation": "Why do you want to join as a consultant? *",
+      "availability": "Your Weekly Availability",
+      "availabilityPlaceholder": "Example: One hour per week for the regular meeting",
+      "termsBefore": "I agree to the processing of my data for the purpose of reviewing my application in accordance with the",
+      "privacyPolicy": "Privacy Policy",
+      "termsAfter": "."
+    },
+    "specialties": {
+      "ai": "Artificial Intelligence & Data",
+      "education": "Education & Curricula",
+      "business": "Entrepreneurship & Management",
+      "media": "Media & Marketing",
+      "finance": "Finance & Governance",
+      "technology": "Technology & Platforms",
+      "hr": "Human Resources & Development",
+      "partnerships": "Partnerships & Relations",
+      "other": "Other"
+    },
+    "errors": {
+      "fileTooLarge": "The CV exceeds {{size}}MB. Please reduce the file size and try again.",
+      "termsRequired": "You must agree to data processing for the purpose of reviewing your application.",
+      "validation": "Please check the required fields and try again.",
+      "submitFailed": "Your application could not be submitted. Please try again shortly."
+    },
+    "form": {
+      "submitting": "Submitting?",
+      "submit": "Submit Application"
+    }
+  },
+  "ambassadorProgram": {
+    "seo": {
+      "title": "Digital Transformation Ambassadors",
+      "description": "Join a network of digital transformation leaders at Arab universities. The EMC Ambassadors Program offers university students specialized free training, an accredited certificate, and the opportunity to lead their campus community."
+    },
+    "hero": {
+      "eyebrow": "Digital Leadership Program",
+      "title": "Digital Transformation Ambassadors",
+      "subtitle": "Join a network of digital transformation leaders at Arab universities through EMC?s initiative to empower the next generation of changemakers.",
+      "primaryAction": "Apply Now",
+      "secondaryAction": "Meet the Team"
+    },
+    "breadcrumbs": {
+      "home": "Home",
+      "join": "Join Us",
+      "ambassador": "Digital Transformation Ambassadors"
+    },
+    "benefits": {
+      "eyebrow": "Why Become an Ambassador?",
+      "title": "Program Benefits",
+      "description": "More than just a title: a comprehensive program that develops your leadership and digital skills and opens doors to professional opportunities.",
+      "items": {
+        "certificate": {
+          "title": "Certified Ambassador Certificate",
+          "description": "Earn an official EMC-accredited certificate that strengthens your professional profile and academic standing."
+        },
+        "leadership": {
+          "title": "Real Community Leadership",
+          "description": "Become the official voice of digital transformation at your university and organize events and workshops that make a tangible impact."
+        },
+        "training": {
+          "title": "Free Specialized Training",
+          "description": "Get full access to EMC training tracks and guidance from industry experts throughout the program."
+        }
+      }
+    },
+    "roles": {
+      "eyebrow": "What You Will Do",
+      "title": "Digital Ambassador Roles",
+      "description": "An ambassador?s responsibilities vary according to their university environment and capabilities, but all share one goal: promoting a culture of digital transformation.",
+      "items": {
+        "awareness": {
+          "title": "Awareness & Outreach",
+          "description": "Promote digital transformation through university events and initiatives."
+        },
+        "community": {
+          "title": "Community Building",
+          "description": "Create student groups interested in technology and strengthen connections between them."
+        },
+        "events": {
+          "title": "Event Organization",
+          "description": "Organize workshops, competitions, and hackathons in collaboration with the EMC team."
+        },
+        "marketing": {
+          "title": "Digital Marketing",
+          "description": "Create digital content that reflects EMC?s mission within the university community."
+        },
+        "guidance": {
+          "title": "Guidance & Mentorship",
+          "description": "Help students discover and access EMC training and educational programs."
+        }
+      }
+    },
+    "journey": {
+      "eyebrow": "How to Join",
+      "title": "Your Journey to Digital Ambassadorship",
+      "description": "A clear and transparent process that respects your time and keeps you informed at every stage.",
+      "steps": {
+        "application": {
+          "title": "Submit Your Application",
+          "description": "Complete the online application form with the required details. The process takes no more than 20 minutes."
+        },
+        "review": {
+          "title": "Application Review",
+          "description": "The EMC team reviews your application within 7?10 business days and assesses how well you meet the program requirements."
+        },
+        "interview": {
+          "title": "Selection Interview",
+          "description": "We conduct a short interview to explore your motivations and leadership aspirations at your university."
+        },
+        "training": {
+          "title": "Preparatory Training",
+          "description": "Take part in an intensive preparation program that equips you to serve as an active ambassador using EMC tools and resources."
+        },
+        "launch": {
+          "title": "Official Launch",
+          "description": "You are officially announced as a Digital Transformation Ambassador and begin leading your academic community."
+        }
+      }
+    },
+    "requirements": {
+      "eyebrow": "Who We Are Looking For",
+      "title": "Eligibility Requirements",
+      "description": "We are not looking for perfection. We are looking for passion, commitment, and a genuine desire to make a difference.",
+      "items": {
+        "activeStudent": "An active undergraduate or postgraduate university student.",
+        "technologyPassion": "A genuine passion for technology and digital transformation.",
+        "communicationLeadership": "Strong communication and leadership skills within the university environment.",
+        "languageSkills": "Proficiency in Arabic; English is an added advantage.",
+        "monthlyAvailability": "The ability to dedicate 5?8 hours per month to the program.",
+        "initiative": "An initiative-driven mindset and creative problem-solving skills."
+      }
+    },
+    "cta": {
+      "badge": "Applications Are Now Open",
+      "title": "Start Your Journey as a Digital Transformation Ambassador",
+      "description": "Apply through the online form, answer the questions, and upload your documents. The EMC team will contact you within 10 business days.",
+      "apply": "Apply Now",
+      "volunteer": "Volunteer Program"
+    }
+  }
+  ,
+"contactFaq": {
+  "title": "Frequently Asked Questions",
+  "description": "Quick answers to common questions. If you cannot find what you need, use the contact form or the appropriate email address.",
+  "links": {
+    "refundPolicy": "Cancellation and Refund Policy",
+    "privacyPolicy": "Privacy Policy",
+    "cookiesPolicy": "Cookie Policy",
+    "complaints": "Complaints Procedure",
+    "accessibility": "Accessibility Statement"
+  },
+  "items": {
+    "registration": {
+      "question": "How do I register for a course or program?",
+      "answer": "Browse the program catalog on the Courses page, choose the program that suits you, and follow the registration steps. You may be asked to create an account or complete a placement test, depending on the program."
+    },
+    "contact": {
+      "question": "What is the difference between the general email and the support email?",
+      "answer": "Use {{email}} for general inquiries, privacy matters, complaints, and partnerships. Use {{supportEmail}} for technical support and login or platform issues."
+    },
+    "workshop": {
+      "question": "How do I submit an official workshop request?",
+      "answer": "Use the dedicated Workshop Request form. The general contact form does not collect all the operational details required."
+    },
+    "refund": {
+      "question": "Can I get a refund for my registration fee?",
+      "beforeLink": "The refund policy depends on the program type and cancellation date. Please review the",
+      "afterLink": "or contact us at {{email}}."
+    },
+    "certificate": {
+      "question": "How can I verify my certificate?",
+      "answer": "Use the certificate verification page with the code or link provided on your certificate. If you encounter a problem, send the code to {{email}}."
+    },
+    "privacy": {
+      "question": "How does EMC handle my personal data?",
+      "beforeLink": "We comply with AVG/GDPR. Read our",
+      "middleLink": "and",
+      "afterLink": ". You can manage your cookie consent from the website footer."
+    },
+    "complaint": {
+      "question": "I have a complaint. What should I do?",
+      "beforeLink": "Review the",
+      "afterLink": "and send your details to {{email}}. For urgent technical issues: {{supportEmail}}."
+    },
+    "mobile": {
+      "question": "Is the platform available on mobile devices?",
+      "beforeLink": "Yes, the design is responsive. For more information about accessibility, please read our",
+      "afterLink": "."
+    }
+  }
+}
+,
+"learningPathsPage": {
+  "availableNow": "Available for Enrollment Now",
+  "units": "Units",
+  "projects": "Projects",
+  "weeklyLoad": "Weekly Load",
+  "day": "day",
+  "twoDays": "two days",
+  "days": "days",
+  "loading": "Loading learning paths",
+  "empty": {
+    "title": "No Matching Learning Paths",
+    "description": "Try changing your search criteria or browse the available courses"
+  },
+  "browseCourses": "Browse Courses",
+  "resetFilters": "Reset Filters",
+  "path": "path",
+  "pathsFrom": "of {{count}} on this page",
+  "previous": "Previous",
+  "next": "Next",
+  "advisor": {
+    "title": "Not Sure Which Path to Choose?",
+    "description": "Contact us and one of our advisors will help you choose the path that best matches your goals and current level.",
+    "button": "Contact an Advisor"
+  }
+},
+"learningPathsFilterBar": {
+  "price": "Price",
+  "allPrices": "All prices",
+  "free": "Free",
+  "paid": "Paid",
+  "featuredOnly": "Featured only",
+  "level": "Level",
+  "enrollmentStatus": "Enrollment status",
+  "allStatuses": "All statuses",
+  "open": "Enrollment open",
+  "closed": "Enrollment closed",
+  "loadError": "Unable to load learning paths. Check your connection and reload the page.",
+  "apiEmpty": "There are currently no published learning paths.",
+  "of": "of",
+  "path": "path"
+},"homePlatformBento": {
+  "eyebrow": "The EMC Ecosystem",
+  "title": "An operating interface between the LMS and the organization",
+  "description": "A visual experience connecting learning with the organizational structure. Move seamlessly between the catalog, interactive map, and learning domains.",
+  "explore": "Explore",
+  "blocks": {
+    "catalog": {
+      "title": "Program Catalog",
+      "description": "Courses, workshops, and learning paths with modern filtering and browsing."
+    },
+    "departments": {
+      "title": "Department Map",
+      "description": "An interactive organizational structure connecting teams with senior management."
+    },
+    "tracks": {
+      "title": "Twelve Learning Domains",
+      "description": "Connected learning domains presented through a knowledge-platform experience."
+    }
+  }
+},
+"homeCinematicHero": {
+  "ecosystem": "The EMC Ecosystem",
+  "actions": {
+    "explore": "Explore Programs",
+    "join": "Get Started for Free",
+    "tracks": "Learning Paths & Certificates"
+  },
+  "platforms": {
+    "sadeem": "Sadeem Community",
+    "english": "English Institute",
+    "kids": "Future Minds for Kids"
+  },
+  "orbit": {
+    "center": "Twelve Core Themes",
+    "axis": "Theme",
+    "explore": "Explore"
+  },
+  "themes": {
+    "academic": { "title": "Academic Pathways", "description": "Structured academic guidance from school to university and beyond." },
+    "global": { "title": "Global Learning", "description": "International learning programs and cross-border opportunities that broaden horizons." },
+    "language": { "title": "Language Institute", "description": "Developing multilingual language and communication skills." },
+    "ai": { "title": "Artificial Intelligence & Digital Empowerment", "description": "Building capabilities in artificial intelligence and modern technology." },
+    "career": { "title": "Professional Skills & Development", "description": "Preparing talent for the job market and strengthening professional skills." },
+    "leadership": { "title": "Leadership (Pioneers)", "description": "Empowering future leaders and pioneers with leadership skills." },
+    "awareness": { "title": "Awareness & Knowledge", "description": "Enriching thinking and spreading comprehensive specialist knowledge." },
+    "wellbeing": { "title": "Health & Wellbeing", "description": "Promoting psychological balance and holistic wellbeing." },
+    "finance": { "title": "Financial Awareness", "description": "Building personal financial management and informed investment literacy." },
+    "experiential": { "title": "Applied Experiential Learning", "description": "Practical applications, interactive workshops, and field projects." },
+    "children": { "title": "Children (Future Minds)", "description": "Innovative programs that nurture curiosity and thinking skills in young learners." },
+    "partnerships": { "title": "Partnerships & Alliances", "description": "Impactful international institutional and academic collaboration." }
+  }
+}
+,"impactSection": {
+  "title": "EMC Impact",
+  "description": "Real numbers reflecting our journey and vision to build a more qualified and skilled generation.",
+  "metrics": {
+    "beneficiaries": {
+      "label": "Beneficiaries",
+      "description": "Supporting students and professionals on their journeys"
+    },
+    "campParticipants": {
+      "label": "Camp Registrants",
+      "description": "Workshops, courses, and learning paths"
+    },
+    "countries": {
+      "label": "Countries",
+      "description": "Wide geographical distribution of participants"
+    },
+    "potential": {
+      "label": "Potential",
+      "description": "A vision that can scale toward global impact"
+    }
+  }
+},"homeImpactMetrics": {
+  "metrics": {
+    "beneficiaries": {
+      "label": "Beneficiaries",
+      "sub": "Currently in the ecosystem"
+    },
+    "campParticipants": {
+      "label": "Camp Registrants",
+      "sub": "On-site and online"
+    },
+    "countries": {
+      "label": "Countries",
+      "sub": "Geographical distribution of participants"
+    },
+    "programs": {
+      "label": "Workshops, Courses and Paths",
+      "sub": "Specialized and structured"
+    }
+  }
+}
 }

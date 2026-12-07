@@ -1,4 +1,5 @@
 import { useState, memo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AnimatePresence } from 'framer-motion'
 import { RotateCcw, Search } from 'lucide-react'
 import CourseCard from './CourseCard'
@@ -47,22 +48,27 @@ function EmptyState({
   apiEmpty: boolean
   onResetFilters?: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
       <Search className="mb-5 h-9 w-9 text-muted-300" aria-hidden />
       {apiEmpty ? (
         <>
-          <h3 className="mb-2 font-display text-xl font-black text-deepBlue">لا توجد دورات في الكتالوج</h3>
-          <p className="max-w-md text-sm leading-7 text-muted-500">
-            لم يُعثر على برامج منشورة. يُحدَّث الكتالوج تلقائياً عند نشر دورات جديدة من لوحة الإدارة.
-          </p>
+         <h3 className="mb-2 font-display text-xl font-black text-deepBlue">
+  {t('courses.grid.empty.catalogTitle')}
+</h3>
+<p className="max-w-md text-sm leading-7 text-muted-500">
+  {t('courses.grid.empty.catalogDescription')}
+</p>
         </>
       ) : (
         <>
-          <h3 className="mb-2 font-display text-xl font-black text-deepBlue">لا برامج تطابق فلاترك</h3>
-          <p className="max-w-xs text-sm leading-7 text-muted-500">
-            جرّب تعديل البحث أو إعادة ضبط الفلاتر.
-          </p>
+         <h3 className="mb-2 font-display text-xl font-black text-deepBlue">
+  {t('courses.grid.empty.noResultsTitle')}
+</h3>
+<p className="max-w-xs text-sm leading-7 text-muted-500">
+  {t('courses.grid.empty.noResultsDescription')}
+</p>
           {onResetFilters && (
             <button
               type="button"
@@ -70,7 +76,7 @@ function EmptyState({
               className="emc-cta-line mt-6 text-sm focus-visible:outline-none"
             >
               <RotateCcw className="h-4 w-4" aria-hidden />
-              مسح الفلاتر
+              {t('courses.grid.empty.resetFilters')} 
             </button>
           )}
         </>
@@ -81,6 +87,7 @@ function EmptyState({
 
 /** Full editorial list: all filtered courses, first 12 up front + «عرض المزيد» appending 12 more. */
 function AllCoursesList({ courses }: { courses: CourseItem[] }) {
+  const { t } = useTranslation()
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   // Reset pagination whenever the filtered result set changes — adjusted during
@@ -110,19 +117,19 @@ function AllCoursesList({ courses }: { courses: CourseItem[] }) {
             onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
             className="emc-cta-line text-base focus-visible:outline-none"
           >
-            عرض المزيد
+             {t('courses.grid.loadMore')}
           </button>
-          <p className="text-xs text-muted-500" dir="rtl">
-            عرض{' '}
-            <span className="tabular-nums" dir="ltr">
-              {visible.length.toLocaleString('en-US')}
-            </span>{' '}
-            من{' '}
-            <span className="tabular-nums" dir="ltr">
-              {courses.length.toLocaleString('en-US')}
-            </span>{' '}
-            دورة
-          </p>
+          <p className="text-xs text-muted-500" dir="auto">
+  {t('courses.grid.showing')}{' '}
+  <span className="tabular-nums" dir="ltr">
+    {visible.length.toLocaleString('en-US')}
+  </span>{' '}
+  {t('courses.grid.of')}{' '}
+  <span className="tabular-nums" dir="ltr">
+    {courses.length.toLocaleString('en-US')}
+  </span>{' '}
+  {t('courses.grid.courses')}
+</p>
         </div>
       )}
     </div>
@@ -137,6 +144,7 @@ function CoursesGrid({
   sectionId = 'catalog-courses',
   onResetFilters,
 }: CoursesGridProps) {
+  const { t } = useTranslation()
   const listBody = (
     <>
       {loading && <RowsSkeleton />}
@@ -156,9 +164,11 @@ function CoursesGrid({
                 ))}
               </AnimatePresence>
             </div>
-            <p className="mt-4 text-center text-xs text-muted-500">
-              عرض {courses.length.toLocaleString('en-US')} دورة
-            </p>
+            <p className="mt-4 text-center text-xs text-muted-500" dir="auto">
+  {t('courses.grid.embeddedCount', {
+    count: courses.length.toLocaleString('en-US'),
+  })}
+</p>
           </>
         ) : (
           /* /courses discovery page: every filtered course, load-more past 12 */
@@ -177,10 +187,11 @@ function CoursesGrid({
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mb-6">
           <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-accent-700">
-            جميع الدورات
-          </span>
-          <h2 className="emc-title-arc font-display text-2xl font-black tracking-tight text-deepBlue md:text-3xl">الدورات المتاحة</h2>
-        </div>
+  {t('courses.grid.sectionEyebrow')}
+</span>
+<h2 className="emc-title-arc font-display text-2xl font-black tracking-tight text-deepBlue md:text-3xl">
+  {t('courses.grid.sectionTitle')}
+</h2>        </div>
 
         {/* Opening seam the list begins on a fading hairline, not inside a container */}
         <div className="emc-hairline mb-1" aria-hidden />

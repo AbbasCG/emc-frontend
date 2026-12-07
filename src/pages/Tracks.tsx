@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import PageHeader from '@/components/PageHeader'
 import PublicSeo from '@/components/public/PublicSeo'
 import TracksPageContinued from '@/components/tracks/TracksPageContinued'
-import { themes12 } from '@/data/publicPages'
+import { themes12, t as contentT, type Locale } from '@/data/publicPages'
 import { staggerContainer, staggerItem, viewportOnce } from '@/utils/animations'
 
 const themeIcons = {
@@ -54,14 +54,24 @@ function accentForIndex(i: number) {
 }
 
 export default function Tracks() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+const currentLanguage = i18n.language
+const resolvedLanguage = i18n.resolvedLanguage
+
+const locale = (resolvedLanguage ?? currentLanguage ?? 'ar')
+  .split('-')[0] as Locale
+
+console.log('Current language:', currentLanguage)
+console.log('Resolved language:', resolvedLanguage)
+console.log('Content locale:', locale)
+  const isRTL = locale === 'ar'
   return (
-    <main dir="rtl" className="bg-white pt-[4.75rem] lg:pt-[5rem]">
+<main dir={isRTL ? 'rtl' : 'ltr'} className="bg-white pt-[4.75rem] lg:pt-[5rem]">  
       <PublicSeo
-        title="المحاور الاثنا عشر"
-        description="محاور EMC الاثنا عشر مصفوفة واحدة تجمع التعليم الأكاديمي والعالمي والرقمي والمهني، وكل محور يربطك مباشرة بكتالوج البرامج والدورات."
-        path="/tracks"
-      />
+  title={t('tracks.seoTitle')}
+  description={t('tracks.seoDescription')}
+  path="/tracks"
+/>
       <PageHeader
         title={t('tracks.header.title')}
         subtitle={t('tracks.header.subtitle')}
@@ -83,8 +93,7 @@ export default function Tracks() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.45 }}
-            className="mb-12 max-w-3xl text-right"
-          >
+className={`mb-12 max-w-3xl ${isRTL ? 'text-right' : 'text-left'}`}          >
             <span className="emc-eyebrow mb-4">{t('tracks.eyebrow')}</span>
             <p className="mt-3 text-[1.05rem] font-medium leading-8 text-foreground/73">
               {t('tracks.intro')}
@@ -112,8 +121,7 @@ export default function Tracks() {
                     y: -6,
                     transition: { type: 'spring', stiffness: 420, damping: 28 },
                   }}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.065] bg-white text-right ring-1 ring-line transition-colors hover:border-customBlue/[0.18]"
-                >
+className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.065] bg-white ${isRTL ? 'text-right' : 'text-left'} ring-1 ring-line transition-colors hover:border-customBlue/[0.18]`}                >
                   <span
                     aria-hidden
                     className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${accents.line} via-transparent`}
@@ -133,22 +141,26 @@ export default function Tracks() {
                       </span>
                     </div>
 
-                    <h3 className="min-h-[2.85rem] text-lg font-black leading-snug tracking-tight text-deepBlue sm:text-xl">
-                      {theme.title.ar}
-                    </h3>
-                    <p className="mt-3 flex-1 text-sm font-medium leading-7 text-foreground/72 line-clamp-4">
-                      {theme.shortDescription.ar}
-                    </p>
+                   <h3 className="min-h-[2.85rem] text-lg font-black leading-snug tracking-tight text-deepBlue sm:text-xl">
+  {contentT(theme.title, locale)}
+</h3>
+<p className="mt-3 flex-1 text-sm font-medium leading-7 text-foreground/72 line-clamp-4">
+  {contentT(theme.shortDescription, locale)}
+</p>
+<ul className={`mt-6 flex flex-wrap gap-2 ${isRTL ? 'justify-end' : 'justify-start'}`}>                     {chipBullets.map((b, bulletIndex) => {
+  const bulletText = contentT(b, locale)
 
-                    <ul className="mt-6 flex flex-wrap justify-end gap-2">
-                      {chipBullets.map((b) => (
-                        <li
-                          key={b.ar}
-                          className="rounded-full border border-deepBlue/[0.06] bg-emcBg/90 px-3 py-1 text-[11px] font-bold text-foreground/70"
-                        >
-                          {b.ar.length > 32 ? `${b.ar.slice(0, 31)}…` : b.ar}
-                        </li>
-                      ))}
+  return (
+    <li
+      key={`${theme.id}-${bulletIndex}`}
+      className="rounded-full border border-deepBlue/[0.06] bg-emcBg/90 px-3 py-1 text-[11px] font-bold text-foreground/70"
+    >
+      {bulletText.length > 32
+        ? `${bulletText.slice(0, 31)}…`
+        : bulletText}
+    </li>
+  )
+})}
                     </ul>
 
                     <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="mt-8 pt-5">

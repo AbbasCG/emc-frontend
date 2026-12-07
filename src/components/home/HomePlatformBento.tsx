@@ -1,36 +1,45 @@
+
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { ArrowLeft, BookOpen, LayoutDashboard, Sparkles } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { fadeUp, staggerContainer, staggerItem } from '@/utils/motion'
 
-const blocks = [
-  {
-    title: 'كتالوج البرامج',
-    desc: 'دورات وورش ومسارات بفلترة وتجربة تصفح حديثة.',
-    href: '/courses',
-    icon: BookOpen,
-    span: 'md:col-span-2',
-    accent: 'from-customBlue/[0.14] to-white',
-  },
-  {
-    title: 'خريطة الإدارات',
-    desc: 'هيكل تشغيلي تفاعلي يربط الفرق بالإدارة العليا.',
-    href: '/departments',
-    icon: LayoutDashboard,
-    span: '',
-    accent: 'from-customOrange/[0.12] to-white',
-  },
-  {
-    title: 'المجالات الاثنا عشر',
-    desc: 'مجالات تعلم مترابطة بأسلوب منصة معرفية.',
-    href: '/tracks',
-    icon: Sparkles,
-    span: '',
-    accent: 'from-deepBlue/[0.07] to-emcBg',
-  },
-]
-
 export default function HomePlatformBento() {
+  const { t, i18n } = useTranslation()
+
+  const translate = (key: string) =>
+    t(`homePlatformBento.${key}`, { lng: i18n.language })
+
+  const blocks = [
+    {
+      title: translate('blocks.catalog.title'),
+      desc: translate('blocks.catalog.description'),
+      href: '/courses',
+      icon: BookOpen,
+      span: 'md:col-span-2',
+      accent: 'from-customBlue/[0.14] to-white',
+    },
+    {
+      title: translate('blocks.departments.title'),
+      desc: translate('blocks.departments.description'),
+      href: '/departments',
+      icon: LayoutDashboard,
+      span: '',
+      accent: 'from-customOrange/[0.12] to-white',
+    },
+    {
+      title: translate('blocks.tracks.title'),
+      desc: translate('blocks.tracks.description'),
+      href: '/tracks',
+      icon: Sparkles,
+      span: '',
+      accent: 'from-deepBlue/[0.07] to-emcBg',
+    },
+  ]
+
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
     <section className="relative overflow-hidden border-y border-deepBlue/[0.06] bg-white px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
       <div className="pointer-events-none absolute -left-32 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 rounded-full bg-customBlue/[0.07] blur-3xl" />
@@ -42,14 +51,16 @@ export default function HomePlatformBento() {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.25 }}
-          className="mb-12 max-w-3xl text-right"
+          className={`mb-12 max-w-3xl ${isRTL ? 'text-right' : 'text-left'}`}
         >
           <span className="mb-3 inline-block rounded-full border border-customBlue/25 bg-customBlue/[0.08] px-3 py-1 text-xs font-black text-customBlue">
-            منظومة EMC
+            {translate('eyebrow')}
           </span>
-          <h2 className="text-3xl font-black leading-tight text-deepBlue sm:text-4xl">واجهة تشغيل بين الـ LMS والمؤسسة</h2>
+          <h2 className="text-3xl font-black leading-tight text-deepBlue sm:text-4xl">
+            {translate('title')}
+          </h2>
           <p className="mt-5 text-lg font-medium leading-9 text-deepBlue/72">
-            تجربة بصرية تربط التعلم بالهيكل التنظيمي: انتقل بين الكتالوج، الخريطة التفاعلية، والمجالات بسلاسة.
+            {translate('description')}
           </p>
         </motion.div>
 
@@ -71,6 +82,7 @@ export default function HomePlatformBento() {
                   'group relative overflow-hidden rounded-3xl border border-deepBlue/10 bg-gradient-to-br p-7 text-right ring-1 ring-white/60 backdrop-blur-sm',
                   b.span,
                   b.accent,
+                  isRTL ? 'text-right' : 'text-left',
                 ].join(' ')}
               >
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-tl from-white/80 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
@@ -87,8 +99,12 @@ export default function HomePlatformBento() {
                   to={b.href}
                   className="relative mt-6 inline-flex items-center gap-2 text-sm font-black text-customBlue transition hover:text-accent-700"
                 >
-                  استكشاف
-                  <ArrowLeft size={16} strokeWidth={2.5} />
+                  {translate('explore')}
+                  <ArrowLeft
+                    size={16}
+                    strokeWidth={2.5}
+                    className={isRTL ? '' : 'rotate-180'}
+                  />
                 </Link>
                 <div className="pointer-events-none absolute -bottom-10 left-4 h-24 w-24 rounded-full bg-customBlue/10 blur-2xl transition-opacity group-hover:opacity-80" />
               </motion.div>

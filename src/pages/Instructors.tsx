@@ -1,6 +1,8 @@
+
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
   BookOpen,
@@ -29,13 +31,17 @@ function getDetailPath(ins: InstructorPublic): string | null {
 /* ── Instructor card ───────────────────────────────────────────────── */
 
 function InstructorCard({ ins }: { ins: InstructorPublic }) {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = language.startsWith('ar')
   const detailPath = getDetailPath(ins)
   const specialization = ins.specialization ?? ins.expertise
 
   return (
     <motion.article
       variants={staggerItem}
-      className="group relative flex flex-col overflow-hidden rounded-[1.4rem] border border-deepBlue/[0.08] bg-white text-right shadow-emc-md ring-1 ring-line transition-all duration-300 ease-emc hover:-translate-y-1 hover:border-customBlue/25 hover:shadow-emc-lg"
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className={`group relative flex flex-col overflow-hidden rounded-[1.4rem] border border-deepBlue/[0.08] bg-white shadow-emc-md ring-1 ring-line transition-all duration-300 ease-emc hover:-translate-y-1 hover:border-customBlue/25 hover:shadow-emc-lg ${isRTL ? 'text-right' : 'text-left'}`}
     >
       {/* Decorative glow */}
       <div className="pointer-events-none absolute -left-12 -top-8 h-40 w-40 rounded-full bg-customBlue/[0.06] blur-3xl transition duration-500 group-hover:bg-customOrange/[0.08]" />
@@ -72,7 +78,7 @@ function InstructorCard({ ins }: { ins: InstructorPublic }) {
 
       {/* Bio */}
       {ins.bio && (
-        <p className="line-clamp-2 px-6 pb-3 text-[12px] font-medium leading-relaxed text-deepBlue/60">
+        <p className={`line-clamp-2 px-6 pb-3 text-[12px] font-medium leading-relaxed text-deepBlue/60 ${isRTL ? 'text-right' : 'text-left'}`}>
           {ins.bio}
         </p>
       )}
@@ -83,19 +89,19 @@ function InstructorCard({ ins }: { ins: InstructorPublic }) {
           {(ins.courses_count ?? 0) > 0 && (
             <span className="flex items-center gap-1">
               <BookOpen className="h-3.5 w-3.5 text-accent-700" />
-              <span className="font-latin tabular-nums">{fmt(ins.courses_count)}</span> دورة
+              <span className="font-latin tabular-nums">{fmt(ins.courses_count)}</span> {t('instructors.card.courses')}
             </span>
           )}
           {(ins.learning_paths_count ?? 0) > 0 && (
             <span className="flex items-center gap-1">
               <GraduationCap className="h-3.5 w-3.5 text-customBlue" />
-              <span className="font-latin tabular-nums">{fmt(ins.learning_paths_count)}</span> مسار
+              <span className="font-latin tabular-nums">{fmt(ins.learning_paths_count)}</span> {t('instructors.card.paths')}
             </span>
           )}
           {(ins.courses_count ?? 0) === 0 && (ins.learning_paths_count ?? 0) === 0 && (
             <span className="flex items-center gap-1">
               <GraduationCap className="h-3.5 w-3.5 text-customBlue" />
-              مدرب معتمد
+              {t('instructors.card.certified')}
             </span>
           )}
         </div>
@@ -105,12 +111,12 @@ function InstructorCard({ ins }: { ins: InstructorPublic }) {
             to={detailPath}
             className="inline-flex items-center gap-1.5 rounded-xl border border-customBlue/20 bg-customBlue/[0.06] px-3.5 py-2 text-[11px] font-black text-customBlue transition duration-300 ease-emc hover:bg-customBlue hover:text-white"
           >
-            عرض الملف
-            <ArrowLeft className="h-3.5 w-3.5" />
+            {t('instructors.card.viewProfile')}
+            <ArrowLeft className={`h-3.5 w-3.5 ${isRTL ? '' : 'rotate-180'}`} />
           </Link>
         ) : (
           <span className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] font-semibold text-slate-400">
-            مدرب EMC
+            {t('instructors.card.emcInstructor')}
           </span>
         )}
       </div>
@@ -121,6 +127,10 @@ function InstructorCard({ ins }: { ins: InstructorPublic }) {
 /* ── Page ──────────────────────────────────────────────────────────── */
 
 export default function Instructors() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = language.startsWith('ar')
+
   const [rows,    setRows]    = useState<InstructorPublic[]>([])
   const [loading, setLoading] = useState(true)
   const [err,     setErr]     = useState('')
@@ -130,10 +140,10 @@ export default function Instructors() {
     let alive = true
     fetchInstructors()
       .then((list) => { if (alive) setRows(list) })
-      .catch(() => { if (alive) setErr('تعذر تحميل قائمة المدربين.') })
+      .catch(() => { if (alive) setErr(t('instructors.errors.loadFailed')) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [])
+  }, [t])
 
   const filtered = search.trim()
     ? rows.filter((r) =>
@@ -144,19 +154,19 @@ export default function Instructors() {
     : rows
 
   return (
-    <main className="bg-emcBg pt-20">
+    <main className="bg-emcBg pt-20" dir={isRTL ? 'rtl' : 'ltr'}>
       <PublicSeo
-        title="المدربون"
-        description="تعرّف على الكادر التدريبي في EMC: خبراء يقودون الجلسات والمسارات التعليمية بجودة مؤسسية، مع سيرة كل مدرب والدورات والمسارات المرتبطة به."
+        title={t('instructors.seo.title')}
+        description={t('instructors.seo.description')}
         path="/instructors"
       />
       <PublicPageHero
-        eyebrow="الكادر التدريبي"
-        title="مدربون يصنعون أثراً حقيقياً"
-        subtitle="تعرّف على خبراء EMC الذين يقودون الجلسات والمسارات بجودة مؤسسية وتجربة تعلم حديثة."
+        eyebrow={t('instructors.hero.eyebrow')}
+        title={t('instructors.hero.title')}
+        subtitle={t('instructors.hero.subtitle')}
         breadcrumbs={[
-          { label: 'الرئيسية', href: '/' },
-          { label: 'المدربون' },
+          { label: t('instructors.breadcrumbs.home'), href: '/' },
+          { label: t('instructors.breadcrumbs.current') },
         ]}
       />
 
@@ -164,27 +174,27 @@ export default function Instructors() {
         <div className="mx-auto max-w-7xl">
           <SectionHeader
             align="right"
-            className="!mr-0 !max-w-2xl !text-right"
-            title="الكتالوج"
-            description="اختر المدرب لقراءة السيرة والدورات المرتبطة به."
+            className={`!mr-0 !max-w-2xl ${isRTL ? '!text-right' : '!text-left'}`}
+            title={t('instructors.catalog.title')}
+            description={t('instructors.catalog.description')}
           />
 
           {/* Search */}
           {!loading && rows.length > 0 && (
-            <div className="relative mt-6 max-w-md" dir="rtl">
-              <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className={`relative mt-6 max-w-md ${isRTL ? '' : 'ml-auto'}`} dir={isRTL ? 'rtl' : 'ltr'}>
+              <Search className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 ${isRTL ? 'right-4' : 'left-4'}`} />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="ابحث باسم أو تخصص..."
-                className="emc-focus-ring h-11 w-full rounded-2xl border border-deepBlue/10 bg-white pr-10 pl-4 text-[13px] font-semibold text-deepBlue shadow-emc outline-none transition placeholder:text-slate-400 focus:border-customBlue focus:ring-4 focus:ring-customBlue/10"
+                placeholder={t('instructors.search.placeholder')}
+                className={`emc-focus-ring h-11 w-full rounded-2xl border border-deepBlue/10 bg-white ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'} text-[13px] font-semibold text-deepBlue shadow-emc outline-none transition placeholder:text-slate-400 focus:border-customBlue focus:ring-4 focus:ring-customBlue/10`}
               />
             </div>
           )}
 
           {err && (
-            <p className="mt-6 rounded-xl bg-orange-50 px-4 py-3 text-right text-sm font-bold text-accent-700 ring-1 ring-orange-100">
+            <p className={`mt-6 rounded-xl bg-orange-50 px-4 py-3 text-sm font-bold text-accent-700 ring-1 ring-orange-100 ${isRTL ? 'text-right' : 'text-left'}`}>
               {err}
             </p>
           )}
@@ -199,7 +209,9 @@ export default function Instructors() {
             <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-dashed border-deepBlue/10 bg-white py-20 text-center shadow-emc">
               <GraduationCap className="mb-4 h-12 w-12 text-deepBlue/15" />
               <p className="font-display font-black tracking-tight text-deepBlue">
-                {rows.length === 0 ? 'لا يوجد مدربون متاحون حالياً' : 'لا نتائج مطابقة للبحث'}
+                {rows.length === 0
+                  ? t('instructors.empty.noInstructors')
+                  : t('instructors.empty.noResults')}
               </p>
               {search && (
                 <button
@@ -207,15 +219,15 @@ export default function Instructors() {
                   onClick={() => setSearch('')}
                   className="mt-3 text-[12px] font-black text-customBlue hover:underline"
                 >
-                  مسح البحث
+                  {t('instructors.search.clear')}
                 </button>
               )}
               <Link
                 to="/courses"
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-customBlue px-6 py-2.5 text-[12px] font-black text-white transition hover:opacity-90"
               >
-                تصفح الدورات التدريبية
-                <ArrowLeft className="h-4 w-4" />
+                {t('instructors.empty.browseCourses')}
+                <ArrowLeft className={`h-4 w-4 ${isRTL ? '' : 'rotate-180'}`} />
               </Link>
             </div>
           ) : (

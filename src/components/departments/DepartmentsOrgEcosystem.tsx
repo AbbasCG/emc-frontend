@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -14,8 +15,21 @@ import {
   Waypoints,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import SectionHeader from '@/components/sections/SectionHeader'
 import { departments10, type PublicDepartment } from '@/data/publicPages'
+
+type LocalizedText = {
+  ar: string
+  en?: string
+  nl?: string
+}
+
+function getLocalizedText(value: LocalizedText, language: string): string {
+  if (language.startsWith('nl')) return value.nl || value.en || value.ar
+  if (language.startsWith('en')) return value.en || value.ar
+  return value.ar
+}
 
 const iconMap: Record<string, LucideIcon> = {
   Building2,
@@ -53,6 +67,7 @@ function DeptNode({
   hovered,
   onSelect,
   onHover,
+  language,
   variant = 'satellite',
 }: {
   dept: PublicDepartment
@@ -61,8 +76,10 @@ function DeptNode({
   hovered: boolean
   onSelect: () => void
   onHover: (enter: boolean) => void
+  language: string
   variant?: 'satellite' | 'hub'
 }) {
+  const { t } = useTranslation()
   const Icon = iconMap[dept.icon] ?? Building2
   const ring = accentRing[accent % 3]
 
@@ -89,8 +106,12 @@ function DeptNode({
         <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-customBlue transition-colors duration-300 group-hover:bg-customBlue group-hover:text-white">
           <Icon size={24} strokeWidth={2} aria-hidden />
         </span>
-        <span className="relative mt-3 line-clamp-3 text-xs font-black leading-snug text-white sm:text-sm">{dept.title.ar}</span>
-        <span className="relative mt-2 text-[10px] font-bold leading-relaxed text-white/70">النواة · التوجيه · الحوكمة العليا</span>
+        <span className="relative mt-3 line-clamp-3 text-xs font-black leading-snug text-white sm:text-sm">
+          {getLocalizedText(dept.title, language)}
+        </span>
+        <span className="relative mt-2 text-[10px] font-bold leading-relaxed text-white/70">
+          {t('departmentsOrgEcosystem.hubSubtitle')}
+        </span>
         {(active || hovered) && (
           <motion.span
             layoutId="hub-pulse"
@@ -135,7 +156,7 @@ function DeptNode({
           active || hovered ? 'text-customBlue' : 'group-hover:text-customBlue',
         ].join(' ')}
       >
-        {dept.title.ar}
+        {getLocalizedText(dept.title, language)}
       </span>
       {active && (
         <motion.span
@@ -148,6 +169,10 @@ function DeptNode({
 }
 
 export default function DepartmentsOrgEcosystem() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.language
+  const isRTL = language.startsWith('ar')
+
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 
@@ -189,9 +214,9 @@ export default function DepartmentsOrgEcosystem() {
         <SectionHeader
           align="right"
           className="!mr-0 !max-w-3xl !text-right"
-          eyebrow="خريطة التشغيل"
-          title="منظومة الإدارات مركز تحكم مؤسسي"
-          description="تخطيط تفاعلي يربط الإدارة العليا بالوحدات التنفيذية: مرر المؤشر أو اختر إدارة لرؤية مسار الربط والتفاصيل."
+          eyebrow={t('departmentsOrgEcosystem.header.eyebrow')}
+          title={t('departmentsOrgEcosystem.header.title')}
+          description={t('departmentsOrgEcosystem.header.description')}
         />
 
         <div className="mt-12 hidden gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_min(100%,340px)] lg:items-start lg:gap-14 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -265,6 +290,7 @@ export default function DepartmentsOrgEcosystem() {
                 accent={0}
                 active={selectedId === center.id}
                 hovered={hoveredId === center.id}
+                language={language}
                 onSelect={() => setSelectedId((id) => (id === center.id ? null : center.id))}
                 onHover={(enter) => setHoveredId(enter ? center.id : null)}
               />
@@ -283,6 +309,7 @@ export default function DepartmentsOrgEcosystem() {
                     accent={i + 1}
                     active={selectedId === dept.id}
                     hovered={hoveredId === dept.id}
+                    language={language}
                     onSelect={() => setSelectedId((id) => (id === dept.id ? null : dept.id))}
                     onHover={(enter) => setHoveredId(enter ? dept.id : null)}
                   />
@@ -301,13 +328,21 @@ export default function DepartmentsOrgEcosystem() {
             initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="rounded-2xl border border-white/20 bg-gradient-to-br from-deepBlue to-[#0a1f32] p-5 text-right text-white shadow-emc-lg backdrop-blur-md"
+            className={[
+              'rounded-2xl border border-white/20 bg-gradient-to-br from-deepBlue to-[#0a1f32] p-5 text-white shadow-emc-lg backdrop-blur-md',
+              isRTL ? 'text-right' : 'text-left',
+            ].join(' ')}
+            dir={isRTL ? 'rtl' : 'ltr'}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-customOrange">الإدارة العليا</p>
-                <h3 className="mt-1 text-lg font-black">{center.title.ar}</h3>
-                <p className="mt-2 text-sm leading-7 text-white/85">{center.description.ar}</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-customOrange">
+                  {t('departmentsOrgEcosystem.executiveLabel')}
+                </p>
+                <h3 className="mt-1 text-lg font-black">{getLocalizedText(center.title, language)}</h3>
+                <p className="mt-2 text-sm leading-7 text-white/85">
+                  {getLocalizedText(center.description, language)}
+                </p>
               </div>
               <Building2 className="shrink-0 text-customBlue" size={32} />
             </div>
@@ -322,25 +357,38 @@ export default function DepartmentsOrgEcosystem() {
                   key={dept.id}
                   layout
                   className={[
-                    'overflow-hidden rounded-2xl border bg-white/95 text-right shadow-emc backdrop-blur-sm transition-colors',
+                    'overflow-hidden rounded-2xl border bg-white/95 shadow-emc backdrop-blur-sm transition-colors',
                     open ? 'border-customOrange/45 ring-2 ring-customOrange/25' : 'border-deepBlue/10 hover:border-customBlue/30',
                   ].join(' ')}
                 >
                   <button
                     type="button"
                     onClick={() => setSelectedId(open ? null : dept.id)}
-                    className="flex w-full items-center gap-3 p-4 text-right"
+                    className={[
+                      'flex w-full items-center gap-3 p-4',
+                      isRTL ? 'text-right' : 'text-left',
+                    ].join(' ')}
+                    dir={isRTL ? 'rtl' : 'ltr'}
                   >
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-deepBlue/[0.05] text-customBlue ring-1 ring-deepBlue/[0.06]">
                       <Icon size={20} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-black text-deepBlue">{dept.title.ar}</span>
+                      <span className="block text-sm font-black text-deepBlue">
+                        {getLocalizedText(dept.title, language)}
+                      </span>
                       <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-relaxed text-deepBlue/55">
-                        {dept.description.ar}
+                        {getLocalizedText(dept.description, language)}
                       </span>
                     </span>
-                    <ChevronLeft className={['shrink-0 text-deepBlue/40 transition-transform', open ? '-rotate-90' : ''].join(' ')} size={18} />
+                    <ChevronLeft
+                      className={[
+                        'shrink-0 text-deepBlue/40 transition-transform',
+                        open ? '-rotate-90' : '',
+                        !isRTL ? 'rotate-180' : '',
+                      ].join(' ')}
+                      size={18}
+                    />
                   </button>
                   <AnimatePresence initial={false}>
                     {open && (
@@ -350,11 +398,14 @@ export default function DepartmentsOrgEcosystem() {
                         exit={{ height: 0, opacity: 0 }}
                         className="border-t border-deepBlue/[0.06] bg-emcBg px-4 pb-4 pt-3"
                       >
-                        <ul className="space-y-2">
-                          {dept.responsibilities.map((r) => (
-                            <li key={r.ar} className="flex gap-2 text-xs font-semibold leading-relaxed text-deepBlue/80">
+                        <ul className="space-y-2" dir={isRTL ? 'rtl' : 'ltr'}>
+                          {dept.responsibilities.map((responsibility, index) => (
+                            <li
+                              key={`${dept.id}-responsibility-${index}`}
+                              className="flex gap-2 text-xs font-semibold leading-relaxed text-deepBlue/80"
+                            >
                               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-customOrange" />
-                              {r.ar}
+                              {getLocalizedText(responsibility, language)}
                             </li>
                           ))}
                         </ul>
@@ -378,6 +429,10 @@ function SpotlightPanel({
   selected: PublicDepartment | null
   onClose: () => void
 }) {
+  const { t, i18n } = useTranslation()
+  const language = i18n.language
+  const isRTL = language.startsWith('ar')
+
   return (
     <div className="relative min-h-[300px] overflow-hidden rounded-[1.35rem] border border-deepBlue/10 bg-white/90 shadow-emc-lg backdrop-blur-xl">
       <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-l from-customBlue via-ocean to-deepBlue" />
@@ -390,34 +445,46 @@ function SpotlightPanel({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className="relative p-6 text-right sm:p-8"
+            className={[
+              'relative p-6 sm:p-8',
+              isRTL ? 'text-right' : 'text-left',
+            ].join(' ')}
+            dir={isRTL ? 'rtl' : 'ltr'}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-black text-customBlue">معاينة الإدارة</p>
-                <h3 className="mt-2 text-xl font-black leading-snug text-deepBlue sm:text-2xl">{selected.title.ar}</h3>
+                <p className="text-xs font-black text-customBlue">
+                  {t('departmentsOrgEcosystem.spotlight.preview')}
+                </p>
+                <h3 className="mt-2 text-xl font-black leading-snug text-deepBlue sm:text-2xl">
+                  {getLocalizedText(selected.title, language)}
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 className="rounded-xl px-3 py-1.5 text-xs font-black text-deepBlue/45 transition hover:bg-deepBlue/[0.05] hover:text-deepBlue"
               >
-                إغلاق
+                {t('departmentsOrgEcosystem.spotlight.close')}
               </button>
             </div>
-            <p className="mt-4 text-sm font-medium leading-8 text-deepBlue/72">{selected.description.ar}</p>
-            <p className="mt-6 text-[10px] font-black uppercase tracking-[0.18em] text-customOrange">مسؤوليات رئيسية</p>
+            <p className="mt-4 text-sm font-medium leading-8 text-deepBlue/72">
+              {getLocalizedText(selected.description, language)}
+            </p>
+            <p className="mt-6 text-[10px] font-black uppercase tracking-[0.18em] text-customOrange">
+              {t('departmentsOrgEcosystem.spotlight.responsibilities')}
+            </p>
             <ul className="mt-3 space-y-2.5">
-              {selected.responsibilities.map((r, idx) => (
+              {selected.responsibilities.map((responsibility, idx) => (
                 <motion.li
-                  key={r.ar}
+                  key={`${selected.id}-responsibility-${idx}`}
                   initial={{ opacity: 0, x: 10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: idx * 0.05 }}
                   className="flex gap-3 rounded-xl border border-deepBlue/[0.07] bg-emcBg px-3 py-2.5 text-sm font-semibold leading-relaxed text-deepBlue/88 shadow-sm"
                 >
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-customBlue shadow-[0_0_8px_rgba(38,145,201,0.5)]" />
-                  {r.ar}
+                  {getLocalizedText(responsibility, language)}
                 </motion.li>
               ))}
             </ul>
@@ -428,20 +495,27 @@ function SpotlightPanel({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="relative flex h-full min-h-[300px] flex-col justify-center p-8 text-right"
+            className={[
+              'relative flex h-full min-h-[300px] flex-col justify-center p-8',
+              isRTL ? 'text-right' : 'text-left',
+            ].join(' ')}
+            dir={isRTL ? 'rtl' : 'ltr'}
           >
-            <p className="text-xs font-black text-customOrange">وضع الاستكشاف</p>
-            <h3 className="mt-2 text-lg font-black text-deepBlue">اختر عقدة في الخريطة</h3>
+            <p className="text-xs font-black text-customOrange">
+              {t('departmentsOrgEcosystem.exploration.mode')}
+            </p>
+            <h3 className="mt-2 text-lg font-black text-deepBlue">
+              {t('departmentsOrgEcosystem.exploration.title')}
+            </h3>
             <p className="mt-3 text-sm leading-8 text-deepBlue/65">
-              تُظهر اللوحة الجانبية وصف الإدارة ومسؤولياتها فور الاختيار مع تمييز بصري للخطوط بين الإدارة العليا
-              والوحدات المحيطة.
+              {t('departmentsOrgEcosystem.exploration.description')}
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <span className="rounded-full border border-customBlue/25 bg-customBlue/[0.08] px-3 py-1.5 text-[11px] font-black text-customBlue">
-                خطوط EMC متدرجة
+                {t('departmentsOrgEcosystem.exploration.badgeOne')}
               </span>
               <span className="rounded-full border border-customOrange/30 bg-customOrange/[0.08] px-3 py-1.5 text-[11px] font-black text-deepBlue">
-                تفاعل فوري
+                {t('departmentsOrgEcosystem.exploration.badgeTwo')}
               </span>
             </div>
           </motion.div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import { useParams, Link, useNavigate, useLocation } from 'react-router'
 import { motion } from 'framer-motion'
@@ -163,18 +164,32 @@ function readFaq(path: LearningPath): FaqItem[] {
  * become a phrase; any other fraction falls back to the shared duration label
  * rather than rounding a real number into a wrong one.
  */
-function monthsPhrase(value: number): string | null {
+function monthsPhrase(value: number, language: string): string | null {
   if (!Number.isFinite(value) || value <= 0) return null
+
   const whole = Math.floor(value)
   const fraction = value - whole
   const hasHalf = Math.abs(fraction - 0.5) < 0.01
+
   if (!hasHalf && fraction > 0.01) return null
+
+  if (language === 'en') {
+    if (hasHalf) return `${whole + 0.5} months`
+    return `${whole} ${whole === 1 ? 'month' : 'months'}`
+  }
+
+  if (language === 'nl') {
+    if (hasHalf) return `${whole + 0.5} maanden`
+    return `${whole} ${whole === 1 ? 'maand' : 'maanden'}`
+  }
+
   if (hasHalf) {
     if (whole === 0) return 'نصف شهر'
     if (whole === 1) return 'شهر ونصف'
     if (whole <= 9) return `${toLatinDigits(whole)} أشهر ونصف`
     return `${toLatinDigits(whole)} شهراً ونصف`
   }
+
   if (whole === 1) return 'شهر واحد'
   if (whole === 2) return 'شهران'
   if (whole <= 10) return `${toLatinDigits(whole)} أشهر`
@@ -182,13 +197,15 @@ function monthsPhrase(value: number): string | null {
 }
 
 /** Months when the API counts in months, otherwise the real label in its own unit. */
-function durationHeadline(path: LearningPath): string | null {
+function durationHeadline(path: LearningPath, language: string): string | null {
   const unit = (path.duration_unit ?? '').toLowerCase()
   const value = Number(path.duration)
+
   if (unit === 'months' && Number.isFinite(value)) {
-    const phrase = monthsPhrase(value)
+    const phrase = monthsPhrase(value, language)
     if (phrase) return phrase
   }
+
   return formatPathDuration(path)
 }
 
@@ -197,25 +214,46 @@ function durationHeadline(path: LearningPath): string | null {
  * Arabic hour phrase; a string (typically a range like «6–8») passes through and
  * only gains the unit when it does not already carry one. No field, no line.
  */
-function weeklyLoadLabel(path: LearningPath): string | null {
+function weeklyLoadLabel(path: LearningPath, language: string): string | null {
   const raw = path as unknown as Record<string, unknown>
+
   const value =
     raw.weekly_hours ??
     raw.hours_per_week ??
     raw.weekly_load ??
     raw.study_hours_per_week ??
     raw.weekly_commitment
+
   if (value == null || value === '') return null
+
   if (typeof value === 'number') {
+    if (language === 'en') {
+      return `${value} ${value === 1 ? 'hour' : 'hours'} per week`
+    }
+
+    if (language === 'nl') {
+      return `${value} ${value === 1 ? 'uur' : 'uur'} per week`
+    }
+
     const label = formatSessionDurationArabic(value)
     return label ? `${label} أسبوعياً` : null
   }
+
   if (typeof value !== 'string') return null
+
   const text = toLatinDigits(value.trim())
   if (!text) return null
+
+  if (language === 'en') {
+    return /hours?|hrs?/i.test(text) ? text : `${text} hours per week`
+  }
+
+  if (language === 'nl') {
+    return /uur/i.test(text) ? text : `${text} uur per week`
+  }
+
   return /ساع/.test(text) ? text : `${text} ساعات أسبوعياً`
 }
-
 /**
  * §1.3 — remaining seats for the next batch, taken only from a real numeric field
  * on the API payload. Anything else yields null and the urgency line disappears.
@@ -231,21 +269,52 @@ function remainingSeats(path: LearningPath): number | null {
  * rendered as given; a bare installment count becomes the plain statement of
  * that count. Absent otherwise — instalments are never implied.
  */
-function installmentLine(path: LearningPath): string | null {
+function installmentLine(path: LearningPath, language: string): string | null {
   const raw = path as unknown as Record<string, unknown>
-  const note = ['installment_note', 'installment_plan', 'payment_plan', 'installments_note']
+
+  const note = [
+    'installment_note',
+    'installment_plan',
+    'payment_plan',
+    'installments_note',
+  ]
     .map((key) => raw[key])
     .find((value) => typeof value === 'string' && value.trim())
+
   if (typeof note === 'string') return toLatinDigits(note.trim())
+
   const rawCount = raw.installments ?? raw.installments_count
-  const count = typeof rawCount === 'number' ? rawCount : Number(String(rawCount ?? '').trim())
+  const count =
+    typeof rawCount === 'number'
+      ? rawCount
+      : Number(String(rawCount ?? '').trim())
+
   if (Number.isFinite(count) && count >= 2) {
-    return `الدفع على ${toLatinDigits(Math.round(count))} دفعات`
+    const number = Math.round(count)
+
+    if (language === 'en') {
+      return `Pay in ${number} installments`
+    }
+
+    if (language === 'nl') {
+      return `Betalen in ${number} termijnen`
+    }
+
+    return `الدفع على ${toLatinDigits(number)} دفعات`
   }
+
   return null
 }
 
 export default function LearningPathDetail() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.language.startsWith('ar')
+  const currentLanguage = i18n.language.startsWith('nl')
+    ? 'nl'
+    : i18n.language.startsWith('en')
+      ? 'en'
+      : 'ar'
+
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -372,8 +441,8 @@ export default function LearningPathDetail() {
 
   // ── Derived display values ──────────────────────────────────────────────────
   const effectivePrice = path.discount_price ?? path.price
-  const durationLabel = durationHeadline(path)
-  const weeklyLoad = weeklyLoadLabel(path)
+ const durationLabel = durationHeadline(path, currentLanguage)
+const weeklyLoad = weeklyLoadLabel(path, currentLanguage)
   // §6.2 — «المدة بالأشهر + الحمل الأسبوعي» in bold display type. When the weekly
   // load is absent the months stand alone; the closing clause is an API field, so
   // no positioning claim is ever written on the platform's behalf.
@@ -390,8 +459,10 @@ export default function LearningPathDetail() {
   const enrollDisabled = enrolling || !path.enrollment_open
   // REGIONAL PRICING SEAM — the public path API exposes one price today, so this
   // is the single place the displayed number is decided (mirrors Checkout).
-  const priceText =
-    effectivePrice === 0 || effectivePrice == null ? 'مجاناً' : formatEuroInteger(effectivePrice, 'ar')
+ const priceText =
+  effectivePrice === 0 || effectivePrice == null
+    ? t('learningPathDetail.free')
+    : formatEuroInteger(effectivePrice, currentLanguage)
   // §11 — the price never stands bare: the struck reference value is one of the
   // sanctioned contexts (never a «خصم %» headline).
   const struckOriginal =
@@ -400,8 +471,7 @@ export default function LearningPathDetail() {
     : null
   // §1.3 — «تسجيل مفتوح» replaces any date, and seats are the only urgency.
   const seatsUrgency = path.enrollment_open ? seatsLine(remainingSeats(path)) : null
-  const installment = installmentLine(path)
-
+const installment = installmentLine(path, currentLanguage)
   const personas = readList(path, ['target_audience', 'audience', 'who_is_this_for', 'personas'])
   const notForYou = readList(path, ['not_for', 'not_suitable_for', 'not_for_you', 'who_is_not_for'])
   // §6.2 (6) — rendered VERBATIM: no latinisation, no rewording, no truncation.
@@ -431,8 +501,7 @@ export default function LearningPathDetail() {
         className={`inline-flex items-center justify-center gap-2 rounded-xl bg-success px-6 py-3.5 text-center font-black text-white transition duration-200 hover:brightness-[1.06] ${className}`}
       >
         <CheckCircle className="h-4 w-4" aria-hidden />
-        ادخل إلى مساري
-      </Link>
+{t('learningPathDetail.enterMyPath')}      </Link>
     : <button
         type="button"
         onClick={() => void handleEnroll()}
@@ -449,8 +518,7 @@ export default function LearningPathDetail() {
       </button>
 
   return (
-    <main className="bg-paper pt-20" dir="rtl">
-      <PublicSeo
+<main className="bg-paper pt-20" dir={isRTL ? 'rtl' : 'ltr'}>      <PublicSeo
         title={path.title}
         description={path.short_description || path.full_description?.slice(0, 160) || `مسار تعليمي ${path.title}`}
         path={`/learning-paths/${path.slug}`}
@@ -473,30 +541,29 @@ export default function LearningPathDetail() {
             {/* ── 1 · رأس الصفحة ── */}
             <motion.div variants={fadeUp} initial="hidden" animate="visible" transition={{ duration: 0.5 }}>
               <nav className="mb-6 flex items-center gap-2 text-sm text-ice/80">
-                <Link to="/" className="transition-colors hover:text-white">الرئيسية</Link>
-                <ArrowLeftIcon size={14} className="shrink-0" />
-                <Link to="/learning-paths" className="transition-colors hover:text-white">المسارات التعليمية</Link>
-                <ArrowLeftIcon size={14} className="shrink-0" />
+<Link to="/" className="transition-colors hover:text-white">
+  {t('learningPathDetail.home')}
+</Link>                <ArrowLeftIcon size={14} className="shrink-0" />
+<Link to="/learning-paths" className="transition-colors hover:text-white">
+  {t('learningPathDetail.learningPaths')}
+</Link>                <ArrowLeftIcon size={14} className="shrink-0" />
                 <span className="text-white">{path.title}</span>
               </nav>
 
               {/* Kicker plain text meta, no chips */}
               <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold tracking-wide text-brand-200">
-                <span>مسار تعليمي</span>
-                {path.is_featured && (
+<span>{t('learningPathDetail.educationalPath')}</span>                {path.is_featured && (
                   <>
                     <span aria-hidden>·</span>
                     <span className="inline-flex items-center gap-1 text-accent-300">
                       <Star className="h-3 w-3 fill-current" aria-hidden />
-                      مسار مميز
-                    </span>
+{t('learningPathDetail.featuredPath')}                    </span>
                   </>
                 )}
                 {path.level && (
                   <>
                     <span aria-hidden>·</span>
-                    <span>مستوى {path.level}</span>
-                  </>
+<span>{t('learningPathDetail.level', { level: path.level })}</span>                  </>
                 )}
                 {path.language && (
                   <>
@@ -542,22 +609,24 @@ export default function LearningPathDetail() {
                 )}
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-accent-300" aria-hidden />
-                  <span>{toLatinDigits(path.courses_count)} دورة</span>
-                </div>
+<span>
+  {t('learningPathDetail.coursesCount', {
+    count: toLatinDigits(path.courses_count),
+  })}
+</span>                </div>
                 {path.students_count > 0 && (
                   <div className="flex items-center gap-2">
                     <Users className="h-5 w-5 text-ice" aria-hidden />
                     <span>
                       <span dir="ltr" className="tabular-nums">{formatNumberEn(path.students_count)}</span>
-                      {' '}طالب
-                    </span>
+{' '}
+{t('learningPathDetail.students')}                    </span>
                   </div>
                 )}
                 {path.certificate_name && (
                   <div className="flex items-center gap-2">
                     <Award className="h-5 w-5 text-accent-300" aria-hidden />
-                    <span>شهادة إتمام</span>
-                  </div>
+<span>{t('learningPathDetail.completionCertificate')}</span>                  </div>
                 )}
               </div>
             </motion.div>
@@ -591,8 +660,9 @@ export default function LearningPathDetail() {
                   {priceText}
                 </p>
                 {struckOriginal && (
-                  <p className="mt-1 text-xs font-bold text-ice/70">سعر EMC للوصول</p>
-                )}
+<p className="mt-1 text-xs font-bold text-ice/70">
+  {t('learningPathDetail.emcAccessPrice')}
+</p>                )}
               </div>
 
               {/* Components-alone vs the track collapsed, and only when every
@@ -605,8 +675,11 @@ export default function LearningPathDetail() {
               )}
 
               <div className="mt-5">
-                {renderEnrollAction('احجز مقعدك في المسار', 'التسجيل مغلق حالياً', 'w-full')}
-                {enrollMsg && (
+{renderEnrollAction(
+  t('learningPathDetail.reserveSeat'),
+  t('learningPathDetail.enrollmentClosed'),
+  'w-full',
+)}                {enrollMsg && (
                   <p className="mt-2 text-center text-xs text-accent-300">{enrollMsg}</p>
                 )}
 

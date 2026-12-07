@@ -1,11 +1,19 @@
+
 import { motion } from 'framer-motion'
 import { Link } from 'react-router'
 import { Shield } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { fadeUp } from '@/utils/animations'
 
 export default function TeamHero() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
-    <section className="relative isolate overflow-hidden bg-white pb-16 pt-[5.75rem] sm:pb-20 lg:pt-[6.25rem]" dir="rtl">
+    <section
+      className="relative isolate overflow-hidden bg-white pb-16 pt-[5.75rem] sm:pb-20 lg:pt-[6.25rem]"
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-emc-hero bg-cover" />
       <div
         aria-hidden
@@ -18,12 +26,12 @@ export default function TeamHero() {
       />
 
       <div className="relative mx-auto max-w-[1540px] px-4 sm:px-6 lg:px-10">
-        <nav className="mb-8 flex flex-wrap items-center justify-start gap-2 text-xs font-semibold text-foreground/50">
+        <nav className={`mb-8 flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground/50 ${isRTL ? 'justify-start' : 'justify-start'}`}>
           <Link to="/" className="transition hover:text-customBlue">
-            الرئيسية
+            {t('teamHero.breadcrumb.home')}
           </Link>
           <span aria-hidden>/</span>
-          <span className="text-deepBlue">الفريق</span>
+          <span className="text-deepBlue">{t('teamHero.breadcrumb.team')}</span>
         </nav>
 
         <motion.div variants={fadeUp} initial="hidden" animate="visible">
@@ -35,13 +43,13 @@ export default function TeamHero() {
           </div>
 
           <h1 className="emc-title-arc font-display text-[2.05rem] font-black leading-[1.1] tracking-tight text-deepBlue sm:text-5xl lg:text-[3.25rem] xl:text-[3.55rem]">
-            فريق EMC V3
+            {t('teamHero.title')}
           </h1>
           <p className="mt-5 max-w-3xl text-lg font-semibold leading-9 text-foreground/72 sm:text-xl sm:leading-[2.05rem]">
-            الهيكل الإداري الرسمي لمركز EMC لعام 2026
+            {t('teamHero.subtitle')}
           </p>
           <p className="mt-8 max-w-4xl border-t border-deepBlue/[0.07] pt-10 text-[1.06rem] font-medium leading-9 text-foreground/76">
-            نعمل كفريق واحد لبناء منصّة تعليمية وإدارية قوية، منظّمة، وقادرة على صناعة أثر حقيقي في المجتمع.
+            {t('teamHero.description')}
           </p>
         </motion.div>
       </div>

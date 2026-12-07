@@ -1,5 +1,7 @@
+
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { trackFunnelEvent, type FunnelEventProps } from '@/lib/funnelEvents'
 import { submitPublicForm } from '@/api/formsApi'
@@ -11,7 +13,7 @@ import { toLatinDigits } from '@/utils/publicDetailFormat'
  * The fellowship is applied to, never sold, so this form asks only what a first
  * reading actually needs: who you are, how we reach you, where you stand, why you
  * are applying, and one link that proves it. Seven fields, each with a VISIBLE
- * label, native controls, inline Arabic validation, and a focus-visible ring.
+ * label, native controls, inline validation, and a focus-visible ring.
  *
  * No boxes beyond the fields themselves (Design Language 2.0 keeps elevation for
  * form controls and modals only), no shadows, no emoji, no progress theatre.
@@ -50,9 +52,9 @@ async function submitFellowshipApplication(answers: Record<string, string>): Pro
 const trackFellowship = trackFunnelEvent as (name: string, props?: FunnelEventProps) => void
 
 /**
- * `track_origin` answers «من أين جاء المتقدّم؟» — the EMC track or campaign that
- * referred him, carried on the link as `?track=` (or `?utm_source=`). Read from the
- * URL at submit time: no effect, no state, no router dependency.
+ * `track_origin` answers where the applicant came from — the EMC track or campaign
+ * that referred them, carried on the link as `?track=` (or `?utm_source=`).
+ * Read from the URL at submit time: no effect, no state, no router dependency.
  */
 function readTrackOrigin(): string {
   if (typeof window === 'undefined') return 'direct'
@@ -82,13 +84,13 @@ const INITIAL_FORM: FormState = {
   portfolio_url: '',
 }
 
-/** The options mirror §7.1(c) «من نقبل», plus an honest exit for everyone else. */
-const BACKGROUNDS: Array<{ value: string; label: string }> = [
-  { value: 'emc_track_graduate', label: 'خريج مسار من مسارات EMC' },
-  { value: 'engineer_developer', label: 'مهندس أو مطوّر لديه ملف أعمال' },
-  { value: 'graduate_researcher', label: 'طالب دراسات عليا أو باحث' },
-  { value: 'other', label: 'خلفية أخرى' },
-]
+/** The options mirror §7.1(c) «who we accept», plus an honest exit for everyone else. */
+const BACKGROUNDS = [
+  { value: 'emc_track_graduate', label: 'emcTrackGraduate' },
+  { value: 'engineer_developer', label: 'engineerDeveloper' },
+  { value: 'graduate_researcher', label: 'graduateResearcher' },
+  { value: 'other', label: 'other' },
+] as const
 
 /** Enough to judge a motivation, short enough to write in one sitting. */
 const MIN_MOTIVATION = 40
@@ -124,6 +126,10 @@ function FieldError({ name, message }: { name: FieldName; message?: string }) {
 }
 
 export default function FellowshipApplicationForm() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+  const textAlign = isRTL ? 'text-right' : 'text-left'
+
   const [form, setForm] = useState<FormState>(INITIAL_FORM)
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [summaryError, setSummaryError] = useState('')
@@ -153,22 +159,36 @@ export default function FellowshipApplicationForm() {
   function validate(state: FormState): Partial<Record<FieldName, string>> {
     const next: Partial<Record<FieldName, string>> = {}
 
-    if (state.full_name.trim().length < 3) next.full_name = 'اكتب اسمك الكامل.'
-    if (!/^\S+@\S+\.\S+$/.test(state.email.trim())) next.email = 'أدخل بريداً إلكترونياً صحيحاً.'
+    if (state.full_name.trim().length < 3) {
+      next.full_name = t('fellowshipApplication.validation.fullName')
+    }
+
+    if (!/^\S+@\S+\.\S+$/.test(state.email.trim())) {
+      next.email = t('fellowshipApplication.validation.email')
+    }
 
     const digits = state.whatsapp.replace(/\D/g, '')
-    if (digits.length < 8) next.whatsapp = 'أدخل رقم واتساب صحيحاً بصيغة دولية.'
+    if (digits.length < 8) {
+      next.whatsapp = t('fellowshipApplication.validation.whatsapp')
+    }
 
-    if (state.country.trim().length < 2) next.country = 'اكتب اسم بلدك.'
-    if (!state.background) next.background = 'اختر خلفيتك المهنية.'
+    if (state.country.trim().length < 2) {
+      next.country = t('fellowshipApplication.validation.country')
+    }
+
+    if (!state.background) {
+      next.background = t('fellowshipApplication.validation.background')
+    }
 
     if (state.motivation.trim().length < MIN_MOTIVATION) {
-      next.motivation = `اكتب سبب تقدّمك في ${toLatinDigits(MIN_MOTIVATION)} حرفاً على الأقل.`
+      next.motivation = t('fellowshipApplication.validation.motivation', {
+        count: toLatinDigits(MIN_MOTIVATION),
+      })
     }
 
     const link = state.portfolio_url.trim()
     if (link && !/^https?:\/\/\S+\.\S+/.test(link)) {
-      next.portfolio_url = 'أدخل رابطاً كاملاً يبدأ بـ https.'
+      next.portfolio_url = t('fellowshipApplication.validation.portfolioUrl')
     }
 
     return next
@@ -188,15 +208,17 @@ export default function FellowshipApplicationForm() {
 
     setSummaryError('')
     const found = validate(form)
+
     if (Object.keys(found).length > 0) {
       setErrors(found)
-      setSummaryError('راجع الحقول المحدّدة أدناه، ثم أعد الإرسال.')
+      setSummaryError(t('fellowshipApplication.validation.summary'))
       focusFirstError(found)
       return
     }
 
     setBusy(true)
     const trackOrigin = readTrackOrigin()
+
     try {
       await submitFellowshipApplication({
         full_name: form.full_name.trim(),
@@ -208,12 +230,13 @@ export default function FellowshipApplicationForm() {
         portfolio_url: form.portfolio_url.trim(),
         track_origin: trackOrigin,
       })
+
       trackFellowship('fellowship_apply', { track_origin: trackOrigin })
       setForm(INITIAL_FORM)
       setErrors({})
       setDone(true)
     } catch {
-      setSummaryError('تعذّر إرسال طلبك الآن. حاول مرة أخرى بعد قليل.')
+      setSummaryError(t('fellowshipApplication.messages.submitError'))
     } finally {
       setBusy(false)
     }
@@ -233,11 +256,14 @@ export default function FellowshipApplicationForm() {
         tabIndex={-1}
         role="status"
         aria-live="polite"
-        className="emc-focus-ring mt-9 max-w-2xl outline-none"
+        dir={isRTL ? 'rtl' : 'ltr'}
+        className={`emc-focus-ring mt-9 max-w-2xl outline-none ${textAlign}`}
       >
         <div aria-hidden className="emc-hairline" />
         <p className="mt-8 font-display text-xl font-black leading-relaxed text-navy sm:text-2xl">
-          {`سنراجع طلبك ونعود إليك خلال ${toLatinDigits(7)} أيام بخطوة الاختبار التقني`}
+          {t('fellowshipApplication.messages.success', {
+            days: toLatinDigits(7),
+          })}
         </p>
       </div>
     )
@@ -247,10 +273,13 @@ export default function FellowshipApplicationForm() {
     <form
       onSubmit={(event) => void handleSubmit(event)}
       noValidate
-      aria-label="نموذج التقدّم لزمالة EMC"
-      className="mt-9 max-w-2xl text-right"
+      aria-label={t('fellowshipApplication.ariaLabel')}
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className={`mt-9 max-w-2xl ${textAlign}`}
     >
-      <p className="text-xs font-bold text-ink-400">كل الحقول مطلوبة عدا ما وُسم بـ (اختياري).</p>
+      <p className="text-xs font-bold text-ink-400">
+        {t('fellowshipApplication.requiredNote')}
+      </p>
 
       {summaryError ?
         <p role="alert" className="mt-4 text-sm font-black text-danger">
@@ -259,10 +288,10 @@ export default function FellowshipApplicationForm() {
       : null}
 
       <div className="mt-7 grid gap-7">
-        {/* الاسم الكامل */}
+        {/* Full name */}
         <div>
           <label htmlFor="fellowship-full_name" className={LABEL_CLS}>
-            الاسم الكامل
+            {t('fellowshipApplication.fields.fullName')}
           </label>
           <input
             id="fellowship-full_name"
@@ -278,10 +307,10 @@ export default function FellowshipApplicationForm() {
           <FieldError name="full_name" message={errors.full_name} />
         </div>
 
-        {/* البريد الإلكتروني */}
+        {/* Email */}
         <div>
           <label htmlFor="fellowship-email" className={LABEL_CLS}>
-            البريد الإلكتروني
+            {t('fellowshipApplication.fields.email')}
           </label>
           <input
             id="fellowship-email"
@@ -294,18 +323,20 @@ export default function FellowshipApplicationForm() {
             onChange={(event) => setField('email', event.target.value)}
             autoComplete="email"
             placeholder="name@example.com"
-            className={controlClass(Boolean(errors.email), 'h-12 text-right')}
+            className={controlClass(Boolean(errors.email), `h-12 ${textAlign}`)}
             {...ariaProps('email')}
           />
           <FieldError name="email" message={errors.email} />
         </div>
 
-        {/* رقم واتساب */}
+        {/* WhatsApp number */}
         <div>
           <label htmlFor="fellowship-whatsapp" className={LABEL_CLS}>
-            رقم واتساب
+            {t('fellowshipApplication.fields.whatsapp')}
           </label>
-          <p className={HINT_CLS}>بصيغة دولية، لأن خطوة الاختبار التقني تُنسَّق عبره.</p>
+          <p className={HINT_CLS}>
+            {t('fellowshipApplication.hints.whatsapp')}
+          </p>
           <input
             id="fellowship-whatsapp"
             ref={(el) => {
@@ -317,16 +348,16 @@ export default function FellowshipApplicationForm() {
             onChange={(event) => setField('whatsapp', event.target.value)}
             autoComplete="tel"
             placeholder="+31 6 12345678"
-            className={controlClass(Boolean(errors.whatsapp), 'h-12 text-right')}
+            className={controlClass(Boolean(errors.whatsapp), `h-12 ${textAlign}`)}
             {...ariaProps('whatsapp')}
           />
           <FieldError name="whatsapp" message={errors.whatsapp} />
         </div>
 
-        {/* البلد */}
+        {/* Country */}
         <div>
           <label htmlFor="fellowship-country" className={LABEL_CLS}>
-            البلد
+            {t('fellowshipApplication.fields.country')}
           </label>
           <input
             id="fellowship-country"
@@ -342,10 +373,10 @@ export default function FellowshipApplicationForm() {
           <FieldError name="country" message={errors.country} />
         </div>
 
-        {/* الخلفية المهنية */}
+        {/* Professional background */}
         <div>
           <label htmlFor="fellowship-background" className={LABEL_CLS}>
-            الخلفية المهنية
+            {t('fellowshipApplication.fields.background')}
           </label>
           <select
             id="fellowship-background"
@@ -357,22 +388,26 @@ export default function FellowshipApplicationForm() {
             className={controlClass(Boolean(errors.background), 'h-12')}
             {...ariaProps('background')}
           >
-            <option value="">اختر خلفيتك</option>
+            <option value="">
+              {t('fellowshipApplication.options.placeholder')}
+            </option>
             {BACKGROUNDS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(`fellowshipApplication.options.${option.label}`)}
               </option>
             ))}
           </select>
           <FieldError name="background" message={errors.background} />
         </div>
 
-        {/* لماذا تتقدم؟ */}
+        {/* Motivation */}
         <div>
           <label htmlFor="fellowship-motivation" className={LABEL_CLS}>
-            لماذا تتقدم؟
+            {t('fellowshipApplication.fields.motivation')}
           </label>
-          <p className={HINT_CLS}>ما الذي تريد أن تنجزه في ستة عشر أسبوعاً، ولماذا الآن.</p>
+          <p className={HINT_CLS}>
+            {t('fellowshipApplication.hints.motivation')}
+          </p>
           <textarea
             id="fellowship-motivation"
             ref={(el) => {
@@ -387,12 +422,17 @@ export default function FellowshipApplicationForm() {
           <FieldError name="motivation" message={errors.motivation} />
         </div>
 
-        {/* رابط GitHub أو السيرة a URL only: no upload endpoint exists for this form. */}
+        {/* Portfolio URL */}
         <div>
           <label htmlFor="fellowship-portfolio_url" className={LABEL_CLS}>
-            رابط GitHub أو السيرة <span className="text-xs font-bold text-ink-400">(اختياري)</span>
+            {t('fellowshipApplication.fields.portfolioUrl')}{' '}
+            <span className="text-xs font-bold text-ink-400">
+              ({t('fellowshipApplication.optional')})
+            </span>
           </label>
-          <p className={HINT_CLS}>رابط واحد يكفي: مستودع، أو ملف أعمال، أو سيرة منشورة.</p>
+          <p className={HINT_CLS}>
+            {t('fellowshipApplication.hints.portfolioUrl')}
+          </p>
           <input
             id="fellowship-portfolio_url"
             ref={(el) => {
@@ -404,7 +444,7 @@ export default function FellowshipApplicationForm() {
             onChange={(event) => setField('portfolio_url', event.target.value)}
             autoComplete="url"
             placeholder="https://github.com/username"
-            className={controlClass(Boolean(errors.portfolio_url), 'h-12 text-right')}
+            className={controlClass(Boolean(errors.portfolio_url), `h-12 ${textAlign}`)}
             {...ariaProps('portfolio_url')}
           />
           <FieldError name="portfolio_url" message={errors.portfolio_url} />
@@ -417,7 +457,9 @@ export default function FellowshipApplicationForm() {
         disabled={busy}
         className="emc-focus-ring mt-9 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-10"
       >
-        {busy ? 'جارٍ الإرسال' : 'قدّم طلبك'}
+        {busy
+          ? t('fellowshipApplication.actions.submitting')
+          : t('fellowshipApplication.actions.submit')}
         <ArrowLeftIcon size={18} />
       </button>
     </form>

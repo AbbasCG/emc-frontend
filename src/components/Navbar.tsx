@@ -202,7 +202,7 @@ function Navbar() {
               const isOpen = indexOpen && openSection === i
               return (
                 <button
-                  key={group.title}
+                  key={group.translationKey}
                   type="button"
                   onClick={() => {
                     setOpenSection(i)
@@ -227,7 +227,7 @@ function Navbar() {
                     'gap-1',
                   ].join(' ')}
                 >
-                  {group.title}
+                  {t(`siteIndex.${group.translationKey}`)}
                   <ChevronDown
                     size={13}
                     className={`transition-transform duration-300 ease-emc-out ${isOpen ? '-rotate-180' : 'opacity-50'}`}
@@ -254,10 +254,10 @@ function Navbar() {
               'flex h-11 items-center gap-2 px-2 text-[13px] font-bold transition-colors duration-200',
               overDark ? 'text-white/70 hover:text-white' : 'text-ink-500 hover:text-customBlue',
             ].join(' ')}
-            aria-label="البحث السريع (Ctrl + K)"
+            aria-label={t('nav.search.ariaLabel')}
           >
             <Search size={15} className={overDark ? 'shrink-0 text-ice' : 'text-customBlue shrink-0'} />
-            <span className="whitespace-nowrap">بحث سريع</span>
+           <span className="whitespace-nowrap">{t('nav.label')}</span>
             <kbd
               className={[
                 'rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold',
@@ -448,7 +448,7 @@ function Navbar() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="البحث السريع"
+           aria-label={t('nav.search.ariaLabel')}
             className={[
               'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors',
               overDark
@@ -530,23 +530,25 @@ function Navbar() {
 
               {/* Site index on mobile the same destinations as the desktop sheet,
                   so a phone visitor never loses a page the old drawer reached. */}
-              {SITE_INDEX.map((group) => (
-                <div key={group.title} className="pt-3">
-                  <p className="px-4 pb-1 text-[11px] font-black tracking-[0.14em] text-ocean">
-                    {group.title}
-                  </p>
-                  {group.links.map((link) => (
-                    <Link
-                      key={link.href}
-                      to={link.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block border-b border-line px-4 py-3 text-sm font-bold text-ink-700 last:border-b-0 hover:bg-paper"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                </div>
-              ))}
+             {SITE_INDEX.map((group) => (
+  <div key={group.translationKey} className="pt-3">
+    <p className="px-4 pb-1 text-[11px] font-black tracking-[0.14em] text-ocean">
+      {t(`siteIndex.${group.translationKey}`)}
+    </p>
+
+    {group.links.map((link) => (
+      <Link
+        key={link.href}
+        to={link.href}
+        onClick={() => setMobileOpen(false)}
+        className="block border-b border-line px-4 py-3 text-sm font-bold text-ink-700 last:border-b-0 hover:bg-paper"
+      >
+        {t(`siteIndex.${link.translationKey}`)}
+      </Link>
+    ))}
+  </div>
+))}
+              
 
               {/* M3: language switcher (mobile) */}
               {LANGS.length > 1 && <div className="flex items-center gap-2 rounded-2xl border border-line bg-paper px-4 py-2.5">

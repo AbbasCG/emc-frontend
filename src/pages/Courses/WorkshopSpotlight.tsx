@@ -1,7 +1,9 @@
+
 import { memo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { WorkshopItem } from '@/services/coursesApi'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import { formatEuroInteger } from '@/utils/currency'
@@ -11,14 +13,14 @@ type WorkshopSpotlightProps = {
   loading: boolean
 }
 
-const workshopDateFormatter = new Intl.DateTimeFormat('ar-EG', {
-  day: 'numeric',
-  month: 'long',
-  numberingSystem: 'latn',
-})
+function formatDate(dateStr: string, locale: string): string {
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    numberingSystem: 'latn',
+  })
 
-function formatDate(dateStr: string): string {
-  return workshopDateFormatter.format(new Date(dateStr))
+  return dateFormatter.format(new Date(dateStr))
 }
 
 /** Meta-line separator — a quiet dot, not a chip. */
@@ -51,6 +53,8 @@ function WorkshopRowSkeleton() {
  *  with a flying-page thumbnail, serif title, ONE calm meta line and the price/seats/CTA
  *  column at the row baseline. The only box left is the money action «سجل في الورشة». */
 function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
+  const { t } = useTranslation()
+
   return (
     <section className="bg-white py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -64,15 +68,15 @@ function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
         >
           <div>
             <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-accent-700">
-              ورش العمل
+              {t('courses.workshopSpotlight.eyebrow')}
             </span>
             <h2 className="emc-title-arc font-display text-2xl font-black tracking-tight text-deepBlue md:text-3xl">
-              ورش مختارة من الكتالوج
+              {t('courses.workshopSpotlight.title')}
             </h2>
           </div>
 
           <Link to="/workshops" className="emc-cta-line hidden text-sm sm:inline-flex">
-            كل الورش
+            {t('courses.workshopSpotlight.allWorkshops')}
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
         </motion.div>
@@ -89,7 +93,7 @@ function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
         {/* Mobile "see all" */}
         <div className="mt-8 flex justify-center sm:hidden">
           <Link to="/workshops" className="emc-cta-line text-sm">
-            كل الورش
+            {t('courses.workshopSpotlight.allWorkshops')}
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
         </div>
@@ -104,6 +108,9 @@ type WorkshopRowProps = {
 }
 
 const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowProps) {
+  const { t, i18n } = useTranslation()
+  const locale = (i18n.resolvedLanguage ?? i18n.language).split('-')[0]
+
   const total = workshop.total_spots
   const remaining = workshop.spots_remaining
   // Same semantics the old spotsColor used: unknown capacity (total = 0) reads as comfy/open.
@@ -145,10 +152,12 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
               {workshop.title}
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-400">
-              <span>مع {workshop.trainer_name}</span>
+              <span>{t('courses.workshopSpotlight.withTrainer', { name: workshop.trainer_name })}</span>
               <Dot />
               <span>
-                {workshop.date ? formatDate(workshop.date) : 'الموعد لم يحدد بعد'}
+                {workshop.date
+                  ? formatDate(workshop.date, locale)
+                  : t('courses.workshopSpotlight.dateNotSet')}
                 {workshop.date && workshop.time && (
                   <>
                     {' '}
@@ -163,28 +172,39 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
                 <span dir="ltr" className="tabular-nums">
                   {workshop.duration_hours.toLocaleString('en-US')}
                 </span>{' '}
-                ساعات
+                {t('courses.workshopSpotlight.hours')}
               </span>
               <Dot />
-              <span>{workshop.is_online ? 'أونلاين' : 'حضوري'}</span>
+              <span>
+                {workshop.is_online
+                  ? t('courses.workshopSpotlight.online')
+                  : t('courses.workshopSpotlight.inPerson')}
+              </span>
             </p>
           </div>
 
           {/* End column price + seats above, actions seated on the row baseline */}
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 sm:w-56 sm:shrink-0 sm:flex-col sm:items-end sm:justify-end">
             <div className="text-start sm:text-end">
-              <p className={`emc-stat-num font-display text-xl ${workshop.is_free ? 'text-success' : 'text-deepBlue'}`} dir={workshop.is_free ? 'rtl' : 'ltr'}>
-                {workshop.is_free ? 'مجاناً' : formatEuroInteger(workshop.price, 'ar')}
+              <p
+                className={`emc-stat-num font-display text-xl ${workshop.is_free ? 'text-success' : 'text-deepBlue'}`}
+                dir={workshop.is_free ? 'rtl' : 'ltr'}
+              >
+                {workshop.is_free
+                  ? t('courses.workshopSpotlight.free')
+                  : formatEuroInteger(workshop.price, locale)}
               </p>
               {soldOut ? (
-                <p className="mt-1 text-xs font-bold text-ink-300">اكتمل التسجيل</p>
+                <p className="mt-1 text-xs font-bold text-ink-300">
+                  {t('courses.workshopSpotlight.soldOut')}
+                </p>
               ) : total > 0 ? (
                 <p className={`mt-1 text-xs font-semibold ${lowSeats ? 'text-ember' : 'text-ink-400'}`}>
-                  تبقّى{' '}
+                  {t('courses.workshopSpotlight.spotsRemaining')}{' '}
                   <span dir="ltr" className="tabular-nums">
                     {remaining.toLocaleString('en-US')}
                   </span>{' '}
-                  من{' '}
+                  {t('courses.workshopSpotlight.outOf')}{' '}
                   <span dir="ltr" className="tabular-nums">
                     {total.toLocaleString('en-US')}
                   </span>
@@ -194,7 +214,7 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
 
             <div className="relative z-10 flex items-center gap-5">
               <Link to={detailHref} className="emc-cta-line text-sm focus-visible:outline-none">
-                عرض التفاصيل
+                {t('courses.workshopSpotlight.viewDetails')}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
               {soldOut ? (
@@ -203,14 +223,14 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
                   disabled
                   className="cursor-not-allowed rounded-xl bg-paper2 px-4 py-2.5 text-sm font-black text-ink-300"
                 >
-                  سجل في الورشة
+                  {t('courses.workshopSpotlight.register')}
                 </button>
               ) : (
                 <Link
                   to={detailHref}
                   className="rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-black text-white transition duration-200 hover:bg-accent-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-1"
                 >
-                  سجل في الورشة
+                  {t('courses.workshopSpotlight.register')}
                 </Link>
               )}
             </div>

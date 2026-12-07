@@ -1,35 +1,40 @@
+
+import { useTranslation } from 'react-i18next'
 import { toLatinDigits } from '@/utils/publicDetailFormat'
 
 /**
  * EMC-WEB-001 §7.1 — the five stages of the fellowship, as one rail.
  *
- * التقييم · مختبرات الخبراء · الإقامة التطبيقية · التحقق · يوم العرض
- *
  * Design Language 2.0: a 2px ocean rail carries the order, numbered dots in Latin
  * numerals (§1) mark the stages, and typography does the rest — no boxes, no
  * shadows, no chips. The rail is vertical on mobile and horizontal from `lg` up.
- * It is drawn as one segment per gap so the line terminates exactly at the fifth
- * dot instead of overshooting past it; the segments meet, so it reads as a single
- * continuous rail at every width.
  *
- * The five NAMES are the entire content of this component. Stage descriptions,
- * durations and deliverables are not in the approved document, so nothing is
- * written beneath a stage rather than inventing a line for it (§11).
+ * The five NAMES are the entire content of this component.
+ * Stage descriptions, durations and deliverables are not in the approved document.
  */
 
-/** §7.1 — the approved order. The last stage is the only dot filled solid orange. */
-const STAGES = ['التقييم', 'مختبرات الخبراء', 'الإقامة التطبيقية', 'التحقق', 'يوم العرض']
+const STAGES = ['evaluation', 'expertLabs', 'appliedResidency', 'verification', 'demoDay']
 
 export default function FellowshipStages() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
   return (
-    <ol aria-label="مراحل الزمالة" className="relative mt-10 lg:grid lg:grid-cols-5 lg:gap-0">
+    <ol
+      aria-label={t('fellowshipStages.ariaLabel')}
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className="relative mt-10 lg:grid lg:grid-cols-5 lg:gap-0"
+    >
       {STAGES.map((stage, index) => {
         const isLast = index === STAGES.length - 1
 
         return (
           <li
             key={stage}
-            className="relative pb-9 ps-11 text-right last:pb-0 lg:pb-0 lg:pe-8 lg:ps-0 lg:pt-11"
+            className={[
+              'relative pb-9 ps-11 last:pb-0 lg:pb-0 lg:pe-8 lg:ps-0 lg:pt-11',
+              isRTL ? 'text-right' : 'text-left',
+            ].join(' ')}
           >
             {/* The rail 2px ocean, one segment per gap: vertical on mobile, horizontal at lg. */}
             {!isLast && (
@@ -53,7 +58,7 @@ export default function FellowshipStages() {
             </span>
 
             <p className="font-display text-base font-black leading-snug text-navy sm:text-lg">
-              {stage}
+              {t(`fellowshipStages.${stage}`)}
             </p>
           </li>
         )

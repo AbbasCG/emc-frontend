@@ -1,3 +1,5 @@
+
+import { useTranslation } from 'react-i18next'
 import Select, { type SingleValue, type StylesConfig } from 'react-select'
 import { ALL_COUNTRIES, type Country } from '@/lib/countries'
 
@@ -91,6 +93,30 @@ type Props = {
 }
 
 export default function CountrySelect({ value, onChange, error, instanceId = 'emc-country-select' }: Props) {
+  const { i18n } = useTranslation()
+  const language = i18n.language.split('-')[0]
+
+  const placeholder =
+    language === 'en'
+      ? 'Search in Arabic, English, or country code…'
+      : language === 'nl'
+        ? 'Zoek in het Arabisch, Engels of met de landcode…'
+        : 'ابحث بالعربية أو English أو رمز الدولة…'
+
+  const noOptionsMessage =
+    language === 'en'
+      ? 'No results found'
+      : language === 'nl'
+        ? 'Geen resultaten gevonden'
+        : 'لا توجد نتائج'
+
+  const ariaLabel =
+    language === 'en'
+      ? 'Select country'
+      : language === 'nl'
+        ? 'Selecteer een land'
+        : 'اختر الدولة'
+
   const selected = value ? (OPTIONS.find((o) => o.code === value.code) ?? null) : null
 
   return (
@@ -103,11 +129,11 @@ export default function CountrySelect({ value, onChange, error, instanceId = 'em
           if (opt) onChange(opt)
         }}
         isSearchable
-        placeholder="ابحث بالعربية أو English أو رمز الدولة…"
-        noOptionsMessage={() => 'لا توجد نتائج'}
+        placeholder={placeholder}
+        noOptionsMessage={() => noOptionsMessage}
         menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
         menuPosition="fixed"
-        aria-label="اختر الدولة"
+        aria-label={ariaLabel}
         styles={{
           ...rtlStyles,
           control: (base, state) => ({

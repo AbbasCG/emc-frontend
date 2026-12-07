@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, memo, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { motion, useInView } from 'framer-motion'
 import { Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export type HeroCategoryOption = { value: string; label: string }
 
@@ -78,6 +79,9 @@ function CoursesHero({
   categoryOptions,
   stats,
 }: CoursesHeroProps) {
+  const { t, i18n } = useTranslation()
+  const locale = (i18n.resolvedLanguage ?? i18n.language).split('-')[0]
+  const isRTL = locale === 'ar'
   const sectionRef = useRef<HTMLElement>(null)
   const isInView = useInView(sectionRef, { once: true, margin: '-40px' })
 
@@ -92,11 +96,27 @@ function CoursesHero({
   })
 
   const statsRow = [
-    { value: stats.totalCourses, label: 'برنامج في الكتالوج', suffix: '' },
-    { value: stats.totalRegistrations, label: 'تسجيل مُسجَّل', suffix: '+' },
-    { value: stats.instructors, label: 'مدرّب ومدرّبة', suffix: '+' },
-    { value: stats.learningPathsCount, label: 'مسار متاح للتسجيل', suffix: '' },
-  ]
+  {
+    value: stats.totalCourses,
+    label: t('courses.hero.stats.totalCourses'),
+    suffix: '',
+  },
+  {
+    value: stats.totalRegistrations,
+    label: t('courses.hero.stats.registrations'),
+    suffix: '+',
+  },
+  {
+    value: stats.instructors,
+    label: t('courses.hero.stats.instructors'),
+    suffix: '+',
+  },
+  {
+    value: stats.learningPathsCount,
+    label: t('courses.hero.stats.learningPaths'),
+    suffix: '',
+  },
+]
 
   return (
     <section ref={sectionRef} className="emc-dawn emc-corner-pages emc-corner-pages-white relative overflow-hidden pt-28 pb-16">
@@ -108,15 +128,18 @@ function CoursesHero({
         </motion.p>
 
         <motion.h1
-          {...fadeUp(0.1)}
-          className="mb-4 text-center font-display text-4xl font-black leading-[1.1] tracking-tight text-white md:text-6xl"
-        >
-          استكشف برامجنا
-        </motion.h1>
-        <motion.p {...fadeUp(0.18)} className="mb-10 text-center text-lg leading-relaxed text-ice/80 md:text-xl">
-          ورش عمل · دورات · مسارات مصممة لتأخذك من الصفر إلى الشهادة الاحترافية
-        </motion.p>
+  {...fadeUp(0.1)}
+  className="mb-4 text-center font-display text-4xl font-black leading-[1.1] tracking-tight text-white md:text-6xl"
+>
+  {t('courses.hero.title')}
+</motion.h1>
 
+<motion.p
+  {...fadeUp(0.18)}
+  className="mb-10 text-center text-lg leading-relaxed text-ice/80 md:text-xl"
+>
+  {t('courses.hero.subtitle')}
+</motion.p>
         {/* Search a form field is functional chrome; kept light, no heavy shadow */}
         <motion.div {...fadeUp(0.26)} className="relative mx-auto mb-7 max-w-2xl">
           <Search className="pointer-events-none absolute start-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-400" aria-hidden />
@@ -124,8 +147,7 @@ function CoursesHero({
             type="search"
             value={searchValue ?? ''}
             onChange={handleSearch}
-            placeholder="ابحث عن دورة أو مدرّب…"
-            className="h-12 w-full rounded-xl bg-white/95 pe-4 ps-12 text-base font-medium text-deepBlue outline-none transition-colors duration-200 placeholder:text-muted-400/80 focus:bg-white focus:ring-2 focus:ring-brand-400"
+placeholder={t('courses.hero.searchPlaceholder')}            className="h-12 w-full rounded-xl bg-white/95 pe-4 ps-12 text-base font-medium text-deepBlue outline-none transition-colors duration-200 placeholder:text-muted-400/80 focus:bg-white focus:ring-2 focus:ring-brand-400"
           />
         </motion.div>
 
@@ -157,20 +179,18 @@ function CoursesHero({
             onClick={() => document.getElementById('catalog-courses')?.scrollIntoView({ behavior: 'smooth' })}
             className="rounded-xl bg-brand-500 px-7 py-3.5 text-sm font-bold text-white transition-colors duration-200 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
           >
-            تصفح الدورات
+            {t('courses.hero.browseCourses')} 
           </motion.button>
           <Link
             to="/workshops"
             className="emc-cta-line text-sm text-ice/80 transition-colors duration-200 hover:text-white focus-visible:outline-none"
           >
-            استكشف الورش
-          </Link>
+{t('courses.hero.exploreWorkshops')}          </Link>
           <Link
             to="/learning-paths"
             className="emc-cta-line text-sm text-ice/80 transition-colors duration-200 hover:text-white focus-visible:outline-none"
           >
-            اختر مساراً متكاملاً
-          </Link>
+{t('courses.hero.choosePath')}          </Link>
         </motion.div>
 
         {/* Stats band typographic numbers over a single hairline; only the numbers animate (count-up). */}

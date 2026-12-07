@@ -1,25 +1,33 @@
+
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import SectionHeader from '@/components/sections/SectionHeader'
 import { fadeUp, viewportOnce } from '@/utils/animations'
 
-const stats = [
-  { value: '١٢ محوراً', label: 'شبكة تعليمية واحدة ترابطها الواضح' },
-  { value: '١ منصّة', label: 'مسارات وبرامج وخدمات ضمن تجربة مؤسسية' },
-  { value: 'RTL كامل', label: 'قراءة وواجهة مصمَّمة للغة العربية' },
-]
-
-const journey = [
-  { title: 'اختر المحور', body: 'حدد نقطة البداية الأنسب لاحتياجك الحالي.' },
-  { title: 'تعلّم بأسلوب EMC', body: 'مسارات واضحة تربط المعرفة بالتطبيق.' },
-  { title: 'انتقل للبرامج', body: 'سجّل في البرنامج أو تواصل للحلول المؤسسية.' },
-]
-
 export default function TracksPageContinued() {
+  const { t, i18n } = useTranslation()
+  const isRTL = i18n.dir() === 'rtl'
+
+  const stats = [
+    { value: t('tracksPageContinued.stats.items.network.value'), label: t('tracksPageContinued.stats.items.network.label') },
+    { value: t('tracksPageContinued.stats.items.platform.value'), label: t('tracksPageContinued.stats.items.platform.label') },
+    { value: t('tracksPageContinued.stats.items.direction.value'), label: t('tracksPageContinued.stats.items.direction.label') },
+  ]
+
+  const journey = [
+    { title: t('tracksPageContinued.journey.steps.choose.title'), body: t('tracksPageContinued.journey.steps.choose.body') },
+    { title: t('tracksPageContinued.journey.steps.learn.title'), body: t('tracksPageContinued.journey.steps.learn.body') },
+    { title: t('tracksPageContinued.journey.steps.programs.title'), body: t('tracksPageContinued.journey.steps.programs.body') },
+  ]
+
   return (
     <>
-      <section className="relative border-t border-deepBlue/[0.06] bg-gradient-to-b from-emcBg via-white to-white px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
+      <section
+        className="relative border-t border-deepBlue/[0.06] bg-gradient-to-b from-emcBg via-white to-white px-4 py-14 sm:px-6 lg:px-10 lg:py-16"
+        dir={isRTL ? 'rtl' : 'ltr'}
+      >
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-emc-radial opacity-[0.35] [mask-image:linear-gradient(180deg,rgba(0,0,0,1),transparent)]"
@@ -33,7 +41,7 @@ export default function TracksPageContinued() {
             viewport={viewportOnce}
           >
             {stats.map((s) => (
-              <div key={s.label} className="text-right">
+              <div key={s.label} className={isRTL ? 'text-right' : 'text-left'}>
                 <p className="font-display text-3xl font-black text-customBlue sm:text-4xl">{s.value}</p>
                 <p className="mt-2 text-sm font-semibold leading-7 text-deepBlue/72">{s.label}</p>
               </div>
@@ -42,13 +50,16 @@ export default function TracksPageContinued() {
         </div>
       </section>
 
-      <section className="bg-deepBlue/[0.02] px-4 pb-16 pt-4 sm:px-6 lg:px-10">
+      <section
+        className="bg-deepBlue/[0.02] px-4 pb-16 pt-4 sm:px-6 lg:px-10"
+        dir={isRTL ? 'rtl' : 'ltr'}
+      >
         <div className="mx-auto max-w-[1540px]">
           <SectionHeader
-            align="right"
-            eyebrow="رحلة التعلم"
-            title="ثلاث خطوات بسيطة"
-            description="من اختيار المحور إلى البرنامج المناسب بدون تعقيد."
+            align={isRTL ? 'right' : 'left'}
+            eyebrow={t('tracksPageContinued.journey.eyebrow')}
+            title={t('tracksPageContinued.journey.title')}
+            description={t('tracksPageContinued.journey.description')}
           />
           <motion.ol
             className="mt-10 grid list-none gap-6 p-0 md:grid-cols-3"
@@ -60,7 +71,7 @@ export default function TracksPageContinued() {
             {journey.map((step, i) => (
               <li
                 key={step.title}
-                className="relative rounded-3xl border border-deepBlue/[0.06] bg-white p-7 text-right ring-1 ring-white"
+                className={`relative rounded-3xl border border-deepBlue/[0.06] bg-white p-7 ring-1 ring-white ${isRTL ? 'text-right' : 'text-left'}`}
               >
                 <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-sm font-black text-customOrange ring-1 ring-customOrange/25">
                   {i + 1}
@@ -85,22 +96,26 @@ export default function TracksPageContinued() {
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_90%_0%,rgba(0,119,182,0.22),transparent_55%),radial-gradient(ellipse_60%_50%_at_10%_100%,rgba(242,140,0,0.14),transparent_50%)]"
           />
-          <div className="relative flex flex-col items-stretch gap-10 text-right lg:flex-row-reverse lg:items-center lg:justify-between">
+          <div className={`relative flex flex-col items-stretch gap-10 lg:items-center lg:justify-between ${isRTL ? 'text-right lg:flex-row-reverse' : 'text-left lg:flex-row'}`}>
             <div className="max-w-xl">
-              <span className="emc-eyebrow mb-3 border-white/25 bg-white/10 text-amber">الخطوة التالية</span>
-              <h2 className="mt-3 font-display text-2xl font-black tracking-tight sm:text-4xl">ابدأ من المحور الذي يناسبك</h2>
+              <span className="emc-eyebrow mb-3 border-white/25 bg-white/10 text-amber">
+                {t('tracksPageContinued.cta.eyebrow')}
+              </span>
+              <h2 className="mt-3 font-display text-2xl font-black tracking-tight sm:text-4xl">
+                {t('tracksPageContinued.cta.title')}
+              </h2>
               <p className="mt-4 text-base font-semibold leading-8 text-white/78">
-                تصفّح البرامج المتاحة أو تواصل معنا لتصميم تجربة مؤسسية ضمن هذه المحاور.
+                {t('tracksPageContinued.cta.description')}
               </p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-row-reverse">
+            <div className={`flex flex-col gap-3 sm:flex-row ${isRTL ? 'sm:flex-row-reverse' : ''}`}>
               <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.99 }}>
                 <Link
                   to="/courses"
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-8 py-3.5 text-sm font-black text-deepBlue transition hover:bg-emcBg"
                 >
-                  استكشف البرامج
-                  <ArrowLeft size={18} aria-hidden />
+                  {t('tracksPageContinued.cta.courses')}
+                  <ArrowLeft size={18} aria-hidden className={isRTL ? '' : 'rotate-180'} />
                 </Link>
               </motion.div>
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.99 }}>
@@ -108,8 +123,8 @@ export default function TracksPageContinued() {
                   to="/partnerships"
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/[0.06] px-7 py-3.5 text-sm font-black text-white backdrop-blur-sm transition hover:bg-white/10"
                 >
-                  الشراكات
-                  <ArrowLeft size={18} aria-hidden />
+                  {t('tracksPageContinued.cta.partnerships')}
+                  <ArrowLeft size={18} aria-hidden className={isRTL ? '' : 'rotate-180'} />
                 </Link>
               </motion.div>
             </div>

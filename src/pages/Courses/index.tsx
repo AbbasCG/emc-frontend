@@ -1,4 +1,6 @@
+
 import { useState, useMemo, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import CoursesHero from './CoursesHero'
 import FilterBar from './FilterBar'
 import CoursesGrid from './CoursesGrid'
@@ -16,6 +18,13 @@ const EMPTY_PATHS: LearningPath[] = []
 const EMPTY_WORKSHOPS: WorkshopItem[] = []
 
 export default function CoursesPage() {
+  const { t, i18n } = useTranslation()
+
+  const translate = useCallback(
+    (key: string) => t(key, { lng: i18n.language }),
+    [t, i18n.language],
+  )
+
   const coursesQ = useFetch(() => fetchCourses(), [])
   const pathsQ = useFetch(() => fetchPublicLearningPaths({ per_page: 3 }), [])
   const workshopsQ = useFetch(() => fetchUpcomingWorkshops(), [])
@@ -55,51 +64,82 @@ export default function CoursesPage() {
     for (const c of courses) {
       if (!m.has(c.category_key)) m.set(c.category_key, c.category_label)
     }
-    return [{ value: 'all', label: 'الكل' }, ...Array.from(m, ([value, label]) => ({ value, label }))]
-  }, [courses])
+    return [
+      { value: 'all', label: translate('courses.filters.all') },
+      ...Array.from(m, ([value, label]) => ({ value, label })),
+    ]
+  }, [courses, translate])
 
   const deliveryOptions = useMemo(() => {
     const labels = new Map<string, string>()
     for (const c of courses) {
-      const ar =
+      const label =
         c.delivery_key === 'online'
-          ? 'عن بُعد'
+          ? translate('courses.filters.online')
           : c.delivery_key === 'offline'
-            ? 'حضوري'
+            ? translate('courses.filters.offline')
             : c.delivery_key === 'hybrid'
-              ? 'هجين'
+              ? translate('courses.filters.hybrid')
               : c.delivery_label_ar
-      labels.set(c.delivery_key, ar)
+
+      labels.set(c.delivery_key, label)
     }
-    const opts = [{ value: 'all', label: 'كل الأنماط' }]
+
+    const opts = [
+      { value: 'all', label: translate('courses.filters.allPatterns') },
+    ]
+
     for (const [k, v] of labels) {
       opts.push({ value: k, label: v })
     }
+
     return opts
-  }, [courses])
+  }, [courses, translate])
 
   const levelOptions = useMemo(() => {
     const present = new Set(courses.map((c) => c.level))
-    const ar: Record<CourseLevel, string> = {
-      beginner: 'مبتدئ',
-      intermediate: 'متوسط',
-      advanced: 'متقدم',
+
+    const labels: Record<CourseLevel, string> = {
+      beginner: translate('courses.filters.beginner'),
+      intermediate: translate('courses.filters.intermediate'),
+      advanced: translate('courses.filters.advanced'),
     }
-    const opts = [{ value: 'all', label: 'كل المستويات' }]
+
+    const opts = [
+      { value: 'all', label: translate('courses.filters.allLevels') },
+    ]
+
     ;(['beginner', 'intermediate', 'advanced'] as const).forEach((lv) => {
-      if (present.has(lv)) opts.push({ value: lv, label: ar[lv] })
+      if (present.has(lv)) opts.push({ value: lv, label: labels[lv] })
     })
+
     return opts
-  }, [courses])
+  }, [courses, translate])
 
   const programTypeOptions = useMemo(() => {
     const hasW = courses.some((c) => c.catalog_type === 'workshop')
     const hasC = courses.some((c) => c.catalog_type === 'course')
-    const opts = [{ value: 'all', label: 'كل الأنواع' }]
-    if (hasC) opts.push({ value: 'course', label: 'دورات تدريبية' })
-    if (hasW) opts.push({ value: 'workshop', label: 'ورش عمل' })
+
+    const opts = [
+      { value: 'all', label: translate('courses.filters.allTypes') },
+    ]
+
+    if (hasC) {
+      opts.push({
+        value: 'course',
+        label: translate('courses.filters.course'),
+      })
+    }
+
+    if (hasW) {
+      opts.push({
+        value: 'workshop',
+        label: translate('courses.filters.workshop'),
+      })
+    }
+
     return opts
-  }, [courses])
+  }, [courses, translate])
 
   const liveStats = useMemo(() => {
     const totalRegs = courses.reduce((s, c) => s + c.registrations_count, 0)
@@ -179,7 +219,8 @@ export default function CoursesPage() {
         result.sort((a, b) => a.duration_weeks - b.duration_weeks)
         break
       case 'soonest': {
-        const ts = (x: CourseItem) => (x.start_date ? new Date(x.start_date).getTime() : Number.POSITIVE_INFINITY)
+        const ts = (x: CourseItem) =>
+          x.start_date ? new Date(x.start_date).getTime() : Number.POSITIVE_INFINITY
         result.sort((a, b) => ts(a) - ts(b))
         break
       }

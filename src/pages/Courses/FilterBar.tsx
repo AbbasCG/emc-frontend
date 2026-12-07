@@ -1,4 +1,6 @@
+
 import { memo, Fragment, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, AlertCircle, Search, X } from 'lucide-react'
 
 type SelectOption = { value: string; label: string }
@@ -65,28 +67,6 @@ type FilterBarProps = {
   onResetAll?: () => void
 }
 
-const priceFilters = [
-  { value: 'all', label: 'السعر' },
-  { value: 'free', label: 'مجاني' },
-  { value: 'paid', label: 'مدفوع' },
-]
-
-const availabilityFilters = [
-  { value: 'all', label: 'الحالة' },
-  { value: 'active', label: 'متاحة' },
-  { value: 'ended', label: 'انتهت' },
-]
-
-const sortOptions = [
-  { value: 'popular', label: 'الأكثر تسجيلاً' },
-  { value: 'newest', label: 'الأحدث إضافة' },
-  { value: 'soonest', label: 'الأقرب انطلاقاً' },
-  { value: 'price_low', label: 'السعر: الأقل' },
-  { value: 'price_high', label: 'السعر: الأعلى' },
-  { value: 'duration', label: 'المدة' },
-  { value: 'name_az', label: 'الاسم أ-ي' },
-]
-
 /** Minimal text-dropdown: transparent, no pill chrome — a hairline underline when idle,
  *  customBlue text + the drawn arc when a non-default value is active. */
 function TextSelect({
@@ -103,6 +83,7 @@ function TextSelect({
   defaultValue?: string
 }) {
   const active = value !== defaultValue
+
   return (
     <div className={`relative shrink-0 ${active ? 'emc-cta-line after:scale-x-100' : ''}`}>
       <select
@@ -117,7 +98,6 @@ function TextSelect({
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
-            {/* A bare «الكل» first option reads ambiguously when closed show the group name instead. */}
             {opt.value === 'all' && opt.label === 'الكل' ? label : opt.label}
           </option>
         ))}
@@ -174,10 +154,44 @@ function FilterBar({
   loadError,
   onResetAll,
 }: FilterBarProps) {
-  const showProgramType = programTypeOptions && programTypeOptions.length > 1 && onProgramTypeChange && activeProgramType !== undefined
-  const showCategory = categoryOptions && categoryOptions.length > 1 && onCategoryChange
-  const showLanguage = languageOptions && languageOptions.length > 1 && onLanguageChange
-  const showInstructor = instructorOptions && instructorOptions.length > 1 && onInstructorChange
+  const { t } = useTranslation()
+
+  const priceFilters = [
+    { value: 'all', label: t('courses.filters.price') },
+    { value: 'free', label: t('courses.filters.free') },
+    { value: 'paid', label: t('courses.filters.paid') },
+  ]
+
+  const availabilityFilters = [
+    { value: 'all', label: t('courses.filters.availability') },
+    { value: 'active', label: t('courses.filters.available') },
+    { value: 'ended', label: t('courses.filters.ended') },
+  ]
+
+  const sortOptions = [
+    { value: 'popular', label: t('courses.filters.sort.popular') },
+    { value: 'newest', label: t('courses.filters.sort.newest') },
+    { value: 'soonest', label: t('courses.filters.sort.soonest') },
+    { value: 'price_low', label: t('courses.filters.sort.priceLow') },
+    { value: 'price_high', label: t('courses.filters.sort.priceHigh') },
+    { value: 'duration', label: t('courses.filters.sort.duration') },
+    { value: 'name_az', label: t('courses.filters.sort.nameAZ') },
+  ]
+
+  const showProgramType =
+    programTypeOptions &&
+    programTypeOptions.length > 1 &&
+    onProgramTypeChange &&
+    activeProgramType !== undefined
+
+  const showCategory =
+    categoryOptions && categoryOptions.length > 1 && onCategoryChange
+
+  const showLanguage =
+    languageOptions && languageOptions.length > 1 && onLanguageChange
+
+  const showInstructor =
+    instructorOptions && instructorOptions.length > 1 && onInstructorChange
 
   const hasActiveFilters =
     activePrice !== 'all' ||
@@ -211,59 +225,116 @@ function FilterBar({
   const selects: Array<{ key: string; node: ReactNode }> = [
     {
       key: 'price',
-      node: <TextSelect label="السعر" value={activePrice} options={priceFilters} onChange={onPriceChange} />,
+      node: (
+        <TextSelect
+          label={t('courses.filters.price')}
+          value={activePrice}
+          options={priceFilters}
+          onChange={onPriceChange}
+        />
+      ),
     },
     {
       key: 'availability',
       node: (
-        <TextSelect label="الحالة" value={activeAvailability} options={availabilityFilters} onChange={onAvailabilityChange} />
+        <TextSelect
+          label={t('courses.filters.availability')}
+          value={activeAvailability}
+          options={availabilityFilters}
+          onChange={onAvailabilityChange}
+        />
       ),
     },
     {
       key: 'level',
-      node: <TextSelect label="المستوى" value={activeLevel} options={levelOptions} onChange={onLevelChange} />,
+      node: (
+        <TextSelect
+          label={t('courses.filters.level')}
+          value={activeLevel}
+          options={levelOptions}
+          onChange={onLevelChange}
+        />
+      ),
     },
     {
       key: 'delivery',
-      node: <TextSelect label="نمط التقديم" value={activeDelivery} options={deliveryOptions} onChange={onDeliveryChange} />,
+      node: (
+        <TextSelect
+          label={t('courses.filters.delivery')}
+          value={activeDelivery}
+          options={deliveryOptions}
+          onChange={onDeliveryChange}
+        />
+      ),
     },
   ]
+
   if (showProgramType) {
     selects.push({
       key: 'programType',
       node: (
-        <TextSelect label="نوع البرنامج" value={activeProgramType!} options={programTypeOptions!} onChange={onProgramTypeChange!} />
+        <TextSelect
+          label={t('courses.filters.programType')}
+          value={activeProgramType!}
+          options={programTypeOptions!}
+          onChange={onProgramTypeChange!}
+        />
       ),
     })
   }
+
   if (showCategory) {
     selects.push({
       key: 'category',
       node: (
-        <TextSelect label="التصنيف" value={activeCategory ?? 'all'} options={categoryOptions!} onChange={onCategoryChange!} />
+        <TextSelect
+          label={t('courses.filters.category')}
+          value={activeCategory ?? 'all'}
+          options={categoryOptions!}
+          onChange={onCategoryChange!}
+        />
       ),
     })
   }
+
   if (showLanguage) {
     selects.push({
       key: 'language',
       node: (
-        <TextSelect label="اللغة" value={activeLanguage ?? 'all'} options={languageOptions!} onChange={onLanguageChange!} />
+        <TextSelect
+          label={t('courses.filters.language')}
+          value={activeLanguage ?? 'all'}
+          options={languageOptions!}
+          onChange={onLanguageChange!}
+        />
       ),
     })
   }
+
   if (showInstructor) {
     selects.push({
       key: 'instructor',
       node: (
-        <TextSelect label="المدرب" value={activeInstructor ?? 'all'} options={instructorOptions!} onChange={onInstructorChange!} />
+        <TextSelect
+          label={t('courses.filters.instructor')}
+          value={activeInstructor ?? 'all'}
+          options={instructorOptions!}
+          onChange={onInstructorChange!}
+        />
       ),
     })
   }
+
   selects.push({
     key: 'sort',
     node: (
-      <TextSelect label="ترتيب النتائج" value={sortBy} options={sortOptions} onChange={onSortChange} defaultValue="popular" />
+      <TextSelect
+        label={t('courses.filters.sort.label')}
+        value={sortBy}
+        options={sortOptions}
+        onChange={onSortChange}
+        defaultValue="popular"
+      />
     ),
   })
 
@@ -273,34 +344,37 @@ function FilterBar({
         {loadError && (
           <div className="mb-3 flex items-start gap-2 border-b border-line pb-3 text-sm text-amber-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span>تعذّر تحميل الكتالوج من الخادم. تحقق من الاتصال ثم أعد تحميل الصفحة.</span>
+            <span>{t('courses.filters.loadError')}</span>
           </div>
         )}
+
         {apiEmpty && !loadError && (
           <p className="mb-3 border-b border-line pb-3 text-sm text-muted-600">
-            لا توجد دورات منشورة في الكتالوج حالياً. تُحدَّث القائمة تلقائياً عند إضافة برامج جديدة.
+            {t('courses.filters.apiEmpty')}
           </p>
         )}
 
- {/* Search row (only when the page routes search through the bar, e.g. /programs) 
-            a form field is functional chrome, kept as a hairline-underlined input. */}
+        {/* Search row (only when the page routes search through the bar, e.g. /programs) */}
         {onSearchChange !== undefined && (
           <div className="relative mb-2.5">
-            <Search className="pointer-events-none absolute end-1 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-400" aria-hidden />
+            <Search
+              className="pointer-events-none absolute end-1 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-400"
+              aria-hidden
+            />
             <input
               type="search"
               value={search ?? ''}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="ابحث بالاسم، المدرب، التصنيف..."
+              placeholder={t('courses.filters.searchPlaceholder')}
               className="w-full border-0 border-b border-line bg-transparent py-2.5 pe-8 ps-8 text-sm text-deepBlue outline-none transition-colors duration-200 placeholder:text-muted-400 focus:border-brand-400"
-              dir="rtl"
+              dir="auto"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 className="absolute start-1 top-1/2 -translate-y-1/2 text-muted-400 hover:text-muted-600"
-                aria-label="مسح البحث"
+                aria-label={t('courses.filters.clearSearch')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -322,11 +396,14 @@ function FilterBar({
               <span className="font-black tabular-nums text-deepBlue" dir="ltr">
                 {resultCount.toLocaleString('en-US')}
               </span>
-              {' من '}
+              {' '}
+              {t('courses.filters.countSeparator')}
+              {' '}
               <span className="font-black tabular-nums text-deepBlue" dir="ltr">
                 {totalCount.toLocaleString('en-US')}
               </span>
-              {' دورة'}
+              {' '}
+              {t('courses.filters.countSuffix')}
             </span>
 
             {hasActiveFilters && (
@@ -335,7 +412,7 @@ function FilterBar({
                 onClick={resetAll}
                 className="whitespace-nowrap text-xs font-bold text-customBlue underline-offset-4 transition-colors duration-200 hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2"
               >
-                مسح الفلاتر
+                {t('courses.filters.reset')}
               </button>
             )}
           </div>

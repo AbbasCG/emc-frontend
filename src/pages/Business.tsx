@@ -1,3 +1,5 @@
+
+import { useTranslation } from 'react-i18next'
 import PublicSeo from '@/components/public/PublicSeo'
 import BusinessInquiryForm from '@/components/business/BusinessInquiryForm'
 import { toLatinDigits } from '@/utils/publicDetailFormat'
@@ -21,21 +23,9 @@ import { toLatinDigits } from '@/utils/publicDetailFormat'
 
 /** §10 — the three approved audiences. */
 const AUDIENCES = [
-  {
-    id: 'company',
-    title: 'شركات',
-    body: 'ترفع فرق العمل مهاراتها التطبيقية ضمن جدول يناسب ساعات الدوام، وتقيس ما تغيّر بعد التدريب.',
-  },
-  {
-    id: 'university',
-    title: 'جامعات',
-    body: 'تُكمل البرامج الأكاديمية بمهارات تطبيقية يطلبها سوق العمل، وتفتح لطلابك مساراً بعد التخرج.',
-  },
-  {
-    id: 'government',
-    title: 'جهات حكومية',
-    body: 'تبني قدرات موظفيك في التحول الرقمي وتحليل البيانات والذكاء الاصطناعي بلغة عربية مهنية.',
-  },
+  { id: 'company' },
+  { id: 'university' },
+  { id: 'government' },
 ] as const
 
 /**
@@ -45,38 +35,39 @@ const AUDIENCES = [
  * with its approved name and one-line description when the catalogue arrives, and never
  * add a price (§11: institutional pricing is quoted, never listed).
  */
-const CATALOGUE_PENDING_NOTE = 'يُستكمل من الكتالوج المعتمد'
-
 const INSTITUTIONAL_PRODUCTS = [
-  { id: 1, slot: 'البرنامج المؤسسي الأول' },
-  { id: 2, slot: 'البرنامج المؤسسي الثاني' },
-  { id: 3, slot: 'البرنامج المؤسسي الثالث' },
-  { id: 4, slot: 'البرنامج المؤسسي الرابع' },
-  { id: 5, slot: 'البرنامج المؤسسي الخامس' },
-  { id: 6, slot: 'البرنامج المؤسسي السادس' },
+  { id: 1 },
+  { id: 2 },
+  { id: 3 },
+  { id: 4 },
+  { id: 5 },
+  { id: 6 },
 ] as const
 
-/** §10 — the reply promise, rendered verbatim next to the form. */
-const REPLY_PROMISE = 'نعود إليك خلال يومي عمل'
-
 export default function Business() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = language.startsWith('ar')
+
   return (
-    <main dir="rtl" className="bg-white text-foreground">
+    <main dir={isRTL ? 'rtl' : 'ltr'} className="bg-white text-foreground">
       <PublicSeo
-        title="EMC للمؤسسات"
-        description="برامج EMC المؤسسية للشركات والجامعات والجهات الحكومية: تدريب يُبنى على سياق فريقك، وتصور يصلك خلال يومي عمل."
+        title={t('business.seo.title')}
+        description={t('business.seo.description')}
         path="/business"
       />
 
       {/* ── Editorial header sea family only, no blend with the fire family (§1) ── */}
       <header className="emc-depth pt-28">
-        <div className="mx-auto w-full max-w-5xl px-4 pb-16 text-right sm:px-6">
-          <p className="text-xs font-black tracking-[0.18em] text-ice">EMC للمؤسسات</p>
+        <div className={`mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6 ${isRTL ? 'text-right' : 'text-left'}`}>
+          <p className="text-xs font-black tracking-[0.18em] text-ice">
+            {t('business.hero.eyebrow')}
+          </p>
           <h1 className="mt-4 font-display text-3xl font-black leading-[1.15] text-white sm:text-5xl">
-            تدريب مؤسسي يُبنى على حاجة فريقك
+            {t('business.hero.title')}
           </h1>
-          <p className="mt-5 max-w-2xl text-base font-semibold leading-9 text-ice sm:text-lg">
-            تكتب لنا سياق جهتك وحاجتها، فنعود إليك بتصور مبني عليها لا عرضاً عاماً.
+          <p className={`mt-5 max-w-2xl text-base font-semibold leading-9 text-ice sm:text-lg ${isRTL ? '' : 'ml-auto'}`}>
+            {t('business.hero.description')}
           </p>
         </div>
       </header>
@@ -86,15 +77,15 @@ export default function Business() {
         <section aria-labelledby="business-audiences" className="pt-16 sm:pt-20">
           <h2
             id="business-audiences"
-            className="emc-title-arc text-right font-display text-2xl font-black text-navy sm:text-3xl"
+            className={`emc-title-arc font-display text-2xl font-black text-navy sm:text-3xl ${isRTL ? 'text-right' : 'text-left'}`}
           >
-            الجهات التي نعمل معها
+            {t('business.audiences.title')}
           </h2>
 
           <ul className="mt-10">
             {AUDIENCES.map((audience, index) => (
               <li key={audience.id} className="emc-row py-7 sm:py-8">
-                <div className="flex flex-col gap-2 pe-1 ps-4 text-right sm:flex-row sm:items-baseline sm:gap-8">
+                <div className={`flex flex-col gap-2 pe-1 ps-4 sm:flex-row sm:items-baseline sm:gap-8 ${isRTL ? 'text-right' : 'text-left'}`}>
                   <span
                     aria-hidden
                     className="font-latin text-sm font-black tabular-nums text-customBlue sm:w-12"
@@ -104,10 +95,10 @@ export default function Business() {
                   </span>
                   <div className="sm:flex-1">
                     <h3 className="font-display text-xl font-black text-navy sm:text-2xl">
-                      {audience.title}
+                      {t(`business.audiences.items.${audience.id}.title`)}
                     </h3>
-                    <p className="mt-3 max-w-2xl text-sm font-semibold leading-8 text-ink-500 sm:text-base">
-                      {audience.body}
+                    <p className={`mt-3 max-w-2xl text-sm font-semibold leading-8 text-ink-500 sm:text-base ${isRTL ? '' : 'ml-auto'}`}>
+                      {t(`business.audiences.items.${audience.id}.description`)}
                     </p>
                   </div>
                 </div>
@@ -120,17 +111,17 @@ export default function Business() {
         <section aria-labelledby="business-products" className="pt-16 sm:pt-20">
           <h2
             id="business-products"
-            className="emc-title-arc text-right font-display text-2xl font-black text-navy sm:text-3xl"
+            className={`emc-title-arc font-display text-2xl font-black text-navy sm:text-3xl ${isRTL ? 'text-right' : 'text-left'}`}
           >
-            البرامج المؤسسية
+            {t('business.products.title')}
           </h2>
-          <p className="mt-6 max-w-2xl text-right text-sm font-semibold leading-8 text-ink-500">
-            ستة برامج مؤسسية. النطاق والكلفة يُحدَّدان بعد فهم حاجة فريقك، فلا يُعرض هنا رقم قبل ذلك.
+          <p className={`mt-6 max-w-2xl text-sm font-semibold leading-8 text-ink-500 ${isRTL ? 'text-right' : 'text-left ml-auto'}`}>
+            {t('business.products.description')}
           </p>
 
           <ul className="mt-10 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
             {INSTITUTIONAL_PRODUCTS.map((product) => (
-              <li key={product.id} className="border-t border-line py-6 text-right">
+              <li key={product.id} className={`border-t border-line py-6 ${isRTL ? 'text-right' : 'text-left'}`}>
                 <span
                   aria-hidden
                   className="font-latin text-xs font-black tabular-nums text-customBlue"
@@ -138,9 +129,13 @@ export default function Business() {
                 >
                   {toLatinDigits(product.id)}
                 </span>
-                <h3 className="mt-2 text-base font-black text-navy">{product.slot}</h3>
+                <h3 className="mt-2 text-base font-black text-navy">
+                  {t(`business.products.items.${product.id}`)}
+                </h3>
                 {/* Approved name + one-line description land here never invented copy */}
-                <p className="mt-2 text-xs font-bold text-ink-400">{CATALOGUE_PENDING_NOTE}</p>
+                <p className="mt-2 text-xs font-bold text-ink-400">
+                  {t('business.products.pendingNote')}
+                </p>
               </li>
             ))}
           </ul>
@@ -150,15 +145,16 @@ export default function Business() {
 
         {/* ── 3. طلب التواصل ── */}
         <section aria-labelledby="business-inquiry" className="py-16 sm:py-20">
-          <div className="text-right">
+          <div className={isRTL ? 'text-right' : 'text-left'}>
             <h2
               id="business-inquiry"
               className="emc-title-arc font-display text-2xl font-black text-navy sm:text-3xl"
             >
-              اطلب تصوراً لفريقك
+              {t('business.inquiry.title')}
             </h2>
-            <p className="mt-6 max-w-2xl text-sm font-semibold leading-8 text-ink-500 sm:text-base">
-              خمسة حقول تكفينا لبدء المحادثة الصحيحة. {REPLY_PROMISE}.
+            <p className={`mt-6 max-w-2xl text-sm font-semibold leading-8 text-ink-500 sm:text-base ${isRTL ? '' : 'ml-auto'}`}>
+              {t('business.inquiry.description')}{' '}
+              {t('business.inquiry.replyPromise')}.
             </p>
           </div>
 

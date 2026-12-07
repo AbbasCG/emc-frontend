@@ -1,6 +1,8 @@
+
 import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { Building2, Globe2, Sparkles, UserPlus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import ImpactStatCard from '@/components/impact/ImpactStatCard'
 import SectionHeader from '@/components/sections/SectionHeader'
 import type { ImpactMainStat } from '@/data/impactDashboard'
@@ -17,15 +19,23 @@ const iconFor: Record<ImpactMainStat['id'], LucideIcon> = {
 const toneCycle: ('blue' | 'orange' | 'ink')[] = ['blue', 'orange', 'ink']
 
 export default function ImpactOverviewSection() {
+  const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage || i18n.language
+  const isRTL = language.startsWith('ar')
+
   return (
-    <section className="border-t border-deepBlue/[0.06] bg-gradient-to-b from-white via-emcBg/65 to-emcBg py-16 lg:py-20" dir="rtl">
+    <section
+      className="border-t border-deepBlue/[0.06] bg-gradient-to-b from-white via-emcBg/65 to-emcBg py-16 lg:py-20"
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <SectionHeader
           align="right"
-          eyebrow="نظرة شاملة"
-          title="مؤشرات الأثر الأساسية"
-          description="بطاقات موثقة تعكس جانباً من حجم المنظومة: التسجيل، التنفيذ، التوزيع الجغرافي، والشراكات."
+          eyebrow={t('impactOverviewSection.header.eyebrow')}
+          title={t('impactOverviewSection.header.title')}
+          description={t('impactOverviewSection.header.description')}
         />
+
         <motion.div
           className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
           variants={staggerContainer}
@@ -37,10 +47,10 @@ export default function ImpactOverviewSection() {
             <ImpactStatCard
               key={stat.id}
               icon={iconFor[stat.id]}
-              label={stat.labelAr}
+              label={t(`impactOverviewSection.stats.${stat.id}.label`)}
               end={stat.value}
               suffix={stat.suffix ?? ''}
-              subtitle={stat.hintAr}
+              subtitle={t(`impactOverviewSection.stats.${stat.id}.hint`)}
               tone={toneCycle[i % toneCycle.length] ?? 'blue'}
             />
           ))}
