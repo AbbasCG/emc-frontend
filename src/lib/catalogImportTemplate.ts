@@ -1,4 +1,5 @@
-import * as XLSX from 'xlsx'
+// xlsx (~430 kB) is loaded only when the template is downloaded or a file is read, not with the import page itself.
+const loadXlsx = () => import('xlsx')
 
 /**
  * قالب استيراد الكتالوج الشامل — أعمدته العربية هي العقد الحرفي مع
@@ -185,7 +186,8 @@ const GUIDE_ROWS = [
 ]
 
 /** يولّد ملف القالب في المتصفح: ورقة بيانات بأمثلة لكل الأنواع + ورقة إرشادات. */
-export function downloadCatalogTemplate(): void {
+export async function downloadCatalogTemplate(): Promise<void> {
+  const XLSX = await loadXlsx()
   const wb = XLSX.utils.book_new()
 
   const dataSheet = XLSX.utils.json_to_sheet(EXAMPLE_ROWS, { header: [...TEMPLATE_COLUMNS] })
@@ -201,7 +203,7 @@ export function downloadCatalogTemplate(): void {
 
 /** يقرأ ملف المستخدم ويعيد صفوف الورقة الأولى ككائنات بمفاتيح الأعمدة. */
 export async function parseCatalogFile(file: File): Promise<TemplateRow[]> {
-  const buffer = await file.arrayBuffer()
+  const [XLSX, buffer] = await Promise.all([loadXlsx(), file.arrayBuffer()])
   const wb = XLSX.read(buffer, { type: 'array' })
   const sheet = wb.Sheets[wb.SheetNames[0]]
   return XLSX.utils.sheet_to_json<TemplateRow>(sheet, { defval: '' })

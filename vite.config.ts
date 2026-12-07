@@ -18,7 +18,7 @@ function dropLocalOnlyFonts() {
     name: 'emc-drop-local-only-fonts',
     apply: 'build' as const,
     closeBundle() {
-      rmSync(path.resolve(__dirname, 'dist/fonts/thmanyah'), { recursive: true, force: true })
+      rmSync(path.resolve(import.meta.dirname, 'dist/fonts/thmanyah'), { recursive: true, force: true })
     },
   }
 }
@@ -39,7 +39,7 @@ const OCR_ASSETS: Array<{ name: string; from: string }> = [
 ]
 
 function selfHostedOcrAssets(): Plugin {
-  const fileOf = (from: string) => path.resolve(__dirname, 'node_modules', from)
+  const fileOf = (from: string) => path.resolve(import.meta.dirname, 'node_modules', from)
 
   return {
     name: 'emc-self-hosted-ocr',
@@ -92,11 +92,14 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
     rollupOptions: {
+      // The per-build «[PLUGIN_TIMINGS] JavaScript callbacks ran for …» report is informational only (the image optimizer's
+      // closeBundle dominates it); it printed on every `npm run build` and read like a problem. Profile with `node --cpu-prof` instead.
+      checks: { bundlerTimings: false },
       output: {
         manualChunks(id) {
           const pkg = packageOf(id)

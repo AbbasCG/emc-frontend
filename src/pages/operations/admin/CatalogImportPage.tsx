@@ -111,7 +111,7 @@ export default function CatalogImportPage() {
             جاهزة لأنواع مختلفة وورقة إرشادات بالقيم المقبولة.
           </p>
           <button
-            onClick={() => downloadCatalogTemplate()}
+            onClick={() => void downloadCatalogTemplate()}
             className="mt-4 inline-flex items-center gap-2 rounded-xl border border-customBlue/30 px-4 py-2.5 text-xs font-extrabold text-customBlue transition hover:bg-sky/30"
           >
             <FileSpreadsheet size={14} aria-hidden />
