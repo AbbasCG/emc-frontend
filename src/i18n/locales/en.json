@@ -1788,7 +1788,17 @@
       "details": "Details",
       "soldOut": "Registration Full",
       "register": "Register Now"
-    }
+    },
+    "timingAria": "Workshop timing",
+    "timing": {
+      "all": "All workshops",
+      "upcoming": "Upcoming",
+      "past": "Past"
+    },
+    "countOf": "{{count}} of {{total}} workshops",
+    "emptyUpcomingTitle": "No upcoming workshops right now",
+    "emptyUpcomingDesc": "Browse the past workshops, or check back soon for new dates.",
+    "showPast": "Show past workshops"
   },
   "aiLevelPage": {
     "seoTitle": "Test Your AI Level",
