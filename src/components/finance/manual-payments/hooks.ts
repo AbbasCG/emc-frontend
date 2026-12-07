@@ -309,18 +309,16 @@ export function usePurchasableSearch(type: ManualPaymentPurchasableType, query: 
               .map((c) => ({ id: c.id, title: c.title, price: null, subtitle: c.instructor_name })),
           )
         } else if (type === 'workshop') {
-          const res = await fetchPublicWorkshopsPage({ search: query.trim(), per_page: 20 })
+          // the public list also holds one-session programs (course rows, paid for as courses): this tab keeps exactly what it offered
+          // before, the legacy program_type 'workshop' rows, filtered on the server so 20 one-session rows never crowd them out
+          const res = await fetchPublicWorkshopsPage({ search: query.trim(), per_page: 20, program_type: 'workshop' })
           setResults(
-            res.workshops
-              // the public list now also holds one-session programs (course rows, paid for as courses): this tab keeps exactly what it
-              // offered before, the legacy program_type 'workshop' rows
-              .filter((w) => (w.program_type ?? 'workshop').trim().toLowerCase() === 'workshop')
-              .map((w) => ({
-                id: w.id,
-                title: w.title,
-                price: w.price,
-                subtitle: w.instructor_name ?? null,
-              })),
+            res.workshops.map((w) => ({
+              id: w.id,
+              title: w.title,
+              price: w.price,
+              subtitle: w.instructor_name ?? null,
+            })),
           )
         } else {
           const res = await fetchAdminLearningPaths({ search: query.trim(), per_page: 20 })

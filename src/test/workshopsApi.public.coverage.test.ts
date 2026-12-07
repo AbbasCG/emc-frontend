@@ -72,6 +72,7 @@ describe('fetchPublicWorkshopsPage — request params', () => {
       date_from: ' 2026-09-01 ',
       date_to: ' 2026-09-30 ',
       price_type: 'free',
+      program_type: 'workshop',
     })
     expect(mockedApi.get).toHaveBeenCalledWith('/workshops', {
       skipErrorToast: true,
@@ -85,6 +86,7 @@ describe('fetchPublicWorkshopsPage — request params', () => {
         date_from: '2026-09-01',
         date_to: '2026-09-30',
         price_type: 'free',
+        program_type: 'workshop',
       },
     })
 

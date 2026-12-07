@@ -53,6 +53,8 @@ export type WorkshopsQuery = {
   date_from?: string | null
   date_to?: string | null
   price_type?: 'all' | 'free' | 'paid'
+  /** 'workshop': the legacy workshop rows only (finance manual payments); one-session programs left out on the server. */
+  program_type?: 'workshop'
 }
 
 export type WorkshopsPageResult = {
@@ -216,6 +218,7 @@ export async function fetchPublicWorkshopsPage(q: WorkshopsQuery = {}): Promise<
   if (q.date_from?.trim()) params.date_from = q.date_from.trim()
   if (q.date_to?.trim()) params.date_to = q.date_to.trim()
   if (q.price_type && q.price_type !== 'all') params.price_type = q.price_type
+  if (q.program_type) params.program_type = q.program_type
 
   try {
     const res = await apiClient.get<unknown>('/workshops', { ...silent, params })
