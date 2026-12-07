@@ -309,7 +309,9 @@ export function usePurchasableSearch(type: ManualPaymentPurchasableType, query: 
               .map((c) => ({ id: c.id, title: c.title, price: null, subtitle: c.instructor_name })),
           )
         } else if (type === 'workshop') {
-          const res = await fetchPublicWorkshopsPage({ search: query.trim(), per_page: 20 })
+          // the public list also holds one-session programs (course rows, paid for as courses): this tab keeps exactly what it offered
+          // before, the legacy program_type 'workshop' rows, filtered on the server so 20 one-session rows never crowd them out
+          const res = await fetchPublicWorkshopsPage({ search: query.trim(), per_page: 20, program_type: 'workshop' })
           setResults(
             res.workshops.map((w) => ({
               id: w.id,

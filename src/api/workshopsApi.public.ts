@@ -27,6 +27,8 @@ export type PublicWorkshop = {
   course_id: number | null
   course_slug: string | null
   course_title: string | null
+  /** 'one_session' (how the program form saves a workshop) or a legacy 'workshop': decides the card's detail page (workshopDetailPath). */
+  program_type?: string | null
   price: number | null
   is_free: boolean
   seats_total: number | null
@@ -51,6 +53,8 @@ export type WorkshopsQuery = {
   date_from?: string | null
   date_to?: string | null
   price_type?: 'all' | 'free' | 'paid'
+  /** 'workshop': the legacy workshop rows only (finance manual payments); one-session programs left out on the server. */
+  program_type?: 'workshop'
 }
 
 export type WorkshopsPageResult = {
@@ -140,6 +144,7 @@ function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
     course_id: toNum(o.course_id ?? course?.id) ?? (o.course_slug != null && String(o.course_slug) === slug ? id : null),
     course_slug: pickStr(course?.slug, o.course_slug),
     course_title: pickStr(course?.title, o.course_title),
+    program_type: pickStr(o.program_type, course?.program_type),
     price,
     is_free: Boolean(isFree),
     seats_total: totalSpots,
@@ -213,6 +218,7 @@ export async function fetchPublicWorkshopsPage(q: WorkshopsQuery = {}): Promise<
   if (q.date_from?.trim()) params.date_from = q.date_from.trim()
   if (q.date_to?.trim()) params.date_to = q.date_to.trim()
   if (q.price_type && q.price_type !== 'all') params.price_type = q.price_type
+  if (q.program_type) params.program_type = q.program_type
 
   try {
     const res = await apiClient.get<unknown>('/workshops', { ...silent, params })

@@ -72,6 +72,7 @@ describe('fetchPublicWorkshopsPage — request params', () => {
       date_from: ' 2026-09-01 ',
       date_to: ' 2026-09-30 ',
       price_type: 'free',
+      program_type: 'workshop',
     })
     expect(mockedApi.get).toHaveBeenCalledWith('/workshops', {
       skipErrorToast: true,
@@ -85,6 +86,7 @@ describe('fetchPublicWorkshopsPage — request params', () => {
         date_from: '2026-09-01',
         date_to: '2026-09-30',
         price_type: 'free',
+        program_type: 'workshop',
       },
     })
 
@@ -155,6 +157,7 @@ describe('fetchPublicWorkshopsPage — payload shapes and normalization', () => 
       course_id: null,
       course_slug: null,
       course_title: null,
+      program_type: null,
       price: 250,
       is_free: false,
       seats_total: 30,

@@ -15,6 +15,18 @@ export function programPath(slug: string, code?: string | null): string {
   return code ? `${base}/sessions/${encodeURIComponent(code)}` : base
 }
 
+/**
+ * The detail page a WORKSHOP card opens. The program form saves a workshop as a one-session program (`program_type: 'one_session'`):
+ * it opens its full program page `/courses/{slug}` (schedule, calendar, joining), exactly what it opened when it was listed in the
+ * courses catalog. Only a legacy `program_type: 'workshop'` row, or a row whose type is unknown, keeps the separate `/workshops/{slug}` page.
+ */
+export function workshopDetailPath(workshop: { slug: string; program_type?: string | null }): string {
+  const slug = encodeURIComponent(workshop.slug)
+  const type = (workshop.program_type ?? '').trim().toLowerCase()
+
+  return type !== '' && type !== 'workshop' ? `/courses/${slug}` : `/workshops/${slug}`
+}
+
 function currentOrigin(): string {
   return typeof window !== 'undefined' ? window.location.origin : ''
 }

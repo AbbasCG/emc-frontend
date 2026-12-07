@@ -22,7 +22,7 @@ import toast from '@/lib/toast'
 import PublicSeo from '@/components/public/PublicSeo'
 import StateMessage from '@/components/StateMessage'
 import { fetchPublicWorkshopBySlug, type PublicWorkshop } from '@/api/workshopsApi.public'
-import { sameSlug } from '@/utils/programLinks'
+import { sameSlug, workshopDetailPath } from '@/utils/programLinks'
 import { fetchStudentRegistrations } from '@/api/studentApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
@@ -159,6 +159,14 @@ export default function WorkshopDetailsPage() {
     movedFromSlug.current = slug
     navigate(`/workshops/${encodeURIComponent(canonicalSlug)}${locationSearch}${locationHash}`, { replace: true })
   }, [canonicalSlug, slug, locationSearch, locationHash, navigate])
+
+  // A one-session program (how the program form saves a workshop) has its full program page under /courses: an old /workshops/{slug}
+  // link (a shared card, the placement suggestions) moves there, keeping the query and the hash (#enroll).
+  const programPagePath = workshop ? workshopDetailPath(workshop) : ''
+  useEffect(() => {
+    if (!programPagePath.startsWith('/courses/')) return
+    navigate(`${programPagePath}${locationSearch}${locationHash}`, { replace: true })
+  }, [programPagePath, locationSearch, locationHash, navigate])
 
   // Clear the enrolment flag during render when the viewer signs out or the workshop
   // loses its course, then let the effect below only handle the fetching case.

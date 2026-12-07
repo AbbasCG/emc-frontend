@@ -1789,7 +1789,17 @@
       "details": "Details",
       "soldOut": "Volgeboekt",
       "register": "Inschrijven"
-    }
+    },
+    "timingAria": "Tijdstip van de workshop",
+    "timing": {
+      "all": "Alle workshops",
+      "upcoming": "Aankomend",
+      "past": "Afgelopen"
+    },
+    "countOf": "{{count}} van {{total}} workshops",
+    "emptyUpcomingTitle": "Nu geen aankomende workshops",
+    "emptyUpcomingDesc": "Bekijk de afgelopen workshops, of kom binnenkort terug voor nieuwe data.",
+    "showPast": "Afgelopen workshops tonen"
   },
   "aiLevelPage": {
     "seoTitle": "Test je AI-niveau",

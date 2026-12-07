@@ -1783,7 +1783,17 @@
       "details": "تفاصيل",
       "soldOut": "اكتمل التسجيل",
       "register": "سجل في الورشة"
-    }
+    },
+    "timingAria": "توقيت الورشة",
+    "timing": {
+      "all": "كل الورش",
+      "upcoming": "القادمة",
+      "past": "السابقة"
+    },
+    "countOf": "{{count}} من {{total}} ورشة",
+    "emptyUpcomingTitle": "لا توجد ورش قادمة الآن",
+    "emptyUpcomingDesc": "تابع الورش السابقة، أو عد قريبًا لمعرفة المواعيد الجديدة.",
+    "showPast": "عرض الورش السابقة"
   },
   "aiLevelPage": {
     "seoTitle": "اختبر مستواك في AI",

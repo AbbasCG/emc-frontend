@@ -83,6 +83,8 @@ export type WorkshopItem = {
   slug: string
   price: number
   is_free: boolean
+  /** 'one_session' (the program form's workshop) or a legacy 'workshop': decides the detail page (workshopDetailPath). */
+  program_type?: string | null
 }
 
 export type FetchCoursesParams = {
@@ -91,6 +93,8 @@ export type FetchCoursesParams = {
   sort?: string
   page?: number
   search?: string
+  /** The /courses page: leave every workshop out (they are listed on /workshops). */
+  excludeWorkshops?: boolean
 }
 
 /** Small dev-only catalog when `VITE_USE_MOCK_CATALOG=true` */
@@ -175,7 +179,7 @@ export async function fetchCourses(params: FetchCoursesParams = {}) {
     await new Promise<void>((r) => setTimeout(r, 500))
     return { data: MOCK_CATALOG_ITEMS, total: MOCK_CATALOG_ITEMS.length }
   }
-  const raw = await fetchCoursesFromApi()
+  const raw = await fetchCoursesFromApi({ excludeWorkshops: params.excludeWorkshops })
   const mapped: CourseItem[] = []
   for (let i = 0; i < raw.length; i++) {
     try {
@@ -271,6 +275,7 @@ export async function fetchUpcomingWorkshops() {
           : 0,
         price: typeof w.price === 'number' ? w.price : Number(w.price ?? 0),
         is_free: typeof w.is_free === 'boolean' ? w.is_free : Number(w.price ?? 0) <= 0,
+        program_type: typeof w.program_type === 'string' ? w.program_type : null,
       }))
   return { data }
 }

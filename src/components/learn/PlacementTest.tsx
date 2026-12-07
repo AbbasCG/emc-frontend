@@ -26,6 +26,7 @@ import type { Course } from '@/types'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { formatPrice } from '@/utils/course'
 import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
+import { workshopDetailPath } from '@/utils/programLinks'
 
 const trackPlacement = trackFunnelEvent as (name: string, props?: FunnelEventProps) => void
 
@@ -124,7 +125,7 @@ function scorePlacementPrograms(
       priceText,
       instructor: w.instructor_name || 'فريق خبراء EMC',
       description: w.short_description || w.description || 'ورشة تفاعلية مباشرة تركز على التطبيق العملي وبناء المهارة خطوة بخطوة مع شهادة حضور.',
-      href: `/workshops/${w.slug}`,
+      href: workshopDetailPath(w),
       ctaText: isFree ? 'احجز مقعدك في الورشة مجاناً' : 'التسجيل في الورشة',
       matchPercentage: Math.min(Math.max(score, 78), 98),
     })

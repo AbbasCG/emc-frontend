@@ -17,9 +17,9 @@ import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import {
-  buildWorkshopDetailEnrollHref,
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
+import { workshopDetailPath } from '@/utils/programLinks'
 
 type WorkshopCardProps = {
   workshop: PublicWorkshop
@@ -193,7 +193,7 @@ export default function WorkshopCard({ workshop, viewMode = 'grid', index = 0 }:
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              to={`/workshops/${workshop.slug}`}
+              to={workshopDetailPath(workshop)}
               className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-black text-deepBlue transition hover:border-brand-300 hover:bg-brand-50"
             >
               تفاصيل
@@ -206,9 +206,9 @@ export default function WorkshopCard({ workshop, viewMode = 'grid', index = 0 }:
                 if (!workshop.registration_open) return
                 gatePublicEnrollClick({
                   isAuthenticated,
-                  redirectPath: buildWorkshopDetailEnrollHref(workshop.slug),
+                  redirectPath: `${workshopDetailPath(workshop)}#enroll`,
                   navigate,
-                  onLearner: () => navigate(buildWorkshopDetailEnrollHref(workshop.slug)),
+                  onLearner: () => navigate(`${workshopDetailPath(workshop)}#enroll`),
                 })
               }}
               className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-black transition ${
