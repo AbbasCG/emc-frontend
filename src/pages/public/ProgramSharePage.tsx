@@ -19,11 +19,11 @@ import {
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { useProgramJoin } from '@/hooks/useProgramJoin'
 import { rememberRegistrationSourceFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
-import { displayProgramUrl, programPath, programUrl, sameSlug } from '@/utils/programLinks'
+import { displayProgramUrl, programPath, programUrl, publicProgramPath, sameSlug } from '@/utils/programLinks'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
-import { buildCourseDetailEnrollHref, buildPublicLoginHref } from '@/utils/publicEnrollAuth'
+import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { NL_REFERENCE_LABEL, formatInstantForViewer, resolveViewerZone, viewOccurrence } from '@/utils/programTime'
 import { detectBrowserTimezone, isValidTimezone } from '@/utils/userTimezone'
 
@@ -431,9 +431,8 @@ function ZoneChanger({ current, onSaved }: { current: string | null; onSaved: (t
 function ActionArea({ share, code, here, zoneId, onRefresh }: { share: ProgramShare; code: string | null; here: string; zoneId: string | null; onRefresh: () => void }) {
   const { program, action } = share
   const [now] = useState(() => Date.now())
-  // Every program on this page is a `courses` row (a workshop made in the admin form is `one_session`, which the legacy
-  // /workshops/:slug endpoint does not serve), so enrolling always goes to the course page.
-  const enrollHref = internalHref(action.href) ?? buildCourseDetailEnrollHref(program.slug)
+  // Enrolling happens on the program's public page, at the address of its kind (`/workshops/{slug}` or `/courses/{slug}`).
+  const enrollHref = internalHref(action.href) ?? `${publicProgramPath(program.kind === 'course' ? 'courses' : 'workshops', program.slug)}#enroll`
 
   switch (action.type) {
     case 'login':
@@ -596,7 +595,7 @@ function JoinAction({ share, code, here, zoneId, onRefresh }: { share: ProgramSh
           : null}
           {error.code === 'NOT_ENROLLED' ?
             <Link
-              to={buildCourseDetailEnrollHref(program.slug)}
+              to={`${publicProgramPath(program.kind === 'course' ? 'courses' : 'workshops', program.slug)}#enroll`}
               className={`${SECONDARY} mt-3`}
               data-testid="join-enroll"
             >

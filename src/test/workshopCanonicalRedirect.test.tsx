@@ -10,6 +10,8 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthe
 vi.mock('@/i18n/useLanguage', () => ({ useLanguage: () => ({ dir: 'rtl', lang: 'ar', language: 'ar' }) }))
 vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
 vi.mock('@/api/studentApi', () => ({ fetchStudentRegistrations: vi.fn().mockResolvedValue([]) }))
+// the full program page is its own test subject (programPublicAddress.test.tsx): here only WHICH page shows
+vi.mock('@/pages/CourseDetails', () => ({ default: () => <p data-testid="program-page">program page</p> }))
 
 const fetchBySlug = workshopsApi.fetchPublicWorkshopBySlug as unknown as ReturnType<typeof vi.fn>
 
@@ -67,19 +69,30 @@ describe('WorkshopDetails: canonical address', () => {
   })
 })
 
-describe('WorkshopDetails: a one-session workshop lives on its program page', () => {
-  it('moves /workshops/{slug} of a one_session program to /courses/{slug}, keeping the query and #enroll', async () => {
+describe('WorkshopDetails: /workshops/{slug} is the address of every workshop', () => {
+  it('a one_session workshop shows its full program page right here: no move to /courses, the query and #enroll kept', async () => {
     fetchBySlug.mockResolvedValue({ workshop: { ...workshop(CANONICAL), program_type: 'one_session' }, ok: true, canonicalSlug: CANONICAL })
     renderAt(`/workshops/${encodeURIComponent(CANONICAL)}?src=wa#enroll`)
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`/courses/${encodeURIComponent(CANONICAL)}?src=wa#enroll`))
+    expect(await screen.findByTestId('program-page')).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId('where')).toHaveTextContent(`/workshops/${encodeURIComponent(CANONICAL)}?src=wa#enroll`)
   })
 
-  it('a legacy workshop row stays on /workshops', async () => {
+  it('a slug the workshops endpoint does not list (inside a learning path, a course) is handed to the program page', async () => {
+    fetchBySlug.mockResolvedValue({ workshop: null, ok: false })
+    renderAt('/workshops/in-a-path')
+
+    expect(await screen.findByTestId('program-page')).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/workshops/in-a-path')
+  })
+
+  it('a legacy workshop row keeps the older workshop page on /workshops', async () => {
     fetchBySlug.mockResolvedValue({ workshop: { ...workshop(CANONICAL), program_type: 'workshop' }, ok: true, canonicalSlug: CANONICAL })
     renderAt(`/workshops/${encodeURIComponent(CANONICAL)}`)
     await waitFor(() => expect(fetchBySlug).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 20))
     expect(screen.getByTestId('where')).toHaveTextContent(`/workshops/${encodeURIComponent(CANONICAL)}`)
+    expect(screen.queryByTestId('program-page')).not.toBeInTheDocument()
   })
 })

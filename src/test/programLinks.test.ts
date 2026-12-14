@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayProgramPath, displayProgramUrl, programPath, programUrl, programUrlFromBase, sameSlug, whatsAppShareUrl, withSource, workshopDetailPath } from '@/utils/programLinks'
+import { displayProgramPath, displayProgramUrl, programPath, programUrl, programUrlFromBase, sameSlug, whatsAppShareUrl, withSource, workshopDetailPath, publicProgramPath, publicSectionOf, workshopOpensProgramPage } from '@/utils/programLinks'
 import { defaultSlugFromTitle, PROGRAM_SLUG_MAX, programSlugInputPreview, programSlugPreview, slugifyProgramName } from '@/pages/super-admin/crud/programs/programConsoleUtils'
 import { programPageHrefFromSuggestion } from '@/utils/registrationSource'
 import { meetingShareUrl } from '@/api/programAdminApi'
@@ -50,12 +50,25 @@ describe('programLinks: one builder for every program link', () => {
     expect(decodeURIComponent(wa.slice('https://wa.me/?text='.length))).toBe(`ورشة التسويق\n${real}?src=wa`)
   })
 
-  it('workshopDetailPath: a one-session workshop opens its program page, a legacy or untyped workshop its own page', () => {
-    expect(workshopDetailPath({ slug: 'فيتامين-د', program_type: 'one_session' })).toBe(`/courses/${encodeURIComponent('فيتامين-د')}`)
-    expect(workshopDetailPath({ slug: 'old', program_type: 'workshop' })).toBe('/workshops/old')
-    expect(workshopDetailPath({ slug: 'old', program_type: ' Workshop ' })).toBe('/workshops/old')
-    expect(workshopDetailPath({ slug: 'old' })).toBe('/workshops/old')
-    expect(workshopDetailPath({ slug: 'old', program_type: null })).toBe('/workshops/old')
+  it('a workshop always opens (and is shared as) /workshops/{slug}; a course /courses/{slug}', () => {
+    expect(workshopDetailPath({ slug: 'fytamyn-d' })).toBe('/workshops/fytamyn-d')
+    expect(workshopDetailPath({ slug: 'فيتامين-د' })).toBe(`/workshops/${encodeURIComponent('فيتامين-د')}`)
+    expect(publicProgramPath('courses', 'altsoyk-alrkmy')).toBe('/courses/altsoyk-alrkmy')
+  })
+
+  it('publicSectionOf: the server rule (ProgramLinks::publicSection)', () => {
+    expect(publicSectionOf({ program_type: 'one_session' })).toBe('workshops')
+    expect(publicSectionOf({ program_type: ' Workshop ' })).toBe('workshops')
+    expect(publicSectionOf({ program_type: null, session_format: 'workshop_single_session' })).toBe('workshops')
+    expect(publicSectionOf({ program_type: 'course', session_format: 'online' })).toBe('courses')
+    expect(publicSectionOf({})).toBe('courses')
+  })
+
+  it('workshopOpensProgramPage: every one-session workshop; a legacy or untyped row keeps the older page', () => {
+    expect(workshopOpensProgramPage({ program_type: 'one_session' })).toBe(true)
+    expect(workshopOpensProgramPage({ program_type: 'workshop' })).toBe(false)
+    expect(workshopOpensProgramPage({ program_type: null })).toBe(false)
+    expect(workshopOpensProgramPage({})).toBe(false)
   })
 
   it('sameSlug compares in NFC', () => {
@@ -64,27 +77,30 @@ describe('programLinks: one builder for every program link', () => {
   })
 })
 
+// The expected slugs are the server's own answers (`ProgramSlug::fromTitle`, the `Str::slug` transliteration): a link in Latin letters.
 describe('slugifyProgramName / defaultSlugFromTitle: the server rule, mirrored', () => {
   it.each([
-    ['التسويق الرقمي', 'التسويق-الرقمي'],
+    ['التسويق الرقمي', 'altsoyk-alrkmy'],
+    ['أساسيات استخدام الذكاء الاصطناعي و أدواته', 'asasyat-astkhdam-althkaaa-alastnaaay-o-adoath'],
     ['Digital Marketing', 'digital-marketing'],
-    ['ورشة Excel للمبتدئين', 'ورشة-excel-للمبتدئين'],
-    ['دَوْرَةُ البَرْمَجَة', 'دورة-البرمجة'],
-    ['دورة ـــ التصميم', 'دورة-التصميم'],
-    ['ورشة ٢٠٢٦', 'ورشة-2026'],
-    ['ورشة ۱۲', 'ورشة-12'],
+    ['ورشة Excel للمبتدئين', 'orsh-excel-llmbtdyyn'],
+    ['دَوْرَةُ البَرْمَجَة', 'dor-albrmg'],
+    ['دورة ـــ التصميم', 'dor-altsmym'],
+    ['ورشة ٢٠٢٦', 'orsh-2026'],
+    ['ورشة ۱۲', 'orsh-12'],
     ['Café Crème', 'cafe-creme'],
     ['  --Hello,   World!!  ', 'hello-world'],
-    ['ما هو الذكاء الاصطناعي؟', 'ما-هو-الذكاء-الاصطناعي'],
+    ['ما هو الذكاء الاصطناعي؟', 'ma-ho-althkaaa-alastnaaay'],
     ['C++ & Python: 101', 'c-python-101'],
-    ['إدارة المشاريع', 'إدارة-المشاريع'],
+    ['إدارة المشاريع', 'adar-almsharyaa'],
     ['Straße', 'strasse'],
     ['Ærø Œuvre', 'aero-oeuvre'],
     ['ＡＢＣ１２', 'abc12'],
-    ['ػكلمة', 'ػكلمة'],
-    ['دورةٮعربيةۮنص', 'دورة-عربية-نص'],
-    ['ﻻﺍ', 'لاا'],
-    ['دورة 🎉 «جديدة»', 'دورة-جديدة'],
+    ['ػكلمة', 'klm'],
+    ['دورةٮعربيةۮنص', 'doraarbyns'],
+    ['ﻻﺍ', 'laa'],
+    ['دورة 🎉 «جديدة»', 'dor-gdyd'],
+    ['a.b C++ a_b a@b a–b', 'ab-c-a-b-a-at-b-a-b'],
   ])('%s → %s', (title, slug) => {
     expect(slugifyProgramName(title)).toBe(slug)
     expect(defaultSlugFromTitle(title)).toBe(slug)
@@ -94,10 +110,12 @@ describe('slugifyProgramName / defaultSlugFromTitle: the server rule, mirrored',
     expect(programSlugPreview('ورشة Excel').exact).toBe(true)
     expect(programSlugPreview('Курс Excel').exact).toBe(false)
     expect(programSlugPreview('日本語').exact).toBe(false)
+    expect(programSlugPreview('100€ off').exact).toBe(false)
+    expect(programSlugPreview('a£b').exact).toBe(false)
   })
 
   it('a typed, pasted percent-encoded slug is decoded first, like the server', () => {
-    expect(programSlugInputPreview(encodeURIComponent('التسويق-الرقمي'))).toEqual({ slug: 'التسويق-الرقمي', exact: true })
+    expect(programSlugInputPreview(encodeURIComponent('التسويق-الرقمي'))).toEqual({ slug: 'altsoyk-alrkmy', exact: true })
     expect(programSlugInputPreview('100%')).toEqual({ slug: '100', exact: true })
   })
 

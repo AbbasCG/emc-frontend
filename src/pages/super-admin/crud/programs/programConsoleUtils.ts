@@ -108,41 +108,36 @@ export const PROGRAM_SLUG_FALLBACK = 'program'
 const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g
 /** Arabic-Indic (٠-٩) and Eastern Arabic-Indic (۰-۹) digits. */
 const ARABIC_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g
-/** Arabic letters kept as they are: exactly `ProgramSlug::hasArabic` (U+066E/066F and U+06EE/06EF are NOT kept). */
-const ARABIC_LETTER = /^[\u0621-\u064A\u0671-\u06D3\u06D5\u06FA-\u06FF]$/
-/** Arabic presentation forms (ﻻ, ﺍ ...): the server keeps their plain (NFKC) letters. */
-const ARABIC_PRESENTATION = /^[\uFB50-\uFDFF\uFE70-\uFEFF]$/
+/** Any Arabic-block letter: transliterated with {@link ARABIC_TO_LATIN}, dropped when it has no Latin form (ة, ى, ٱ ...). */
+const ARABIC_BLOCK_LETTER = /^[\u0600-\u06FF]$/
+/**
+ * The server's transliteration of Arabic letters (`Str::slug`, the rule every program link was made with): «الذكاء» → `althkaaa`.
+ * A letter missing here is dropped (ة in «القيادة» → `alkyad`).
+ */
+const ARABIC_TO_LATIN: Record<string, string> = {
+  ء: 'aa', آ: 'a', أ: 'a', ؤ: 'o', إ: 'a', ئ: 'y', ا: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'g', ح: 'h', خ: 'kh', د: 'd', ذ: 'th',
+  ر: 'r', ز: 'z', س: 's', ش: 'sh', ص: 's', ض: 'd', ط: 't', ظ: 'th', ع: 'aa', غ: 'gh', ف: 'f', ق: 'k', ك: 'k', ل: 'l', م: 'm',
+  ن: 'n', ه: 'h', و: 'o', ي: 'y', ٵ: 'a', ٶ: 'o', ٸ: 'y', پ: 'p', چ: 'ch', ژ: 'zh', ک: 'k', گ: 'g', ی: 'y',
+}
 /** Latin letters `Str::ascii` folds to something other than their accent-less base. */
 const LATIN_SPECIAL: Record<string, string> = {
   ß: 'ss', ẞ: 'ss', æ: 'ae', Æ: 'ae', œ: 'oe', Œ: 'oe', ø: 'o', Ø: 'o', đ: 'd', Đ: 'd', ð: 'd', Ð: 'd', ł: 'l', Ł: 'l', þ: 'th', Þ: 'th', ı: 'i',
 }
 
 /**
- * One character, as the server's `ProgramSlug::mapChar`: kept (a-z, 0-9, Arabic letter), folded (A-Z, accented Latin, full-width Latin,
- * presentation forms), or a separator (`-`). `null` when the server would transliterate it with `Str::ascii` in a way this screen cannot
- * know for sure (Cyrillic, Greek, CJK letters, other digits ...).
+ * One character, as the server's `Str::slug` reads it: kept (a-z, 0-9), folded (A-Z, accented Latin), transliterated (Arabic), a
+ * separator (`-`: spaces, dashes, `_`; `@` is `-at-`) or dropped (`''`: other punctuation, symbols, emoji). `null` when the server would
+ * transliterate a letter in a way this screen cannot know for sure (Cyrillic, Greek, CJK letters, other digits ...).
  */
 function mapSlugChar(ch: string): string | null {
   if (/^[a-z0-9]$/.test(ch)) return ch
   if (/^[A-Z]$/.test(ch)) return ch.toLowerCase()
-  if (ARABIC_LETTER.test(ch)) return ch
-  // Arabic letters outside the kept set (dotless ٮ ٯ, ۮ ۯ): the server turns them into a separator
-  if (/^[ٮٯۮۯ]$/.test(ch)) return '-'
-  if (ARABIC_PRESENTATION.test(ch)) {
-    const plain = ch.normalize('NFKC')
-    if (plain === ch || plain === '') return '-'
-    let out = ''
-    for (const c of Array.from(plain)) {
-      const m = mapSlugChar(c)
-      if (m === null) return null
-      out += m
-    }
-
-    return out
-  }
+  if (ARABIC_BLOCK_LETTER.test(ch) && /^\p{L}$/u.test(ch)) return ARABIC_TO_LATIN[ch] ?? ''
+  if (ch === '@') return '-at-'
+  if (/^[\s_\p{Pd}]$/u.test(ch)) return '-'
   if (/^\p{L}$/u.test(ch)) {
     if (LATIN_SPECIAL[ch]) return LATIN_SPECIAL[ch]
-    // accented and full-width Latin fold to plain ASCII letters; anything else is the server's transliteration
+    // accented Latin folds to plain ASCII letters; anything else is the server's transliteration
     const folded = ch.normalize('NFKD').replace(/\p{M}/gu, '')
     if (/^[A-Za-z]+$/.test(folded)) return folded.toLowerCase()
 
@@ -153,8 +148,10 @@ function mapSlugChar(ch: string): string | null {
 
     return /^[0-9]$/.test(folded) ? folded : null
   }
+  // currency and a few other symbols the server spells out in letters (€ → eur, £ → ps, © → c ...): not known here exactly
+  if (/^[\p{Sc}©®™℠°]$/u.test(ch)) return null
 
-  return '-'
+  return ''
 }
 
 /** At most {@link PROGRAM_SLUG_MAX} characters, cut at a hyphen when the cut would split a word (`ProgramSlug::cap`). */
@@ -171,15 +168,16 @@ function capSlug(slug: string): string {
 }
 
 /**
- * The name-based slug, the server's `ProgramSlug::normalize` mirrored: NFC; Arabic diacritics and tatweel removed; Arabic-Indic digits →
- * 0-9; Arabic letters kept; Latin lowercased and folded to ASCII (ß → ss); every other run → one hyphen; trimmed; capped.
- * «ورشة Excel للمبتدئين» → `ورشة-excel-للمبتدئين`.
+ * The name-based slug, the server's `ProgramSlug::normalize` mirrored: NFKC; Arabic diacritics and tatweel removed; Arabic-Indic digits
+ * → 0-9; Arabic transliterated to Latin (`Str::slug`), so the link stays readable when copied; Latin lowercased and folded to ASCII
+ * (ß → ss); spaces and dashes → one hyphen; other punctuation dropped; trimmed; capped.
+ * «ورشة Excel للمبتدئين» → `orsh-excel-llmbtdyyn`.
  *
  * `exact` is false when the text holds a letter the server transliterates (`Str::ascii`) in a way this screen cannot be sure of: the
  * slug is then only a guess, and the screen says «سيُولَّد عند الحفظ» instead of showing it. The server still decides uniqueness (`-2` ...).
  */
 export function programSlugPreview(text: string): { slug: string; exact: boolean } {
-  const s = text.normalize('NFC').replace(ARABIC_MARKS, '').replace(ARABIC_DIGITS, (d) => {
+  const s = text.normalize('NFKC').replace(ARABIC_MARKS, '').replace(ARABIC_DIGITS, (d) => {
     const code = d.charCodeAt(0)
 
     return String(code - (code >= 0x06f0 ? 0x06f0 : 0x0660))

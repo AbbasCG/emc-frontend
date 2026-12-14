@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -22,7 +22,8 @@ import toast from '@/lib/toast'
 import PublicSeo from '@/components/public/PublicSeo'
 import StateMessage from '@/components/StateMessage'
 import { fetchPublicWorkshopBySlug, type PublicWorkshop } from '@/api/workshopsApi.public'
-import { sameSlug, workshopDetailPath } from '@/utils/programLinks'
+import { sameSlug, workshopOpensProgramPage } from '@/utils/programLinks'
+import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
 import { fetchStudentRegistrations } from '@/api/studentApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
@@ -95,6 +96,19 @@ function buildMetrics(workshop: PublicWorkshop, t: TFunction): MetricWidget[] {
   return items
 }
 
+/** The full program page (schedule, calendar, registration): what a one-session workshop shows at `/workshops/{slug}`. */
+const CourseDetails = lazy(() => import('./CourseDetails'))
+
+function WorkshopLoading({ dir }: { dir: 'rtl' | 'ltr' }) {
+  return (
+    <main className={`relative overflow-x-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6] ${PAGE_TOP}`} dir={dir}>
+      <div className="flex min-h-[280px] items-center justify-center py-12">
+        <Loader2 className="h-10 w-10 animate-spin text-white/80" />
+      </div>
+    </main>
+  )
+}
+
 export default function WorkshopDetailsPage() {
   const { t } = useTranslation()
   const { lang, dir } = useLanguage()
@@ -160,13 +174,16 @@ export default function WorkshopDetailsPage() {
     navigate(`/workshops/${encodeURIComponent(canonicalSlug)}${locationSearch}${locationHash}`, { replace: true })
   }, [canonicalSlug, slug, locationSearch, locationHash, navigate])
 
-  // A one-session program (how the program form saves a workshop) has its full program page under /courses: an old /workshops/{slug}
-  // link (a shared card, the placement suggestions) moves there, keeping the query and the hash (#enroll).
-  const programPagePath = workshop ? workshopDetailPath(workshop) : ''
+  // Where a registration from the older workshop page came from (`?src=wa`, or a tab opened on it). A one-session workshop shows the
+  // program page, which records it itself.
+  const legacySourceCourseId =
+    workshop && !workshopOpensProgramPage(workshop) && (!canonicalSlug || sameSlug(canonicalSlug, slug ?? '')) ? workshop.course_id : null
+  const legacySlug = workshop?.slug
   useEffect(() => {
-    if (!programPagePath.startsWith('/courses/')) return
-    navigate(`${programPagePath}${locationSearch}${locationHash}`, { replace: true })
-  }, [programPagePath, locationSearch, locationHash, navigate])
+    if (typeof legacySourceCourseId !== 'number' || legacySourceCourseId <= 0) return
+    const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, legacySlug]))
+    if (source) rememberRegistrationSourceFromVisit(legacySourceCourseId, source)
+  }, [legacySourceCourseId, legacySlug, slug, locationSearch])
 
   // Clear the enrolment flag during render when the viewer signs out or the workshop
   // loses its course, then let the effect below only handle the fetching case.
@@ -307,14 +324,19 @@ export default function WorkshopDetailsPage() {
   }
 
   // ── Loading / error states ───────────────────────────────────────────────────
-  if (loading) {
+  // `/workshops/{slug}` is THE address of a workshop. A one-session program (how the program form saves a workshop) shows its full
+  // program page right here (schedule, calendar, registration), and so does any slug this endpoint does not list (a workshop inside a
+  // learning path, a course): the program page loads it by itself and moves a course to /courses/{slug}.
+  if (!loading && (!workshop || workshopOpensProgramPage(workshop))) {
     return (
-      <main className={`relative overflow-x-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6] ${PAGE_TOP}`} dir={dir}>
-        <div className="flex min-h-[280px] items-center justify-center py-12">
-          <Loader2 className="h-10 w-10 animate-spin text-white/80" />
-        </div>
-      </main>
+      <Suspense fallback={<WorkshopLoading dir={dir} />}>
+        <CourseDetails />
+      </Suspense>
     )
+  }
+
+  if (loading) {
+    return <WorkshopLoading dir={dir} />
   }
 
   if (loadError && !workshop) {

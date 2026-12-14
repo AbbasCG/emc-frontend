@@ -262,6 +262,28 @@ describe('«رابط التسجيل والمشاركة»', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('تم نسخ الرابط'))
   })
 
+  it('shares the public page under its kind (public_url) while every meeting keeps its own joining address', async () => {
+    mockApi({
+      overview: overview({
+        kind: 'course',
+        share: { public_url: 'https://emc.test/courses/design-ws' },
+        occurrences: [occ(11, 1, 'AB12CD', '2026-12-20T17:30:00Z', '2026-12-20T19:00:00Z')],
+      }),
+    })
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    stubClipboard(writeText)
+    renderPage()
+
+    const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })).closest('section') as HTMLElement
+    expect(within(card).getByDisplayValue('/courses/design-ws')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'نسخ الرابط' }))
+    expect(writeText).toHaveBeenCalledWith('https://emc.test/courses/design-ws')
+    const wa = decodeURIComponent((within(card).getByTestId('share-whatsapp') as HTMLAnchorElement).href)
+    expect(wa).toContain('https://emc.test/courses/design-ws?src=wa')
+    expect(within(await screen.findByTestId('meeting-links')).getByDisplayValue('/programs/design-ws/sessions/AB12CD')).toBeInTheDocument()
+  })
+
   it('selects the address for a manual copy when the clipboard refuses', async () => {
     mockApi()
     const user = userEvent.setup()

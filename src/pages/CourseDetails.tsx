@@ -63,7 +63,8 @@ import PremiumJourney from '@/components/public/course-detail/premium/PremiumJou
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
-import { sameSlug } from '@/utils/programLinks'
+import { publicProgramPath, publicSectionOf, sameSlug } from '@/utils/programLinks'
+import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -224,29 +225,47 @@ export default function CourseDetails() {
     return () => controller.abort()
   }, [slug])
 
-  // An old (alias) slug answers too: the address moves to the course's canonical slug, once, keeping the query (`?src=wa`) and the
-  // hash (`#enroll`). Only a course loaded for THIS route slug may move it.
+  // THE address of a program is `/workshops/{slug}` for a workshop and `/courses/{slug}` for a course (the link that is copied and
+  // shared). The address moves there, once, when the page was reached through the other section or an old (alias) slug, keeping the
+  // query (`?src=wa`, `?payment=cancelled`) and the hash (`#enroll`). Only a course loaded for THIS route slug may move it.
   const canonicalCourseSlug = course?.slug && loadedForSlug === slug ? course.slug : ''
-  const movedFromSlug = useRef<string | null>(null)
-  const { search: locationSearch, hash: locationHash } = location
+  const section = course ? publicSectionOf(course) : 'courses'
+  const routeSection = location.pathname.startsWith('/workshops/') ? 'workshops' : 'courses'
+  const movedFromPath = useRef<string | null>(null)
+  const { pathname: locationPath, search: locationSearch, hash: locationHash } = location
   useEffect(() => {
-    if (!slug || !canonicalCourseSlug || sameSlug(canonicalCourseSlug, slug) || movedFromSlug.current === slug) return
-    movedFromSlug.current = slug
-    navigate(`/courses/${encodeURIComponent(canonicalCourseSlug)}${locationSearch}${locationHash}`, { replace: true })
-  }, [canonicalCourseSlug, slug, locationSearch, locationHash, navigate])
+    if (!slug || !canonicalCourseSlug) return
+    if (sameSlug(canonicalCourseSlug, slug) && section === routeSection) return
+    if (movedFromPath.current === locationPath) return
+    movedFromPath.current = locationPath
+    navigate(`${publicProgramPath(section, canonicalCourseSlug)}${locationSearch}${locationHash}`, { replace: true })
+  }, [canonicalCourseSlug, slug, section, routeSection, locationPath, locationSearch, locationHash, navigate])
 
-  // §17 — product_view. Fires once per program: the dependency is the loaded
-  // course object, which `setCourse` writes exactly once per slug, so a re-render
-  // (wishlist, related carousel, auth hydration) can never repeat it. Side-effect
-  // only, no state writes (effects law).
+  // The address is about to move (other section, old slug): this page is left at once, so it records nothing; the page at the final
+  // address does.
+  const movePending = Boolean(canonicalCourseSlug) && (!sameSlug(canonicalCourseSlug, slug ?? '') || section !== routeSection)
+  const settledCourse = course && loadedForSlug === slug && !movePending ? course : null
+
+  // §17 — product_view. Fires once per program, at its final address: the dependency is the loaded course object, which `setCourse`
+  // writes exactly once per slug, so a re-render (wishlist, related carousel, auth hydration) can never repeat it. Side-effect only,
+  // no state writes (effects law).
+  const viewedCourse = useRef<Course | null>(null)
   useEffect(() => {
-    if (!course) return
+    if (!settledCourse || viewedCourse.current === settledCourse) return
+    viewedCourse.current = settledCourse
     trackFunnelEvent('product_view', {
-      product_id: course.slug,
-      type: resolveItemType(course),
+      product_id: settledCourse.slug,
+      type: resolveItemType(settledCourse),
       price_zone: resolvePriceZone(),
     })
-  }, [course])
+  }, [settledCourse])
+
+  // Where a registration from this page came from: `?src=wa` (the WhatsApp button), or a tab opened on this page (the copied link).
+  useEffect(() => {
+    if (!settledCourse || typeof settledCourse.id !== 'number') return
+    const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, settledCourse.slug]))
+    if (source) rememberRegistrationSourceFromVisit(settledCourse.id, source)
+  }, [settledCourse, slug, locationSearch])
 
   // Errors intentionally ignored (as before): the carousel simply stays empty.
   const { data: relatedCoursesData } = useFetch(() => fetchCoursesFromApi(), [])
@@ -266,8 +285,8 @@ export default function CourseDetails() {
   // View event only once the band can actually render (course loaded + matches
   // resolved for THIS slug — useFetch keeps stale data while a slug change loads).
   useEffect(() => {
-    if (course && upsellPath && !upsellLoading) trackFunnelEvent('upsell_view', { slug: upsellPath.slug })
-  }, [course, upsellPath, upsellLoading])
+    if (settledCourse && upsellPath && !upsellLoading) trackFunnelEvent('upsell_view', { slug: upsellPath.slug })
+  }, [settledCourse, upsellPath, upsellLoading])
 
   /** Upsell «{t('courseDetailsPage.upsell.enrollPath')}»: guests get the in-context PATH intent (mirrors
    *  LearningPathDetail.handleEnroll); signed-in users go to the path detail,
@@ -391,7 +410,7 @@ export default function CourseDetails() {
     <PublicSeo
       title={t('courseDetailsPage.seoFallbackTitle')}
       description={t('courseDetailsPage.seoFallbackDesc')}
-      path={slug ? `/courses/${slug}` : '/courses'}
+      path={slug ? `/${routeSection}/${slug}` : '/courses'}
     />
   )
   if (isLoading) {
@@ -570,7 +589,7 @@ export default function CourseDetails() {
           course.description?.slice(0, 160) ||
           t('courseDetailsPage.seoCoursePrefix', { title: course.title })
         }
-        path={`/courses/${course.slug}`}
+        path={`/${section}/${course.slug}`}
         image={coverUrl}
         type="article"
       />
@@ -578,6 +597,7 @@ export default function CourseDetails() {
         name={course.title}
         description={course.short_description || course.description?.slice(0, 160) || t('courseDetailsPage.seoCoursePrefix', { title: course.title })}
         slug={course.slug}
+        section={section}
         image={coverUrl}
       />
 

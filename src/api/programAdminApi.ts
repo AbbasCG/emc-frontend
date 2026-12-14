@@ -111,7 +111,11 @@ export type AdminProgramOverview = {
     confirmedAt: string | null
     occurrences: AdminOccurrence[]
   }
-  share: { programUrl: string | null; registrationStatusLabel: string | null; registrationIsOpen: boolean }
+  /**
+   * `publicUrl`: THE link to copy and share (`/workshops/{slug}` or `/courses/{slug}`); null from an older server, then `programUrl` is
+   * shared. `programUrl`: the EMC join page `/programs/{slug}`, the base of every meeting's own address.
+   */
+  share: { publicUrl: string | null; programUrl: string | null; registrationStatusLabel: string | null; registrationIsOpen: boolean }
   counts: {
     registered: number
     pendingPayment: number
@@ -173,6 +177,7 @@ export function normalizeOverview(body: unknown): AdminProgramOverview {
       occurrences: list(s.occurrences).map(normalizeAdminOccurrence).filter((o): o is AdminOccurrence => o !== null),
     },
     share: {
+      publicUrl: realProgramUrl(str(sh.public_url)),
       programUrl: realProgramUrl(str(sh.program_url)),
       registrationStatusLabel: str(sh.registration_status_label_ar),
       registrationIsOpen: sh.registration_is_open === true,

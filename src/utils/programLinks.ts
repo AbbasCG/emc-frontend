@@ -15,16 +15,43 @@ export function programPath(slug: string, code?: string | null): string {
   return code ? `${base}/sessions/${encodeURIComponent(code)}` : base
 }
 
+/** The public section a program is listed in: a workshop (one-session program, or a legacy `workshop` row) under `/workshops`, a course under `/courses`. */
+export type PublicSection = 'workshops' | 'courses'
+
 /**
- * The detail page a WORKSHOP card opens. The program form saves a workshop as a one-session program (`program_type: 'one_session'`):
- * it opens its full program page `/courses/{slug}` (schedule, calendar, joining), exactly what it opened when it was listed in the
- * courses catalog. Only a legacy `program_type: 'workshop'` row, or a row whose type is unknown, keeps the separate `/workshops/{slug}` page.
+ * The section of a loaded program, the same rule as the server's `ProgramLinks::publicSection` (a one-session program, i.e. how the
+ * program form saves a workshop, or a legacy `program_type: 'workshop'` row, is a workshop).
  */
-export function workshopDetailPath(workshop: { slug: string; program_type?: string | null }): string {
-  const slug = encodeURIComponent(workshop.slug)
+export function publicSectionOf(program: { program_type?: string | null; session_format?: string | null }): PublicSection {
+  const type = (program.program_type ?? '').trim().toLowerCase()
+  const format = (program.session_format ?? '').trim().toLowerCase()
+  if (type === 'workshop' || type === 'one_session' || type === 'workshop_one_session') return 'workshops'
+  if (format === 'workshop_single_session' || format === 'workshop_one_session' || format.includes('one_session') || format.includes('لقاء واحد')) {
+    return 'workshops'
+  }
+
+  return 'courses'
+}
+
+/** The public page of a program: `/workshops/{slug}` or `/courses/{slug}`, the slug percent-encoded. */
+export function publicProgramPath(section: PublicSection, slug: string): string {
+  return `/${section}/${encodeURIComponent(slug)}`
+}
+
+/** The page a WORKSHOP card opens: always `/workshops/{slug}`, the address that is copied and shared for a workshop. */
+export function workshopDetailPath(workshop: { slug: string }): string {
+  return publicProgramPath('workshops', workshop.slug)
+}
+
+/**
+ * Whether `/workshops/{slug}` shows the full program page (schedule, calendar, registration) for this row: every workshop the program
+ * form made (a one-session program). Only a legacy `program_type: 'workshop'` row, or a row whose type is unknown, keeps the older
+ * workshop page.
+ */
+export function workshopOpensProgramPage(workshop: { program_type?: string | null }): boolean {
   const type = (workshop.program_type ?? '').trim().toLowerCase()
 
-  return type !== '' && type !== 'workshop' ? `/courses/${slug}` : `/workshops/${slug}`
+  return type !== '' && type !== 'workshop'
 }
 
 function currentOrigin(): string {

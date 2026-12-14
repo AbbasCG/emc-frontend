@@ -102,12 +102,15 @@ function LinkRow({
 }
 
 /**
- * «رابط التسجيل والمشاركة»: the one address to hand out. It opens the public EMC page of the program (registration, and joining for people
- * who are registered); it is never the external meeting link. For a course, every meeting also has its own address.
+ * «رابط التسجيل والمشاركة»: the one address to hand out, `/workshops/{slug}` or `/courses/{slug}` (Latin letters, so a copied link stays
+ * readable). It opens the public page of the program, where people register; it is never the external meeting link. For a course,
+ * every meeting also has its own address (its joining page).
  */
 export default function ShareLinkCard({ overview }: { overview: AdminProgramOverview }) {
   const { program, share, schedule } = overview
-  const url = share.programUrl
+  // the link to hand out: the program's public page under its kind; meeting addresses stay built on the join page `programUrl`
+  const url = share.publicUrl ?? share.programUrl
+  const meetingBase = share.programUrl
   const registrationLabel = share.registrationStatusLabel ?? (share.registrationIsOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق')
   const meetings = program.kind === 'course' ? schedule.occurrences : []
   const openLabel = program.kind === 'course' ? 'فتح صفحة الدورة' : 'فتح صفحة الورشة'
@@ -155,7 +158,7 @@ export default function ShareLinkCard({ overview }: { overview: AdminProgramOver
           <div className="space-y-3 border-t border-slate-200/70 pt-4" data-testid="meeting-links">
             <p className="text-[12px] font-black text-deepBlue/70">روابط اللقاءات (لكل لقاء رابطه)</p>
             {meetings.map((o) => {
-              const link = meetingShareUrl(url, o.code)
+              const link = meetingShareUrl(meetingBase, o.code)
               const m = formatInZone(o.startsAtUtc, 'Europe/Amsterdam', o.endsAtUtc)
 
               return link ? (
@@ -175,7 +178,7 @@ export default function ShareLinkCard({ overview }: { overview: AdminProgramOver
         ) : null}
 
         <p className="text-[11px] font-semibold leading-relaxed text-deepBlue/50">
-          يفتح الرابط صفحة البرنامج: يسجّل فيها الزائر، ويدخل المسجَّل إلى اللقاء من زر الانضمام حين يحين وقته. رابط الاجتماع الخارجي لا يظهر لأحد قبل ذلك.
+          يفتح الرابط صفحة البرنامج العامة: يسجّل منها الزائر، ويصل منها المسجَّل إلى صفحة تعلّمه وزر الانضمام حين يحين الموعد. رابط الاجتماع الخارجي لا يظهر لأحد قبل ذلك.
         </p>
       </section>
     </SaGlassCard>

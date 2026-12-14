@@ -4,13 +4,14 @@
  *
  * - `dashboard_suggestion`: «ورش يمكنك الانضمام إليها» on the student dashboard (registered there, or via its link to the program page).
  * - `whatsapp`: a share link carrying `?src=wa` or `utm_source=whatsapp`.
- * - `share_link`: any other visit to the public program page.
+ * - `share_link`: any other visit to the join page `/programs/{slug}`, or a tab OPENED on a program's public page (`/workshops/{slug}`,
+ *   `/courses/{slug}`: the link that is copied and shared). Browsing to that page from the catalog says nothing.
  *
  * The program page and the course page where the registration is finally submitted are different routes, so the source seen on the
  * program page is remembered for that program (per course id, this browser tab only) and attached by the registration call itself.
  */
 
-import { programPath } from './programLinks'
+import { programPath, sameSlug } from './programLinks'
 
 export type RegistrationSource = 'dashboard_suggestion' | 'whatsapp' | 'share_link' | 'other'
 
@@ -42,6 +43,53 @@ export function sourceFromProgramPageSearch(search: string): RegistrationSource 
 }
 
 /** `/programs/:slug?src=dashboard`: the program page link a dashboard suggestion opens. */
+/** The address this browser tab first loaded (the link someone opened), from the navigation timing entry; null when unknown. */
+function entryUrl(): URL | null {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    const href = nav?.name ?? ''
+
+    return href ? new URL(href) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether this tab was opened directly on the public page of this program (`/workshops/{slug}`, `/courses/{slug}` or `/programs/{slug}`:
+ * a link someone shared), not reached by browsing the site. `slugs`: the slug of the address and the program's current one (an old
+ * slug moves to the current one).
+ */
+export function enteredOnProgramPage(slugs: ReadonlyArray<string | null | undefined>): boolean {
+  const u = entryUrl()
+  const m = u ? /^\/(?:workshops|courses|programs)\/([^/]+)\/?$/.exec(u.pathname) : null
+  if (!m) return false
+  let entered: string
+  try {
+    entered = decodeURIComponent(m[1])
+  } catch {
+    return false
+  }
+
+  return slugs.some((s) => typeof s === 'string' && s !== '' && sameSlug(s, entered))
+}
+
+/**
+ * The source a visit to a program's public page stands for: an explicit `?src=` / `utm_source` always counts; a plain visit only when
+ * the tab was opened on this page (`share_link`, the copied link carries no marker so it stays clean); browsing from the catalog: null.
+ */
+export function sourceFromPublicPageVisit(search: string, enteredDirectly: boolean): RegistrationSource | null {
+  let params: URLSearchParams
+  try {
+    params = new URLSearchParams(search)
+  } catch {
+    return enteredDirectly ? 'share_link' : null
+  }
+  if ((params.get('src') ?? '').trim() !== '' || (params.get('utm_source') ?? '').trim() !== '') return sourceFromProgramPageSearch(search)
+
+  return enteredDirectly ? 'share_link' : null
+}
+
 export function programPageHrefFromSuggestion(slug: string): string {
   return `${programPath(slug)}?src=${DASHBOARD_SOURCE_PARAM_VALUE}`
 }
