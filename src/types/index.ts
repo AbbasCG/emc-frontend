@@ -48,6 +48,21 @@ export type User = {
   timezone_confirmed_at?: string | null
 }
 
+/** One meeting of a confirmed schedule, as UTC instants. */
+export type PublicScheduleMoment = { starts_at_utc: string | null; ends_at_utc: string | null }
+
+/** The confirmed schedule of a program (backend PublicProgramSchedule): `confirmed` false = «not set yet», whatever dates a draft carries. */
+export type PublicProgramSchedule = {
+  confirmed: boolean
+  /** The zone the schedule was written in (Europe/Amsterdam). */
+  timezone: string
+  meetings_count: number
+  first: PublicScheduleMoment | null
+  last: PublicScheduleMoment | null
+  /** The meeting that has not ended yet; null once every meeting is over. */
+  next: PublicScheduleMoment | null
+}
+
 export type Course = {
   id: number
   title: string
@@ -61,6 +76,8 @@ export type Course = {
   is_online: boolean | number
   start_date?: string | null
   end_date?: string | null
+  /** The CONFIRMED schedule (detail answer only, GET /courses/{slug}); absent from lists and from an older API. */
+  public_schedule?: PublicProgramSchedule | null
   capacity?: number | null
   /** Canonical seat count from the backend: registrations that grant access plus pending-payment reservations (cancelled excluded). */
   seats_taken?: number | null

@@ -36,6 +36,10 @@ import { useAuth } from '../contexts/AuthContext'
 import PublicSeo from '@/components/public/PublicSeo'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import TrackMonthTimeline from '@/components/tracks/TrackMonthTimeline'
+import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
+import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
+import { formatCalendarDate, pathScheduleLine } from '@/utils/publicProgramSchedule'
+import { buildJourneySteps } from '@/utils/programJourneySteps'
 import TrackOutcomesGrid from '@/components/tracks/TrackOutcomesGrid'
 import ValueBreakdown from '@/components/tracks/ValueBreakdown'
 import { formatPathDuration } from '@/pages/LearningPaths/learningPathDisplay'
@@ -252,7 +256,7 @@ export default function LearningPathDetail() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const [path, setPath] = useState<LearningPath | null>(null)
   const [loading, setLoading] = useState(true)
@@ -386,6 +390,18 @@ export default function LearningPathDetail() {
     : null
 
   const whatsappCourses = (path.courses ?? []).filter((c) => c.whatsapp_community_url)
+  // A path shows a date only when it has its own (start_date); a self-paced path shows none, and its journey says so.
+  const scheduleLine = pathScheduleLine(path.start_date, path.end_date, i18n.language)
+  const journeySteps = buildJourneySteps(
+    {
+      kind: 'path',
+      startLabel: formatCalendarDate(path.start_date, i18n.language),
+      registrationOpen: Boolean(path.enrollment_open),
+      coursesCount: path.courses_count,
+      certificate: { available: Boolean(path.certificate_name), line: path.certificate_name },
+    },
+    t,
+  )
   const enrolledHref = `/dashboard/student/learning-paths/${path.id}`
   const enrollDisabled = enrolling || !path.enrollment_open
   // REGIONAL PRICING SEAM — the public path API exposes one price today, so this
@@ -539,6 +555,8 @@ export default function LearningPathDetail() {
               <h1 className="mb-4 font-display text-4xl font-black leading-tight tracking-tight [text-wrap:balance] sm:text-5xl">
                 {path.title}
               </h1>
+
+              <ProgramScheduleLine line={scheduleLine} className="mb-5" />
 
               {/* The transformation sentence */}
               {path.short_description && (
@@ -703,6 +721,11 @@ export default function LearningPathDetail() {
 
         <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
           <div className="space-y-14">
+            {/* «رحلة التعلم» worded for a path: before it starts, its courses in turn, completing it */}
+            <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
+              <PremiumJourney steps={journeySteps} />
+            </div>
+
             {/* ── 5 · ماذا يحمل خريج المسار ── */}
             {((path.learning_outcomes ?? []).length > 0 || path.certificate_name) && (
               <motion.div {...inViewProps}>

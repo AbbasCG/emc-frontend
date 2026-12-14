@@ -1849,6 +1849,69 @@
     "saveToastError": "Opslaan is momenteel niet gelukt",
     "closingTagline": "Ken je niveau. Zet je volgende stap."
   },
+  "programJourney": {
+    "title": "Leertraject",
+    "phase": {
+      "workshop": {
+        "before": "Voor de workshop",
+        "during": "Tijdens de workshop",
+        "complete": "Afronding van de workshop"
+      },
+      "course": {
+        "before": "Voor de cursus",
+        "during": "Tijdens de cursus",
+        "complete": "Afronding van de cursus"
+      },
+      "path": {
+        "before": "Voor de start van het leertraject",
+        "during": "Tijdens het leertraject",
+        "complete": "Afronding van het leertraject"
+      }
+    },
+    "before": {
+      "workshop": {
+        "openDated": "Inschrijving is open; de workshop is op {{date}}",
+        "dated": "De workshop is op {{date}}",
+        "openStarted": "Inschrijving is open; de workshop vond plaats op {{date}}",
+        "started": "De workshop vond plaats op {{date}}",
+        "openUndated": "Inschrijving is open; de datum staat nog niet vast",
+        "undated": "De datum staat nog niet vast"
+      },
+      "course": {
+        "openDated": "Inschrijving is open; de cursus start {{date}}",
+        "dated": "De cursus start {{date}}",
+        "openStarted": "De cursus is gestart op {{date}}; inschrijving is nog open",
+        "started": "De cursus is gestart op {{date}}",
+        "openUndated": "Inschrijving is open; de datum staat nog niet vast",
+        "undated": "De datum staat nog niet vast"
+      },
+      "path": {
+        "openDated": "Inschrijving is open; het leertraject start {{date}}",
+        "dated": "Het leertraject start {{date}}",
+        "openStarted": "Het leertraject is gestart op {{date}}; inschrijving is nog open",
+        "started": "Het leertraject is gestart op {{date}}",
+        "openUndated": "Doe nu mee en begin in je eigen tempo met de eerste cursus",
+        "undated": "Je begint in je eigen tempo met de eerste cursus"
+      }
+    },
+    "during": {
+      "workshop": "Eén bijeenkomst, van begin tot eind",
+      "workshopMany": "Volg de bijeenkomsten van de workshop ({{count}})",
+      "course": "Volg de bijeenkomsten van de cursus en maak het werk ertussen",
+      "courseSessions": "Volg {{sessions}}",
+      "total": "{{hours}} in totaal",
+      "path": "Doorloop de cursussen van het leertraject op volgorde en volg je voortgang in elk ervan",
+      "pathCounted": "Doorloop de cursussen van het leertraject ({{count}}) op volgorde en volg je voortgang in elk ervan"
+    },
+    "complete": {
+      "workshop": "De workshop eindigt met de bijeenkomst",
+      "workshopMany": "De workshop eindigt met de laatste bijeenkomst",
+      "course": "De cursus eindigt met de laatste bijeenkomst",
+      "path": "Het leertraject is af zodra de cursussen af zijn"
+    },
+    "certificate": "Certificaat",
+    "certificateDefault": "Ontvang je certificaat van deelname"
+  },
   "courseDetailsPage": {
     "seoFallbackTitle": "Cursusdetails",
     "seoFallbackDesc": "Bekijk cursusdetails op EMC: curriculum, docent, lesrooster en inschrijfstappen.",
@@ -1863,6 +1926,15 @@
       "workshop": "Deelnemen aan de workshop",
       "course": "Deelnemen aan de cursus",
       "path": "Deelnemen aan het leertraject"
+    },
+    "scheduleLine": {
+      "label": "Planning",
+      "unset": "De datum staat nog niet vast",
+      "fromTo": "Van {{from}} tot {{to}}",
+      "starts": "Start {{date}}",
+      "next": "Volgende bijeenkomst",
+      "reference": "Nederlandse tijd",
+      "endsNextDay": "(eindigt de volgende dag)"
     },
     "linkCopied": "Link gekopieerd",
     "linkCopyError": "Kan link niet kopiëren",

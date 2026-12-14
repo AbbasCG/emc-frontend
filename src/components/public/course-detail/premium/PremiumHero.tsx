@@ -33,6 +33,8 @@ type Props = {
   onShare: () => void
   onVideoPreview?: () => void
   cta: ReactNode
+  /** «متى؟» (ProgramScheduleLine): right under the title, so the date is seen before the enroll button without scrolling. */
+  scheduleLine?: ReactNode
 }
 
 export default function PremiumHero({
@@ -50,6 +52,7 @@ export default function PremiumHero({
   onShare,
   onVideoPreview,
   cta,
+  scheduleLine,
 }: Props) {
   const [activeImg, setActiveImg] = useState(coverUrl)
 
@@ -116,6 +119,8 @@ export default function PremiumHero({
           <h1 className="font-display text-[1.75rem] font-black leading-[1.12] tracking-tight text-white sm:text-[2rem] lg:text-[2.5rem]">
             {course.title}
           </h1>
+
+          {scheduleLine}
 
           {course.short_description && (
             <p className="max-w-[540px] text-[14px] leading-[1.8] text-ice/85 sm:text-[15px]">

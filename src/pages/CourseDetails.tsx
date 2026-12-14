@@ -60,6 +60,10 @@ import PremiumSnapshot from '@/components/public/course-detail/premium/PremiumSn
 import PremiumDescription from '@/components/public/course-detail/premium/PremiumDescription'
 import PremiumSchedule from '@/components/public/course-detail/premium/PremiumSchedule'
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
+import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
+import { programHasStarted, programScheduleLine, programStartLabel, viewerScheduleZone } from '@/utils/publicProgramSchedule'
+import { buildJourneySteps } from '@/utils/programJourneySteps'
+import { hasProgramCertificate } from '@/utils/programCertificateAvailability'
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
@@ -116,7 +120,8 @@ function buildMetrics(
   const endClock = formatPublicTime(course.end_time ?? x.end_time)
   const clockRange =
  startClock && endClock ? `${startClock} ${endClock}`: startClock || endClock || ''
-  if (clockRange) push('time', Clock3, t('courseDetailsPage.metrics.time'), clockRange, 'blue')
+  // The confirmed schedule (or «not set yet») is shown under the title in the visitor's zone: the raw wall-clock time would contradict it.
+  if (clockRange && !course.public_schedule) push('time', Clock3, t('courseDetailsPage.metrics.time'), clockRange, 'blue')
   if (seats.capacity != null && seats.capacity > 0) {
     push('capacity', Users, t('courseDetailsPage.metrics.capacity'), formatPublicCount(seats.capacity, t('courseDetailsPage.metrics.seatUnit')), 'green')
   }
@@ -148,7 +153,7 @@ function readWishlist(): string[] {
 }
 
 export default function CourseDetails() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { dir } = useLanguage()
   const { slug } = useParams()
   const [searchParams] = useSearchParams()
@@ -341,6 +346,34 @@ export default function CourseDetails() {
   )
 
   const derived = useMemo(() => (course ? deriveCourseDetail(course) : null), [course])
+  // The date by the title and the journey's wording both come from the record (its confirmed schedule, its kind), never from the
+  // address it was opened through: an old /courses/ link to a workshop still says «الورشة».
+  const viewerZone = viewerScheduleZone(user?.timezone)
+  const uiLanguage = i18n.language
+  const arabicUi = !/^(en|nl)/iu.test(uiLanguage ?? '')
+  const scheduleLine = useMemo(
+    () => programScheduleLine(course?.public_schedule, { timezone: viewerZone, language: uiLanguage }),
+    [course?.public_schedule, viewerZone, uiLanguage],
+  )
+  const journeySteps = useMemo(() => {
+    if (!course || !derived) return []
+    return buildJourneySteps(
+      {
+        kind: sectionOfProgram(course) === 'workshops' ? 'workshop' : 'course',
+        startLabel: programStartLabel(course.public_schedule, course.start_date, { timezone: viewerZone, language: uiLanguage }),
+        started: programHasStarted(course.public_schedule),
+        registrationOpen: derived.registration.open && !derived.seatsFull,
+        meetingsCount: course.public_schedule?.confirmed ? course.public_schedule.meetings_count : null,
+        // these labels are Arabic-only today: an English or Dutch sentence gets none rather than a mixed one
+        sessionsLabel: arabicUi ? derived.sessionsLabel : null,
+        hoursLabel: arabicUi ? derived.hoursLabel : null,
+        deliveryLabel: arabicUi ? derived.deliveryAr : null,
+        completionHint: derived.completionHint,
+        certificate: { available: hasProgramCertificate(course), line: derived.certificateLine },
+      },
+      t,
+    )
+  }, [course, derived, viewerZone, uiLanguage, arabicUi, t])
 
   const learningItems = useMemo(() => {
     if (!derived) return []
@@ -620,6 +653,7 @@ export default function CourseDetails() {
         onToggleWishlist={toggleWishlist}
         onShare={() => void handleShare()}
         onVideoPreview={videoUrl ? handleVideoPreview : undefined}
+        scheduleLine={<ProgramScheduleLine line={scheduleLine} />}
         cta={
           <PublicDetailCtaButton
             cta={enrollCta}
@@ -660,7 +694,7 @@ export default function CourseDetails() {
               />
 
               <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
-                <PremiumJourney course={course} derived={derived} />
+                <PremiumJourney steps={journeySteps} />
               </div>
 
               {curriculumGroups.some((g) => g.items.some((x) => x.trim())) && (
