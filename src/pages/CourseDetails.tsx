@@ -703,7 +703,7 @@ export default function CourseDetails() {
                 </div>
               )}
 
-              <PremiumSchedule course={course} derived={derived} />
+              <PremiumSchedule course={course} derived={derived} scheduleLine={scheduleLine} />
 
               {learningItems.length > 0 && (
                 <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">

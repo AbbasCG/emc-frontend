@@ -152,3 +152,50 @@ export function programStartLabel(
 
   return whenIn(schedule.first, opts.timezone, scheduleLocale(opts.language))?.date ?? null
 }
+
+export type ScheduleRow = { key: 'when' | 'reference' | 'period' | 'next'; label: string; value: string }
+
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+/** «الأربعاء 16 ديسمبر 2026 · 00:00–02:00 · Asia/Tokyo» — the same words as the line under the title. */
+export function whenText(when: ScheduleWhen, t: Translate, zoneLabel?: string): string {
+  // the time range and a Latin zone id are isolated left-to-right (LRI … PDI), as the line under the title does with dir="ltr" / <bdi>:
+  // in an Arabic row «18:00–20:00» would otherwise show as «20:00–18:00»
+  const ltr = (s: string) => `\u2066${s}\u2069`
+  return [
+    `${when.day} ${when.date}`,
+    when.endsNextDay ? `${ltr(when.time)} ${t('courseDetailsPage.scheduleLine.endsNextDay')}` : ltr(when.time),
+    zoneLabel ? `\u2068${zoneLabel}\u2069` : '',
+  ].filter(Boolean).join(' · ')
+}
+
+/**
+ * The rows «الجدول والتفاصيل» shows for the schedule, built from the SAME ScheduleLine as the line under the title, so a visitor reads
+ * one date, one time and one zone on the page. Empty when the line is hidden (an older API), so the card keeps its own fields.
+ */
+export function scheduleRows(line: ScheduleLine, t: Translate): ScheduleRow[] {
+  const L = (k: string) => t(`courseDetailsPage.scheduleLine.${k}`)
+  switch (line.state) {
+    case 'hidden':
+      return []
+    case 'unset':
+      return [{ key: 'when', label: L('label'), value: L('unset') }]
+    case 'meeting':
+      return [
+        { key: 'when', label: L('label'), value: whenText(line.when, t, line.zoneLabel) },
+        ...(line.reference ? [{ key: 'reference' as const, label: L('reference'), value: whenText(line.reference, t) }] : []),
+      ]
+    case 'range':
+      return [
+        { key: 'period', label: L('label'), value: `${t('courseDetailsPage.scheduleLine.fromTo', { from: line.fromDate, to: line.toDate })} · \u2068${line.zoneLabel}\u2069` },
+        ...(line.next ? [{ key: 'next' as const, label: L('next'), value: whenText(line.next, t) }] : []),
+        ...(line.nextReference ? [{ key: 'reference' as const, label: L('reference'), value: whenText(line.nextReference, t) }] : []),
+      ]
+    case 'dates':
+      return [{
+        key: 'period',
+        label: L('label'),
+        value: line.toDate ? t('courseDetailsPage.scheduleLine.fromTo', { from: line.fromDate, to: line.toDate }) : t('courseDetailsPage.scheduleLine.starts', { date: line.fromDate }),
+      }]
+  }
+}

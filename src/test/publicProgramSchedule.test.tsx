@@ -5,7 +5,10 @@ import ProgramScheduleLine from '@/components/public/course-detail/ProgramSchedu
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
 import type { PublicProgramSchedule } from '@/types'
 import { buildJourneySteps, type JourneyInput } from '@/utils/programJourneySteps'
-import { pathScheduleLine, programHasStarted, programScheduleLine, programStartLabel } from '@/utils/publicProgramSchedule'
+import { pathScheduleLine, programHasStarted, programScheduleLine, programStartLabel, scheduleRows } from '@/utils/publicProgramSchedule'
+import PremiumSchedule from '@/components/public/course-detail/premium/PremiumSchedule'
+import { deriveCourseDetail } from '@/utils/courseDetailDerived'
+import type { Course } from '@/types'
 
 beforeAll(async () => {
   await i18n.changeLanguage('ar')
@@ -174,5 +177,75 @@ describe('buildJourneySteps', () => {
       const steps = buildJourneySteps({ ...base, kind: 'path' }, i18n.getFixedT(lng))
       for (const s of steps) expect(s.phase).not.toMatch(/^programJourney\./)
     }
+  })
+})
+
+describe('one time on the page: «الجدول والتفاصيل» follows the line under the title', () => {
+  const t = (k: string, o?: Record<string, unknown>) => i18n.getFixedT('ar')(k, o) as string
+  /** the visible text without the bidi isolates (LRI/FSI/PDI) the card adds */
+  const plain = (s: string | null | undefined) => (s ?? '').replace(/[\u2066-\u2069]/gu, '')
+  // the workshop was moved: its free-text fields still say the old 16:00–18:00, the confirmed meeting is now Thursday 18:00–20:00
+  const moved: PublicProgramSchedule = {
+    ...workshop,
+    first: { starts_at_utc: '2026-12-17T17:00:00Z', ends_at_utc: '2026-12-17T19:00:00Z' },
+    last: { starts_at_utc: '2026-12-17T17:00:00Z', ends_at_utc: '2026-12-17T19:00:00Z' },
+    next: { starts_at_utc: '2026-12-17T17:00:00Z', ends_at_utc: '2026-12-17T19:00:00Z' },
+  }
+  const course = {
+    id: 102, title: 'ورشة', slug: 'orsh', type: 'free', price: 0, is_online: true,
+    program_type: 'one_session', session_format: 'workshop_single_session',
+    start_time: '16:00', end_time: '18:00', study_days: 'الثلاثاء', study_time: '16:00 - 18:00',
+    public_schedule: moved,
+  } as unknown as Course
+
+  it('the card row has the same words as the hero line, and no stale study days/time', () => {
+    const line = programScheduleLine(moved, at('Europe/Amsterdam'))
+    const rows = scheduleRows(line, t)
+    expect(plain(rows[0].value)).toBe('الخميس 17 ديسمبر 2026 · 18:00–20:00 · توقيت هولندا')
+    expect(rows[0].value).toContain('\u206618:00–20:00\u2069')
+
+    render(<><ProgramScheduleLine line={line} /><PremiumSchedule course={course} derived={deriveCourseDetail(course)} scheduleLine={line} /></>)
+    const hero = screen.getByTestId('program-schedule-line').textContent?.replace(/\s+/g, ' ').replace(/ ?· ?/g, ' · ').trim()
+    expect(hero).toBe(plain(rows[0].value))
+    expect(screen.getByTestId('schedule-when')).toHaveTextContent(rows[0].value)
+    expect(screen.queryByText('وقت الدراسة')).not.toBeInTheDocument()
+    expect(screen.queryByText('أيام الدراسة')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('16:00 - 18:00')
+  })
+
+  it('a zone where the day changes shows the same local day in both places, with the Amsterdam reference row', () => {
+    const rows = scheduleRows(programScheduleLine(moved, at('Asia/Tokyo')), t)
+    expect(rows.map((r) => r.key)).toEqual(['when', 'reference'])
+    expect(plain(rows[0].value)).toBe('الجمعة 18 ديسمبر 2026 · 02:00–04:00 · Asia/Tokyo')
+    expect(plain(rows[1].value)).toBe('الخميس 17 ديسمبر 2026 · 18:00–20:00')
+  })
+
+  it('not confirmed: both places say «not set yet»; the methodology lines drop the free-text time', () => {
+    const unset = { ...course, public_schedule: { ...moved, confirmed: false } } as Course
+    expect(plain(scheduleRows(programScheduleLine(unset.public_schedule, at('Europe/Amsterdam')), t)[0].value)).toBe('الموعد لم يُحدد بعد')
+    const lines = deriveCourseDetail(unset).methodologyLines.join(' | ')
+    expect(lines).not.toContain('وقت الدراسة')
+    expect(lines).not.toContain('أيام الدراسة')
+  })
+
+  it('in English the card row is isolated (<bdi>) so the RTL card does not reorder it', async () => {
+    await i18n.changeLanguage('en')
+    try {
+      const line = programScheduleLine(moved, { timezone: 'Europe/Amsterdam', language: 'en' })
+      render(<PremiumSchedule course={course} derived={deriveCourseDetail(course)} scheduleLine={line} />)
+      const row = screen.getByTestId('schedule-when')
+      const bdi = row.querySelector('bdi')
+      expect(bdi).not.toBeNull()
+      expect(plain(bdi?.textContent)).toMatch(/^Thursday 17 December 2026 · 18:00–20:00 · /u)
+    } finally {
+      await i18n.changeLanguage('ar')
+    }
+  })
+
+  it('an older API (no public_schedule) keeps the card as it was', () => {
+    const legacy = { ...course, public_schedule: undefined } as Course
+    expect(scheduleRows(programScheduleLine(undefined, at('Europe/Amsterdam')), t)).toEqual([])
+    render(<PremiumSchedule course={legacy} derived={deriveCourseDetail(legacy)} scheduleLine={{ state: 'hidden' }} />)
+    expect(screen.getByText('وقت الدراسة')).toBeInTheDocument()
   })
 })
