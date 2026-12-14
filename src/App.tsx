@@ -441,6 +441,7 @@ function App() {
               <Route path="/workshops" element={<Suspense fallback={<RouteFallback />}><Workshops /></Suspense>} />
               <Route path="/workshops/:slug" element={<Suspense fallback={<RouteFallback />}><WorkshopDetails /></Suspense>} />
               <Route path="/courses/:slug/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
+              <Route path="/workshops/:slug/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
               <Route path="/instructors" element={<Suspense fallback={<RouteFallback />}><Instructors /></Suspense>} />
               <Route path="/instructors/:slug" element={<Suspense fallback={<RouteFallback />}><InstructorDetail /></Suspense>} />
               <Route path="/about" element={<Suspense fallback={<RouteFallback />}><About /></Suspense>} />

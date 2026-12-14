@@ -15,6 +15,7 @@ import {
 import { fetchInstructor, type InstructorPublic } from '@/api/instructorsApi'
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
+import { programPublicPath } from '@/utils/programLinks'
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -38,7 +39,7 @@ function StatPill({ icon: Icon, label, value }: { icon: React.ElementType; label
 function CourseItem({ course }: { course: { id: number; slug: string; title: string; image_url?: string | null } }) {
   return (
     <Link
-      to={`/courses/${course.slug}`}
+      to={programPublicPath(course)}
       className="group flex items-center justify-between gap-3 rounded-xl border border-deepBlue/[0.08] bg-deepBlue/[0.02] px-4 py-3 text-sm font-black text-deepBlue transition duration-300 ease-emc hover:border-customBlue/35 hover:bg-customBlue/[0.04]"
     >
       <div className="flex items-center gap-3 min-w-0">

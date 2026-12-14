@@ -22,6 +22,7 @@ import { endedCourseBlocksEnrollment, ENDED_COURSE_DETAIL_MESSAGE, resolveCourse
 import { formatPrice } from '@/utils/course'
 import { COUNTRIES, type Country } from '@/components/ui/CountrySelector'
 import { LAUNCH_PROMISE, OPEN_ENROLLMENT_LABEL, REFUND_LINE } from '@/data/webSpec'
+import { programPublicPath } from '@/utils/programLinks'
 
 type MissingField = 'phone' | 'city' | 'gender'
 
@@ -111,7 +112,7 @@ export default function CourseEnrollmentCard({
   const [success, setSuccess] = useState(false)
 
   const enrollLabel = enrollActionLabel(itemType)
-  const loginHref = buildPublicLoginHref(`/courses/${course.slug}`)
+  const loginHref = buildPublicLoginHref(programPublicPath(course))
   const isEnded = resolveCourseIsEnded(course)
   const enrollmentBlockedByEnd = endedCourseBlocksEnrollment(course)
   const canEnroll = registrationOpen && !seatsFull && !alreadyEnrolled && !success && !enrollmentBlockedByEnd

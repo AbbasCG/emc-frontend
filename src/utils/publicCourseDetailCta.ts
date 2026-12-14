@@ -1,3 +1,4 @@
+import { programPublicPath, type PublicSection } from '@/utils/programLinks'
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import type { EnrollIntent } from '@/lib/enrollIntent'
@@ -99,8 +100,9 @@ function resolveAccessBlockedCta(access: StudentCourseAccess): PublicEnrollCta |
   }
 }
 
-export function buildCourseLoginHref(courseSlug: string): string {
-  return buildPublicLoginHref(`/courses/${courseSlug}`)
+/** Sign in, then back to the program's own public address (`/workshops/{slug}` or `/courses/{slug}`). */
+export function buildCourseLoginHref(courseSlug: string, section?: PublicSection | null): string {
+  return buildPublicLoginHref(programPublicPath({ slug: courseSlug, public_section: section }))
 }
 
 export function resolveCourseEnrollCta(input: {
@@ -109,6 +111,8 @@ export function resolveCourseEnrollCta(input: {
   alreadyEnrolled: boolean
   isAuthenticated: boolean
   courseSlug: string
+  /** The program's public section; the sign-in return goes straight to /{section}/{slug}. */
+  publicSection?: PublicSection | null
   courseId: number
   /** Arabic course title — carried into the guest QuickJoin intent (modal header / success state). */
   courseTitle?: string
@@ -132,6 +136,7 @@ export function resolveCourseEnrollCta(input: {
     alreadyEnrolled,
     isAuthenticated,
     courseSlug,
+    publicSection,
     courseId,
     courseTitle,
     isEnded = false,
@@ -182,10 +187,11 @@ export function resolveCourseEnrollCta(input: {
     return {
       label: 'انضم والتحق الآن',
       disabled: false,
-      href: buildCourseLoginHref(courseSlug),
+      href: buildCourseLoginHref(courseSlug, publicSection),
       enrollIntent: {
         kind: 'course',
         slug: courseSlug,
+        section: publicSection ?? null,
         id: courseId,
         title: courseTitle ?? '',
         isFree: !isPaid,
@@ -210,7 +216,7 @@ export function resolveCourseEnrollCta(input: {
   return {
     label: 'الالتحاق بالدورة',
     disabled: false,
-    href: `/courses/${courseSlug}/register`,
+    href: `${programPublicPath({ slug: courseSlug, public_section: publicSection })}/register`,
     variant: 'primary',
   }
 }

@@ -17,6 +17,10 @@ export type CourseItem = {
   id: number
   title: string
   slug: string
+  /** `workshops` | `courses`: the public section of this program (its address is /{section}/{slug}). */
+  public_section?: string | null
+  program_type?: string | null
+  session_format?: string | null
   description: string
   short_description: string
   category_key: string

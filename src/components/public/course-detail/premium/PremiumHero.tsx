@@ -10,6 +10,7 @@ import type { CourseDetailDerived } from '@/utils/courseDetailDerived'
 import type { CourseGalleryItem } from '@/utils/courseDetailPageData'
 import { resolveCertificateAvailability } from '@/utils/programCertificateAvailability'
 import { formatPublicText } from '@/utils/publicDetailFormat'
+import { sectionOfProgram } from '@/utils/programLinks'
 
 const AVATAR_PLACEHOLDER =
   'data:image/svg+xml,' +
@@ -80,7 +81,7 @@ export default function PremiumHero({
           <nav className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.02em] text-ice/80">
             <Link to="/" className="transition-colors hover:text-white">الرئيسية</Link>
             <span className="text-white/35">/</span>
-            <Link to="/courses" className="transition-colors hover:text-white">الدورات</Link>
+            <Link to={`/${sectionOfProgram(course)}`} className="transition-colors hover:text-white">{sectionOfProgram(course) === 'workshops' ? 'الورش' : 'الدورات'}</Link>
             {category && (
               <>
                 <span className="text-white/35">/</span>

@@ -18,6 +18,8 @@ export type EnrollIntentKind = 'course' | 'path'
 export type EnrollIntent = {
   kind: EnrollIntentKind
   slug: string
+  /** A course only: the public section of the program (`/workshops` or `/courses`), so the hand-over to its page opens the right address. */
+  section?: 'workshops' | 'courses' | null
   /** Arabic display title — shown in the modal header and success state. May be '' when the caller has no title at hand. */
   title: string
   isFree: boolean

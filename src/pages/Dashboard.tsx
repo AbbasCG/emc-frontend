@@ -35,6 +35,7 @@ import ProgramJoinStickyCard from '@/components/programJoin/ProgramJoinStickyCar
 import WorkshopSuggestionsSection from '@/components/programJoin/WorkshopSuggestionsSection'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import type { LmsSession } from '@/types/lms'
+import { programPublicPath } from '@/utils/programLinks'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -159,6 +160,7 @@ type DashCourse = {
   id: number
   title: string
   slug?: string | null
+  public_section?: string | null
   instructor_name?: string | null
   progress_percent?: number
   display_status?: string
@@ -174,7 +176,7 @@ function CourseCard({ course }: { course: DashCourse }) {
   const pct = typeof course.progress_percent === 'number' ? Math.round(course.progress_percent) : 0
   const coverUrl = resolvePublicAssetUrl(course.cover_url ?? course.course_image ?? null)
   const learnHref = studentLearnHref(course.id)
-  const detailHref = course.slug ? `/courses/${course.slug}` : '/dashboard/student/registrations'
+  const detailHref = course.slug ? programPublicPath(course) : '/dashboard/student/registrations'
   const displayStatus = course.display_status ?? (course.is_completed ? 'completed' : 'active')
   const statusLabel = DISPLAY_STATUS_LABEL[displayStatus] ?? displayStatus
   const statusColor = DISPLAY_STATUS_COLOR[displayStatus] ?? DISPLAY_STATUS_COLOR.active
@@ -357,6 +359,7 @@ export default function Dashboard() {
             id:              e.course.id,
             title:           e.course.title,
             slug:            e.course.slug ?? null,
+            public_section:  e.course.public_section ?? null,
             instructor_name: (e.course.instructor_name as string | undefined) ?? null,
             progress_percent: e.status === 'completed' ? 100 : ((eRaw.progress_percent as number | undefined) ?? 0),
             display_status:  e.status === 'completed' ? 'completed' : ((eRaw.display_status as string | undefined) ?? 'active'),

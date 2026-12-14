@@ -95,3 +95,16 @@ describe('CourseDetails: where a registration from this page came from', () => {
     expect(sessionStorage.getItem('emc:registration-source:7')).toBeNull()
   })
 })
+
+describe('one function builds the public address of a program everywhere', () => {
+  it('the server section wins; else the type columns; else /courses', async () => {
+    const { programPublicPath } = await import('@/utils/programLinks')
+    expect(programPublicPath({ slug: 'orsh-alaksl', public_section: 'workshops' })).toBe('/workshops/orsh-alaksl')
+    expect(programPublicPath({ slug: 'english-a1', public_section: 'courses', program_type: 'one_session' })).toBe('/courses/english-a1')
+    expect(programPublicPath({ slug: 'orsh-alaksl', program_type: 'one_session' })).toBe('/workshops/orsh-alaksl')
+    expect(programPublicPath({ slug: 'english-a1' })).toBe('/courses/english-a1')
+    expect(programPublicPath({ slug: 'orsh-alaksl', public_section: 'workshops' }, { hash: 'enroll' })).toBe('/workshops/orsh-alaksl#enroll')
+    expect(programPublicPath({ slug: 'english-a1', public_section: 'courses' }, { query: 'enrolled=1' })).toBe('/courses/english-a1?enrolled=1')
+    expect(programPublicPath({ slug: '', public_section: 'workshops' })).toBe('/workshops')
+  })
+})

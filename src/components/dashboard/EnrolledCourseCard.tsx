@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router'
 import { resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 import type { ClassAssignment, Course, Enrollment } from '../../types'
+import { programPublicPath } from '@/utils/programLinks'
 
 function hasScheduledDate(course: Course): boolean {
   const d = course.start_date
@@ -151,7 +152,7 @@ export default function EnrolledCourseCard({
         </div>
 
         <Link
-          to={actionTo ?? `/courses/${course.slug}`}
+          to={actionTo ?? programPublicPath(course)}
           className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-black text-deepBlue transition hover:border-customBlue hover:text-customBlue"
         >
           <BookOpen size={12} />

@@ -12,6 +12,7 @@ import {
 } from '@/utils/publicCourseDisplay'
 import { formatPrice } from '@/utils/course'
 import type { Course } from '@/types'
+import { programPublicPath } from '@/utils/programLinks'
 
 function AvailableCourseCard({
   course,
@@ -28,8 +29,7 @@ function AvailableCourseCard({
   const priceLabel = isFree ? 'مجاني' : formatPrice(course.price)
   const deliveryType = mapDeliveryTypeArabic(course, course as unknown as Record<string, unknown>)
   const regStatus = mapRegistrationOpen(course)
-  const slug = course.slug?.trim()
-  const href = slug ? `/courses/${slug}` : '/courses'
+  const href = programPublicPath(course)
   const hasDate =
     course.start_date != null &&
     String(course.start_date).trim() !== '' &&

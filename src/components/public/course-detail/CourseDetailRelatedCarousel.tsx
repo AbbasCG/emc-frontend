@@ -5,6 +5,7 @@ import type { Course } from '@/types'
 import { cn } from '@/lib/utils'
 import { resolveCourseCoverImageUrl, EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import { formatPrice } from '@/utils/course'
+import { programPublicPath } from '@/utils/programLinks'
 
 type Props = {
   courses: Course[]
@@ -79,7 +80,7 @@ export default function CourseDetailRelatedCarousel({ courses, currentSlug }: Pr
           return (
             <Link
               key={course.id}
-              to={`/courses/${course.slug}`}
+              to={programPublicPath(course)}
               className="group w-[min(100%,280px)] shrink-0 overflow-hidden rounded-[1.5rem] border border-line bg-white backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:-translate-y-0.5 hover:border-customBlue/30"
             >
               <div className="relative h-32 overflow-hidden">

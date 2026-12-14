@@ -123,6 +123,8 @@ export type StudentListedCourse = {
   id: number
   title: string
   slug?: string | null
+  /** `workshops` | `courses` (server `public_section`): where the public page of this program lives. */
+  public_section?: string | null
   instructor_name?: string | null
   progress_percent?: number
   status?: string
@@ -154,6 +156,15 @@ export type StudentListedCourse = {
   cover_url?: string | null
   /** Class group assignment — null until instructor assigns the student */
   class_assignment?: StudentClassAssignment | null
+}
+
+/** The server's `public_section` of a program, from the first value that is one. */
+export function pickPublicSection(...values: unknown[]): 'workshops' | 'courses' | null {
+  for (const v of values) {
+    const s = String(v ?? '').trim().toLowerCase()
+    if (s === 'workshops' || s === 'courses') return s
+  }
+  return null
 }
 
 function slugifyFallback(id: number): string {
@@ -281,6 +292,7 @@ function normalizeListedCourse(raw: unknown): StudentListedCourse | null {
     id,
     title,
     slug: slugRaw != null && String(slugRaw).trim() !== '' ? String(slugRaw) : undefined,
+    public_section: pickPublicSection(o.public_section, nested?.public_section),
     instructor_name:
       nested?.instructor_name != null ?
         String(nested.instructor_name)
@@ -327,6 +339,7 @@ function normalizeCourseProgressRow(x: unknown): StudentProgressPayload['course_
     course_id: cid,
     course_title: String(o.course_title ?? o.title ?? nestedCourse?.title ?? 'دورة'),
     slug: slugFrom(o.slug ?? o.course_slug ?? nestedCourse?.slug),
+    public_section: pickPublicSection(o.public_section, nestedCourse?.public_section),
     progress_percent: toFiniteNumber(o.progress_percent ?? o.progress ?? o.percent),
     sessions_completed: Math.max(0, Math.floor(toFiniteNumber(o.sessions_completed ?? o.completed_sessions))),
     sessions_total: Math.max(0, Math.floor(toFiniteNumber(o.sessions_total ?? o.total_sessions))),
@@ -462,6 +475,7 @@ function mapListedCoursesToDashboard(rawList: unknown[]): StudentLmsDashboard['c
       id: c.id,
       title: c.title,
       slug: c.slug ?? null,
+      public_section: c.public_section ?? null,
       instructor_name: c.instructor_name ?? null,
       progress_percent: c.progress_percent,
       status: c.status,
@@ -781,6 +795,8 @@ export type StudentRegistrationRow = {
   course_id: number
   course_title?: string
   slug?: string | null
+  /** `workshops` | `courses` (server `public_section`): where the public page of this program lives. */
+  public_section?: string | null
   status?: string
   enrolled_at?: string | null
   start_date?: string | null
@@ -902,6 +918,7 @@ export function normalizeRegistrationRow(raw: unknown): StudentRegistrationRow |
     course_id,
     course_title: title != null ? String(title) : slugifyFallback(course_id),
     slug: slugRaw != null && String(slugRaw).trim() !== '' ? String(slugRaw) : undefined,
+    public_section: pickPublicSection(o.public_section, nested?.public_section),
     status: o.status != null ? String(o.status) : undefined,
     payment_status:
       pay != null && String(pay).trim() !== '' ? String(pay).trim() : null,

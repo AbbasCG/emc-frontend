@@ -116,6 +116,8 @@ export type Course = {
   program_kind?: string | null
   /** بعض الـ APIs تستخدم program_type بدلاً من program_kind */
   program_type?: string | null
+  /** `workshops` | `courses`: the public section the server says this program is listed in (its address is /{section}/{slug}). */
+  public_section?: string | null
   track_id?: number | null
   track?: { id: number; title?: string | null; slug?: string | null } | null
   track_title?: string | null

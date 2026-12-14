@@ -10,9 +10,9 @@ import { ENDED_COURSE_LABEL_AR } from '@/utils/courseEnded'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { OPEN_ENROLLMENT_LABEL, seatsLine } from '@/data/webSpec'
 import {
-  buildCourseDetailEnrollHref,
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
+import { programPublicPath, sectionOfProgram } from '@/utils/programLinks'
 
 type CourseCardProps = {
   course: CourseItem
@@ -129,7 +129,7 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
 
             <div className="flex items-center gap-5">
               <Link
-                to={`/courses/${course.slug}`}
+                to={programPublicPath(course)}
                 className="emc-cta-line text-sm focus-visible:outline-none"
               >
                 تفاصيل
@@ -142,18 +142,19 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
                   if (registerDisabled) return
                   gatePublicEnrollClick({
                     isAuthenticated,
-                    redirectPath: buildCourseDetailEnrollHref(course.slug),
+                    redirectPath: programPublicPath(course, { hash: 'enroll' }),
                     navigate,
                     // In-context QuickJoin: guests get the 3-field modal instead of leaving the page.
                     intent: {
                       kind: 'course',
                       slug: course.slug,
+                      section: sectionOfProgram(course),
                       title: course.title,
                       isFree: course.is_free,
                       id: course.id,
                       price: typeof course.price === 'number' ? course.price : undefined,
                     },
-                    onLearner: () => navigate(buildCourseDetailEnrollHref(course.slug)),
+                    onLearner: () => navigate(programPublicPath(course, { hash: 'enroll' })),
                   })
                 }}
                 className={`rounded-xl px-4 py-2.5 text-sm font-black transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-1 ${

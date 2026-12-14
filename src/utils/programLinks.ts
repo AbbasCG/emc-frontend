@@ -38,6 +38,39 @@ export function publicProgramPath(section: PublicSection, slug: string): string 
   return `/${section}/${encodeURIComponent(slug)}`
 }
 
+/** Whatever the API sends about a program that is enough to build its public address. */
+export type ProgramLinkSubject = {
+  slug?: string | null
+  /** The server's answer (`ProgramLinks::sectionOf`): wins over everything else. */
+  public_section?: string | null
+  program_type?: string | null
+  session_format?: string | null
+  is_workshop?: boolean | null
+}
+
+/** The section of a program from an API row: the server's `public_section` first, else the same rule on its type columns. */
+export function sectionOfProgram(program: ProgramLinkSubject): PublicSection {
+  const sent = (program.public_section ?? '').trim().toLowerCase()
+  if (sent === 'workshops' || sent === 'courses') return sent
+  if (program.is_workshop === true) return 'workshops'
+
+  return publicSectionOf(program)
+}
+
+/**
+ * THE public address of a program, built from its stored slug: `/workshops/{slug}` for a workshop, `/courses/{slug}` for a course (the
+ * same link that is copied and shared, so a click inside the site opens it directly). `hash`: e.g. `enroll`. Without a slug: the
+ * section's catalog.
+ */
+export function programPublicPath(program: ProgramLinkSubject, opts: { hash?: string; query?: string } = {}): string {
+  const section = sectionOfProgram(program)
+  const slug = (program.slug ?? '').trim()
+  const base = slug ? publicProgramPath(section, slug) : `/${section}`
+  const query = opts.query ? (opts.query.startsWith('?') ? opts.query : `?${opts.query}`) : ''
+
+  return `${base}${query}${opts.hash ? `#${opts.hash}` : ''}`
+}
+
 /** The page a WORKSHOP card opens: always `/workshops/{slug}`, the address that is copied and shared for a workshop. */
 export function workshopDetailPath(workshop: { slug: string }): string {
   return publicProgramPath('workshops', workshop.slug)

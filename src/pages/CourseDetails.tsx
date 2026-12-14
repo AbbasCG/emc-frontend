@@ -63,7 +63,7 @@ import PremiumJourney from '@/components/public/course-detail/premium/PremiumJou
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
-import { publicProgramPath, publicSectionOf, sameSlug } from '@/utils/programLinks'
+import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram } from '@/utils/programLinks'
 import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
 
 const CourseDetailRelatedCarousel = lazy(
@@ -219,7 +219,8 @@ export default function CourseDetails() {
         }
         setError(t('courseDetailsPage.loadError'))
       } finally {
-        setIsLoading(false)
+        // a cancelled request (a newer slug, or React's dev double mount) must not end the newer request's loading state
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     })()
     return () => controller.abort()
@@ -229,7 +230,7 @@ export default function CourseDetails() {
   // shared). The address moves there, once, when the page was reached through the other section or an old (alias) slug, keeping the
   // query (`?src=wa`, `?payment=cancelled`) and the hash (`#enroll`). Only a course loaded for THIS route slug may move it.
   const canonicalCourseSlug = course?.slug && loadedForSlug === slug ? course.slug : ''
-  const section = course ? publicSectionOf(course) : 'courses'
+  const section = course ? sectionOfProgram(course) : 'courses'
   const routeSection = location.pathname.startsWith('/workshops/') ? 'workshops' : 'courses'
   const movedFromPath = useRef<string | null>(null)
   const { pathname: locationPath, search: locationSearch, hash: locationHash } = location
@@ -367,7 +368,8 @@ export default function CourseDetails() {
   )
 
   async function handleShare() {
-    const url = window.location.href
+    // the program's own address (/workshops/{slug} or /courses/{slug}), never this tab's query (?payment=cancelled, ?enrolled=1)
+    const url = course?.slug ? `${window.location.origin}${programPublicPath(course)}` : window.location.href
     const title = course?.title ?? t('courseDetailsPage.shareFallbackTitle')
     if (navigator.share) {
       try {
@@ -485,6 +487,7 @@ export default function CourseDetails() {
     alreadyEnrolled,
     isAuthenticated,
     courseSlug: course.slug,
+    publicSection: section,
     courseId: course.id,
     isEnded: derived.isEnded,
     allowEndedEnrollment: derived.isEnded && registration.open,

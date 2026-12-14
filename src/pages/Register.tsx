@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import {
   buildPublicLoginHref,
 } from '@/utils/publicEnrollAuth'
+import { programPublicPath } from '@/utils/programLinks'
 
 export default function Register() {
   const { t } = useTranslation()
@@ -50,10 +51,12 @@ export default function Register() {
       return
     }
     if (!isAuthenticated) {
-      navigate(buildPublicLoginHref(`/courses/${slug}`), { replace: true })
+      // back to the program's own address after sign-in (/workshops or /courses): wait for the program to load to know which
+      if (isLoading) return
+      navigate(buildPublicLoginHref(programPublicPath(course ?? { slug })), { replace: true })
       return
     }
-  }, [authLoading, slug, isAuthenticated, navigate, accountRedirect])
+  }, [authLoading, slug, isAuthenticated, navigate, accountRedirect, isLoading, course])
 
   useEffect(() => {
     if (accountRedirect && !slug) return
@@ -90,7 +93,7 @@ export default function Register() {
         if (axios.isCancel(err)) return
         setApiError(t('registerPage.loadError'))
       } finally {
-        setIsLoading(false)
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
@@ -107,7 +110,8 @@ export default function Register() {
 
   // authLoading keeps the skeleton up until the gate effect above has had a chance
   // to run — a guest never sees a flash of the form before the login redirect.
-  if (isLoading || authLoading) {
+  // a guest with a program in the URL is on the way to sign in: keep the skeleton (no flash of the form)
+  if (isLoading || authLoading || (slug && !isAuthenticated && !accountRedirect)) {
     return (
       <main dir={dir} className="bg-paper px-4 pb-20 pt-32 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl rounded-3xl bg-white p-8 shadow-emc ring-1 ring-line">
@@ -221,7 +225,7 @@ export default function Register() {
               <EnrollmentForm
                 course={course}
                 itemType={itemType}
-                onSuccess={() => navigate(`/courses/${slug}?enrolled=1`, { replace: true })}
+                onSuccess={() => navigate(programPublicPath(course, { query: 'enrolled=1' }), { replace: true })}
               />
             </div>
           ) : !slug ? (

@@ -46,6 +46,7 @@ import NotesTab from './learn-tabs/NotesTab'
 import ProgressTab from './learn-tabs/ProgressTab'
 import QuizzesTab from './learn-tabs/QuizzesTab'
 import { UNDER_REVIEW_NOTICE } from '@/utils/publicCourseDetailCta'
+import { programPublicPath } from '@/utils/programLinks'
 
 const NOTES_KEY = (courseId: number) => `emc-student-learn-notes:${courseId}`
 
@@ -723,7 +724,7 @@ export default function StudentCourseLearnPage() {
                     )}
                     {slug && (
                       <Link
-                        to={`/courses/${slug}`}
+                        to={programPublicPath({ slug, public_section: ctx?.course?.public_section })}
                         className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[11px] font-black text-white transition hover:bg-white/18"
                       >
                         صفحة الدورة <ExternalLink className="h-3 w-3 opacity-70" />

@@ -16,6 +16,7 @@ import { fetchCoursesFromApi } from '@/api/coursesApi.public'
 import type { Course } from '@/types'
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
 import { useLanguage } from '@/i18n/useLanguage'
+import { programPublicPath } from '@/utils/programLinks'
 
 interface PaletteItem {
   id: string
@@ -135,7 +136,7 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
       title: c.title,
       subtitle: c.target_audience || c.description || t('commandPalette.courseFallbackSubtitle'),
       category: 'courses',
-      href: `/courses/${c.slug}`,
+      href: programPublicPath(c),
       badge: c.training_hours
         ? t('commandPalette.courseHoursBadge', { hours: c.training_hours })
         : t('commandPalette.courseBadge'),

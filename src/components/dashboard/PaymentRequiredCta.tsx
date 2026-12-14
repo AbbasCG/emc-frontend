@@ -5,6 +5,7 @@ import type { Course } from '@/types'
 import type { StudentCourseAccess } from '@/api/studentApi'
 import toast from '@/lib/toast'
 import { UNDER_REVIEW_LABEL, UNDER_REVIEW_NOTICE } from '@/utils/publicCourseDetailCta'
+import { programPublicPath } from '@/utils/programLinks'
 
 type Props = {
   access: StudentCourseAccess | null
@@ -25,7 +26,7 @@ type Props = {
 export default function PaymentRequiredCta({ access, course }: Props) {
   const [busy, setBusy] = useState(false)
   const slug = course.slug?.trim()
-  const detailHref = slug ? `/courses/${slug}` : '/dashboard/student/registrations'
+  const detailHref = slug ? programPublicPath(course) : '/dashboard/student/registrations'
 
   function handleClick() {
     if (busy) return // guard against double-click duplicate navigation

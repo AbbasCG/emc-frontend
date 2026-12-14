@@ -5,6 +5,7 @@ import { DashboardSection, ProgressCard } from '@/components/dashboard'
 import { LmsEmptyState, LmsPageSkeleton, ProgressRing } from '@/components/lms'
 import { useStudentDashboardData } from '@/hooks/useStudentDashboardData'
 import { StudentBackButton } from '@/components/shared/StudentBackButton'
+import { programPublicPath } from '@/utils/programLinks'
 
 export default function StudentProgressPage() {
   const { loading, refreshing, loadError, refresh, progressMerged, registrations } = useStudentDashboardData()
@@ -113,7 +114,7 @@ export default function StudentProgressPage() {
                         الواجبات: {c.assignments_done} / {c.assignments_total}
                       </p>
                       {c.slug ?
-                        <Link className="text-customBlue hover:underline" to={`/courses/${c.slug}`}>
+                        <Link className="text-customBlue hover:underline" to={programPublicPath(c)}>
                           صفحة الدورة العامة
                         </Link>
                       : null}

@@ -33,6 +33,7 @@ import { formatPrice } from '@/utils/course'
 import {
   buildPublicLoginHref,
 } from '@/utils/publicEnrollAuth'
+import { programPublicPath } from '@/utils/programLinks'
 
 type PaymentProvider = 'stripe' | 'paypal' | 'fake'
 
@@ -210,7 +211,7 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
     setFieldErrors({})
 
     if (!isAuthenticated) {
-      navigate(buildPublicLoginHref(`/courses/${course.slug}`))
+      navigate(buildPublicLoginHref(programPublicPath(course)))
       return
     }
 

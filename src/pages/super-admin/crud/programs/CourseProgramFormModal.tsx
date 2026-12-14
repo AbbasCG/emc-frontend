@@ -41,7 +41,7 @@ import { EMC_WIZARD_INPUT_BASE } from '@/components/emc-form-wizard/emcWizardTok
 import type { Course } from '@/types'
 import { getCourseInstructor } from '@/utils/courseInstructor'
 import { inferProgramKind, programSlugInputPreview, programSlugPreview, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
-import { programPath } from '@/utils/programLinks'
+import { programPublicPath, publicProgramPath, sectionOfProgram } from '@/utils/programLinks'
 import {
   apiListToText,
   COURSE_BULLET_MAX_CHARS,
@@ -780,13 +780,13 @@ export function CourseProgramFormModal({
   useEffect(() => {
     if (!successOpen || !savedCourse?.slug || !lastSavedAsPublished) return
     const id = window.setTimeout(() => {
-      navigate(`/courses/${encodeURIComponent(savedCourse.slug)}`)
+      navigate(programPublicPath({ slug: savedCourse.slug, public_section: savedCourse.public_section, program_type: savedCourse.program_type, session_format: savedCourse.session_format }))
       setSuccessOpen(false)
       onSaved()
       onClose()
     }, 3200)
     return () => window.clearTimeout(id)
-  }, [successOpen, savedCourse?.slug, lastSavedAsPublished, navigate, onSaved, onClose])
+  }, [successOpen, savedCourse?.slug, savedCourse?.public_section, savedCourse?.program_type, savedCourse?.session_format, lastSavedAsPublished, navigate, onSaved, onClose])
 
   const persistDraft = useCallback(() => {
     if (!open || createdDraft || serverDraftCreatedRef.current) return
@@ -1040,6 +1040,8 @@ export function CourseProgramFormModal({
 
   const isWorkshop = kind === 'workshop'
   const isOneSession = isWorkshop || sessionFormat === ONE_SESSION_WORKSHOP_UI
+  /** Where the public page of this program will live (/workshops or /courses), by the same rule as the server. */
+  const publicSection = sectionOfProgram({ program_type: programTypeForPayload(kind, sessionFormat), session_format: sessionFormatToApi(sessionFormat) })
 
   // Keep the session format in step with the program kind, and force the one-session
   // duration, during render (react.dev "adjusting state when a prop changes"). Both
@@ -1488,7 +1490,7 @@ export function CourseProgramFormModal({
       { label: 'العنوان', value: title.trim() || '—' },
       { label: 'النوع', value: kindLabel },
       { label: 'صورة', value: courseImage.trim() ? 'رابط مضاف' : '—' },
-      { label: 'رابط البرنامج', value: expectedSlug ? programPath(expectedSlug) : '—' },
+      { label: 'رابط البرنامج', value: expectedSlug ? publicProgramPath(publicSection, expectedSlug) : '—' },
       { label: 'تنسيق الجلسة', value: sessionFormat },
       { label: 'الإدارة', value: deptLabel },
       { label: 'المسار', value: trackLabel },
@@ -1507,6 +1509,7 @@ export function CourseProgramFormModal({
       kindLabel,
       courseImage,
       expectedSlug,
+      publicSection,
       sessionFormat,
       deptLabel,
       trackLabel,
@@ -1696,7 +1699,7 @@ export function CourseProgramFormModal({
               {typedSlugUnusable ?
                 <span className="text-rose-600">لا يصلح هذا المختصر رابطًا</span>
               : expectedSlug ?
-                <bdi dir="ltr">{`/programs/${expectedSlug}`}</bdi>
+                <bdi dir="ltr">{publicProgramPath(publicSection, expectedSlug)}</bdi>
               : <span>سيُولَّد عند الحفظ</span>}
             </span>
             <span id="program-slug-hint" className="mt-0.5 block text-[11px] font-semibold text-navy/55" data-testid="program-slug-hint">
@@ -2457,6 +2460,7 @@ export function CourseProgramFormModal({
     slug,
     autoSlug,
     expectedSlug,
+    publicSection,
     slugChangedOnEdit,
     typedSlugUnusable,
     shortDescription,
@@ -2757,7 +2761,7 @@ export function CourseProgramFormModal({
           <div className="flex w-full flex-col gap-3 text-right">
             {successSlug ?
               <a
-                href={`/courses/${successSlug}`}
+                href={programPublicPath(savedCourse ?? { slug: successSlug })}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => {

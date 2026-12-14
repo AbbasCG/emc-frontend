@@ -27,8 +27,8 @@ import type { EnrollIntent } from '@/lib/enrollIntent'
 import { trackFunnelEvent } from '@/lib/funnelEvents'
 import toast from '@/lib/toast'
 import type { User } from '@/types'
-import { buildCourseDetailEnrollHref } from '@/utils/publicEnrollAuth'
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
+import { programPublicPath } from '@/utils/programLinks'
 
 type Props = {
   intent: EnrollIntent
@@ -150,13 +150,13 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
         toast.success(t('quickJoin.paidToast.title'), {
           description: t('quickJoin.paidToast.description'),
         })
-        navigate(buildCourseDetailEnrollHref(intent.slug))
+        navigate(programPublicPath({ slug: intent.slug, public_section: intent.section }, { hash: 'enroll' }))
         return
       }
       if (!intent.id) {
         // No course PK on the intent — the register page finishes the free enrollment.
         onClose()
-        navigate(`/courses/${intent.slug}/register`)
+        navigate(`${programPublicPath({ slug: intent.slug, public_section: intent.section })}/register`)
         return
       }
       try {
@@ -193,7 +193,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
         }
         // Account is created; the course page's own form owns whatever is missing
         // (registration code, extra profile fields, …).
-        setPartialHref(`/courses/${intent.slug}/register`)
+        setPartialHref(`${programPublicPath({ slug: intent.slug, public_section: intent.section })}/register`)
         setPhase('partial')
       }
       return
