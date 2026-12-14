@@ -63,7 +63,7 @@ import PremiumJourney from '@/components/public/course-detail/premium/PremiumJou
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
-import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram } from '@/utils/programLinks'
+import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram, learningPathPublicPath } from '@/utils/programLinks'
 import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
 
 const CourseDetailRelatedCarousel = lazy(
@@ -309,7 +309,7 @@ export default function CourseDetails() {
       navigate(buildPublicLoginHref(location.pathname))
       return
     }
-    navigate(`/learning-paths/${path.slug}`)
+    navigate(learningPathPublicPath(path))
   }
 
   useEffect(() => {
@@ -488,6 +488,7 @@ export default function CourseDetails() {
     isAuthenticated,
     courseSlug: course.slug,
     publicSection: section,
+    enrollLabel: t(section === 'workshops' ? 'courseDetailsPage.enrollAction.workshop' : 'courseDetailsPage.enrollAction.course'),
     courseId: course.id,
     isEnded: derived.isEnded,
     allowEndedEnrollment: derived.isEnded && registration.open,
@@ -728,7 +729,7 @@ export default function CourseDetails() {
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-6">
                 <Link
-                  to={`/learning-paths/${upsellPath.slug}`}
+                  to={learningPathPublicPath(upsellPath)}
                   onClick={() => trackFunnelEvent('upsell_click', { target: 'path', slug: upsellPath.slug })}
                   className="emc-cta-line text-sm"
                 >

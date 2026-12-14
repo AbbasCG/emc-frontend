@@ -3,7 +3,7 @@ import { Copy, ExternalLink, Link2, MessageCircle } from 'lucide-react'
 import toast from '@/lib/toast'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { meetingShareUrl, type AdminProgramOverview } from '@/api/programAdminApi'
-import { displayProgramPath, whatsAppShareUrl } from '@/utils/programLinks'
+import { absolutePublicUrl, displayProgramPath, programPublicPath, whatsAppShareUrl } from '@/utils/programLinks'
 import { SaGlassCard } from '@/pages/super-admin/crud/shared/SuperAdminPrimitives'
 import { formatInZone } from '@/utils/userTimezone'
 import { Pill } from './detailsUi'
@@ -108,8 +108,14 @@ function LinkRow({
  */
 export default function ShareLinkCard({ overview }: { overview: AdminProgramOverview }) {
   const { program, share, schedule } = overview
-  // the link to hand out: the program's public page under its kind; meeting addresses stay built on the join page `programUrl`
-  const url = share.publicUrl ?? share.programUrl
+  // THE link to hand out, the same for the name, the field, «نسخ الرابط» and WhatsApp (+ ?src=wa): the program's public page under its
+  // kind, `/workshops/{slug}` or `/courses/{slug}`, absolute. An older server without `public_url`: built here by the same function from
+  // the stored slug (never the join page). Meeting addresses stay built on the join page `programUrl`.
+  const url =
+    share.publicUrl ??
+    (program.slug ?
+      absolutePublicUrl(programPublicPath({ slug: program.slug, public_section: program.kind === 'workshop' ? 'workshops' : 'courses' }))
+    : share.programUrl)
   const meetingBase = share.programUrl
   const registrationLabel = share.registrationStatusLabel ?? (share.registrationIsOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق')
   const meetings = program.kind === 'course' ? schedule.occurrences : []

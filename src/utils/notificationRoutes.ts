@@ -112,11 +112,12 @@ export function normalizeNotificationInternalPath(rawPath: string): string {
   /** No dedicated registration detail pages — keep users on list views */
   pathname = pathname.replace(/\/registrations\/\d+$/u, '/registrations')
 
+  // the in-app pages a notice may open: the dashboard, and the public pages of a program or a path (a registration notice opens
+  // /workshops/{slug}, /courses/{slug} or /learning-paths/{slug}; a schedule notice the program page /programs/{slug})
   const allowed =
     pathname.startsWith('/dashboard/') ||
     pathname === '/dashboard' ||
-    pathname.startsWith('/courses/') ||
-    pathname === '/courses'
+    /^\/(courses|workshops|learning-paths|programs)(\/|$)/u.test(pathname)
 
   if (!allowed) {
     return '/dashboard/notifications'

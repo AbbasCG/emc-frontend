@@ -65,7 +65,7 @@ function overview(o: OverviewOver = {}) {
         // Sunday 20 Dec 2026, 18:30-20:00 in Amsterdam (CET, UTC+1)
         occurrences: o.occurrences ?? [occ(11, 1, 'AB12CD', '2026-12-20T17:30:00Z', '2026-12-20T19:00:00Z')],
       },
-      share: { program_url: 'https://emc.test/programs/design-ws', registration_status_label_ar: 'التسجيل مفتوح', registration_is_open: true, ...(o.share ?? {}) },
+      share: { public_url: 'https://emc.test/workshops/design-ws', program_url: 'https://emc.test/programs/design-ws', registration_status_label_ar: 'التسجيل مفتوح', registration_is_open: true, ...(o.share ?? {}) },
       counts: { registered: 24, pending_payment: 5, tried_join_unique: 9, confirmed_unique: 7, evaluation_invited: 12, evaluation_responses: 7, response_rate: 0.58 },
     },
   }
@@ -254,11 +254,11 @@ describe('«رابط التسجيل والمشاركة»', () => {
 
     const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })).closest('section') as HTMLElement
     // the field shows the readable path (the program name stays visible on a phone); copying gives the full URL
-    expect(within(card).getByDisplayValue('/programs/design-ws')).toBeInTheDocument()
+    expect(within(card).getByDisplayValue('/workshops/design-ws')).toBeInTheDocument()
     expect(within(card).getByText('التسجيل مفتوح')).toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: 'نسخ الرابط' }))
-    expect(writeText).toHaveBeenCalledWith('https://emc.test/programs/design-ws')
+    expect(writeText).toHaveBeenCalledWith('https://emc.test/workshops/design-ws')
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('تم نسخ الرابط'))
   })
 
@@ -290,7 +290,7 @@ describe('«رابط التسجيل والمشاركة»', () => {
     stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
     renderPage()
 
-    const field = await screen.findByDisplayValue('/programs/design-ws')
+    const field = await screen.findByDisplayValue('/workshops/design-ws')
     await user.click(screen.getByRole('button', { name: 'نسخ الرابط' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(toast.success).not.toHaveBeenCalled()

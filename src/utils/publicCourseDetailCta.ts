@@ -1,6 +1,7 @@
-import { programPublicPath, type PublicSection } from '@/utils/programLinks'
+import { programPublicPath, type PublicSection, learningPathPublicPath } from '@/utils/programLinks'
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
+import { enrollActionLabel } from '@/utils/enrollmentRedirect'
 import type { EnrollIntent } from '@/lib/enrollIntent'
 import type { StudentCourseAccess } from '@/api/studentApi'
 
@@ -113,6 +114,11 @@ export function resolveCourseEnrollCta(input: {
   courseSlug: string
   /** The program's public section; the sign-in return goes straight to /{section}/{slug}. */
   publicSection?: PublicSection | null
+  /**
+   * The text of the enroll action, the same on the head button and the registration card (the page passes its translation:
+   * «الالتحاق بالورشة» / «الالتحاق بالدورة»). Default: the Arabic text of the section. The other states keep their own text.
+   */
+  enrollLabel?: string
   courseId: number
   /** Arabic course title — carried into the guest QuickJoin intent (modal header / success state). */
   courseTitle?: string
@@ -137,6 +143,7 @@ export function resolveCourseEnrollCta(input: {
     isAuthenticated,
     courseSlug,
     publicSection,
+    enrollLabel,
     courseId,
     courseTitle,
     isEnded = false,
@@ -149,11 +156,13 @@ export function resolveCourseEnrollCta(input: {
     access,
   } = input
 
+  const joinLabel = enrollLabel?.trim() || enrollActionLabel(publicSection === 'workshops' ? 'workshop' : 'course')
+
   if (isPartOfLearningPath && !alreadyEnrolled) {
     return {
       label: 'عرض المسار التعليمي',
       disabled: false,
-      href: learningPathSlug ? `/learning-paths/${learningPathSlug}` : '/learning-paths',
+      href: learningPathPublicPath({ slug: learningPathSlug }),
       variant: 'primary',
     }
   }
@@ -185,7 +194,7 @@ export function resolveCourseEnrollCta(input: {
     // QuickJoin modal finishes join+enroll in place. `href` remains the classic
     // /login?redirect fallback when no modal host is mounted.
     return {
-      label: 'انضم والتحق الآن',
+      label: joinLabel,
       disabled: false,
       href: buildCourseLoginHref(courseSlug, publicSection),
       enrollIntent: {
@@ -203,7 +212,7 @@ export function resolveCourseEnrollCta(input: {
   }
   if (isPaid) {
     return {
-      label: 'الدفع والتسجيل',
+      label: joinLabel,
       disabled: false,
       checkout: true,
       checkoutCourseId: courseId,
@@ -214,7 +223,7 @@ export function resolveCourseEnrollCta(input: {
   }
 
   return {
-    label: 'الالتحاق بالدورة',
+    label: joinLabel,
     disabled: false,
     href: `${programPublicPath({ slug: courseSlug, public_section: publicSection })}/register`,
     variant: 'primary',

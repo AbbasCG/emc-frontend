@@ -1,5 +1,5 @@
 import type { CalendarEventRecord, CalendarEventType, CalendarFilterKind } from '@/types/phase7'
-import { programPath, programPublicPath } from '@/utils/programLinks'
+import { programPath, programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
 
 const TZ = 'Europe/Amsterdam'
 
@@ -203,7 +203,7 @@ export function getCalendarProgramHref(
 ): string | null {
   if (event.type === 'learning_path') {
     const slug = event.learning_path?.slug
-    return slug ? `/learning-paths/${slug}` : null
+    return slug ? learningPathPublicPath({ slug }) : null
   }
 
   if (

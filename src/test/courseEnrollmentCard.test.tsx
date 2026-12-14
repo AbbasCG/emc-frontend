@@ -522,7 +522,7 @@ describe('CourseEnrollmentCard — enrolling', () => {
     signInAsStudent()
     renderCard({ itemType: 'workshop' })
 
-    expect(await screen.findByRole('button', { name: /التسجيل في الورشة/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /الالتحاق بالورشة/ })).toBeInTheDocument()
   })
 
   it('hands off to the payment provider when the API returns a checkout URL', async () => {

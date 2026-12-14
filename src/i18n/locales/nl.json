@@ -1859,6 +1859,11 @@
     "errorTitle": "Er ging iets mis",
     "loadError": "Kan cursusdetails niet laden. Probeer het opnieuw.",
     "shareFallbackTitle": "EMC-trainingsprogramma",
+    "enrollAction": {
+      "workshop": "Deelnemen aan de workshop",
+      "course": "Deelnemen aan de cursus",
+      "path": "Deelnemen aan het leertraject"
+    },
     "linkCopied": "Link gekopieerd",
     "linkCopyError": "Kan link niet kopiëren",
     "wishlistAdded": "Toegevoegd aan favorieten",

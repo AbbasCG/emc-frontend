@@ -1853,6 +1853,11 @@
     "errorTitle": "حدث خطأ",
     "loadError": "تعذر تحميل تفاصيل الدورة. يرجى المحاولة مرة أخرى.",
     "shareFallbackTitle": "برنامج تدريبي من EMC",
+    "enrollAction": {
+      "workshop": "الالتحاق بالورشة",
+      "course": "الالتحاق بالدورة",
+      "path": "الالتحاق بالمسار"
+    },
     "linkCopied": "تم نسخ الرابط",
     "linkCopyError": "تعذّر نسخ الرابط",
     "wishlistAdded": "أُضيفت إلى المفضلة",

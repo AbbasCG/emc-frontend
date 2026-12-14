@@ -34,7 +34,7 @@ export function publicSectionOf(program: { program_type?: string | null; session
 }
 
 /** The public page of a program: `/workshops/{slug}` or `/courses/{slug}`, the slug percent-encoded. */
-export function publicProgramPath(section: PublicSection, slug: string): string {
+export function publicProgramPath(section: PublicSection | 'learning-paths', slug: string): string {
   return `/${section}/${encodeURIComponent(slug)}`
 }
 
@@ -57,18 +57,37 @@ export function sectionOfProgram(program: ProgramLinkSubject): PublicSection {
   return publicSectionOf(program)
 }
 
+/** The public sections of the catalog: the two program sections and the learning paths (`/learning-paths/{slug}`, the path page route). */
+export type PublicPageSection = PublicSection | 'learning-paths'
+
+function pageSectionOf(program: ProgramLinkSubject): PublicPageSection {
+  const sent = (program.public_section ?? '').trim().toLowerCase().replace(/_/g, '-')
+
+  return sent === 'learning-paths' ? 'learning-paths' : sectionOfProgram(program)
+}
+
 /**
- * THE public address of a program, built from its stored slug: `/workshops/{slug}` for a workshop, `/courses/{slug}` for a course (the
- * same link that is copied and shared, so a click inside the site opens it directly). `hash`: e.g. `enroll`. Without a slug: the
- * section's catalog.
+ * THE public address of a program, built from its stored slug: `/workshops/{slug}` for a workshop, `/courses/{slug}` for a course and
+ * `/learning-paths/{slug}` for a learning path (`public_section: 'learning-paths'`, see `learningPathPublicPath`). It is the same link
+ * that is copied and shared, so a click inside the site opens it directly. `hash`: e.g. `enroll`. Without a slug: the section's catalog.
  */
 export function programPublicPath(program: ProgramLinkSubject, opts: { hash?: string; query?: string } = {}): string {
-  const section = sectionOfProgram(program)
+  const section = pageSectionOf(program)
   const slug = (program.slug ?? '').trim()
   const base = slug ? publicProgramPath(section, slug) : `/${section}`
   const query = opts.query ? (opts.query.startsWith('?') ? opts.query : `?${opts.query}`) : ''
 
   return `${base}${query}${opts.hash ? `#${opts.hash}` : ''}`
+}
+
+/** The public page of a learning path, `/learning-paths/{slug}`: the same builder as a program's, so a path link is never hand-made. */
+export function learningPathPublicPath(path: { slug?: string | null }, opts: { hash?: string; query?: string } = {}): string {
+  return programPublicPath({ slug: path.slug, public_section: 'learning-paths' }, opts)
+}
+
+/** The absolute public address of a program or a path on this site's origin (what «نسخ الرابط» and «مشاركة» put on the clipboard). */
+export function absolutePublicUrl(path: string): string {
+  return `${currentOrigin()}${path}`
 }
 
 /** The page a WORKSHOP card opens: always `/workshops/{slug}`, the address that is copied and shared for a workshop. */

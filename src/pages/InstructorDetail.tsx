@@ -15,7 +15,7 @@ import {
 import { fetchInstructor, type InstructorPublic } from '@/api/instructorsApi'
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
-import { programPublicPath } from '@/utils/programLinks'
+import { programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -58,7 +58,7 @@ function CourseItem({ course }: { course: { id: number; slug: string; title: str
 function PathItem({ path }: { path: { id: number; slug: string; title: string } }) {
   return (
     <Link
-      to={`/learning-paths/${path.slug}`}
+      to={learningPathPublicPath(path)}
       className="group flex items-center justify-between gap-3 rounded-xl border border-customOrange/15 bg-customOrange/[0.04] px-4 py-3 text-sm font-black text-deepBlue transition duration-300 ease-emc hover:border-customOrange/40 hover:bg-customOrange/[0.08]"
     >
       <div className="flex items-center gap-2 min-w-0">

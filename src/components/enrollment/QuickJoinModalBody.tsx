@@ -28,7 +28,7 @@ import { trackFunnelEvent } from '@/lib/funnelEvents'
 import toast from '@/lib/toast'
 import type { User } from '@/types'
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
-import { programPublicPath } from '@/utils/programLinks'
+import { programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
 
 type Props = {
   intent: EnrollIntent
@@ -207,7 +207,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
           window.location.assign(checkout.checkout_url)
           return
         }
-        setPartialHref(`/learning-paths/${intent.slug}`)
+        setPartialHref(learningPathPublicPath(intent))
         setPhase('partial')
         return
       }
@@ -216,7 +216,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
         markSuccess()
         return
       }
-      setPartialHref(`/learning-paths/${intent.slug}`)
+      setPartialHref(learningPathPublicPath(intent))
       setPhase('partial')
     } catch (err) {
       const conflict = getInstructorConflictMessage(err)
@@ -225,7 +225,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
         setPhase('conflict')
         return
       }
-      setPartialHref(`/learning-paths/${intent.slug}`)
+      setPartialHref(learningPathPublicPath(intent))
       setPhase('partial')
     }
   }

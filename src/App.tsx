@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import LegacyWorkspaceRedirect from '@/components/routing/LegacyWorkspaceRedirect'
 import { lazy, Suspense, useEffect } from 'react'
 import ScrollToTop from './components/ScrollToTop'
@@ -29,6 +29,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
 import NotFound from './pages/NotFound'
+import { learningPathPublicPath } from '@/utils/programLinks'
 
 // ── Lazy: public pages (rarely above-the-fold on first load) ─────────────────
 const About              = lazy(() => import('./pages/About'))
@@ -372,7 +373,9 @@ function OpportunityApplyRedirect() {
 
 function RedirectPathsToLearningPaths() {
   const { slug } = useParams()
-  return <Navigate to={slug ? `/learning-paths/${slug}` : '/learning-paths'} replace />
+  const { search, hash } = useLocation()
+  // keep ?src=wa and #enroll on the way, like the course/workshop redirects
+  return <Navigate to={`${learningPathPublicPath({ slug })}${search}${hash}`} replace />
 }
 
 /**

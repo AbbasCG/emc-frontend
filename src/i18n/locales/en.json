@@ -1858,6 +1858,11 @@
     "errorTitle": "Something Went Wrong",
     "loadError": "Could not load course details. Please try again.",
     "shareFallbackTitle": "EMC Training Program",
+    "enrollAction": {
+      "workshop": "Join the workshop",
+      "course": "Join the course",
+      "path": "Join the path"
+    },
     "linkCopied": "Link copied",
     "linkCopyError": "Could not copy link",
     "wishlistAdded": "Added to favorites",
