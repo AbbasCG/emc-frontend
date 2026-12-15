@@ -41,4 +41,45 @@ describe('maskContactData', () => {
     expect(detectInText(masked)).toEqual([])
     expect(masked).toBe('بريدي [بريد محذوف] وهاتفي [هاتف محذوف]')
   })
+
+  it.each([
+    ['06 12345678'],
+    ['06-12345678'],
+    ['0612345678'],
+    ['020 123 4567'],
+    ['(050) 123 4567'],
+  ])('masks the Dutch local number %s', (num) => {
+    expect(detectInText(`بلّغني على ${num} شكرًا`)).toEqual(['phone'])
+    expect(maskContactData(`بلّغني على ${num} شكرًا`)).toBe('بلّغني على [هاتف محذوف] شكرًا')
+  })
+
+  it('reads no-break / figure / narrow spaces as spaces and en / em dashes as «-», in the match and in the sent copy', () => {
+    for (const sep of ['\u00A0', '\u2007', '\u202F']) {
+      expect(detectInText(`هاتفي +31${sep}6${sep}12345678`)).toEqual(['phone'])
+      expect(maskContactData(`هاتفي${sep}+31${sep}6${sep}12345678 الآن`)).toBe('هاتفي [هاتف محذوف] الآن')
+    }
+    for (const dash of ['\u2013', '\u2014']) {
+      expect(detectInText(`جوال 06${dash}12345678`)).toEqual(['phone'])
+      expect(maskContactData(`من 10:00 ${dash} 12:00، جوال 06${dash}12345678`)).toBe('من 10:00 - 12:00، جوال [هاتف محذوف]')
+    }
+  })
+
+  it('a «00» after «:», «.» or «,» is the tail of an amount or a time, never an international prefix', () => {
+    expect(detectInText('الرسوم 150.00 500 600 700')).toEqual([])
+    expect(detectInText('المبلغ 1,00 500 600 700')).toEqual([])
+    expect(detectInText('الساعة 18:00 500 600 700')).toEqual([])
+    // after a label (no digit before the «:») a number is still a phone
+    expect(maskContactData('Tel:0612345678')).toBe('Tel:[هاتف محذوف]')
+    expect(maskContactData('هاتف 010-1234567')).toBe('هاتف [هاتف محذوف]')
+    // a real 00 prefix is still a phone
+    expect(detectInText('اتصل 0031 6 12345678')).toEqual(['phone'])
+  })
+
+  it.each([['2027-01-12'], ['12/01/2027'], ['18:00'], ['10:00 - 12:00'], ['10:00 \u2013 12:00'], ['150'], ['1500.00'], ['2027'], ['4.2.1'], ['error 500'], ['1234567890'], ['18:00 12345678'], ['1500.00 1234567'], ['2027-01-12 10:00'], ['0x80070005'], ['012345']])(
+    'leaves %s unmasked',
+    (plain) => {
+      expect(detectInText(plain)).toEqual([])
+      expect(maskContactData(plain)).toBe(plain.replace(/\u2013/g, '-'))
+    },
+  )
 })

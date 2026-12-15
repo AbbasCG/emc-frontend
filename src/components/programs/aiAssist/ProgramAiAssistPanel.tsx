@@ -133,6 +133,11 @@ export function ProgramAiAssistPanel({
               الاقتراحات معروضة داخل حقولها في: {steps.map((s) => STEP_NAME[s] ?? `الخطوة ${s}`).join('، ')}
             </p>
           : null}
+          {assist.requestContact && !assist.contactRemoved ?
+            <p className="mt-2 text-[11px] font-bold text-slate-600" data-testid="program-ai-request-contact-note">
+              تُزال بيانات التواصل الواردة في الطلب تلقائيًا قبل الإرسال
+            </p>
+          : null}
           {assist.contactRemoved ? <ContactRemovedNote className="mt-2" /> : null}
           <div aria-live="polite">
             {assist.contactAlert ?

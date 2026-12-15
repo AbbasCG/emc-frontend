@@ -67,6 +67,9 @@ export function ProposedSchedule({
   return (
     <section aria-label="الموعد المقترح في طلب الورشة" data-testid="proposed-schedule" className={cn(BOX, 'mt-4')}>
       <Heading icon={CalendarClock}>الموعد المقترح في طلب الورشة</Heading>
+      <p className="mt-1 text-[11px] font-bold text-slate-600" data-testid="proposed-schedule-timezone">
+        الوقت كما كتبه مقدّم الطلب، ويُعامل بتوقيت هولندا عند الاستخدام
+      </p>
       <ul className="mt-2 space-y-2">
         {options.map((o) => {
           const day = proposedDay(o.date)

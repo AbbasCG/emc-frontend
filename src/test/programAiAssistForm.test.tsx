@@ -281,13 +281,85 @@ describe('a new workshop from a workshop request', () => {
     expect(payload).toMatchObject({ title: 'ورشة الوصف الوظيفي', source_workshop_request_id: 7, program_type: 'one_session' })
   })
 
-  it('opening from a request never overwrites an older draft offered for restore, and starts its own draft', async () => {
+  it('an older draft offered for restore is never overwritten by the autosave, and the banner says so', async () => {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: 'مسودة أقدم' }))
     mount()
     expect(await screen.findByRole('button', { name: 'استعادة' })).toBeInTheDocument()
-    // the empty form must not replace the offered draft while it waits for «استعادة» / «تجاهل»
+    expect(screen.getByTestId('program-draft-offer')).toHaveTextContent('لن تُحفظ تعديلاتك محليًا حتى تختار استعادة المسودة السابقة أو تجاهلها')
+    // the empty form (and typing in it) must not replace the offered draft while it waits for «استعادة» / «تجاهل»
+    await userEvent.type(field('العنوان'), 'عنوان جديد')
     await new Promise((r) => setTimeout(r, 900))
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('مسودة أقدم')
+  })
+
+  it('«حفظ مسودة» while an older draft is offered asks first: «لا» changes nothing, «نعم، استبدلها» saves and the autosave resumes', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: 'مسودة أقدم' }))
+    mount()
+    await screen.findByRole('button', { name: 'استعادة' })
+    await userEvent.type(field('العنوان'), 'عنوان جديد')
+
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ مسودة' }))
+    const ask = screen.getByTestId('program-replace-draft')
+    expect(ask).toHaveTextContent('استبدال المسودة المحفوظة سابقًا؟')
+    expect(within(ask).getByRole('button', { name: 'نعم، استبدلها' })).toHaveFocus()
+    await userEvent.click(within(ask).getByRole('button', { name: 'لا' }))
+    expect(screen.queryByTestId('program-replace-draft')).toBeNull()
+    expect(screen.getByTestId('program-draft-offer')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('مسودة أقدم')
+
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ مسودة' }))
+    await userEvent.click(screen.getByRole('button', { name: 'نعم، استبدلها' }))
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('عنوان جديد')
+    expect(screen.queryByTestId('program-draft-offer')).toBeNull()
+    // the autosave is back
+    await userEvent.type(field('العنوان'), ' آخر')
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('عنوان جديد آخر'), { timeout: 3000 })
+  })
+
+  it('opening from the same request as the stored draft offers it: «استعادة» restores it and keeps the source', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind: 'workshop', title: 'مسودة هذا الطلب', sourceWorkshopRequestId: 7 }))
+    mount({ sourceWorkshopRequestId: 7 })
+    const banner = await screen.findByTestId('program-draft-offer')
+    expect(banner).toHaveTextContent('توجد مسودة محفوظة لهذا الطلب')
+    expect(within(banner).getByRole('button', { name: 'بدء مسودة جديدة' })).toBeInTheDocument()
+    // the request's prefill does not replace it while the banner shows
+    await waitFor(() => expect(fetchPrefill).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 900))
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('مسودة هذا الطلب')
+
+    await userEvent.click(within(banner).getByRole('button', { name: 'استعادة' }))
+    expect(screen.queryByTestId('program-draft-offer')).toBeNull()
+    // the request is fetched again (the server re-checks access), and the draft keeps it
+    await waitFor(() => expect(fetchPrefill).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toMatchObject({ title: 'مسودة هذا الطلب', sourceWorkshopRequestId: 7, slugTyped: false }), { timeout: 3000 }) // slugTyped: written by the autosave
+  })
+
+  it('opening from the same request: «بدء مسودة جديدة» clears the old one and the fresh prefill is saved', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind: 'workshop', title: 'مسودة هذا الطلب', sourceWorkshopRequestId: 7 }))
+    mount({ sourceWorkshopRequestId: 7 })
+    await userEvent.click(await screen.findByRole('button', { name: 'بدء مسودة جديدة' }))
+    expect(screen.queryByTestId('program-draft-offer')).toBeNull()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toMatchObject({ title: 'ورشة الوصف الوظيفي', sourceWorkshopRequestId: 7 }), { timeout: 3000 })
+  })
+
+  it.each([
+    ['another request', { title: 'مسودة طلب آخر', sourceWorkshopRequestId: 9 }],
+    ['no request', { title: 'مسودة عادية' }],
+  ])('opening from a request with a stored draft of %s: it is announced as replaced, kept until «متابعة واستبدالها»', async (_label, stored) => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(stored))
+    mount({ sourceWorkshopRequestId: 7 })
+    const banner = await screen.findByTestId('program-draft-offer')
+    expect(banner).toHaveTextContent('توجد مسودة أخرى محفوظة محليًا؛ ستُستبدل إذا تابعت')
+    expect(within(banner).queryByRole('button', { name: 'استعادة' })).toBeNull()
+    await waitFor(() => expect(fetchPrefill).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 900))
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe(stored.title)
+
+    await userEvent.click(within(banner).getByRole('button', { name: 'متابعة واستبدالها' }))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toMatchObject({ title: 'ورشة الوصف الوظيفي', sourceWorkshopRequestId: 7 }), { timeout: 3000 })
   })
 
   it('the local draft keeps the source request; restoring it (after a reload) fetches the request again', async () => {
@@ -550,24 +622,40 @@ describe('contact data before anything goes to the AI', () => {
     expect(requestDraft.mock.calls[0]![0].fields.description).toBe('للتسجيل من صفحة الورشة')
   })
 
-  it('contact data in the request\'s own text: the cleaned copy is sent masked and without the request id', async () => {
+  it('contact data only in the request\'s own text does not hold the send: an info line, the copy is masked and keeps the request id', async () => {
     fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL_ONLINE, fromRequest: { ...PREFILL_ONLINE.fromRequest, topics: 'المحاور، وللاستفسار +31 6 12345678' } } })
     requestDraft.mockResolvedValue(DRAFT)
     mount({ sourceWorkshopRequestId: 7 })
     await waitForAssist('location_type')
     await back()
     await waitFor(() => expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678'))
+    expect(screen.getByTestId('program-ai-request-contact-note')).toHaveTextContent('تُزال بيانات التواصل الواردة في الطلب تلقائيًا قبل الإرسال')
+    await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
+    await waitFor(() => expect(requestDraft).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('ai-contact-alert')).toBeNull()
+    const body = requestDraft.mock.calls[0]![0]
+    expect(body.workshop_request_id).toBe(7)
+    expect(body.fields.description).toBe('المحاور، وللاستفسار [هاتف محذوف]')
+    expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678')
+  })
+
+  it('contact data the manager typed still holds the send when the request has some too; the cleaned copy keeps the request id', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL_ONLINE, fromRequest: { ...PREFILL_ONLINE.fromRequest, topics: 'المحاور، وللاستفسار +31 6 12345678' } } })
+    requestDraft.mockResolvedValue(DRAFT)
+    mount({ sourceWorkshopRequestId: 7 })
+    await waitForAssist('location_type')
+    await back()
+    await waitFor(() => expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678'))
+    await userEvent.type(screen.getByLabelText(/فكرة مختصرة/), 'راسلني على coach.demo@example.test')
     await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
     expect(requestDraft).not.toHaveBeenCalled()
-    const where = await screen.findByTestId('program-ai-contact-where')
-    expect(where).toHaveTextContent('الوصف الكامل')
-    expect(where).toHaveTextContent('بيانات طلب الورشة')
+    expect(await screen.findByTestId('program-ai-contact-where')).toHaveTextContent('الفكرة المختصرة')
 
     await userEvent.click(screen.getByRole('button', { name: 'استخدام نسخة بدون هذه البيانات' }))
     await waitFor(() => expect(requestDraft).toHaveBeenCalledTimes(1))
     const body = requestDraft.mock.calls[0]![0]
-    expect(body).not.toHaveProperty('workshop_request_id')
+    expect(body.workshop_request_id).toBe(7)
+    expect(body.idea).toBe('راسلني على [بريد محذوف]')
     expect(body.fields.description).toBe('المحاور، وللاستفسار [هاتف محذوف]')
-    expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678')
   })
 })

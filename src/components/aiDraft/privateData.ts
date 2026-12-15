@@ -26,6 +26,14 @@ export function normalizeDigits(input: string): string {
   return input.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
 }
 
+/** No-break / figure / narrow no-break spaces to a plain space, en / em dashes to «-»; one char in, one char out. */
+export function normalizeSpacing(input: string): string {
+  return input.replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/[\u2013\u2014]/g, '-')
+}
+
+/** What every matcher reads: ASCII digits, plain spaces and dashes (offsets unchanged). */
+const forMatching = (input: string): string => normalizeDigits(normalizeSpacing(input))
+
 /** Luhn checksum over a digit string (payment cards). */
 export function luhnValid(digits: string): boolean {
   if (!/^\d{12,19}$/.test(digits)) return false
@@ -52,9 +60,17 @@ const EMIRATES_ID = /(?<!\d)784[- ]?\d{4}[- ]?\d{7}[- ]?\d(?!\d)/g
 const CARD = /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g
 // 10 digits starting 1/2 (Saudi national ID / iqama) and 14 digits starting 2/3 (Egyptian national ID).
 const NATIONAL_ID = /(?<!\d)(?:[12]\d{9}|[23]\d{13})(?!\d)/g
-// With a + / 00 prefix any international number; without one, the local Saudi shapes (05xxxxxxxx, 5xxxxxxxx).
-const PHONE_INTL = /(?<![\d+])(?:\+|00)[ ]?\(?\d{1,3}\)?(?:[ .-]?\d{1,4}){2,5}(?!\d)/g
-const PHONE_LOCAL = /(?<![\d+])(?:0\d{1,2}[ .-]?\d{3}[ .-]?\d{3,4}|5\d[ .-]?\d{3}[ .-]?\d{4})(?!\d)/g
+// Phone shapes, the same rules (and order) as the server. Matching runs on ASCII digits (normalizeDigits), so `\d` here
+// stands for the server's [0-9٠-٩۰-۹]. «notAfterDigit» = (?<![\d+]); «notAfterTime» = (?<!\d[:.,]): a number right after
+// «18:» / «150.» / «1,» is the tail of a time or an amount («18:00 12345678», «150.00 500 600 700»), never a phone.
+// 2. international: + / 00 prefix (a «00» right after «:», «.» or «,» is not a prefix); 8–15 digits.
+const PHONE_INTL = /(?<![\d+])(?:\+|(?<![:.,])00)[ ]?\(?\d{1,3}\)?(?:[ .-]?\d{1,4}){2,5}(?!\d)/g
+// 3. a bracketed area code, «(050) 123 4567»; 9–11 digits.
+const PHONE_BRACKETED = /(?<![\d+])\(0\d{1,3}\)[ .-]?\d{3}[ .-]?\d{3,4}(?!\d)/g
+// 4. local Saudi shapes, «05xxxxxxxx», «050 123 4567», «5xxxxxxxx» (also «020 123 4567»); 9–11 digits.
+const PHONE_LOCAL = /(?<![\d+])(?<!\d[:.,])(?:0\d{1,2}[ .-]?\d{3}[ .-]?\d{3,4}|5\d[ .-]?\d{3}[ .-]?\d{4})(?!\d)/g
+// 5. local Dutch shapes, «06 12345678», «06-12345678», «0612345678», «010-1234567»; exactly 10 digits.
+const PHONE_LOCAL_NL = /(?<![\d+])(?<!\d[:.,])0\d{1,3}[ .-]?\d{6,8}(?!\d)/g
 
 const digitCount = (s: string): number => (s.match(/\d/g) ?? []).length
 
@@ -83,12 +99,18 @@ function findHits(normalized: string, categories: readonly PrivateCategory[]): H
   if (want.has('iban')) collect(IBAN, normalized, 'iban', taken, (m) => m.replace(/ /g, '').length >= 15)
   if (want.has('card')) collect(CARD, normalized, 'card', taken, (m) => luhnValid(m.replace(/\D/g, '')))
   // A number with an explicit + / 00 prefix is a phone number before it is anything else.
-  if (want.has('phone')) collect(PHONE_INTL, normalized, 'phone', taken, (m) => digitCount(m) >= 8 && digitCount(m) <= 15)
+  if (want.has('phone')) {
+    collect(PHONE_INTL, normalized, 'phone', taken, (m) => digitCount(m) >= 8 && digitCount(m) <= 15)
+    collect(PHONE_BRACKETED, normalized, 'phone', taken, (m) => digitCount(m) >= 9 && digitCount(m) <= 11)
+  }
   if (want.has('national_id')) {
     collect(EMIRATES_ID, normalized, 'national_id', taken, () => true)
     collect(NATIONAL_ID, normalized, 'national_id', taken, () => true)
   }
-  if (want.has('phone')) collect(PHONE_LOCAL, normalized, 'phone', taken, (m) => digitCount(m) >= 9 && digitCount(m) <= 11)
+  if (want.has('phone')) {
+    collect(PHONE_LOCAL, normalized, 'phone', taken, (m) => digitCount(m) >= 9 && digitCount(m) <= 11)
+    collect(PHONE_LOCAL_NL, normalized, 'phone', taken, (m) => digitCount(m) === 10)
+  }
 
   return taken
 }
@@ -99,7 +121,7 @@ function findHits(normalized: string, categories: readonly PrivateCategory[]): H
  */
 export function detectInText(text: string, categories: readonly PrivateCategory[] = ['email', 'phone']): PrivateCategory[] {
   const found = new Set<PrivateCategory>()
-  for (const line of normalizeDigits(text.replace(BIDI_MARKS, '')).split(/\r?\n/)) {
+  for (const line of forMatching(text.replace(BIDI_MARKS, '')).split(/\r?\n/)) {
     for (const hit of findHits(line, categories)) found.add(hit.category)
   }
 
@@ -115,13 +137,15 @@ export const MASKED_CONTACT_AR: Record<'email' | 'phone', string> = {
 /**
  * A copy of `text` with every likely email address / phone number replaced by {@link MASKED_CONTACT_AR}. Same rules as
  * {@link detectInText} (so whatever triggers the alert is exactly what is masked); every other character, Arabic digits
- * included, is kept as written.
+ * included, is kept as written, except that no-break spaces and en / em dashes become a plain space / «-».
  */
 export function maskContactData(text: string): string {
   return text
     .split(/(\r?\n)/)
-    .map((line) => {
-      if (line === '\n' || line === '\r\n' || line === '') return line
+    .map((raw) => {
+      if (raw === '\n' || raw === '\r\n' || raw === '') return raw
+      // the copy that is sent reads like what was matched: odd spaces / dashes become plain ones (one char each)
+      const line = normalizeSpacing(raw)
       // drop the direction marks for matching, remembering where each kept character sits in the original line
       const kept: number[] = []
       let plain = ''
@@ -131,7 +155,7 @@ export function maskContactData(text: string): string {
         kept.push(i)
         plain += c
       }
-      const hits = findHits(normalizeDigits(plain), ['email', 'phone']).sort((a, b) => b.start - a.start)
+      const hits = findHits(forMatching(plain), ['email', 'phone']).sort((a, b) => b.start - a.start)
       let out = line
       for (const h of hits) {
         const from = kept[h.start]!
@@ -148,7 +172,7 @@ const BIDI_MARKS = /[‎‏‪-‮⁦-⁩]/g
 const BIDI_MARKS_ONE = /[‎‏‪-‮⁦-⁩]/
 
 /** One OCR word as plain text for matching: no direction marks, ASCII digits, trimmed. */
-const cleanWord = (text: string): string => normalizeDigits(text.replace(BIDI_MARKS, '')).trim()
+const cleanWord = (text: string): string => forMatching(text.replace(BIDI_MARKS, '')).trim()
 
 /** «316+» (a «+316» read right to left) becomes «+316». */
 const moveTrailingPlus = (word: string): string => (/^\d+\+$/.test(word) ? `+${word.slice(0, -1)}` : word)

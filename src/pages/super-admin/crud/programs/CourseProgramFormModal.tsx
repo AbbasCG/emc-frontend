@@ -149,6 +149,24 @@ function draftKey(editing: boolean, id?: number | string) {
   return `emc-wizard-course-draft-v2-${editing ? String(id) : 'new'}`
 }
 
+type DraftOffer = 'plain' | 'same-request' | 'other' | null
+
+/**
+ * Which banner a stored local draft gets when a NEW program form opens. From a workshop request: the draft of that same
+ * request is offered for restore; any other stored draft is announced as the one that will be replaced. Nothing stored:
+ * no banner.
+ */
+function draftOfferFor(raw: string | null, fromRequestId: number | null): DraftOffer {
+  if (!raw) return null
+  if (!fromRequestId) return 'plain'
+  try {
+    const stored = (JSON.parse(raw) as Record<string, unknown> | null)?.sourceWorkshopRequestId
+    return stored === fromRequestId ? 'same-request' : 'other'
+  } catch {
+    return 'other'
+  }
+}
+
 /** Normalize native <input type="time"> or manual entry to HH:mm (24h). */
 function toHHmm(raw: string): string {
   const t = raw.trim()
@@ -549,6 +567,55 @@ type Props = {
   sourceWorkshopRequestId?: number | null
 }
 
+const DRAFT_ACTION_BTN = 'rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-black text-slate-700 shadow-sm'
+
+/**
+ * «حفظ مسودة», or (while an older local draft is offered for restore) the inline question «استبدال المسودة المحفوظة
+ * سابقًا؟»: «نعم، استبدلها» saves over it, «لا» changes nothing. Focus moves to the question and back to the button.
+ */
+function SaveDraftControl({ asking, onSave, onConfirm, onCancel }: { asking: boolean; onSave: () => void; onConfirm: () => void; onCancel: () => void }) {
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const wasAsking = useRef(false)
+  useEffect(() => {
+    if (asking) confirmRef.current?.focus()
+    else if (wasAsking.current) saveRef.current?.focus()
+    wasAsking.current = asking
+  }, [asking])
+
+  if (!asking) {
+    return (
+      <button ref={saveRef} type="button" onClick={onSave} className={DRAFT_ACTION_BTN}>
+        حفظ مسودة
+      </button>
+    )
+  }
+  return (
+    <div
+      role="group"
+      aria-labelledby="program-replace-draft-q"
+      data-testid="program-replace-draft"
+      className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2"
+    >
+      <span id="program-replace-draft-q" className="text-[12px] font-black text-amber-900">
+        استبدال المسودة المحفوظة سابقًا؟
+      </span>
+      <button ref={confirmRef} type="button" onClick={onConfirm} className="rounded-xl bg-white px-3 py-1.5 text-[11px] font-black text-amber-900 shadow-sm ring-1 ring-amber-400">
+        نعم، استبدلها
+      </button>
+      <button type="button" onClick={onCancel} className="rounded-xl px-3 py-1.5 text-[11px] font-black text-slate-700">
+        لا
+      </button>
+    </div>
+  )
+}
+
+const DRAFT_OFFER_TEXT: Record<Exclude<DraftOffer, null>, string> = {
+  plain: 'يوجد مسودة محفوظة محليًا لهذا النموذج.',
+  'same-request': 'توجد مسودة محفوظة لهذا الطلب.',
+  other: 'توجد مسودة أخرى محفوظة محليًا؛ ستُستبدل إذا تابعت.',
+}
+
 export function CourseProgramFormModal({
   open,
   initial,
@@ -595,7 +662,15 @@ export function CourseProgramFormModal({
   const [savedCourse, setSavedCourse] = useState<Course | null>(null)
   const [lastSavedAsPublished, setLastSavedAsPublished] = useState(false)
   const [localDraftSavedAt, setLocalDraftSavedAt] = useState<string | null>(null)
-  const [draftHint, setDraftHint] = useState(false)
+  /**
+   * A local draft offered for restore. While it is offered the autosave is paused (an offered draft is never overwritten
+   * silently) and the banner says so: 'plain' (a new form), 'same-request' (opened from the request that draft came from),
+   * 'other' (opened from a request; the stored draft belongs to another request or to none).
+   */
+  const [draftOffer, setDraftOffer] = useState<DraftOffer>(null)
+  const draftHint = draftOffer !== null
+  /** «حفظ مسودة» was pressed while a draft is offered: asks inline whether to replace it. */
+  const [replaceAsk, setReplaceAsk] = useState(false)
 
   const [instructorRows, setInstructorRows] = useState<AdminInstructorOption[]>([])
   const [instructorQuery, setInstructorQuery] = useState('')
@@ -816,13 +891,11 @@ export function CourseProgramFormModal({
   }
   if (resetTarget && open) {
     const k = draftKey(persistedEditing, initial?.id)
+    setReplaceAsk(false)
     try {
-      const raw = localStorage.getItem(k)
-      // Opening from a workshop request starts a new draft on purpose (it replaces any older one); otherwise an older draft is
-      // offered and kept untouched until the admin restores or dismisses it.
-      setDraftHint(Boolean(raw && !persistedEditing && !(sourceWorkshopRequestId && !initial)))
+      setDraftOffer(persistedEditing ? null : draftOfferFor(localStorage.getItem(k), !initial && sourceWorkshopRequestId ? sourceWorkshopRequestId : null))
     } catch {
-      setDraftHint(false)
+      setDraftOffer(null)
     }
   }
 
@@ -856,10 +929,11 @@ export function CourseProgramFormModal({
 
   /** The source request id the local draft keeps (kept current from the assist hook below). */
   const draftSourceRef = useRef<number | null>(null)
-  const persistDraft = useCallback(() => {
+  const persistDraft = useCallback((opts?: { replaceOffered?: boolean }) => {
     if (!open || createdDraft || serverDraftCreatedRef.current) return
-    // never overwrite a saved draft that is still offered for restore (the fresh empty form used to replace it after 500 ms)
-    if (draftHint) return
+    // never overwrite a saved draft that is still offered for restore (the fresh form used to replace it after 500 ms):
+    // only an explicit «استبدال» (opts.replaceOffered) writes over it
+    if (draftHint && opts?.replaceOffered !== true) return
     const k = draftKey(persistedEditing, initial?.id)
     // the slug is kept in a draft only as something the admin TYPED, with the saved slug it was typed against
     const slugBase = String(initial?.slug ?? '').trim()
@@ -1029,7 +1103,8 @@ export function CourseProgramFormModal({
         setSourceRequestId(draftSource)
         setSourceCheck((n) => n + 1)
       }
-      setDraftHint(false)
+      setDraftOffer(null)
+      setReplaceAsk(false)
       toast.success('تمت استعادة المسودة')
     } catch {
       toast.error('تعذّر قراءة المسودة')
@@ -1040,7 +1115,8 @@ export function CourseProgramFormModal({
     const k = draftKey(persistedEditing, initial?.id)
     try {
       localStorage.removeItem(k)
-      setDraftHint(false)
+      setDraftOffer(null)
+      setReplaceAsk(false)
       toast.message('تم مسح المسودة المحلية')
     } catch {
       /* ignore */
@@ -1553,7 +1629,8 @@ export function CourseProgramFormModal({
         try {
           localStorage.removeItem(draftKey(false))
           setLocalDraftSavedAt(null)
-          setDraftHint(false)
+          setDraftOffer(null)
+          setReplaceAsk(false)
         } catch {
           /* ignore */
         }
@@ -1601,7 +1678,10 @@ export function CourseProgramFormModal({
 
   const canInvite = canManageInstructorInvitations(user)
 
-  /** «حفظ مسودة»: on a draft this form already saved, it is the normal update (PUT) of that draft, never a silent no-op; otherwise the local draft. */
+  /**
+   * «حفظ مسودة»: on a draft this form already saved, it is the normal update (PUT) of that draft; otherwise the local draft.
+   * Never a silent no-op: while an older local draft is offered for restore it first asks whether to replace it.
+   */
   const saveDraftClick = useCallback(() => {
     if (createdDraft) {
       void ensureCourse().then((id) => {
@@ -1610,8 +1690,19 @@ export function CourseProgramFormModal({
 
       return
     }
+    if (draftHint) {
+      setReplaceAsk(true)
+      return
+    }
     persistDraft()
-  }, [createdDraft, ensureCourse, persistDraft])
+  }, [createdDraft, ensureCourse, persistDraft, draftHint])
+
+  /** «استبدال» of the inline question: the offered draft is replaced by what is on screen, and the autosave resumes. */
+  const confirmReplaceDraft = useCallback(() => {
+    persistDraft({ replaceOffered: true })
+    setDraftOffer(null)
+    setReplaceAsk(false)
+  }, [persistDraft])
 
   /** An existing instructor found by email: chosen exactly as if picked from the list. */
   const selectExistingInstructor = useCallback((found: ExistingInstructor) => {
@@ -2818,6 +2909,50 @@ export function CourseProgramFormModal({
     </AnimatePresence>
   )
 
+  const saveDraftControl = (
+    <SaveDraftControl asking={replaceAsk} onSave={saveDraftClick} onConfirm={confirmReplaceDraft} onCancel={() => setReplaceAsk(false)} />
+  )
+
+  const draftBanner =
+    draftOffer && !editing ?
+      <div
+        className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-customBlue/30 bg-customBlue/[0.07] px-4 py-3 text-[12px] font-bold text-navy"
+        data-testid="program-draft-offer"
+      >
+        <div className="space-y-1">
+          <p>{DRAFT_OFFER_TEXT[draftOffer]}</p>
+          <p className="text-[11px] text-navy/75">
+            {draftOffer === 'other' ?
+              'لن تُحفظ تعديلاتك محليًا حتى تختار المتابعة واستبدالها.'
+            : 'لن تُحفظ تعديلاتك محليًا حتى تختار استعادة المسودة السابقة أو تجاهلها.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {draftOffer === 'other' ?
+            <button
+              type="button"
+              onClick={clearDraft}
+              className="rounded-xl bg-white px-3 py-1.5 text-[11px] font-black text-customBlue shadow-sm ring-1 ring-customBlue/25"
+            >
+              متابعة واستبدالها
+            </button>
+          : <>
+              <button
+                type="button"
+                onClick={restoreDraft}
+                className="rounded-xl bg-white px-3 py-1.5 text-[11px] font-black text-customBlue shadow-sm ring-1 ring-customBlue/25"
+              >
+                استعادة
+              </button>
+              <button type="button" onClick={clearDraft} className="rounded-xl px-3 py-1.5 text-[11px] font-black text-slate-600">
+                {draftOffer === 'same-request' ? 'بدء مسودة جديدة' : 'تجاهل'}
+              </button>
+            </>
+          }
+        </div>
+      </div>
+    : null
+
   const formActions = (
     <FormActions
       showBack={currentStep > 1}
@@ -2839,15 +2974,7 @@ export function CourseProgramFormModal({
           >
             إلغاء
           </button>
-          {!editing || createdDraft ?
-            <button
-              type="button"
-              onClick={saveDraftClick}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-black text-slate-700 shadow-sm"
-            >
-              حفظ مسودة
-            </button>
-          : null}
+          {!editing || createdDraft ? saveDraftControl : null}
         </>
       }
     />
@@ -2882,7 +3009,10 @@ export function CourseProgramFormModal({
               </div>
               {validationSummary}
             </div>
-            <div className="flex-1 overflow-y-auto py-4">{stepFields}</div>
+            <div className="flex-1 overflow-y-auto py-4">
+              {draftBanner}
+              {stepFields}
+            </div>
             <div className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white/95 py-3 backdrop-blur-sm">
               {formActions}
             </div>
@@ -2928,23 +3058,7 @@ export function CourseProgramFormModal({
                 تم حفظ المسودة {localDraftSavedAt}
               </div>
             : null}
-            {draftHint && !editing ?
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#0077B6]/30 bg-[#0077B6]/[0.07] px-4 py-3 text-[12px] font-bold text-[#0C2A4B]">
-                <span>يوجد مسودة محفوظة محليًا لهذا النموذج.</span>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={restoreDraft}
-                    className="rounded-xl bg-white px-3 py-1.5 text-[11px] font-black text-[#0077B6] shadow-sm ring-1 ring-[#0077B6]/25"
-                  >
-                    استعادة
-                  </button>
-                  <button type="button" onClick={clearDraft} className="rounded-xl px-3 py-1.5 text-[11px] font-black text-slate-600">
-                    تجاهل
-                  </button>
-                </div>
-              </div>
-            : null}
+            {draftBanner}
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentStep}
@@ -2968,15 +3082,7 @@ export function CourseProgramFormModal({
               disableNext={busy}
               disableSubmit={busy}
               submitLabel={editing ? 'حفظ التعديلات' : 'حفظ ونشر في النظام'}
-              extras={
-                <button
-                  type="button"
-                  onClick={saveDraftClick}
-                  className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-black text-slate-700 shadow-sm"
-                >
-                  حفظ مسودة
-                </button>
-              }
+              extras={saveDraftControl}
             />
           </div>
         }

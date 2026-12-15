@@ -14,8 +14,11 @@ import { parseBulletField } from '@/utils/coursePayload'
  *    the field's own step) until the manager uses it (button, or Tab on an empty field) or hides it (Esc / «إخفاء»).
  *
  * Before anything is sent to the AI, the text that would leave (the idea, the current values, and the request's own free
- * text) is checked locally for a likely email / phone number: if one is found nothing is sent until the manager edits it
- * away or chooses a cleaned COPY (the fields themselves are never changed by that).
+ * text) is checked locally for a likely email / phone number. In what the manager TYPED (the idea, a field she wrote or
+ * changed) nothing is sent until she edits it away or chooses a cleaned COPY (the fields themselves are never changed by
+ * that). Contact data that comes only from the request itself (its own text, or a field still holding the value written
+ * from it) does not hold the send: the copy that leaves is masked here, and the server masks every request fact before
+ * calling the provider; a short line says so.
  */
 
 export type AssistField = 'title' | 'short_description' | 'description' | 'target_audience' | 'learning_outcomes' | 'requirements' | 'location_type'
@@ -184,13 +187,22 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
 
   const requestText = source.status === 'ready' ? [source.prefill.fromRequest.topics, source.prefill.fromRequest.targetAudience].join('\n') : ''
   /** Where a likely email / phone number sits in what would be sent (recomputed on every edit). */
-  const contactSources = useMemo((): ContactSource[] => {
-    const out: ContactSource[] = []
-    if (detectInText(idea).length > 0) out.push('idea')
-    for (const f of SENT_FIELDS) if (bindings[f].available !== false && detectInText(bindings[f].value).length > 0) out.push(f)
-    if (requestText && detectInText(requestText).length > 0) out.push('request')
-    return out
-  }, [idea, bindings, requestText])
+  const { typedContact, requestContact } = useMemo(() => {
+    const typed: ContactSource[] = []
+    let fromRequestOnly = false
+    if (detectInText(idea).length > 0) typed.push('idea')
+    for (const f of SENT_FIELDS) {
+      if (bindings[f].available === false || detectInText(bindings[f].value).length === 0) continue
+      // a field still holding exactly what the request wrote into it carries the request's text, not the manager's
+      const v = fromRequest[f]
+      if (v !== undefined && same(bindings[f].value, v)) fromRequestOnly = true
+      else typed.push(f)
+    }
+    if (requestText && detectInText(requestText).length > 0) fromRequestOnly = true
+    return { typedContact: typed, requestContact: fromRequestOnly }
+  }, [idea, bindings, requestText, fromRequest])
+  /** Where contact data the manager typed sits (labels only): this is what holds the send. */
+  const contactSources = typedContact
   const contactAlert = contactHeld && contactSources.length > 0
 
   const suggest = useCallback(async (opts?: { cleaned?: boolean }) => {
@@ -199,8 +211,8 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
       setError('اكتب فكرة مختصرة عن البرنامج أولًا، أو ابدأ بالعنوان أو الوصف.')
       return
     }
-    const cleaned = opts?.cleaned === true
-    if (contactSources.length > 0 && !cleaned) {
+    const chosenClean = opts?.cleaned === true
+    if (contactSources.length > 0 && !chosenClean) {
       // nothing leaves: the manager edits the text, or chooses the cleaned copy
       setContactHeld(true)
       setError(null)
@@ -208,6 +220,8 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
       return
     }
     setContactHeld(false)
+    // contact data from the request alone never holds the send: the copy that leaves is masked anyway
+    const cleaned = chosenClean || requestContact
     aiCtrl.current?.abort()
     const ctrl = new AbortController()
     aiCtrl.current = ctrl
@@ -215,9 +229,9 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
     const clean = (v: string) => (cleaned ? maskContactData(v) : v)
     const list = (f: AssistField) => (b[f].available === false ? undefined : parseBulletField(clean(b[f].value)))
     const ideaText = clean(idea.trim()).slice(0, maxIdeaChars)
-    // the server reads the request's own text by id: with contact data in it, the cleaned copy goes without the id
-    // (its values are already in the fields above, masked)
-    const sendRequestId = linkedRequestId && !(cleaned && contactSources.includes('request')) ? linkedRequestId : null
+    // the server reads the request's facts by id (and masks contact data in them before any provider call): the id is
+    // always sent, so the request's facts and its delivery mode still reach the suggestions
+    const sendRequestId = linkedRequestId
     setBusy(true)
     setError(null)
     setAnnouncement('جارٍ تجهيز الاقتراحات…')
@@ -263,7 +277,7 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
         setBusy(false)
       }
     }
-  }, [canUseAi, busy, ideaRequired, idea, maxIdeaChars, linkedRequestId, contactSources])
+  }, [canUseAi, busy, ideaRequired, idea, maxIdeaChars, linkedRequestId, contactSources, requestContact])
 
   /** A suggestion is shown only while it differs from the field and the field is on screen. */
   const visibleSuggestion = useCallback(
@@ -356,6 +370,8 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, so
     suggest,
     contactAlert,
     contactSources,
+    /** The request itself holds contact data: it is removed automatically before sending (an info line, never a hold). */
+    requestContact,
     contactRemoved,
     visibleSuggestion,
     visibleFields,
