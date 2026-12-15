@@ -111,7 +111,7 @@ describe('«مهامي» drawer, as a plain member', () => {
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /تصميم منشور/ }))
 
-    return screen.findByRole('complementary')
+    return screen.findByTestId('task-detail-panel')
   }
 
   it('opens from the own-only endpoint: no management call, no Forbidden toast', async () => {
@@ -208,7 +208,7 @@ describe('«مهامي» drawer, as a plain member', () => {
     mocks.toastError.mockClear()
     mount()
     await userEvent.click(within(await screen.findByTestId('work-item')).getAllByRole('button')[0])
-    const drawer = await screen.findByRole('complementary')
+    const drawer = await screen.findByTestId('task-detail-panel')
     expect(await within(drawer).findByTestId('status-hint')).toHaveTextContent('اقبل المهمة أولًا')
   })
 })
@@ -222,7 +222,7 @@ describe('the management pages keep the management endpoints and editable detail
     })
     render(<MemoryRouter><OpsTasksKanbanPage /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: /تصميم منشور/ }))
-    const drawer = await screen.findByRole('complementary')
+    const drawer = await screen.findByTestId('task-detail-panel')
     expect(await within(drawer).findByRole('combobox', { name: 'الأولوية' })).toBeInTheDocument()
     expect(http.get.mock.calls.map((c) => c[0])).toContain('/operations/tasks/12')
     const status = within(drawer).getByRole('combobox', { name: 'الحالة' })

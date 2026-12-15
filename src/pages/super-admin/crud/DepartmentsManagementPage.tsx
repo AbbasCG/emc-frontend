@@ -21,6 +21,7 @@ import { fetchWorkspaceDepartmentsForSuperAdmin, updateDepartmentLeader } from '
 import { searchAdminUsers, type UserSearchHit } from '@/api/adminUsersApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { DepartmentPageAccessDrawer } from '@/components/access-control/DepartmentPageAccessDrawer'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { WorkspaceDepartment } from '@/types/operations'
 import { computeDeptHealth, getDepartmentName } from '@/utils/workspaceDepartment'
 import { errorToast, successToast } from '@/lib/toast'
@@ -357,128 +358,103 @@ function DetailDrawer({
 }) {
   const navigate = useNavigate()
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll. The page-access editor it opens stacks above it as the top window.
   return (
-    <AnimatePresence>
+    <CenteredDialog
+      open={dept !== null}
+      onClose={onClose}
+      size="md"
+      testId="department-detail"
+      leading={
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-customBlue to-navy text-lg font-black text-white shadow">
+          <Building2 className="h-6 w-6" aria-hidden />
+        </span>
+      }
+      title={dept ? getDepartmentName(dept) : ''}
+      subtitle={dept ? (dept.name_en ? dept.name_en : `#${dept.id}`) : undefined}
+      bodyClassName="space-y-4 bg-white"
+      footer={
+        dept ?
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => { navigate(`/dashboard/admin/departments/${dept.id}`); onClose() }}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-[12px] font-black text-white shadow transition hover:opacity-90"
+            >
+              التفاصيل الكاملة
+            </button>
+            <Link
+              to={`/dashboard/super-admin/crud/team?department=${dept.id}`}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-navy/15 bg-navy/[0.05] px-4 py-2.5 text-[12px] font-black text-navy transition hover:bg-navy/[0.09]"
+              onClick={onClose}
+            >
+              <Users className="h-4 w-4" aria-hidden />
+              الفريق
+            </Link>
+            {/* Phase 2A — PAGE ACCESS != BUSINESS AUTHORIZATION: this opens the
+                department's DEFAULT PAGE EXPOSURE editor, not its permissions. */}
+            <button
+              type="button"
+              onClick={() => onManageAccess(dept)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-customBlue/25 bg-customBlue/[0.06] px-4 py-2.5 text-[12px] font-black text-customBlue transition hover:bg-customBlue/[0.12]"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden />
+              الوصول الافتراضي للصفحات
+            </button>
+          </div>
+        : null
+      }
+    >
       {dept ? (
         <>
-          <motion.div
-            key="backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[200] bg-black/30 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.aside
-            key="drawer"
-            dir="rtl"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className="fixed inset-y-0 start-0 z-[210] flex w-full max-w-sm flex-col bg-white shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
-              <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-customBlue to-navy text-lg font-black text-white shadow">
-                  <Building2 className="h-6 w-6" aria-hidden />
-                </span>
-                <div>
-                  <h2 className="font-black text-navy leading-snug">{getDepartmentName(dept)}</h2>
-                  {dept.name_en ? (
-                    <p className="text-[11px] text-slate-400">{dept.name_en}</p>
-                  ) : (
-                    <p className="text-[11px] text-slate-400">#{dept.id}</p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 text-slate-400 transition hover:text-navy"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-              {(() => {
-                const health = computeDeptHealth(dept)
-                return (
-                  <div className="space-y-2">
-                    <StatusBadge status={health.status} />
-                    {health.reasons.map((r, i) => (
-                      <div key={i} className="flex items-start gap-1.5 rounded-xl bg-slate-50 px-3 py-2">
-                        <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-                        <p className="text-[11px] font-semibold text-slate-600">{r}</p>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-
-              {dept.description ? (
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">الوصف</p>
-                  <p className="text-[13px] font-semibold leading-relaxed text-slate-600">{dept.description}</p>
-                </div>
-              ) : null}
-
-              <LeaderAssignmentControl
-                dept={dept}
-                onChanged={(leaderId, leaderName) => onLeaderChanged(dept.id, leaderId, leaderName)}
-              />
-
-              <dl className="space-y-2">
-                {[
-                  { label: 'الأعضاء', value: dept.members_count },
-                  { label: 'القادة', value: dept.leaders_count ?? '—' },
-                  { label: 'الدورات', value: dept.courses_count ?? '—' },
-                  { label: 'طلبات التطوع', value: dept.volunteer_requests_count ?? '—' },
-                  { label: 'بنود قيد الانتظار', value: dept.pending_items_count ?? '—' },
-                  ...(dept.open_tasks_count !== null
-                    ? [{ label: 'مهام مفتوحة', value: dept.open_tasks_count ?? 0 }]
-                    : [{ label: 'نظام المهام', value: 'غير مرتبط حالياً' }]),
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-                    <dt className="text-[12px] font-black text-slate-500">{label}</dt>
-                    <dd className="text-[13px] font-black text-navy">{value}</dd>
+          {(() => {
+            const health = computeDeptHealth(dept)
+            return (
+              <div className="space-y-2">
+                <StatusBadge status={health.status} />
+                {health.reasons.map((r, i) => (
+                  <div key={i} className="flex items-start gap-1.5 rounded-xl bg-slate-50 px-3 py-2">
+                    <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+                    <p className="text-[11px] font-semibold text-slate-600">{r}</p>
                   </div>
                 ))}
-              </dl>
-            </div>
+              </div>
+            )
+          })()}
 
-            <div className="border-t border-slate-100 px-6 py-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => { navigate(`/dashboard/admin/departments/${dept.id}`); onClose() }}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-[12px] font-black text-white shadow transition hover:opacity-90"
-              >
-                التفاصيل الكاملة
-              </button>
-              <Link
-                to={`/dashboard/super-admin/crud/team?department=${dept.id}`}
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-navy/15 bg-navy/[0.05] px-4 py-2.5 text-[12px] font-black text-navy transition hover:bg-navy/[0.09]"
-                onClick={onClose}
-              >
-                <Users className="h-4 w-4" aria-hidden />
-                الفريق
-              </Link>
-              {/* Phase 2A — PAGE ACCESS != BUSINESS AUTHORIZATION: this opens the
-                  department's DEFAULT PAGE EXPOSURE editor, not its permissions. */}
-              <button
-                type="button"
-                onClick={() => onManageAccess(dept)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-customBlue/25 bg-customBlue/[0.06] px-4 py-2.5 text-[12px] font-black text-customBlue transition hover:bg-customBlue/[0.12]"
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden />
-                الوصول الافتراضي للصفحات
-              </button>
+          {dept.description ? (
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">الوصف</p>
+              <p className="text-[13px] font-semibold leading-relaxed text-slate-600">{dept.description}</p>
             </div>
-          </motion.aside>
+          ) : null}
+
+          <LeaderAssignmentControl
+            dept={dept}
+            onChanged={(leaderId, leaderName) => onLeaderChanged(dept.id, leaderId, leaderName)}
+          />
+
+          <dl className="space-y-2">
+            {[
+              { label: 'الأعضاء', value: dept.members_count },
+              { label: 'القادة', value: dept.leaders_count ?? '—' },
+              { label: 'الدورات', value: dept.courses_count ?? '—' },
+              { label: 'طلبات التطوع', value: dept.volunteer_requests_count ?? '—' },
+              { label: 'بنود قيد الانتظار', value: dept.pending_items_count ?? '—' },
+              ...(dept.open_tasks_count !== null
+                ? [{ label: 'مهام مفتوحة', value: dept.open_tasks_count ?? 0 }]
+                : [{ label: 'نظام المهام', value: 'غير مرتبط حالياً' }]),
+            ].map(({ label, value }) => (
+              <div key={label} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+                <dt className="text-[12px] font-black text-slate-500">{label}</dt>
+                <dd className="text-[13px] font-black text-navy">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </>
       ) : null}
-    </AnimatePresence>
+    </CenteredDialog>
   )
 }
 

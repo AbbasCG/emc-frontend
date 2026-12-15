@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import axios from 'axios'
-import { CalendarDays, ClipboardList, ExternalLink, Loader2, RotateCcw, X } from 'lucide-react'
+import { CalendarDays, ClipboardList, ExternalLink, Loader2, RotateCcw } from 'lucide-react'
 import {
   fetchMaterial,
   NO_ABILITIES,
@@ -11,7 +11,7 @@ import {
   type MaterialPlatform,
   type MaterialType,
 } from '@/api/marketingMaterialsApi'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import RegistrationSourceReport from './RegistrationSourceReport'
 import MaterialImageSection from './MaterialImageSection'
 import MaterialLinksSection from './MaterialLinksSection'
@@ -42,14 +42,11 @@ const FALLBACK_PLATFORMS: MaterialPlatform[] = [
 
 /** One item of «مواد النشر والروابط»: presenter, cover, platform links, and the registration-source report for those allowed. */
 export default function MaterialDetailDrawer({ target, initial, fallbackPlatforms, fallbackAbilities, onClose, onItemChange }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null)
   const [item, setItem] = useState<MaterialItem | null>(initial)
   const [platforms, setPlatforms] = useState<MaterialPlatform[]>(fallbackPlatforms)
   const [abilities, setAbilities] = useState<MaterialAbilities | null>(fallbackAbilities)
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-
-  useFocusTrap(panelRef, { active: true, onEscape: onClose })
 
   useEffect(() => {
     let alive = true
@@ -79,16 +76,6 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
     }
   }, [target.type, target.id, attempt])
 
-  // the page behind stays put while the panel is open
-  useEffect(() => {
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    return () => {
-      document.body.style.overflow = previous
-    }
-  }, [])
-
   function change(next: MaterialItem) {
     setItem(next)
     onItemChange(next)
@@ -113,54 +100,40 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
   }
 
   const can = abilities ?? NO_ABILITIES
-  const headingId = 'material-detail-heading'
   const shownPlatforms = platforms.length > 0 ? platforms : FALLBACK_PLATFORMS
 
   return (
-    <div className="fixed inset-0 z-[70] flex justify-end bg-detail-ink/40" onClick={onClose} data-testid="material-drawer-backdrop">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        tabIndex={-1}
-        dir="rtl"
-        onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-detail-canvas shadow-2xl outline-none"
-      >
-        <header className="flex items-start gap-3 border-b border-detail-rule bg-white px-4 py-4 sm:px-6">
-          <div className="min-w-0 flex-1">
-            {item ?
-              <span className="inline-flex rounded-full bg-customBlue/10 px-2.5 py-0.5 text-[11px] font-black text-customBlue">
-                {TYPE_LABEL[item.type] ?? item.type_label}
-              </span>
-            : null}
-            <h2 id={headingId} className="mt-1.5 break-words text-lg font-black leading-snug text-deepBlue">
-              {item?.title ?? 'تفاصيل المادة'}
-            </h2>
-            {item ?
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="size-3.5 text-customBlue" aria-hidden />
-                  {materialDateLabel(item.date)}
-                </span>
-                <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black ${registrationTone(item.registration?.state ?? 'none')}`}>
-                  {item.registration?.label || 'لا يوجد تسجيل عام'}
-                </span>
-              </div>
-            : null}
+    // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+    // it, the page behind does not scroll. The parent mounts this only while an item is open.
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="material-detail"
+      closeLabel="إغلاق"
+      eyebrow={
+        item ?
+          <span className="inline-flex rounded-full bg-customBlue/10 px-2.5 py-0.5 text-[11px] font-black text-customBlue">
+            {TYPE_LABEL[item.type] ?? item.type_label}
+          </span>
+        : null
+      }
+      title={item?.title ?? 'تفاصيل المادة'}
+      headerExtra={
+        item ?
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays className="size-3.5 text-customBlue" aria-hidden />
+              {materialDateLabel(item.date)}
+            </span>
+            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black ${registrationTone(item.registration?.state ?? 'none')}`}>
+              {item.registration?.label || 'لا يوجد تسجيل عام'}
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="إغلاق"
-            className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-deepBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
-          >
-            <X className="size-5" aria-hidden />
-          </button>
-        </header>
-
-        <div className="flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
+        : null
+      }
+      bodyClassName="space-y-6 bg-detail-canvas"
+    >
           {load.status === 'error' ?
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-200 bg-accent-50 px-4 py-3">
               <p className="text-sm font-bold text-accent-800">{load.message}</p>
@@ -226,8 +199,6 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
                 <RegistrationSourceReport type={item.type} id={item.id} />
               : null}
             </div>}
-        </div>
-      </div>
-    </div>
+    </CenteredDialog>
   )
 }

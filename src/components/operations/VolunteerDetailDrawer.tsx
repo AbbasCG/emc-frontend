@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useState } from 'react'
 import {
   AlertTriangle,
   Award,
@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Star,
   User,
-  X,
 } from 'lucide-react'
 import {
   fetchVolunteerActivity,
@@ -26,7 +25,7 @@ import {
 import VolunteerActivityTimeline, { VolunteerStatusBadge } from './VolunteerActivityTimeline'
 import VolunteerPersonalTab, { VolunteerPersonalTabLimited } from './VolunteerPersonalTab'
 import { useRetryableLoad } from '@/hooks/useRetryableLoad'
-import { hasNestedLayer } from '@/components/ui/modalGuard'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { EVALUATION_CRITERIA } from '@/data/evaluationCriteria'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -64,7 +63,6 @@ export default function VolunteerDetailDrawer({ volunteer, onClose, onOpenStatus
   const isHrOrAdmin = ['super_admin', 'executive_admin', 'hr_manager', 'admin'].includes(
     user?.role ?? '',
   )
-  const titleId = useId()
 
   const [activeTab, setActiveTab] = useState<TabKey>('personal')
   // A tab's data is requested the first time the tab is opened, then kept for the life of the drawer.
@@ -98,80 +96,50 @@ export default function VolunteerDetailDrawer({ volunteer, onClose, onOpenStatus
     setOpened((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)))
   }
 
-  // Escape closes the drawer (it is a modal dialog).
-  useEffect(() => {
-    if (!volunteer) return
-    const onKey = (e: KeyboardEvent) => {
-      // Something above the drawer (the status modal, a dialog) owns Escape while it is open.
-      if (e.key !== 'Escape' || e.defaultPrevented || hasNestedLayer()) return
-      onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [volunteer, onClose])
-
   if (!volunteer) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-sm"
-    >
-      <div className="fixed inset-y-0 end-0 flex max-w-full ps-10">
-        <div className="w-screen max-w-2xl bg-white shadow-2xl flex flex-col">
-          {/* Header */}
-          <div className="border-b border-slate-100 bg-navy p-6 text-white">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-white font-black text-lg border border-white/20">
-                  {volunteer.name.charAt(0)}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 id={titleId} className="text-xl font-black text-white"><bdi>{volunteer.name}</bdi></h2>
-                    {volunteer.is_leader && (
-                      <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-black text-amber-300 border border-amber-400/30">
-                        قائد
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-white/70 mt-0.5">
-                    {volunteer.department_name?.trim() || 'غير محدد'} · {volunteer.email ?? 'لا يوجد بريد'}
-                  </p>
-                </div>
-              </div>
+    // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape for the top layer only (the
+    // status modal opened over it is a NestedLayer and owns Escape while it is open), the page behind does not scroll.
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="volunteer-detail"
+      closeLabel="إغلاق"
+      leading={
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-navy text-lg font-black text-white">
+          {volunteer.name.charAt(0)}
+        </div>
+      }
+      title={<bdi>{volunteer.name}</bdi>}
+      subtitle={`${volunteer.department_name?.trim() || 'غير محدد'} · ${volunteer.email ?? 'لا يوجد بريد'}`}
+      headerExtra={
+        <>
+          {/* Quick status bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              {volunteer.is_leader && (
+                <span className="rounded-full border border-amber-400/40 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black text-amber-700">
+                  قائد
+                </span>
+              )}
+              <span className="text-slate-500">الحالة التشغيلية:</span>
+              <VolunteerStatusBadge status={volunteer.status} />
+            </div>
+            {isHrOrAdmin && (
               <button
                 type="button"
-                onClick={onClose}
-                aria-label="إغلاق"
-                className="rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white transition"
+                onClick={onOpenStatusModal}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-navy transition hover:border-customBlue/40 hover:bg-customBlue/[0.06]"
               >
-                <X className="h-5 w-5" />
+                تعديل الحالة الآن
               </button>
-            </div>
-
-            {/* Quick status bar */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-white/60">الحالة التشغيلية:</span>
-                <VolunteerStatusBadge status={volunteer.status} />
-              </div>
-              {isHrOrAdmin && (
-                <button
-                  type="button"
-                  onClick={onOpenStatusModal}
-                  className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white transition border border-white/20"
-                >
-                  تعديل الحالة الآن
-                </button>
-              )}
-            </div>
+            )}
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-6" role="tablist" aria-label="أقسام ملف المتطوع">
+          <div className="-mb-3.5 mt-3 flex overflow-x-auto sm:-mb-4" role="tablist" aria-label="أقسام ملف المتطوع">
             <button
               type="button"
               role="tab"
@@ -229,9 +197,10 @@ export default function VolunteerDetailDrawer({ volunteer, onClose, onOpenStatus
               التقييمات الأسبوعية
             </button>
           </div>
-
-          {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        </>
+      }
+      bodyClassName="space-y-6 bg-white"
+    >
             {/* ── 1. البيانات الشخصية ────────────────────────────────────────── */}
             {activeTab === 'personal' && (
               <div className="space-y-4">
@@ -508,10 +477,7 @@ export default function VolunteerDetailDrawer({ volunteer, onClose, onOpenStatus
                 )}
               </div>
             )}
-          </div>
-        </div>
-      </div>
-    </div>
+    </CenteredDialog>
   )
 }
 

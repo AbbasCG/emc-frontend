@@ -26,7 +26,7 @@ function mount(t: OpsTask, memberView = false) {
     <TaskDetailPanel task={t} open onClose={vi.fn()} onPatch={onPatch} onToggleChecklist={vi.fn()} onComment={vi.fn()} memberView={memberView} />,
   )
 
-  return { onPatch, drawer: screen.getByRole('complementary') }
+  return { onPatch, drawer: screen.getByTestId('task-detail-panel') }
 }
 
 const optionValues = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)

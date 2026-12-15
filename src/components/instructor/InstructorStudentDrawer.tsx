@@ -1,9 +1,6 @@
-import { useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Award, CheckCircle2, ClipboardCheck, ExternalLink, Layers, Mic, X } from 'lucide-react'
+import { Award, CheckCircle2, ClipboardCheck, ExternalLink, Layers, Mic } from 'lucide-react'
 import { Link } from 'react-router'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { progressFromStatus } from '@/api/placementApi'
 import type { InstructorStudentRow } from '@/api/instructorApi'
 import { CEFR_MAP, toDMY, toHM } from './instructorStudentFormats'
@@ -41,60 +38,43 @@ interface Props {
 /* ── Exported drawer wrapper ────────────────────────────────────────────── */
 
 export function InstructorStudentDrawer({ student, onClose, onStartAssessment, onViewAnswers }: Props) {
-  const panelRef = useRef<HTMLElement | null>(null)
+  // The shell (src/components/ui/CenteredDialog.tsx) is a portal on document.body above the dashboard header: centered,
+  // focus trapped and returned, Escape for the top layer only, the page behind does not scroll.
+  const enrollKey = (student?.enrollment_status ?? '').toLowerCase()
 
-  useFocusTrap(panelRef, { active: Boolean(student), onEscape: onClose })
-
-  // Rendered via a portal directly under document.body — the previous
-  // in-tree placement (nested under <main>) meant it shared a stacking
-  // context with page content, so the dashboard header's own `isolate` +
-  // equal z-index could paint above it despite `fixed` positioning. A
-  // portal removes the ambiguity outright; the z-index bump is just a
-  // second guarantee, not the actual fix.
-  if (typeof document === 'undefined') return null
-
-  return createPortal(
-    <AnimatePresence>
-      {student && (
-        <motion.div
-          key="student-drawer-root"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[60] overflow-hidden"
-          dir="rtl"
-        >
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-[#0F172A]/50 backdrop-blur-sm"
-            onClick={onClose}
-          />
-
-          {/* Drawer panel */}
-          <motion.aside
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="تفاصيل الطالب"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 360, damping: 42 }}
-            className="absolute inset-y-0 left-0 flex w-full max-w-[480px] flex-col overflow-hidden bg-white shadow-[0_0_80px_-10px_rgba(15,23,42,0.45)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <DrawerContent
-              student={student}
-              onClose={onClose}
-              onStartAssessment={onStartAssessment}
-              onViewAnswers={onViewAnswers}
-            />
-          </motion.aside>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
+  return (
+    <CenteredDialog
+      open={Boolean(student)}
+      onClose={onClose}
+      size="md"
+      testId="instructor-student-detail"
+      closeLabel="إغلاق"
+      initialFocus="panel"
+      eyebrow="تفاصيل الطالب"
+      leading={
+        student ?
+          student.avatar_url ?
+            <img src={student.avatar_url} alt={student.name} className="h-12 w-12 shrink-0 rounded-2xl object-cover" />
+          : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-deepBlue text-[18px] font-black text-white">
+              {student.name.charAt(0)}
+            </div>
+        : null
+      }
+      title={student?.name ?? ''}
+      subtitle={student?.email}
+      headerExtra={
+        student?.enrollment_status ?
+          <span className={`inline-block rounded-xl px-2 py-0.5 text-[10px] font-black ${ENROLL_CLR[enrollKey] ?? 'bg-slate-100 text-slate-600'}`}>
+            {ENROLL_AR[enrollKey] ?? student.enrollment_status}
+          </span>
+        : null
+      }
+      bodyClassName="space-y-4 bg-white"
+    >
+      {student ?
+        <DrawerContent student={student} onClose={onClose} onStartAssessment={onStartAssessment} onViewAnswers={onViewAnswers} />
+      : null}
+    </CenteredDialog>
   )
 }
 
@@ -119,54 +99,10 @@ function DrawerContent({
       ? Math.round((s.written_score / (s.total_questions ?? 70)) * 100)
       : null
   const oralTime  = toHM(s.oral_booking_at)
-  const enrollKey = (s.enrollment_status ?? '').toLowerCase()
 
   return (
     <>
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="relative flex shrink-0 items-center gap-4 overflow-hidden bg-gradient-to-l from-[#0C2A4B] to-[#1a2d44] px-5 py-5 text-white">
-        <div className="pointer-events-none absolute -left-6 top-0 h-28 w-28 rounded-full bg-[#F28C00]/20 blur-[50px]" />
-
-        {/* Avatar */}
-        {s.avatar_url ? (
-          <img
-            src={s.avatar_url}
-            alt={s.name}
-            className="relative h-12 w-12 shrink-0 rounded-2xl object-cover"
-          />
-        ) : (
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-[18px] font-black">
-            {s.name.charAt(0)}
-          </div>
-        )}
-
-        {/* Name / email / status */}
-        <div className="relative min-w-0 flex-1">
-          <p className="text-[15px] font-black leading-tight">{s.name}</p>
-          <p className="mt-0.5 text-[11px] font-semibold text-white/55">{s.email}</p>
-          {s.enrollment_status && (
-            <span
-              className={`mt-1.5 inline-block rounded-xl px-2 py-0.5 text-[9px] font-black
-                ${ENROLL_CLR[enrollKey] ?? 'bg-white/15 text-white'}`}
-            >
-              {ENROLL_AR[enrollKey] ?? s.enrollment_status}
-            </span>
-          )}
-        </div>
-
-        {/* Close button */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="relative grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
-          aria-label="إغلاق"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* ── Scrollable body ────────────────────────────────────────────── */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-5">
+      {/* ── Body (the window's scrolling body) ─────────────────────────── */}
 
         {/* Course info */}
         {s.course_title && (
@@ -418,7 +354,6 @@ function DrawerContent({
           </Link>
         )}
 
-      </div>
     </>
   )
 }

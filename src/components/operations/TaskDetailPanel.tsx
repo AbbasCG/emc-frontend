@@ -1,8 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
-import { hasNestedLayer, isTopModal, registerOpenModal } from '@/components/ui/modalGuard'
-import { X } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { OpsTask, TaskPriority, TaskStatus } from '@/types/operations'
 import { TASK_PRIORITY_AR, TASK_STATUS_AR } from '@/data/operationsLabels'
 import { STATUS_LOCK_HINT, statusControl } from '@/lib/taskStatusTransitions'
@@ -37,36 +34,8 @@ export default function TaskDetailPanel({
   memberView = false,
   extraActions,
 }: Props) {
-  const panelRef = useRef<HTMLElement>(null)
-  const stackId = useRef(Symbol('task-drawer'))
-  const active = open && task !== null
-
-  // Focus moves into the drawer when it opens and returns to the control that opened it when it closes.
-  useFocusTrap(panelRef, { active })
-
-  // The drawer is one layer in the dialog stack: a dialog opened over it (a decline form, a confirmation) owns Escape
-  // while it is open; with nothing above it, Escape closes the drawer.
-  useEffect(() => {
-    if (!active) return
-
-    return registerOpenModal(stackId.current)
-  }, [active])
-  const closeRef = useRef(onClose)
-  useEffect(() => {
-    closeRef.current = onClose
-  })
-  useEffect(() => {
-    if (!active) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (hasNestedLayer() || !isTopModal(stackId.current)) return
-      e.preventDefault()
-      closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-
-    return () => document.removeEventListener('keydown', onKey)
-  }, [active])
+  // The shell (src/components/ui/CenteredDialog.tsx) owns the window: centered, focus trapped and returned to the opener,
+  // Escape for the top layer only (a decline form or a confirmation opened over it owns Escape while it is open).
 
   // What the status control offers (the server's own rules, src/lib/taskStatusTransitions.ts): a list of statuses a person may pick,
   // or a read-only status with the reason (pending acceptance, a completed task for a member, an evaluation outcome on record).
@@ -75,47 +44,26 @@ export default function TaskDetailPanel({
   const statusOptions = control && control.mode === 'select' ? control.options : []
 
   return (
-    <AnimatePresence>
-      {open && task && (
-        <>
-          <motion.button
-            type="button"
-            aria-label="إغلاق"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
-            onClick={onClose}
-          />
-          <motion.aside
-            ref={panelRef}
-            tabIndex={-1}
-            initial={{ x: 120, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 120, opacity: 0 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 280 }}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/20 bg-white shadow-2xl"
-            dir="rtl"
-          >
-            <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div className="text-right">
-                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">مهمة تشغيل</p>
-                <h2 className="mt-1 text-lg font-black text-deepBlue">{task.title}</h2>
-                <div className="mt-2 flex flex-wrap justify-end gap-2">
-                  <OpsTaskStatusBadge status={task.status} />
-                  <OpsPriorityBadge p={task.priority} />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-deepBlue"
-              >
-                <X size={20} />
-              </button>
-            </header>
-
-            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+    <CenteredDialog
+      open={open && task !== null}
+      onClose={onClose}
+      size="md"
+      testId="task-detail-panel"
+      closeLabel="إغلاق"
+      eyebrow="مهمة تشغيل"
+      title={task?.title ?? ''}
+      headerExtra={
+        task ?
+          <div className="flex flex-wrap justify-end gap-2">
+            <OpsTaskStatusBadge status={task.status} />
+            <OpsPriorityBadge p={task.priority} />
+          </div>
+        : null
+      }
+      bodyClassName="space-y-6 bg-white"
+    >
+      {task && (
+            <>
               <section className="text-right">
                 <p className="text-xs font-black text-slate-400">الوصف</p>
                 <p className="mt-2 text-sm font-medium leading-relaxed text-deepBlue/80">
@@ -192,10 +140,8 @@ export default function TaskDetailPanel({
               {extraActions}
 
               <CommentThread comments={task.comments ?? []} onAdd={onComment} />
-            </div>
-          </motion.aside>
-        </>
+            </>
       )}
-    </AnimatePresence>
+    </CenteredDialog>
   )
 }

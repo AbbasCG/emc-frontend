@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { AnimatePresence, motion } from 'framer-motion'
-import { X, Layers, CheckCircle2, AlertCircle, Clock, Loader2, RefreshCw } from 'lucide-react'
+import { Layers, CheckCircle2, AlertCircle, Clock, Loader2, RefreshCw } from 'lucide-react'
 import AdminLmsShell from '@/components/lms/AdminLmsShell'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { LmsDataPanel } from '@/components/lms/management'
 import { fmtDate, fmtNum } from '@/components/lms/lmsFormatters'
 import {
@@ -226,111 +226,89 @@ export default function AdminCertificateBatchesPage() {
         </div>
       </LmsDataPanel>
 
-      {/* Batch Detail Drawer */}
-      <AnimatePresence>
-        {(drawerBatch || loadingDrawer) && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
-              onClick={closeBatchDrawer}
-            />
-            <motion.div
-              dir="rtl"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="fixed inset-y-0 left-0 z-50 w-full max-w-2xl overflow-y-auto bg-white shadow-2xl"
-            >
-              <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
-                <h2 className="text-base font-black text-[#06182C]">
-                  {drawerBatch ? `إصدار: ${drawerBatch.batch_code}` : 'تحميل...'}
-                </h2>
-                <button type="button" onClick={closeBatchDrawer} className="rounded-xl p-2 hover:bg-slate-100">
-                  <X size={18} />
-                </button>
-              </div>
+      {/* Batch details: a centered window (focus trap, Escape and the backdrop close it, page scroll lock). */}
+      <CenteredDialog
+        open={Boolean(drawerBatch || loadingDrawer)}
+        onClose={closeBatchDrawer}
+        title={drawerBatch ? `إصدار: ${drawerBatch.batch_code}` : 'تحميل...'}
+        size="lg"
+        testId="certificate-batch-detail"
+        bodyClassName="bg-white p-0 sm:p-0"
+      >
+      {loadingDrawer ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 size={32} className="animate-spin text-[#0077B6]" />
+        </div>
+      ) : drawerBatch ? (
+        <div className="space-y-5 p-6">
+          {/* Batch summary */}
+          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#0077B6]/20 bg-[#0077B6]/5 p-4">
+            <div>
+              <p className="text-[10px] font-black uppercase text-[#06182C]/40">الحالة</p>
+              <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-[11px] font-black ${BATCH_STATUS_CLS[drawerBatch.status] ?? ''}`}>
+                {BATCH_STATUS_LABELS[drawerBatch.status]}
+              </span>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase text-[#06182C]/40">النوع</p>
+              <p className="mt-1 text-sm font-black text-[#06182C]">{CERT_TYPE_LABELS[drawerBatch.certificate_type]}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase text-[#06182C]/40">الإجمالي</p>
+              <p className="mt-1 text-2xl font-black text-[#0077B6]">{fmtNum(drawerBatch.total_recipients)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase text-[#06182C]/40">تم إصداره / فشل</p>
+              <p className="mt-1 text-sm font-black">
+                <span className="text-emerald-600">{fmtNum(drawerBatch.generated_count)}</span>
+                {' / '}
+                <span className="text-rose-500">{fmtNum(drawerBatch.failed_count)}</span>
+              </p>
+            </div>
+          </div>
 
-              {loadingDrawer ? (
-                <div className="flex items-center justify-center py-20">
-                  <Loader2 size={32} className="animate-spin text-[#0077B6]" />
-                </div>
-              ) : drawerBatch ? (
-                <div className="space-y-5 p-6">
-                  {/* Batch summary */}
-                  <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#0077B6]/20 bg-[#0077B6]/5 p-4">
-                    <div>
-                      <p className="text-[10px] font-black uppercase text-[#06182C]/40">الحالة</p>
-                      <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-[11px] font-black ${BATCH_STATUS_CLS[drawerBatch.status] ?? ''}`}>
-                        {BATCH_STATUS_LABELS[drawerBatch.status]}
+          {/* Certificates list */}
+          <h3 className="text-[12px] font-black uppercase tracking-wide text-[#06182C]/40">
+            الشهادات ({fmtNum(drawerCerts.length)})
+          </h3>
+          <div className="overflow-x-auto rounded-xl border border-slate-100">
+            <table className="w-full text-right text-[12px]">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50">
+                  <th className="px-3 py-2.5 font-black text-[#06182C]/50">المستلم</th>
+                  <th className="px-3 py-2.5 font-black text-[#06182C]/50">الرمز</th>
+                  <th className="px-3 py-2.5 font-black text-[#06182C]/50">الحالة</th>
+                  <th className="px-3 py-2.5 font-black text-[#06182C]/50">التاريخ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {drawerCerts.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-2.5 font-bold text-[#06182C]">
+                      {c.recipient_name ?? c.user?.name ?? '—'}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#06182C]/50">
+                      {c.certificate_code ?? '—'}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${CERT_STATUS_CLS[c.status] ?? 'bg-slate-100 text-slate-500'}`}>
+                        {CERT_STATUS_LABELS[c.status] ?? c.status}
                       </span>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase text-[#06182C]/40">النوع</p>
-                      <p className="mt-1 text-sm font-black text-[#06182C]">{CERT_TYPE_LABELS[drawerBatch.certificate_type]}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase text-[#06182C]/40">الإجمالي</p>
-                      <p className="mt-1 text-2xl font-black text-[#0077B6]">{fmtNum(drawerBatch.total_recipients)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase text-[#06182C]/40">تم إصداره / فشل</p>
-                      <p className="mt-1 text-sm font-black">
-                        <span className="text-emerald-600">{fmtNum(drawerBatch.generated_count)}</span>
-                        {' / '}
-                        <span className="text-rose-500">{fmtNum(drawerBatch.failed_count)}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Certificates list */}
-                  <h3 className="text-[12px] font-black uppercase tracking-wide text-[#06182C]/40">
-                    الشهادات ({fmtNum(drawerCerts.length)})
-                  </h3>
-                  <div className="overflow-x-auto rounded-xl border border-slate-100">
-                    <table className="w-full text-right text-[12px]">
-                      <thead>
-                        <tr className="border-b border-slate-100 bg-slate-50">
-                          <th className="px-3 py-2.5 font-black text-[#06182C]/50">المستلم</th>
-                          <th className="px-3 py-2.5 font-black text-[#06182C]/50">الرمز</th>
-                          <th className="px-3 py-2.5 font-black text-[#06182C]/50">الحالة</th>
-                          <th className="px-3 py-2.5 font-black text-[#06182C]/50">التاريخ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-50">
-                        {drawerCerts.map((c) => (
-                          <tr key={c.id} className="hover:bg-slate-50">
-                            <td className="px-3 py-2.5 font-bold text-[#06182C]">
-                              {c.recipient_name ?? c.user?.name ?? '—'}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-[#06182C]/50">
-                              {c.certificate_code ?? '—'}
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${CERT_STATUS_CLS[c.status] ?? 'bg-slate-100 text-slate-500'}`}>
-                                {CERT_STATUS_LABELS[c.status] ?? c.status}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2.5 text-[#06182C]/40">{fmtDate(c.issued_at ?? c.created_at)}</td>
-                          </tr>
-                        ))}
-                        {drawerCerts.length === 0 && (
-                          <tr>
-                            <td colSpan={4} className="py-6 text-center text-[#06182C]/30">لا توجد شهادات</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : null}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+                    </td>
+                    <td className="px-3 py-2.5 text-[#06182C]/40">{fmtDate(c.issued_at ?? c.created_at)}</td>
+                  </tr>
+                ))}
+                {drawerCerts.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-[#06182C]/30">لا توجد شهادات</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+      </CenteredDialog>
     </AdminLmsShell>
   )
 }

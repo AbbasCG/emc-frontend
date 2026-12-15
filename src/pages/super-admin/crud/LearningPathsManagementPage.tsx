@@ -43,6 +43,7 @@ import {
 } from '../../../api/learningPathsApi'
 import CourseSelector from '../../../components/learning-paths/CourseSelector'
 import { DropdownPortal } from '@/components/ui/DropdownPortal'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { Course } from '@/types'
 import { formatEuro } from '@/utils/currency'
 import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
@@ -1602,249 +1603,233 @@ function LearningPathDetailDrawer({
     { id: 'students' as const,  label: 'الطلاب' },
   ]
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll. The tabs sit in its sticky header; the course form opened from it stacks above.
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-x-0 bottom-0 top-16 z-[60] flex justify-end bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="learning-path-detail"
+      eyebrow={<span className="text-customBlue">مسار تعليمي</span>}
+      title={path.title}
+      headerActions={
+        <button type="button" onClick={onEdit} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-navy transition hover:bg-slate-50">
+          تعديل
+        </button>
+      }
+      headerExtra={
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={path.status} />
+            <span className="text-[11px] font-bold text-slate-500">{en(counts.courses)} دورة</span>
+            <span className="text-[11px] font-bold text-slate-500">·</span>
+            <span className="text-[11px] font-bold text-slate-500">{en(counts.students)} طالب</span>
+          </div>
+          <div className="-mb-3.5 mt-3 flex overflow-x-auto sm:-mb-4">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onTabChange(t.id)}
+                aria-pressed={tab === t.id}
+                className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[12px] font-black transition ${
+                  tab === t.id
+                    ? 'border-customBlue text-customBlue'
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                {t.label}
+                {t.id === 'students' && counts.students > 0 && (
+                  <span className="rounded-full bg-customBlue/10 px-1.5 py-0.5 text-[9px] font-black text-customBlue" dir="ltr">
+                    {en(counts.students)}
+                  </span>
+                )}
+                {t.id === 'courses' && counts.courses > 0 && (
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-500" dir="ltr">
+                    {en(counts.courses)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+      scrollResetKey={tab}
+      bodyClassName="bg-white p-0 sm:p-0"
     >
-      <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 30, stiffness: 250 }}
-        className="relative flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl"
-        dir="rtl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-bl from-navy to-customBlue px-6 py-5 text-white">
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-widest text-white/60">مسار تعليمي</p>
-            <h2 className="mt-1 text-xl font-black leading-snug">{path.title}</h2>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <StatusBadge status={path.status} />
-              <span className="text-[11px] font-bold text-white/70">{en(counts.courses)} دورة</span>
-              <span className="text-[11px] font-bold text-white/70">·</span>
-              <span className="text-[11px] font-bold text-white/70">{en(counts.students)} طالب</span>
-            </div>
+      {/* Count cards */}
+      <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50">
+        {[
+          { label: 'إجمالي الطلاب', value: counts.students, icon: Users, color: 'text-customBlue' },
+          { label: 'طلاب نشطون',    value: counts.active_students, icon: TrendingUp, color: 'text-emerald-600' },
+          { label: 'أتموا المسار',  value: counts.completed_students, icon: Award, color: 'text-amber-600' },
+        ].map((s) => (
+          <div key={s.label} className="border-l border-slate-100 px-4 py-3 text-center first:border-0">
+            <s.icon className={`mx-auto h-4 w-4 ${s.color}`} />
+            <p className="mt-1 text-xl font-black text-navy" dir="ltr">{en(s.value)}</p>
+            <p className="text-[10px] font-semibold text-slate-500">{s.label}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button onClick={onEdit} className="rounded-xl border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-black hover:bg-white/25 transition">
-              تعديل
-            </button>
-            <button onClick={onClose} className="rounded-xl p-2 text-white/70 hover:bg-white/15 transition">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
+        ))}
+      </div>
 
-        {/* Count cards */}
-        <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50">
-          {[
-            { label: 'إجمالي الطلاب', value: counts.students, icon: Users, color: 'text-customBlue' },
-            { label: 'طلاب نشطون',    value: counts.active_students, icon: TrendingUp, color: 'text-emerald-600' },
-            { label: 'أتموا المسار',  value: counts.completed_students, icon: Award, color: 'text-amber-600' },
-          ].map((s) => (
-            <div key={s.label} className="border-l border-slate-100 px-4 py-3 text-center first:border-0">
-              <s.icon className={`mx-auto h-4 w-4 ${s.color}`} />
-              <p className="mt-1 text-xl font-black text-navy" dir="ltr">{en(s.value)}</p>
-              <p className="text-[10px] font-semibold text-slate-500">{s.label}</p>
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="h-6 w-6 animate-spin text-customBlue" />
+        </div>
+      ) : tab === 'overview' ? (
+        <div className="space-y-5 p-6">
+          {path.short_description && (
+            <div>
+              <p className="mb-1 text-[11px] font-black text-slate-400">وصف</p>
+              <p className="text-sm font-semibold leading-relaxed text-slate-700">{path.short_description}</p>
             </div>
-          ))}
-        </div>
-
-        {/* Tabs */}
-        <div className="flex border-b border-slate-100 bg-white px-2">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onTabChange(t.id)}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[12px] font-black transition ${
-                tab === t.id
-                  ? 'border-customBlue text-customBlue'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              {t.label}
-              {t.id === 'students' && counts.students > 0 && (
-                <span className="rounded-full bg-customBlue/10 px-1.5 py-0.5 text-[9px] font-black text-customBlue" dir="ltr">
-                  {en(counts.students)}
-                </span>
-              )}
-              {t.id === 'courses' && counts.courses > 0 && (
-                <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-500" dir="ltr">
-                  {en(counts.courses)}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab content */}
-        <div className="flex-1 overflow-y-auto">
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <Loader2 className="h-6 w-6 animate-spin text-customBlue" />
-            </div>
-          ) : tab === 'overview' ? (
-            <div className="space-y-5 p-6">
-              {path.short_description && (
-                <div>
-                  <p className="mb-1 text-[11px] font-black text-slate-400">وصف</p>
-                  <p className="text-sm font-semibold leading-relaxed text-slate-700">{path.short_description}</p>
-                </div>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {path.language && (
-                  <div className="rounded-xl bg-slate-50 px-4 py-3">
-                    <p className="text-[10px] font-black text-slate-400">اللغة</p>
-                    <p className="mt-0.5 font-black text-slate-700">{path.language}</p>
-                  </div>
-                )}
-                {path.level && (
-                  <div className="rounded-xl bg-slate-50 px-4 py-3">
-                    <p className="text-[10px] font-black text-slate-400">المستوى</p>
-                    <p className="mt-0.5 font-black text-slate-700">{path.level}</p>
-                  </div>
-                )}
-                {path.duration && (
-                  <div className="rounded-xl bg-slate-50 px-4 py-3">
-                    <p className="text-[10px] font-black text-slate-400">المدة</p>
-                    <p className="mt-0.5 font-black text-slate-700" dir="ltr">
-                      {en(path.duration)} {path.duration_unit === 'weeks' ? 'أسابيع' : path.duration_unit === 'months' ? 'أشهر' : 'أيام'}
-                    </p>
-                  </div>
-                )}
-                {path.price != null && (
-                  <div className="rounded-xl bg-slate-50 px-4 py-3">
-                    <p className="text-[10px] font-black text-slate-400">السعر</p>
-                    <p className="mt-0.5 font-black text-slate-700" dir="ltr">€{en(path.price)}</p>
-                  </div>
-                )}
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {path.language && (
+              <div className="rounded-xl bg-slate-50 px-4 py-3">
+                <p className="text-[10px] font-black text-slate-400">اللغة</p>
+                <p className="mt-0.5 font-black text-slate-700">{path.language}</p>
               </div>
-              {path.instructor && (
-                <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-4">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-customBlue/10 text-sm font-black text-customBlue">
-                    {path.instructor.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="font-black text-navy">{path.instructor.name}</p>
-                    {path.instructor.title && <p className="text-xs font-semibold text-slate-500">{path.instructor.title}</p>}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : tab === 'courses' ? (
-            <div className="p-6">
-              {!path.courses || path.courses.length === 0 ? (
-                <div className="rounded-xl bg-slate-50 py-10 text-center text-sm font-semibold text-slate-400">
-                  لا دورات مرتبطة بهذا المسار بعد
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {path.courses.map((c, i) => (
-                    <div key={c.id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white px-4 py-3 hover:border-customBlue/30 transition">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-customBlue/10 text-[11px] font-black text-customBlue" dir="ltr">
-                        {en(i + 1)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-black text-navy">{c.title}</p>
-                        {c.duration && (
-                          <p className="text-[11px] font-semibold text-slate-500" dir="ltr">
-                            <Clock className="mb-0.5 inline h-3 w-3" /> {c.duration}
-                          </p>
-                        )}
-                      </div>
-                      {c.level && (
-                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">
-                          {c.level}
-                        </span>
-                      )}
-                      {onEditCourse && (
-                        <button
-                          type="button"
-                          onClick={() => onEditCourse(c as unknown as Course)}
-                          className="shrink-0 rounded-lg bg-customBlue/10 p-1.5 text-customBlue hover:bg-customBlue/20 transition"
-                          title="تعديل الدورة"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-5 p-6">
-              {/* «مصدر رابط التسجيل»: hidden by the component itself for a viewer without registration_sources.view (403) */}
-              <RegistrationSourceReport type="path" id={path.id} />
-              {students.length === 0 ? (
-                <div className="rounded-xl bg-slate-50 py-10 text-center text-sm font-semibold text-slate-400">
-                  لا يوجد طلاب مسجلون في هذا المسار بعد
-                </div>
-              ) : (
-                <div className="overflow-hidden rounded-xl border border-slate-100">
-                  <table className="w-full text-right text-[12px]">
-                    <thead className="bg-slate-50">
-                      <tr>
-                        <th className="px-3 py-2.5 font-black text-slate-500">الطالب</th>
-                        <th className="hidden px-3 py-2.5 font-black text-slate-500 sm:table-cell">الحالة</th>
-                        <th className="hidden px-3 py-2.5 font-black text-slate-500 md:table-cell">التقدم</th>
-                        <th className="px-3 py-2.5 font-black text-slate-500">الدورات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {students.map((s) => (
-                        <tr key={s.user_id} className="hover:bg-slate-50 transition-colors">
-                          <td className="px-3 py-3">
-                            <div className="flex items-center gap-2.5">
-                              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-customBlue/10 text-[11px] font-black text-customBlue">
-                                {(s.name ?? '?').charAt(0).toUpperCase()}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="truncate font-black text-navy">{s.name}</p>
-                                <p className="flex items-center gap-1 truncate text-[10px] font-semibold text-slate-500">
-                                  <Mail className="h-3 w-3 shrink-0" /> {s.email}
-                                </p>
-                                {s.phone && (
-                                  <p className="flex items-center gap-1 truncate text-[10px] font-semibold text-slate-400 dir-ltr">
-                                    <Phone className="h-3 w-3 shrink-0" /> {s.phone}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="hidden px-3 py-3 sm:table-cell">
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-black ${enrollmentStatusBadge(s.enrollment_status)}`}>
-                              {enrollmentStatusLabel(s.enrollment_status)}
-                            </span>
-                            {s.enrolled_at && (
-                              <p className="mt-0.5 text-[10px] text-slate-400">{new Date(s.enrolled_at).toLocaleDateString('ar-SA')}</p>
-                            )}
-                          </td>
-                          <td className="hidden px-3 py-3 md:table-cell">
-                            <ProgressBar pct={s.progress_percentage} />
-                          </td>
-                          <td className="px-3 py-3">
-                            <span className="font-bold text-slate-600" dir="ltr">
-                              {en(s.courses_completed)} / {en(s.total_courses)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+            )}
+            {path.level && (
+              <div className="rounded-xl bg-slate-50 px-4 py-3">
+                <p className="text-[10px] font-black text-slate-400">المستوى</p>
+                <p className="mt-0.5 font-black text-slate-700">{path.level}</p>
+              </div>
+            )}
+            {path.duration && (
+              <div className="rounded-xl bg-slate-50 px-4 py-3">
+                <p className="text-[10px] font-black text-slate-400">المدة</p>
+                <p className="mt-0.5 font-black text-slate-700" dir="ltr">
+                  {en(path.duration)} {path.duration_unit === 'weeks' ? 'أسابيع' : path.duration_unit === 'months' ? 'أشهر' : 'أيام'}
+                </p>
+              </div>
+            )}
+            {path.price != null && (
+              <div className="rounded-xl bg-slate-50 px-4 py-3">
+                <p className="text-[10px] font-black text-slate-400">السعر</p>
+                <p className="mt-0.5 font-black text-slate-700" dir="ltr">€{en(path.price)}</p>
+              </div>
+            )}
+          </div>
+          {path.instructor && (
+            <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-4">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-customBlue/10 text-sm font-black text-customBlue">
+                {path.instructor.name.charAt(0)}
+              </div>
+              <div>
+                <p className="font-black text-navy">{path.instructor.name}</p>
+                {path.instructor.title && <p className="text-xs font-semibold text-slate-500">{path.instructor.title}</p>}
+              </div>
             </div>
           )}
         </div>
-      </motion.div>
-    </motion.div>
+      ) : tab === 'courses' ? (
+        <div className="p-6">
+          {!path.courses || path.courses.length === 0 ? (
+            <div className="rounded-xl bg-slate-50 py-10 text-center text-sm font-semibold text-slate-400">
+              لا دورات مرتبطة بهذا المسار بعد
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {path.courses.map((c, i) => (
+                <div key={c.id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white px-4 py-3 hover:border-customBlue/30 transition">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-customBlue/10 text-[11px] font-black text-customBlue" dir="ltr">
+                    {en(i + 1)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-black text-navy">{c.title}</p>
+                    {c.duration && (
+                      <p className="text-[11px] font-semibold text-slate-500" dir="ltr">
+                        <Clock className="mb-0.5 inline h-3 w-3" /> {c.duration}
+                      </p>
+                    )}
+                  </div>
+                  {c.level && (
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-500">
+                      {c.level}
+                    </span>
+                  )}
+                  {onEditCourse && (
+                    <button
+                      type="button"
+                      onClick={() => onEditCourse(c as unknown as Course)}
+                      className="shrink-0 rounded-lg bg-customBlue/10 p-1.5 text-customBlue hover:bg-customBlue/20 transition"
+                      title="تعديل الدورة"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5 p-6">
+          {/* «مصدر رابط التسجيل»: hidden by the component itself for a viewer without registration_sources.view (403) */}
+          <RegistrationSourceReport type="path" id={path.id} />
+          {students.length === 0 ? (
+            <div className="rounded-xl bg-slate-50 py-10 text-center text-sm font-semibold text-slate-400">
+              لا يوجد طلاب مسجلون في هذا المسار بعد
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-100">
+              <table className="w-full text-right text-[12px]">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="px-3 py-2.5 font-black text-slate-500">الطالب</th>
+                    <th className="hidden px-3 py-2.5 font-black text-slate-500 sm:table-cell">الحالة</th>
+                    <th className="hidden px-3 py-2.5 font-black text-slate-500 md:table-cell">التقدم</th>
+                    <th className="px-3 py-2.5 font-black text-slate-500">الدورات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {students.map((s) => (
+                    <tr key={s.user_id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-customBlue/10 text-[11px] font-black text-customBlue">
+                            {(s.name ?? '?').charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-black text-navy">{s.name}</p>
+                            <p className="flex items-center gap-1 truncate text-[10px] font-semibold text-slate-500">
+                              <Mail className="h-3 w-3 shrink-0" /> {s.email}
+                            </p>
+                            {s.phone && (
+                              <p className="flex items-center gap-1 truncate text-[10px] font-semibold text-slate-400 dir-ltr">
+                                <Phone className="h-3 w-3 shrink-0" /> {s.phone}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden px-3 py-3 sm:table-cell">
+                        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-black ${enrollmentStatusBadge(s.enrollment_status)}`}>
+                          {enrollmentStatusLabel(s.enrollment_status)}
+                        </span>
+                        {s.enrolled_at && (
+                          <p className="mt-0.5 text-[10px] text-slate-400">{new Date(s.enrolled_at).toLocaleDateString('ar-SA')}</p>
+                        )}
+                      </td>
+                      <td className="hidden px-3 py-3 md:table-cell">
+                        <ProgressBar pct={s.progress_percentage} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="font-bold text-slate-600" dir="ltr">
+                          {en(s.courses_completed)} / {en(s.total_courses)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </CenteredDialog>
   )
 }

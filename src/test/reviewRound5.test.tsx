@@ -64,11 +64,11 @@ describe('2. Escape closes the task drawer', () => {
     render(<Harness />)
     const opener = screen.getByRole('button', { name: 'فتح البطاقة' })
     await userEvent.click(opener)
-    const drawer = await screen.findByRole('complementary')
+    const drawer = await screen.findByTestId('task-detail-panel')
     expect(drawer.contains(document.activeElement)).toBe(true)
 
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('complementary')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('task-detail-panel')).not.toBeInTheDocument())
     expect(document.activeElement).toBe(opener)
   })
 
@@ -80,10 +80,10 @@ describe('2. Escape closes the task drawer', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'نافذة فوق المهمة' })).not.toBeInTheDocument())
-    expect(screen.getByRole('complementary')).toBeInTheDocument()
+    expect(screen.getByTestId('task-detail-panel')).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('complementary')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('task-detail-panel')).not.toBeInTheDocument())
   })
 
   it('a closed drawer does not react to Escape (no stray close calls)', async () => {

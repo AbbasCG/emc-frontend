@@ -865,7 +865,7 @@ describe('the open drawer follows what management actions change', () => {
     mocks.get.mockResolvedValue(payload({ review: [card({ key: 'task:2', id: 2, title: 'مهمة للإدارة', column: 'review', status: 'needs_evaluation', capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     const mgmt = await openIt()
-    const statusSelect = () => within(screen.getByRole('complementary')).getAllByRole('combobox')[0] as HTMLSelectElement
+    const statusSelect = () => within(screen.getByTestId('task-detail-panel')).getAllByRole('combobox')[0] as HTMLSelectElement
     await waitFor(() => expect(statusSelect().value).toBe('needs_evaluation'))
 
     await userEvent.click(within(mgmt).getByRole('button', { name: /تقييم واعتماد المهمة/ }))
@@ -873,7 +873,7 @@ describe('the open drawer follows what management actions change', () => {
 
     await waitFor(() => expect(mocks.fetchTask).toHaveBeenCalledTimes(2))
     // the evaluated task now shows its new status, and a completed task is read-only (no status control re-opens it)
-    const drawer = screen.getByRole('complementary')
+    const drawer = screen.getByTestId('task-detail-panel')
     await waitFor(() => expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('مكتملة'))
     expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
   })

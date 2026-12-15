@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   BadgeDollarSign, Check, CheckCircle2, Copy, FileText, Loader2,
   Mail, Phone, Receipt, RefreshCw, Search, TrendingUp, User, X, XCircle,
@@ -9,6 +8,7 @@ import api from '@/api/axios'
 import type { Order } from '@/api/checkoutApi'
 import toast from '@/lib/toast'
 import FinanceDate from '@/components/finance/FinanceDate'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { formatFinanceForeignCurrency } from '@/utils/financeFormatters'
 
 // ── Extended order type with phone ───────────────────────────────────────────
@@ -125,140 +125,107 @@ function OrderDrawer({ order, onClose }: { order: FinanceOrder; onClose: () => v
     ? [order.user?.phone_country_code, phone].filter(Boolean).join(' ')
     : null
 
-  return createPortal(
-    <AnimatePresence>
-      <div
-        className="fixed inset-0"
-        style={{ zIndex: 300 }}
-        onClick={onClose}
-      >
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        />
+  // The shell (src/components/ui/CenteredDialog.tsx): a centered window in a portal on the body, focus trapped and returned,
+  // Escape and the backdrop close it, the page behind does not scroll.
+  return (
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="md"
+      testId="finance-order-detail"
+      leading={
+        <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${st.cls}`}>
+          <Receipt size={14} />
+        </div>
+      }
+      eyebrow="تفاصيل الطلب"
+      title={<span dir="ltr">{order.order_number}</span>}
+      bodyClassName="space-y-5 bg-white"
+    >
 
-        {/* Drawer panel */}
-        <motion.aside
-          initial={{ x: '100%' }}
-          animate={{ x: 0 }}
-          exit={{ x: '100%' }}
-          transition={{ type: 'spring', stiffness: 300, damping: 35 }}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl"
-          dir="rtl"
-        >
-          {/* Header */}
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-deepBlue/[0.06] bg-white/95 px-5 py-4 backdrop-blur-sm">
-            <div className="flex items-center gap-2.5">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${st.cls}`}>
-                <Receipt size={14} />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-deepBlue/40">تفاصيل الطلب</p>
-                <p className="font-black text-deepBlue" dir="ltr">{order.order_number}</p>
-              </div>
+      {/* Status badge */}
+      <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4">
+        <span className="text-sm font-semibold text-deepBlue/50">حالة الطلب</span>
+        <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${st.cls}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+          {st.label}
+        </span>
+      </div>
+
+      {/* Student info */}
+      <Section title="معلومات الطالب">
+        {order.user?.avatar_url && (
+          <div className="flex items-center gap-3 px-4 py-3">
+            <img
+              src={order.user.avatar_url}
+              alt={order.user.name ?? ''}
+              className="h-10 w-10 rounded-full object-cover ring-2 ring-deepBlue/10"
+            />
+            <div>
+              <p className="font-bold text-deepBlue">{order.user.name}</p>
+              <p className="text-[11px] text-deepBlue/40">طالب مسجّل</p>
             </div>
-            <button
-              onClick={onClose}
-              className="flex size-8 items-center justify-center rounded-full text-deepBlue/40 hover:bg-slate-100 hover:text-deepBlue"
-            >
-              <X size={16} />
+          </div>
+        )}
+        {!order.user?.avatar_url && order.user?.name && (
+          <div className="flex items-center gap-3 px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-customBlue/10">
+              <User size={16} className="text-customBlue" />
+            </div>
+            <p className="font-bold text-deepBlue">{order.user.name}</p>
+          </div>
+        )}
+        <CopyRow label="البريد الإلكتروني" value={order.user?.email} icon={Mail} />
+        <CopyRow label="رقم الهاتف" value={phoneDisplay} icon={Phone} />
+        {(order.user?.city || order.user?.country) && (
+          <Row label="المدينة / الدولة" value={[order.user.city, order.user.country].filter(Boolean).join('، ')} />
+        )}
+        {order.user?.id && <Row label="معرّف المستخدم" value={String(order.user.id)} mono />}
+      </Section>
+
+      {/* Order info */}
+      <Section title="تفاصيل الطلب">
+        <Row label="رقم الطلب"    value={order.order_number} mono />
+        <Row label="نوع الطلب"    value={order.type ?? '—'} />
+        <Row label="المبلغ الجزئي" value={fmtCurrency(order.subtotal, order.currency)} />
+        {order.tax_amount != null && Number(order.tax_amount) > 0 && (
+          <Row label="الضريبة" value={fmtCurrency(order.tax_amount, order.currency)} />
+        )}
+        <Row label="الإجمالي"     value={fmtCurrency(order.total, order.currency)} />
+        <Row label="العملة"       value={order.currency} />
+        <Row label="تاريخ الإنشاء" value={<FinanceDate value={order.created_at} showTime />} />
+        <Row label="تاريخ الدفع"  value={<FinanceDate value={order.paid_at} showTime />} />
+      </Section>
+
+      {/* Course / program */}
+      {order.course && (
+        <Section title="البرنامج / الدورة">
+          <Row label="الدورة" value={order.course.title ?? '—'} />
+        </Section>
+      )}
+
+      {/* Payment details */}
+      <Section title="تفاصيل الدفع">
+        <Row label="مزود الدفع" value={order.payment_provider} />
+        {order.provider_payment_intent_id && (
+          <CopyRow label="Payment Intent" value={order.provider_payment_intent_id} icon={Copy} />
+        )}
+      </Section>
+
+      {/* Invoice */}
+      {order.invoice && (
+        <Section title="الفاتورة">
+          <Row label="رقم الفاتورة" value={order.invoice.invoice_number} mono />
+          <Row label="تاريخ الإصدار" value={<FinanceDate value={order.invoice.issued_at} />} />
+          <div className="px-4 py-3">
+            <button className="inline-flex items-center gap-2 rounded-xl bg-customBlue/[0.07] px-4 py-2 text-xs font-black text-customBlue transition hover:bg-customBlue/[0.12]">
+              <FileText size={13} />
+              تحميل الفاتورة
             </button>
           </div>
-
-          {/* Body */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
-
-            {/* Status badge */}
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4">
-              <span className="text-sm font-semibold text-deepBlue/50">حالة الطلب</span>
-              <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ${st.cls}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
-                {st.label}
-              </span>
-            </div>
-
-            {/* Student info */}
-            <Section title="معلومات الطالب">
-              {order.user?.avatar_url && (
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <img
-                    src={order.user.avatar_url}
-                    alt={order.user.name ?? ''}
-                    className="h-10 w-10 rounded-full object-cover ring-2 ring-deepBlue/10"
-                  />
-                  <div>
-                    <p className="font-bold text-deepBlue">{order.user.name}</p>
-                    <p className="text-[11px] text-deepBlue/40">طالب مسجّل</p>
-                  </div>
-                </div>
-              )}
-              {!order.user?.avatar_url && order.user?.name && (
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-customBlue/10">
-                    <User size={16} className="text-customBlue" />
-                  </div>
-                  <p className="font-bold text-deepBlue">{order.user.name}</p>
-                </div>
-              )}
-              <CopyRow label="البريد الإلكتروني" value={order.user?.email} icon={Mail} />
-              <CopyRow label="رقم الهاتف" value={phoneDisplay} icon={Phone} />
-              {(order.user?.city || order.user?.country) && (
-                <Row label="المدينة / الدولة" value={[order.user.city, order.user.country].filter(Boolean).join('، ')} />
-              )}
-              {order.user?.id && <Row label="معرّف المستخدم" value={String(order.user.id)} mono />}
-            </Section>
-
-            {/* Order info */}
-            <Section title="تفاصيل الطلب">
-              <Row label="رقم الطلب"    value={order.order_number} mono />
-              <Row label="نوع الطلب"    value={order.type ?? '—'} />
-              <Row label="المبلغ الجزئي" value={fmtCurrency(order.subtotal, order.currency)} />
-              {order.tax_amount != null && Number(order.tax_amount) > 0 && (
-                <Row label="الضريبة" value={fmtCurrency(order.tax_amount, order.currency)} />
-              )}
-              <Row label="الإجمالي"     value={fmtCurrency(order.total, order.currency)} />
-              <Row label="العملة"       value={order.currency} />
-              <Row label="تاريخ الإنشاء" value={<FinanceDate value={order.created_at} showTime />} />
-              <Row label="تاريخ الدفع"  value={<FinanceDate value={order.paid_at} showTime />} />
-            </Section>
-
-            {/* Course / program */}
-            {order.course && (
-              <Section title="البرنامج / الدورة">
-                <Row label="الدورة" value={order.course.title ?? '—'} />
-              </Section>
-            )}
-
-            {/* Payment details */}
-            <Section title="تفاصيل الدفع">
-              <Row label="مزود الدفع" value={order.payment_provider} />
-              {order.provider_payment_intent_id && (
-                <CopyRow label="Payment Intent" value={order.provider_payment_intent_id} icon={Copy} />
-              )}
-            </Section>
-
-            {/* Invoice */}
-            {order.invoice && (
-              <Section title="الفاتورة">
-                <Row label="رقم الفاتورة" value={order.invoice.invoice_number} mono />
-                <Row label="تاريخ الإصدار" value={<FinanceDate value={order.invoice.issued_at} />} />
-                <div className="px-4 py-3">
-                  <button className="inline-flex items-center gap-2 rounded-xl bg-customBlue/[0.07] px-4 py-2 text-xs font-black text-customBlue transition hover:bg-customBlue/[0.12]">
-                    <FileText size={13} />
-                    تحميل الفاتورة
-                  </button>
-                </div>
-              </Section>
-            )}
-          </div>
-        </motion.aside>
-      </div>
-    </AnimatePresence>,
-    document.body,
+        </Section>
+      )}
+    </CenteredDialog>
   )
 }
 

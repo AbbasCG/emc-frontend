@@ -120,7 +120,7 @@ describe('board deep link ?task={id}', () => {
     expect(await screen.findByTestId('deep-link-error')).toHaveTextContent('لا يمكنك فتح هذه المهمة')
     expect(mocks.get).toHaveBeenCalledWith('/marketing/tasks/88', { skipErrorToast: true })
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dashboard\/operations\/board$/))
-    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.queryByTestId('task-detail-panel')).toBeNull()
   })
 
   it('reports a failed marketing read as a failure, not as «not yours»', async () => {

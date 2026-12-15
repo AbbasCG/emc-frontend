@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { isTopModal, registerOpenModal } from '@/components/ui/modalGuard'
 
 type ModalProps = {
   open: boolean
@@ -25,14 +26,23 @@ export function CrudModal({
   footerSlot,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
-  useFocusTrap(panelRef, { active: open, onEscape: onClose })
+  const stackId = useRef(Symbol('crud-modal'))
+  useFocusTrap(panelRef, { active: open })
+
+  // One layer of the window stack (src/components/ui/modalGuard.ts): opened over a centered details window, this modal
+  // is the top layer, so Escape closes it alone and the window under it stays open.
+  useEffect(() => {
+    if (!open) return
+
+    return registerOpenModal(stackId.current)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(stackId.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => {

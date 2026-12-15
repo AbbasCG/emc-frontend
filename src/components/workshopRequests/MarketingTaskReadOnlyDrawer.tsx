@@ -1,8 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Eye, X } from 'lucide-react'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
-import { hasNestedLayer, isTopModal, registerOpenModal } from '@/components/ui/modalGuard'
+import { Eye } from 'lucide-react'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { OpsTask } from '@/types/operations'
 import { TASK_PRIORITY_AR, TASK_STATUS_AR } from '@/data/operationsLabels'
 import { formatDateTime } from '@/components/tickets/ops/ticketOpsUi'
@@ -26,79 +23,29 @@ type Props = {
  * comment or assignment control, because the server has no write route behind this read.
  */
 export default function MarketingTaskReadOnlyDrawer({ task, open, onClose }: Props) {
-  const panelRef = useRef<HTMLElement>(null)
-  const stackId = useRef(Symbol('marketing-task-drawer'))
-  const active = open && task !== null
-
-  useFocusTrap(panelRef, { active })
-
-  useEffect(() => {
-    if (!active) return
-    return registerOpenModal(stackId.current)
-  }, [active])
-  const closeRef = useRef(onClose)
-  useEffect(() => {
-    closeRef.current = onClose
-  })
-  useEffect(() => {
-    if (!active) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (hasNestedLayer() || !isTopModal(stackId.current)) return
-      e.preventDefault()
-      closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [active])
-
+  // The shell (src/components/ui/CenteredDialog.tsx) owns the window: centered, focus trapped and returned, Escape for the top layer only.
   return (
-    <AnimatePresence>
-      {open && task && (
-        <>
-          <motion.button
-            type="button"
-            aria-label="إغلاق"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
-            onClick={onClose}
-          />
-          <motion.aside
-            ref={panelRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={task.title}
-            data-testid="marketing-task-readonly"
-            initial={{ x: 120, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 120, opacity: 0 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 280 }}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/20 bg-white shadow-2xl"
-            dir="rtl"
-          >
-            <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div className="text-right">
-                <p className="text-[10px] font-black text-slate-400">مهمة تسويق ورشة</p>
-                <h2 className="mt-1 text-lg font-black text-deepBlue">{task.title}</h2>
-                <div className="mt-2 flex flex-wrap justify-end gap-2">
-                  <OpsTaskStatusBadge status={task.status} />
-                  <OpsPriorityBadge p={task.priority} />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="إغلاق"
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-deepBlue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue"
-              >
-                <X size={20} aria-hidden />
-              </button>
-            </header>
-
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+    <CenteredDialog
+      open={open && task !== null}
+      onClose={onClose}
+      size="md"
+      testId="marketing-task-readonly"
+      closeLabel="إغلاق"
+      initialFocus="panel"
+      eyebrow="مهمة تسويق ورشة"
+      title={task?.title ?? ''}
+      headerExtra={
+        task ?
+          <div className="flex flex-wrap justify-end gap-2">
+            <OpsTaskStatusBadge status={task.status} />
+            <OpsPriorityBadge p={task.priority} />
+          </div>
+        : null
+      }
+      bodyClassName="space-y-6 bg-white"
+    >
+      {task && (
+            <>
               <p
                 className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-deepBlue ring-1 ring-sky-100"
                 data-testid="marketing-readonly-note"
@@ -141,10 +88,8 @@ export default function MarketingTaskReadOnlyDrawer({ task, open, onClose }: Pro
                   </ul>
                 </section>
               )}
-            </div>
-          </motion.aside>
-        </>
+            </>
       )}
-    </AnimatePresence>
+    </CenteredDialog>
   )
 }

@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   Activity,
   TrendingUp,
   CheckCircle2,
   BookOpen,
-  X,
   AlertTriangle,
   Award,
   ClipboardList,
@@ -18,6 +16,7 @@ import AdminLmsShell from '@/components/lms/AdminLmsShell'
 import { LmsFilterBar, countActiveFilters, lmsSelectClass } from '@/components/lms/management'
 import { fmtDate, normCourseTitle, normStatus, fmtNum } from '@/components/lms/lmsFormatters'
 import EmcDatePicker from '@/components/ui/EmcDatePicker'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 
 type ProgressRow = {
   id: number
@@ -352,58 +351,26 @@ function StudentDrawer({
     return () => { alive = false }
   }, [userId])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  return createPortal(
-    <AnimatePresence>
-      <motion.div
-        key="drawer-overlay"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[150] bg-[#0F172A]/40 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <motion.aside
-        key="drawer"
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-        className="fixed bottom-0 right-0 top-0 z-[160] flex w-full max-w-2xl flex-col bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label={`تفاصيل المتعلم: ${userName}`}
-        aria-modal
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-deepBlue/[0.07] bg-gradient-to-l from-deepBlue/5 to-white px-5 py-4">
-          <div>
-            <p className="text-sm font-black text-deepBlue">{userName}</p>
-            <p className="text-[11px] font-semibold text-deepBlue/40">تفاصيل التقدم والأداء</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-xl border border-deepBlue/10 text-deepBlue/50 transition hover:bg-deepBlue/5"
-            aria-label="إغلاق"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="overflow-x-auto border-b border-deepBlue/[0.06] bg-deepBlue/[0.01]">
-          <div className="flex min-w-max gap-0 px-4">
+  // The shell (src/components/ui/CenteredDialog.tsx): a centered window in a portal on the body, focus trapped and returned,
+  // Escape and the backdrop close it, the page behind does not scroll. The tabs sit in its sticky header.
+  return (
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="learner-progress-detail"
+      closeLabel="إغلاق"
+      title={userName}
+      subtitle="تفاصيل التقدم والأداء"
+      headerExtra={
+        <div className="-mb-3.5 overflow-x-auto sm:-mb-4">
+          <div className="flex min-w-max gap-0">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
+                aria-pressed={tab === t.id}
                 className={`whitespace-nowrap border-b-2 px-3 py-3 text-[12px] font-black transition ${
                   tab === t.id
                     ? 'border-customBlue text-customBlue'
@@ -415,30 +382,28 @@ function StudentDrawer({
             ))}
           </div>
         </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto">
-          {loading ? <DrawerSkeleton /> :
-           drawerError ? (
-            <div className="flex flex-col items-center justify-center gap-3 p-12 text-rose-600">
-              <AlertTriangle size={32} className="opacity-60" />
-              <p className="text-sm font-semibold">{drawerError}</p>
-            </div>
-          ) : detail ? (
-            <>
-              {tab === 'overview'    && <OverviewTab d={detail} />}
-              {tab === 'courses'     && <CoursesTab d={detail} />}
-              {tab === 'paths'       && <PathsTab d={detail} />}
-              {tab === 'attendance'  && <AttendanceTab d={detail} />}
-              {tab === 'assignments' && <AssignmentsTab d={detail} />}
-              {tab === 'evaluations' && <EvaluationsTab d={detail} />}
-              {tab === 'activity'    && <ActivityTab d={detail} />}
-            </>
-          ) : null}
+      }
+      scrollResetKey={tab}
+      bodyClassName="bg-white p-0 sm:p-0"
+    >
+      {loading ? <DrawerSkeleton /> :
+       drawerError ? (
+        <div className="flex flex-col items-center justify-center gap-3 p-12 text-rose-600">
+          <AlertTriangle size={32} className="opacity-60" />
+          <p className="text-sm font-semibold">{drawerError}</p>
         </div>
-      </motion.aside>
-    </AnimatePresence>,
-    document.body,
+      ) : detail ? (
+        <>
+          {tab === 'overview'    && <OverviewTab d={detail} />}
+          {tab === 'courses'     && <CoursesTab d={detail} />}
+          {tab === 'paths'       && <PathsTab d={detail} />}
+          {tab === 'attendance'  && <AttendanceTab d={detail} />}
+          {tab === 'assignments' && <AssignmentsTab d={detail} />}
+          {tab === 'evaluations' && <EvaluationsTab d={detail} />}
+          {tab === 'activity'    && <ActivityTab d={detail} />}
+        </>
+      ) : null}
+    </CenteredDialog>
   )
 }
 
