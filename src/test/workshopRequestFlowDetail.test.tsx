@@ -374,7 +374,7 @@ describe('step 2 — the program link', () => {
     fireEvent.click(await within(picker).findByRole('radio', { name: /ورشة المقابلات \(مسودة\)/ }, { timeout: 3000 }))
     expect(within(picker).queryByText(/منشورة/)).toBeNull()
     expect(within(picker).queryByText(/مؤرشفة/)).toBeNull()
-    expect(mocks.get).toHaveBeenCalledWith('/admin/courses', expect.objectContaining({ params: expect.objectContaining({ program_type: 'workshop', search: 'المقابلات' }) }))
+    expect(mocks.get).toHaveBeenCalledWith('/admin/courses', expect.objectContaining({ params: expect.objectContaining({ linkable_for_workshop_request: 1, search: 'المقابلات' }) }))
 
     fireEvent.click(within(picker).getByRole('button', { name: /ربط البرنامج بالطلب/ }))
     expect(await within(picker).findByRole('alert')).toHaveTextContent('لا يمكن ربط هذا السجل بالطلب')

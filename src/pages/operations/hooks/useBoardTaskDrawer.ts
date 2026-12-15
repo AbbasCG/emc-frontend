@@ -130,8 +130,10 @@ export function useBoardTaskDrawer(onChanged: () => void) {
         } catch (me) {
           if (mine !== openSeq.current) return { ok: true }
           const mStatus = statusOf(me)
-          // A marketing task this viewer may not see is a refusal; «not a marketing task» keeps the first answer.
+          // A marketing task this viewer may not see is a refusal; «not a marketing task» keeps the first answer; any other
+          // failure (server or network) is reported as such, never as «not yours / not found».
           if (mStatus === 403) return { ok: false, status: 403, message: deepLinkMessage(me, 403) }
+          if (mStatus !== 404) return { ok: false, status: mStatus, message: deepLinkMessage(me, mStatus) }
         }
       }
       return { ok: false, status, message: deepLinkMessage(e, status) }

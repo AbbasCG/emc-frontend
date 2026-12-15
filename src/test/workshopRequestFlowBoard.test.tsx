@@ -123,6 +123,20 @@ describe('board deep link ?task={id}', () => {
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
+  it('reports a failed marketing read as a failure, not as «not yours»', async () => {
+    mocks.role.current = 'marketing'
+    mocks.get.mockImplementation(async (url: string) => {
+      if (url === '/marketing/tasks/88') throw httpError(500)
+      return emptyBoard
+    })
+    mocks.fetchMyTask.mockRejectedValue(httpError(404))
+    mount()
+
+    const err = await screen.findByTestId('deep-link-error')
+    expect(err).not.toHaveTextContent('لا يمكنك فتح هذه المهمة')
+    expect(err).not.toHaveTextContent('المهمة المطلوبة غير موجودة')
+  })
+
   it('says so when the task does not exist', async () => {
     mocks.get.mockImplementation(async (url: string) => {
       if (url === '/operations/tasks/88' || url === '/marketing/tasks/88') throw httpError(404)

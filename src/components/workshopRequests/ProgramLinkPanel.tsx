@@ -75,9 +75,9 @@ export function ProgramLinkPicker({
   useEffect(() => {
     if (!open || debounced.length < 2) return
     let alive = true
-    // Only what the server will accept (WorkshopFlowService::courseLinkableBy): a workshop record that is not published or archived.
-    // The type is filtered by the API; the status is filtered here, since a draft/review/approved record may be any of several.
-    void fetchAdminCoursesPage({ search: debounced, program_type: 'workshop', per_page: 12 }).then((page) => {
+    // Only what the server will accept (WorkshopFlowService::courseLinkableBy): the API's linkable_for_workshop_request filter applies
+    // the same type rule (Course::scopeListedAsWorkshop) and status rule before paging, so the 12 rows are 12 linkable ones.
+    void fetchAdminCoursesPage({ search: debounced, linkable_for_workshop_request: 1, per_page: 12 }).then((page) => {
       if (!alive) return
       setSearching(false)
       if (!page) {
