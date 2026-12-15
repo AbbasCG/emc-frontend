@@ -61,15 +61,29 @@ beforeEach(() => {
 })
 
 describe('«إنشاء مسودة ورشة من الطلب» on the request page', () => {
-  function mountButton() {
+  function mountButton(props: { currentStep?: number; rejected?: boolean } = {}) {
     return render(
       <MemoryRouter initialEntries={['/dashboard/admin/workshop-requests/7']}>
         <Routes>
-          <Route path="*" element={<><CreateWorkshopFromRequestButton requestId={7} /><LocationProbe /></>} />
+          <Route path="*" element={<><CreateWorkshopFromRequestButton requestId={7} currentStep={props.currentStep ?? 2} rejected={props.rejected} /><LocationProbe /></>} />
         </Routes>
       </MemoryRouter>,
     )
   }
+
+  it.each([1, 3, 7])('is hidden, and asks nothing, when the request is at step %i', (step) => {
+    hoisted.prefill.mockResolvedValue({ ok: true, prefill: {} })
+    mountButton({ currentStep: step })
+    expect(screen.queryByRole('button', { name: 'إنشاء مسودة ورشة من الطلب' })).toBeNull()
+    expect(hoisted.prefill).not.toHaveBeenCalled()
+  })
+
+  it('is hidden, and asks nothing, for a rejected request even at step 2', () => {
+    hoisted.prefill.mockResolvedValue({ ok: true, prefill: {} })
+    mountButton({ rejected: true })
+    expect(screen.queryByRole('button', { name: 'إنشاء مسودة ورشة من الطلب' })).toBeNull()
+    expect(hoisted.prefill).not.toHaveBeenCalled()
+  })
 
   it('shows for a program creator and only navigates (nothing is saved)', async () => {
     hoisted.prefill.mockResolvedValue({ ok: true, prefill: {} })

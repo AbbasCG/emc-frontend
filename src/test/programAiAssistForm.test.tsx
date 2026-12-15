@@ -12,9 +12,12 @@ import type { WorkshopRequestProgramPrefill } from '@/api/workshopRequestsApi'
 import type { Course } from '@/types'
 
 /**
- * The program form's helpers: «من طلب الورشة» fills only empty fields and lists what the request merely proposes as
- * «يحتاج تحديدًا»; «اقتراح الذكاء الاصطناعي» shows a wording next to each field, used by a button or Tab (empty field only),
- * hidden by Esc. Nothing is ever saved by them; the create payload carries `source_workshop_request_id`.
+ * The program form's helpers: «من طلب الورشة» fills only empty fields, opens on «المدرب والجدولة» and shows what the
+ * request merely proposes (date, trainer, price) next to those fields; «اقتراح الذكاء الاصطناعي» shows each wording inside
+ * its own field in its own step (ghost text in an empty field, a card next to the manager's text, the option next to a
+ * select), used by a button or Tab (empty field only), hidden by Esc. Nothing is ever saved by them; the create payload
+ * carries `source_workshop_request_id`, which the local draft keeps and re-checks on restore. Contact data is checked
+ * before anything is sent.
  */
 const hoisted = vi.hoisted(() => ({ status: null as AiDraftStatus | null }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, name: 'مسؤول', role: 'programs_manager', permissions: [] } }) }))
@@ -43,6 +46,9 @@ const PREFILL: WorkshopRequestProgramPrefill = {
     { field: 'instructor', labelAr: 'المدرب المقترح', name: 'سارة أحمد', jobTitle: 'مستشارة موارد بشرية' },
   ],
 }
+
+const PREFILL_ONLINE: WorkshopRequestProgramPrefill = { ...PREFILL, fromRequest: { ...PREFILL.fromRequest, locationType: 'online' } }
+const DRAFT_KEY = 'emc-wizard-course-draft-v2-new'
 
 const DRAFT: ProgramDraftResult = {
   kind: 'program',
@@ -96,37 +102,66 @@ async function askForSuggestions() {
   await screen.findByTestId('ai-suggestion-short_description')
 }
 
+const text = (testId: string) => screen.getByTestId(testId).textContent
+const next = () => userEvent.click(screen.getByRole('button', { name: 'التالي' }))
+/** Back to step 1 (behind the exit animation). */
+async function back() {
+  await userEvent.click(screen.getByRole('button', { name: 'السابق' }))
+  await screen.findByLabelText('العنوان')
+}
+/** Step 2 of a multi-day course needs both dates to go on. */
+async function pickCourseDates() {
+  await userEvent.click(screen.getByTestId('program-start-date'))
+  await userEvent.click(screen.getByRole('button', { name: '15' }))
+  await userEvent.click(screen.getByTestId('program-end-date'))
+  await userEvent.click(screen.getByRole('button', { name: '20' }))
+}
+const describedText = (el: HTMLElement) =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+
 describe('a new workshop from a workshop request', () => {
-  it('fills the empty fields with badges, lists «يحتاج تحديدًا», links the request, and fills no date / price / trainer', async () => {
+  it('opens on «المدرب والجدولة»: the request location is set, the proposed date and trainer sit next to their fields, no date is written', async () => {
     fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL })
     mount({ sourceWorkshopRequestId: 7 })
 
-    await waitFor(() => expect(field('العنوان')).toHaveValue('ورشة الوصف الوظيفي'))
+    const loc = within(await waitForAssist('location_type')).getByRole('combobox') as HTMLSelectElement
+    await waitFor(() => expect(loc.value).toBe('offline'))
     expect(fetchPrefill).toHaveBeenCalledWith(7, expect.any(AbortSignal))
+    expect(within(assistOf('location_type')).getByText('من طلب الورشة')).toBeInTheDocument()
+
+    const sched = await screen.findByTestId('proposed-schedule')
+    expect(within(sched).getByText('الموعد المقترح في طلب الورشة')).toBeInTheDocument()
+    const items = within(sched).getAllByRole('listitem')
+    // the option chosen in the request comes first
+    expect(items[0]).toHaveTextContent('الخيار الثاني')
+    expect(items[0]).toHaveTextContent('المختار في الطلب')
+    expect(items[0]).toHaveTextContent('بدون وقت')
+    expect(items[1]).toHaveTextContent('10:00 - 12:00')
+    expect(screen.getByTestId('program-start-date')).toHaveTextContent('اختر التاريخ')
+    expect(text('program-start-time')).toBe('اختر الوقت')
+
+    const trainer = screen.getByTestId('proposed-instructor')
+    expect(trainer).toHaveTextContent('سارة أحمد')
+    await userEvent.click(within(trainer).getByRole('button', { name: 'البحث عنه في القائمة' }))
+    expect(screen.getByPlaceholderText('ابحث بالاسم أو البريد…')).toHaveValue('سارة أحمد')
+
+    // step 1 holds the request's explicit text, with its badges and the link; nothing about the schedule there
+    await back()
+    await waitFor(() => expect(field('العنوان')).toHaveValue('ورشة الوصف الوظيفي'))
     expect(field('الوصف الكامل')).toHaveValue('كتابة المهام\nالكفاءات')
     expect(field('الوصف المختصر')).toHaveValue('')
     expect(within(assistOf('title')).getByText('من طلب الورشة')).toBeInTheDocument()
     expect(within(assistOf('description')).getByText('من طلب الورشة')).toBeInTheDocument()
     expect(within(assistOf('short_description')).queryByText('من طلب الورشة')).toBeNull()
-
-    // it opens as a workshop
     const kind = screen.getAllByRole('combobox').find((el) => Array.from((el as HTMLSelectElement).options).some((o) => o.value === 'workshop')) as HTMLSelectElement
     expect(kind.value).toBe('workshop')
-
-    const panel = screen.getByTestId('needs-decision')
-    expect(within(panel).getByText('يحتاج تحديدًا')).toBeInTheDocument()
-    expect(within(panel).getByTestId('needs-decision-schedule')).toHaveTextContent('الخيار الأول')
-    expect(within(panel).getByTestId('needs-decision-schedule')).toHaveTextContent('المختار في الطلب')
-    expect(within(panel).getByTestId('needs-decision-price')).toHaveTextContent('150 ريال')
-    expect(within(panel).getByTestId('needs-decision-instructor')).toHaveTextContent('سارة أحمد')
     expect(screen.getByRole('link', { name: /الطلب الأصلي/ })).toHaveAttribute('href', '/dashboard/admin/workshop-requests/7')
-
-    // step 2: the request's «حضوري» is in «نوع التقديم», but no date was written from the proposals
-    await userEvent.click(screen.getByRole('button', { name: 'التالي' }))
-    const loc = within(await waitForAssist('location_type')).getByRole('combobox') as HTMLSelectElement
-    expect(loc.value).toBe('offline')
-    expect(within(assistOf('location_type')).getByText('من طلب الورشة')).toBeInTheDocument()
-    expect(screen.getByTestId('program-start-date')).toHaveTextContent('اختر التاريخ')
+    expect(screen.queryByTestId('proposed-schedule')).toBeNull()
+    expect(screen.queryByText('المواعيد المقترحة')).toBeNull()
     expect(upsert).not.toHaveBeenCalled()
   })
 
@@ -134,36 +169,164 @@ describe('a new workshop from a workshop request', () => {
     let resolve: (v: unknown) => void = () => {}
     fetchPrefill.mockReturnValue(new Promise((r) => { resolve = r }))
     mount({ sourceWorkshopRequestId: 7 })
+    await waitForAssist('location_type')
+    await back()
     await userEvent.type(field('العنوان'), 'عنواني الخاص')
     resolve({ ok: true, prefill: PREFILL })
-    await screen.findByTestId('needs-decision')
+    await waitFor(() => expect(field('الوصف الكامل')).toHaveValue('كتابة المهام\nالكفاءات'))
     expect(field('العنوان')).toHaveValue('عنواني الخاص')
     expect(within(assistOf('title')).queryByText('من طلب الورشة')).toBeNull()
-    expect(field('الوصف الكامل')).toHaveValue('كتابة المهام\nالكفاءات')
   })
 
-  it('a refused request fills nothing, shows no link, and the form stays usable', async () => {
+  it('a refused request fills nothing, shows no link or proposal, and the form stays usable', async () => {
     fetchPrefill.mockResolvedValue({ ok: false, status: 403, code: 'workshop_request_forbidden' })
     mount({ sourceWorkshopRequestId: 7 })
+    await waitForAssist('location_type')
+    expect(screen.queryByTestId('proposed-schedule')).toBeNull()
+    await back()
     expect(await screen.findByText(/لا تملك صلاحية الاطلاع على طلب الورشة/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /الطلب الأصلي/ })).toBeNull()
     await userEvent.type(field('العنوان'), 'ورشة يدوية')
     expect(field('العنوان')).toHaveValue('ورشة يدوية')
   })
 
-  it('sends source_workshop_request_id with the create payload', async () => {
-    fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL, fromRequest: { ...PREFILL.fromRequest, locationType: 'online' } } })
-    upsert.mockResolvedValue({ id: 55, slug: 'w', status: 'draft' })
-    localStorage.setItem('emc-wizard-course-draft-v2-new', JSON.stringify({ startDate: '2027-01-12', startTime: '10:00', endTime: '12:00', durationMinutes: 120 }))
+  it('«استخدام الموعد المقترح» fills the date and both times (the workshop end date follows); nothing is saved', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
     mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
+    expect(text('program-start-date')).toBe('2027-01-10')
+    expect(text('program-end-date')).toBe('2027-01-10')
+    expect(text('program-start-time')).toBe('10:00')
+    expect(text('program-end-time')).toBe('12:00')
+    expect(screen.getByTestId('proposed-schedule-option-1')).toHaveTextContent('مطابق للموعد الحالي')
+    expect(screen.getByTestId('proposed-schedule-status')).toHaveTextContent('استُخدم الموعد المقترح')
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('a date-only proposal fills the date and leaves the times for the manager', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الثاني' }))
+    expect(text('program-start-date')).toBe('2027-01-12')
+    expect(text('program-start-time')).toBe('اختر الوقت')
+    expect(text('program-end-time')).toBe('اختر الوقت')
+  })
+
+  it('a date the manager picks is kept: the proposal stays visible and is never applied again by itself', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
+    await userEvent.click(screen.getByTestId('program-start-date'))
+    await userEvent.click(screen.getByRole('button', { name: '15' }))
+    const manual = text('program-start-date')
+    expect(manual).toMatch(/-15$/)
+    expect(manual).not.toBe('2027-01-10')
+
+    // other edits re-render the step: the manual date stays, the proposal is still there for reference
+    await userEvent.type(screen.getByLabelText('رابط الاجتماع (اختياري)'), 'https://meet.example/x')
+    expect(text('program-start-date')).toBe(manual)
+    expect(screen.getByTestId('proposed-schedule')).toBeInTheDocument()
+    expect(screen.getByTestId('proposed-schedule-option-1')).not.toHaveTextContent('مطابق للموعد الحالي')
+  })
+
+  it('the proposed price sits next to the price field and is used only by its button', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
+    await next()
+    await waitFor(() => expect(screen.queryByTestId('program-start-date')).toBeNull())
+    await next()
+    const price = await screen.findByTestId('proposed-price')
+    expect(price).toHaveTextContent('مدفوع — 150')
+    expect(screen.getByLabelText('البرنامج مجاني')).toBeChecked()
+    await userEvent.click(within(price).getByRole('button', { name: 'استخدام السعر المقترح' }))
+    expect(screen.getByLabelText('البرنامج مجاني')).not.toBeChecked()
+    expect(screen.getByLabelText('السعر')).toHaveValue('150')
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('saving from a later step still checks step 1: a missing title takes the manager to the title field', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL_ONLINE, fromRequest: { ...PREFILL_ONLINE.fromRequest, title: '' } } })
+    mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
+    for (let i = 0; i < 3; i++) await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
+    // (the label now also holds the error text, so the field is found by its id)
+    await waitFor(() => expect(document.getElementById('program-field-title')).not.toBeNull())
+    await waitFor(() => expect(document.getElementById('program-field-title')).toHaveFocus())
+    expect(within(assistOf('title')).getByText('عنوان البرنامج مطلوب')).toBeInTheDocument()
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('sends source_workshop_request_id with the create payload', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    upsert.mockResolvedValue({ id: 55, slug: 'w', status: 'draft' })
+    // the real path: a draft kept with its source request, restored after a reload, then saved
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind: 'workshop', title: 'ورشة الوصف الوظيفي', startDate: '2027-01-12', startTime: '10:00', endTime: '12:00', durationMinutes: 120, sourceWorkshopRequestId: 7 }))
+    mount()
     await userEvent.click(await screen.findByRole('button', { name: 'استعادة' }))
-    await waitFor(() => expect(field('العنوان')).toHaveValue('ورشة الوصف الوظيفي'))
-    for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole('button', { name: 'التالي' }))
+    await waitFor(() => expect(fetchPrefill).toHaveBeenCalledWith(7, expect.any(AbortSignal)))
+    await next() // a restored draft opens on step 1; the schedule is on step 2
+    await waitFor(() => expect(text('program-start-date')).toBe('2027-01-12'))
+    for (let i = 0; i < 3; i++) await next()
     await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
     await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1))
     const [payload, id] = upsert.mock.calls[0]!
     expect(id).toBeUndefined()
     expect(payload).toMatchObject({ title: 'ورشة الوصف الوظيفي', source_workshop_request_id: 7, program_type: 'one_session' })
+  })
+
+  it('opening from a request never overwrites an older draft offered for restore, and starts its own draft', async () => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: 'مسودة أقدم' }))
+    mount()
+    expect(await screen.findByRole('button', { name: 'استعادة' })).toBeInTheDocument()
+    // the empty form must not replace the offered draft while it waits for «استعادة» / «تجاهل»
+    await new Promise((r) => setTimeout(r, 900))
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').title).toBe('مسودة أقدم')
+  })
+
+  it('the local draft keeps the source request; restoring it (after a reload) fetches the request again', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    const first = mount({ sourceWorkshopRequestId: 7 })
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}').sourceWorkshopRequestId).toBe(7), { timeout: 3000 })
+    first.unmount()
+    fetchPrefill.mockClear()
+
+    // a plain «+ إنشاء برنامج» later: the draft brings the request back
+    mount()
+    expect(fetchPrefill).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'استعادة' }))
+    await waitFor(() => expect(fetchPrefill).toHaveBeenCalledWith(7, expect.any(AbortSignal)))
+    expect(await screen.findByTestId('program-source')).toHaveTextContent('مسودة ورشة جديدة من طلب الورشة #7')
+    expect(screen.getByRole('link', { name: /الطلب الأصلي/ })).toHaveAttribute('href', '/dashboard/admin/workshop-requests/7')
+  })
+
+  it.each([
+    [403, /لا تملك صلاحية الاطلاع على طلب الورشة، فلن تُربط المسودة به/],
+    [404, /لم يعد طلب الورشة المرتبط متاحًا، فلن تُربط المسودة به/],
+  ])('a restored source the server answers %i to is dropped with a short note and never sent', async (status, note) => {
+    fetchPrefill.mockResolvedValue({ ok: false, status, code: null })
+    upsert.mockResolvedValue({ id: 57, slug: 'r', status: 'draft' })
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ title: 'ورشة مستعادة', kind: 'workshop', startDate: '2027-01-12', startTime: '10:00', endTime: '12:00', durationMinutes: 120, sourceWorkshopRequestId: 7 }),
+    )
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'استعادة' }))
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /الطلب الأصلي/ })).toBeNull()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).not.toHaveProperty('sourceWorkshopRequestId'), { timeout: 3000 })
+
+    for (let i = 0; i < 4; i++) await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1))
+    expect(upsert.mock.calls[0]![0]).not.toHaveProperty('source_workshop_request_id')
+    expect(upsert.mock.calls[0]![0]).toMatchObject({ title: 'ورشة مستعادة' })
   })
 
   it('an existing program never sends the source id', async () => {
@@ -178,7 +341,7 @@ describe('a new workshop from a workshop request', () => {
 })
 
 describe('«اقتراح تعبئة الحقول»', () => {
-  it('sends the current values once, shows each suggestion next to its field, and «تطبيق…» fills only the empty ones', async () => {
+  it('sends the current values once; an empty field gets ghost text, a field with text a card; «تطبيق…» fills only the empty ones', async () => {
     requestDraft.mockResolvedValue(DRAFT)
     mount()
     await userEvent.type(field('العنوان'), 'ورشة الوصف')
@@ -190,11 +353,18 @@ describe('«اقتراح تعبئة الحقول»', () => {
     expect(requestDraft.mock.calls[0]![0]).toMatchObject({ idea: 'ورشة عملية', fields: { title: 'ورشة الوصف', description: 'نصي أنا' } })
     expect(requestDraft.mock.calls[0]![0]).not.toHaveProperty('workshop_request_id')
 
-    const short = within(assistOf('short_description')).getByTestId('ai-suggestion-short_description')
-    expect(within(short).getByText('اقتراح الذكاء الاصطناعي')).toBeInTheDocument()
-    expect(short).toHaveTextContent('ورشة عملية قصيرة')
-    // a field with the manager's text keeps it, the wording is shown for review
+    // empty field: faint ghost text inside it (aria-hidden, never the value), given to screen readers by aria-describedby
+    const ghost = within(assistOf('short_description')).getByTestId('ai-ghost-short_description')
+    expect(ghost).toHaveTextContent('ورشة عملية قصيرة')
+    expect(ghost).toHaveAttribute('aria-hidden', 'true')
+    expect(field('الوصف المختصر')).toHaveValue('')
+    expect(describedText(field('الوصف المختصر'))).toContain('ورشة عملية قصيرة')
+    expect(within(screen.getByTestId('ai-suggestion-short_description')).getByRole('button', { name: 'استخدام الاقتراح' })).toBeInTheDocument()
+
+    // a field with the manager's text keeps it, the wording is shown beside it for review (no ghost)
     expect(within(assistOf('description')).getByTestId('ai-suggestion-description')).toHaveTextContent('نصّك الحالي باقٍ')
+    expect(within(assistOf('description')).getByTestId('ai-suggestion-description')).toHaveTextContent('اقتراح الذكاء الاصطناعي')
+    expect(screen.queryByTestId('ai-ghost-description')).toBeNull()
     expect(field('الوصف الكامل')).toHaveValue('نصي أنا')
     expect(screen.getByTestId('needs-decision-notes')).toHaveTextContent('تأكد من عدد المقاعد')
 
@@ -203,13 +373,14 @@ describe('«اقتراح تعبئة الحقول»', () => {
     expect(field('الوصف الكامل')).toHaveValue('نصي أنا')
     expect(field('العنوان')).toHaveValue('ورشة الوصف')
     expect(screen.queryByTestId('ai-suggestion-short_description')).toBeNull()
+    expect(screen.queryByTestId('ai-ghost-short_description')).toBeNull()
 
     // «استخدام الاقتراح» replaces the manager's text only when pressed
     await userEvent.click(within(assistOf('description')).getByRole('button', { name: 'استخدام الاقتراح' }))
     expect(field('الوصف الكامل')).toHaveValue('وصف كامل مقترح')
 
     // the select changes only by an explicit use, on its own step
-    await userEvent.click(screen.getByRole('button', { name: 'التالي' }))
+    await next()
     const loc = within(await waitForAssist('location_type')).getByRole('combobox') as HTMLSelectElement
     expect(loc.value).toBe('online')
     expect(within(assistOf('location_type')).getByTestId('ai-suggestion-location_type')).toHaveTextContent('هجين')
@@ -218,14 +389,46 @@ describe('«اقتراح تعبئة الحقول»', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('with a request, sends its id and needs no idea', async () => {
-    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL })
+  it('each suggestion shows in its own step only, never grouped on step 1', async () => {
     requestDraft.mockResolvedValue(DRAFT)
-    mount({ sourceWorkshopRequestId: 7 })
-    await screen.findByTestId('needs-decision')
+    mount()
+    await userEvent.type(screen.getByLabelText(/فكرة مختصرة/), 'ورشة عملية')
     await askForSuggestions()
-    expect(requestDraft.mock.calls[0]![0]).toMatchObject({ workshop_request_id: 7, fields: { title: 'ورشة الوصف الوظيفي' } })
-    expect(requestDraft.mock.calls[0]![0]).not.toHaveProperty('idea')
+
+    expect(screen.getByTestId('program-ai-steps')).toHaveTextContent('الخطوة 1، الخطوة 2، الخطوة 3')
+    expect(screen.queryByTestId('ai-suggestion-location_type')).toBeNull()
+    expect(screen.queryByTestId('ai-suggestion-target_audience')).toBeNull()
+    expect(screen.queryByTestId('ai-suggestion-learning_outcomes')).toBeNull()
+    expect(screen.queryByText('مديرو الأقسام')).toBeNull()
+    expect(screen.queryByText(/صياغة المهام/)).toBeNull()
+
+    await userEvent.type(field('العنوان'), 'دورة')
+    await next()
+    await waitForAssist('location_type')
+    expect(screen.queryByTestId('ai-suggestion-target_audience')).toBeNull()
+    await pickCourseDates()
+    await next()
+
+    // step 3: ghost text inside the empty target audience and inside the empty outcomes list (one item per line)
+    await waitForAssist('target_audience')
+    expect(screen.getByTestId('ai-ghost-target_audience')).toHaveTextContent('مديرو الأقسام')
+    const outcomes = screen.getByTestId('ai-ghost-learning_outcomes')
+    expect(outcomes.textContent).toBe('صياغة المهام\nتحديد الكفاءات')
+    await userEvent.click(within(screen.getByTestId('ai-suggestion-learning_outcomes')).getByRole('button', { name: 'استخدام الاقتراح' }))
+    expect(screen.getByLabelText(/المخرجات التعليمية/)).toHaveValue('صياغة المهام\nتحديد الكفاءات')
+    expect(screen.queryByTestId('ai-ghost-learning_outcomes')).toBeNull()
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('typing in an empty field drops its ghost suggestion (it was for an empty field)', async () => {
+    requestDraft.mockResolvedValue(DRAFT)
+    mount()
+    await userEvent.type(screen.getByLabelText(/فكرة مختصرة/), 'فكرة')
+    await askForSuggestions()
+    await userEvent.type(field('الوصف المختصر'), 'ن')
+    expect(field('الوصف المختصر')).toHaveValue('ن')
+    expect(screen.queryByTestId('ai-ghost-short_description')).toBeNull()
+    expect(screen.queryByTestId('ai-suggestion-short_description')).toBeNull()
   })
 
   it('the button needs an idea when the form has nothing to start from', async () => {
@@ -235,25 +438,28 @@ describe('«اقتراح تعبئة الحقول»', () => {
     expect(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' })).toBeEnabled()
   })
 
-  it('Tab uses a shown suggestion on an empty field; Esc hides it; otherwise Tab moves focus', async () => {
+  it('Tab uses a ghost suggestion on an empty field, then moves focus; Esc hides it; Tab never replaces the manager\'s text', async () => {
     requestDraft.mockResolvedValue(DRAFT)
     mount()
     await userEvent.type(field('الوصف الكامل'), 'نصي أنا')
     await userEvent.type(screen.getByLabelText(/فكرة مختصرة/), 'فكرة')
     await askForSuggestions()
 
-    // empty title + shown suggestion: Tab takes it and focus stays
+    // empty title + ghost: Tab takes it and focus stays
+    expect(screen.getByTestId('ai-ghost-title')).toHaveTextContent('ورشة كتابة الوصف الوظيفي')
     field('العنوان').focus()
     await userEvent.keyboard('{Tab}')
     expect(field('العنوان')).toHaveValue('ورشة كتابة الوصف الوظيفي')
     expect(field('العنوان')).toHaveFocus()
+    expect(screen.queryByTestId('ai-ghost-title')).toBeNull()
     // nothing shown any more: Tab moves on
     await userEvent.keyboard('{Tab}')
     expect(field('العنوان')).not.toHaveFocus()
 
-    // Esc hides the suggestion and keeps the field empty
+    // Esc hides the ghost and keeps the field empty
     field('الوصف المختصر').focus()
     await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('ai-ghost-short_description')).toBeNull()
     expect(screen.queryByTestId('ai-suggestion-short_description')).toBeNull()
     expect(field('الوصف المختصر')).toHaveValue('')
     await userEvent.keyboard('{Tab}')
@@ -281,7 +487,7 @@ describe('«اقتراح تعبئة الحقول»', () => {
     expect(screen.getByTestId('program-ai-error')).toHaveTextContent('يمكنك متابعة تعبئة النموذج يدويًا')
     await userEvent.type(field('العنوان'), ' يدوية')
     expect(field('العنوان')).toHaveValue('ورشة يدوية')
-    await userEvent.click(screen.getByRole('button', { name: 'التالي' }))
+    await next()
     expect(await screen.findByTestId('program-start-date')).toBeInTheDocument()
   })
 
@@ -299,5 +505,69 @@ describe('«اقتراح تعبئة الحقول»', () => {
     await screen.findByLabelText('العنوان')
     expect(screen.queryByRole('button', { name: 'اقتراح تعبئة الحقول' })).toBeNull()
     expect(screen.queryByTestId('program-ai-assist')).toBeNull()
+  })
+})
+
+describe('contact data before anything goes to the AI', () => {
+  it('an email in the idea holds the request: alert, «تنقيح النص», then the cleaned copy sends masked text only', async () => {
+    requestDraft.mockResolvedValue(DRAFT)
+    mount()
+    const idea = screen.getByLabelText(/فكرة مختصرة/) as HTMLTextAreaElement
+    await userEvent.type(idea, 'ورشة عملية، راسلني على coach.demo@example.test')
+    await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
+
+    expect(requestDraft).not.toHaveBeenCalled()
+    const alert = await screen.findByTestId('ai-contact-alert')
+    expect(alert).toHaveTextContent('يحتوي النص على بريد إلكتروني أو رقم هاتف محتمل')
+    expect(alert).not.toHaveTextContent('example.test')
+    expect(screen.getByTestId('program-ai-contact-where')).toHaveTextContent('الفكرة المختصرة')
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'تنقيح النص' }))
+    expect(idea).toHaveFocus()
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'استخدام نسخة بدون هذه البيانات' }))
+    await waitFor(() => expect(requestDraft).toHaveBeenCalledTimes(1))
+    expect(requestDraft.mock.calls[0]![0].idea).toBe('ورشة عملية، راسلني على [بريد محذوف]')
+    // the manager's own text is unchanged
+    expect(idea).toHaveValue('ورشة عملية، راسلني على coach.demo@example.test')
+    expect(await screen.findByTestId('ai-contact-removed')).toHaveTextContent('أُزيلت بيانات تواصل من النص قبل الإرسال')
+    expect(screen.queryByTestId('ai-contact-alert')).toBeNull()
+  })
+
+  it('re-checks after edits: once the number is gone the alert goes and the next press sends as usual', async () => {
+    requestDraft.mockResolvedValue(DRAFT)
+    mount()
+    await userEvent.type(field('الوصف الكامل'), 'للتسجيل اتصل 0612345678')
+    await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
+    expect(await screen.findByTestId('program-ai-contact-where')).toHaveTextContent('الوصف الكامل')
+    expect(requestDraft).not.toHaveBeenCalled()
+
+    await userEvent.clear(field('الوصف الكامل'))
+    await userEvent.type(field('الوصف الكامل'), 'للتسجيل من صفحة الورشة')
+    expect(screen.queryByTestId('ai-contact-alert')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
+    await waitFor(() => expect(requestDraft).toHaveBeenCalledTimes(1))
+    expect(requestDraft.mock.calls[0]![0].fields.description).toBe('للتسجيل من صفحة الورشة')
+  })
+
+  it('contact data in the request\'s own text: the cleaned copy is sent masked and without the request id', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL_ONLINE, fromRequest: { ...PREFILL_ONLINE.fromRequest, topics: 'المحاور، وللاستفسار +31 6 12345678' } } })
+    requestDraft.mockResolvedValue(DRAFT)
+    mount({ sourceWorkshopRequestId: 7 })
+    await waitForAssist('location_type')
+    await back()
+    await waitFor(() => expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678'))
+    await userEvent.click(screen.getByRole('button', { name: 'اقتراح تعبئة الحقول' }))
+    expect(requestDraft).not.toHaveBeenCalled()
+    const where = await screen.findByTestId('program-ai-contact-where')
+    expect(where).toHaveTextContent('الوصف الكامل')
+    expect(where).toHaveTextContent('بيانات طلب الورشة')
+
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام نسخة بدون هذه البيانات' }))
+    await waitFor(() => expect(requestDraft).toHaveBeenCalledTimes(1))
+    const body = requestDraft.mock.calls[0]![0]
+    expect(body).not.toHaveProperty('workshop_request_id')
+    expect(body.fields.description).toBe('المحاور، وللاستفسار [هاتف محذوف]')
+    expect(field('الوصف الكامل')).toHaveValue('المحاور، وللاستفسار +31 6 12345678')
   })
 })

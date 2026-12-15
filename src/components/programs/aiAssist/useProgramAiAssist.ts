@@ -2,14 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProgramDraftResult } from '@/api/aiDraftApi'
 import type { PrefillNeedsDecision, WorkshopRequestProgramPrefill } from '@/api/workshopRequestsApi'
 import { useAiDraftStatus } from '@/components/aiDraft/useAiDraftStatus'
+import { detectInText, maskContactData } from '@/components/aiDraft/privateData'
 import { parseBulletField } from '@/utils/coursePayload'
 
 /**
  * The program form's two helpers, both of which only ever FILL the form (saving stays with the form's own buttons):
  *  - «من طلب الورشة»: the explicit values of a workshop request go into their real fields when those are empty;
- *    what the request only PROPOSES (dates, price, trainer) is listed as «يحتاج تحديدًا» and never written anywhere;
- *  - «اقتراح الذكاء الاصطناعي»: one request returns a suggested wording per field, shown next to that field until the
- *    manager uses it (button, or Tab on an empty field) or hides it (Esc / «إخفاء»).
+ *    what the request only PROPOSES (dates, price, trainer) is shown next to its own field in its own step, and is written
+ *    only when the manager presses «استخدام …» there;
+ *  - «اقتراح الذكاء الاصطناعي»: one request returns a suggested wording per field, shown inside / next to that field (in
+ *    the field's own step) until the manager uses it (button, or Tab on an empty field) or hides it (Esc / «إخفاء»).
+ *
+ * Before anything is sent to the AI, the text that would leave (the idea, the current values, and the request's own free
+ * text) is checked locally for a likely email / phone number: if one is found nothing is sent until the manager edits it
+ * away or chooses a cleaned COPY (the fields themselves are never changed by that).
  */
 
 export type AssistField = 'title' | 'short_description' | 'description' | 'target_audience' | 'learning_outcomes' | 'requirements' | 'location_type'
@@ -41,15 +47,26 @@ export type SourceState =
   | { status: 'none' }
   | { status: 'loading'; requestId: number }
   | { status: 'ready'; requestId: number; prefill: WorkshopRequestProgramPrefill }
-  | { status: 'forbidden' | 'error'; requestId: number }
+  /** forbidden (403) / missing (404): the link is dropped (never sent on save); error: a passing failure, the link stays. */
+  | { status: 'forbidden' | 'missing' | 'error'; requestId: number }
+
+/** Where contact data was found, for the alert (labels only, never the value). */
+export type ContactSource = 'idea' | AssistField | 'request'
+
+export const CONTACT_SOURCE_LABEL: Record<ContactSource, string> = { ...ASSIST_FIELD_LABEL, idea: 'الفكرة المختصرة', request: 'بيانات طلب الورشة' }
 
 type Options = {
   open: boolean
   /** Only a NEW program is filled from a request. */
   creating: boolean
   sourceWorkshopRequestId: number | null
+  /** Bumped to fetch the request again (a restored local draft): the server re-checks access on every fetch. */
+  sourceCheck?: number
   bindings: AssistBindings
 }
+
+/** Text fields whose values are sent to the AI (a field the form does not show right now is left out). */
+const SENT_FIELDS: readonly AssistField[] = ['title', 'short_description', 'description', 'target_audience', 'learning_outcomes', 'requirements']
 
 /** The default of the form's «نوع التقديم»: still untouched, so the request's value may replace it. */
 const DEFAULT_LOCATION = 'online'
@@ -70,7 +87,7 @@ function draftToSuggestions(result: ProgramDraftResult): Partial<Record<AssistFi
 
 const same = (a: string, b: string) => a.trim() === b.trim()
 
-export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bindings }: Options) {
+export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, sourceCheck = 0, bindings }: Options) {
   const status = useAiDraftStatus()
   const canUseAi = Boolean(status?.enabled && status.can.program === true)
   const maxIdeaChars = status?.limits.maxTextChars ?? 4000
@@ -92,9 +109,12 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
   const [suggestions, setSuggestions] = useState<Partial<Record<AssistField, string>>>({})
   const [notes, setNotes] = useState<string[]>([])
   const [announcement, setAnnouncement] = useState('')
+  /** A press of «اقتراح تعبئة الحقول» was held back by contact data (the alert shows while that data is still there). */
+  const [contactHeld, setContactHeld] = useState(false)
+  const [contactRemoved, setContactRemoved] = useState(false)
 
   // A new opening (or another request) starts clean — adjusted during render, the effects below only do I/O.
-  const sessionKey = `${open ? 1 : 0}:${sourceId ?? ''}`
+  const sessionKey = `${open ? 1 : 0}:${sourceId ?? ''}:${sourceCheck}`
   const [seenKey, setSeenKey] = useState<string | null>(null)
   if (seenKey !== sessionKey) {
     setSeenKey(sessionKey)
@@ -106,6 +126,8 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
     setSuggestions({})
     setNotes([])
     setAnnouncement('')
+    setContactHeld(false)
+    setContactRemoved(false)
   }
 
   // ── prefill from the workshop request (nothing is saved) ──
@@ -118,7 +140,7 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
         if (ctrl.signal.aborted) return
         if (!res.ok) {
           if (res.aborted) return
-          setSource({ status: res.status === 403 ? 'forbidden' : 'error', requestId: sourceId })
+          setSource({ status: res.status === 403 ? 'forbidden' : res.status === 404 ? 'missing' : 'error', requestId: sourceId })
           return
         }
         const b = bindingsRef.current
@@ -147,7 +169,7 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
       })
 
     return () => ctrl.abort()
-  }, [sourceId])
+  }, [sourceId, sourceCheck])
 
   // ── AI suggestions ──
   const aiCtrl = useRef<AbortController | null>(null)
@@ -160,17 +182,42 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
   const hasContext = Boolean(bindings.title.value.trim() || bindings.description.value.trim() || linkedRequestId)
   const ideaRequired = !hasContext
 
-  const suggest = useCallback(async () => {
+  const requestText = source.status === 'ready' ? [source.prefill.fromRequest.topics, source.prefill.fromRequest.targetAudience].join('\n') : ''
+  /** Where a likely email / phone number sits in what would be sent (recomputed on every edit). */
+  const contactSources = useMemo((): ContactSource[] => {
+    const out: ContactSource[] = []
+    if (detectInText(idea).length > 0) out.push('idea')
+    for (const f of SENT_FIELDS) if (bindings[f].available !== false && detectInText(bindings[f].value).length > 0) out.push(f)
+    if (requestText && detectInText(requestText).length > 0) out.push('request')
+    return out
+  }, [idea, bindings, requestText])
+  const contactAlert = contactHeld && contactSources.length > 0
+
+  const suggest = useCallback(async (opts?: { cleaned?: boolean }) => {
     if (!canUseAi || busy) return
     if (ideaRequired && !idea.trim()) {
       setError('اكتب فكرة مختصرة عن البرنامج أولًا، أو ابدأ بالعنوان أو الوصف.')
       return
     }
+    const cleaned = opts?.cleaned === true
+    if (contactSources.length > 0 && !cleaned) {
+      // nothing leaves: the manager edits the text, or chooses the cleaned copy
+      setContactHeld(true)
+      setError(null)
+      setAnnouncement('يحتوي النص على بريد إلكتروني أو رقم هاتف محتمل، فلم يُرسل شيء.')
+      return
+    }
+    setContactHeld(false)
     aiCtrl.current?.abort()
     const ctrl = new AbortController()
     aiCtrl.current = ctrl
     const b = bindingsRef.current
-    const list = (f: AssistField) => (b[f].available === false ? undefined : parseBulletField(b[f].value))
+    const clean = (v: string) => (cleaned ? maskContactData(v) : v)
+    const list = (f: AssistField) => (b[f].available === false ? undefined : parseBulletField(clean(b[f].value)))
+    const ideaText = clean(idea.trim()).slice(0, maxIdeaChars)
+    // the server reads the request's own text by id: with contact data in it, the cleaned copy goes without the id
+    // (its values are already in the fields above, masked)
+    const sendRequestId = linkedRequestId && !(cleaned && contactSources.includes('request')) ? linkedRequestId : null
     setBusy(true)
     setError(null)
     setAnnouncement('جارٍ تجهيز الاقتراحات…')
@@ -178,13 +225,13 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
       const api = await import('@/api/aiDraftApi')
       const result = await api.requestProgramDraft(
         {
-          ...(idea.trim() ? { idea: idea.trim().slice(0, maxIdeaChars) } : {}),
-          ...(linkedRequestId ? { workshop_request_id: linkedRequestId } : {}),
+          ...(ideaText ? { idea: ideaText } : {}),
+          ...(sendRequestId ? { workshop_request_id: sendRequestId } : {}),
           fields: {
-            title: b.title.value,
-            short_description: b.short_description.value,
-            description: b.description.value,
-            target_audience: b.target_audience.value,
+            title: clean(b.title.value),
+            short_description: clean(b.short_description.value),
+            description: clean(b.description.value),
+            target_audience: clean(b.target_audience.value),
             learning_outcomes: list('learning_outcomes'),
             requirements: list('requirements'),
           },
@@ -197,9 +244,10 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
       const shown = ASSIST_FIELDS.filter((f) => next[f] !== undefined && latest[f].available !== false && !same(latest[f].value, next[f]!))
       setSuggestions(next)
       setNotes(result.needsConfirmation)
+      setContactRemoved(cleaned || result.contactDataRemoved === true)
       setAnnouncement(
         shown.length > 0 ?
-          `جاهزة ${shown.length} اقتراحات بجانب حقولها: ${shown.map((f) => ASSIST_FIELD_LABEL[f]).join('، ')}. لا يُحفظ شيء قبل الضغط على زر الحفظ.`
+          `جاهزة ${shown.length} اقتراحات داخل حقولها: ${shown.map((f) => ASSIST_FIELD_LABEL[f]).join('، ')}. لا يُحفظ شيء قبل الضغط على زر الحفظ.`
         : 'لم تُضف الخدمة اقتراحًا جديدًا على ما في الحقول.',
       )
     } catch (e) {
@@ -215,7 +263,7 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
         setBusy(false)
       }
     }
-  }, [canUseAi, busy, ideaRequired, idea, maxIdeaChars, linkedRequestId])
+  }, [canUseAi, busy, ideaRequired, idea, maxIdeaChars, linkedRequestId, contactSources])
 
   /** A suggestion is shown only while it differs from the field and the field is on screen. */
   const visibleSuggestion = useCallback(
@@ -256,6 +304,9 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
     [drop],
   )
 
+  /** The manager started typing in an empty field that showed a ghost suggestion: it was for an EMPTY field, so it goes. */
+  const dismissOnTyping = useCallback((field: AssistField) => drop(field), [drop])
+
   /** Text fields that are empty right now and have a suggestion (the select is never «empty»: it changes only by an explicit use). */
   const emptyTargets = useMemo(
     () => ASSIST_FIELDS.filter((f) => f !== 'location_type' && visibleSuggestion(f) !== null && bindings[f].value.trim() === ''),
@@ -286,7 +337,10 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
   )
 
   const needsDecision: PrefillNeedsDecision[] = source.status === 'ready' ? source.prefill.needsDecision : []
-  const visibleCount = ASSIST_FIELDS.filter((f) => visibleSuggestion(f) !== null).length
+  const visibleFields = ASSIST_FIELDS.filter((f) => visibleSuggestion(f) !== null)
+  const visibleCount = visibleFields.length
+  const proposal = <F extends PrefillNeedsDecision['field']>(field: F) =>
+    needsDecision.find((d): d is Extract<PrefillNeedsDecision, { field: F }> => d.field === field) ?? null
 
   return {
     canUseAi,
@@ -300,18 +354,30 @@ export function useProgramAiAssist({ open, creating, sourceWorkshopRequestId, bi
     busy,
     error,
     suggest,
+    contactAlert,
+    contactSources,
+    contactRemoved,
     visibleSuggestion,
+    visibleFields,
     visibleCount,
     emptyTargets,
     accept,
     dismiss,
+    dismissOnTyping,
     applyToEmpty,
+    /** What the request proposes for the schedule / price / trainer, shown next to those fields in their own steps. */
+    proposedSchedule: proposal('schedule'),
+    proposedPrice: proposal('price'),
+    proposedInstructor: proposal('instructor'),
     isFromRequest,
     announcement,
     /** Sent to the AI only when the prefill succeeded (= the user may view the request). */
     linkedRequestId,
-    /** Sent as `source_workshop_request_id` on create unless the server refused the request (403); it checks again on save. */
-    saveSourceRequestId: source.status === 'none' || source.status === 'forbidden' ? null : source.requestId,
+    /**
+     * Sent as `source_workshop_request_id` on create, and kept in the local draft, unless the server refused the request (403)
+     * or it no longer exists (404); the server checks access again on save.
+     */
+    saveSourceRequestId: source.status === 'none' || source.status === 'forbidden' || source.status === 'missing' ? null : source.requestId,
   }
 }
 

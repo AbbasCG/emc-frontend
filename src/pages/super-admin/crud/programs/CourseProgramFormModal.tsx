@@ -38,9 +38,10 @@ import {
 } from '@/components/emc-form-wizard'
 import { FormStepper } from '@/components/emc-form-wizard/FormStepper'
 import { EMC_WIZARD_INPUT_BASE } from '@/components/emc-form-wizard/emcWizardTokens'
-import { useProgramAiAssist, type AssistBindings } from '@/components/programs/aiAssist/useProgramAiAssist'
+import { useProgramAiAssist, type AssistBindings, type AssistField } from '@/components/programs/aiAssist/useProgramAiAssist'
 import { ProgramFieldAssist } from '@/components/programs/aiAssist/ProgramFieldAssist'
 import { ProgramAiAssistPanel } from '@/components/programs/aiAssist/ProgramAiAssistPanel'
+import { ProposedInstructor, ProposedPrice, ProposedSchedule, type ProposedScheduleChoice } from '@/components/programs/aiAssist/RequestProposals'
 import type { Course, ProgramLearningFormat } from '@/types'
 import { getCourseInstructor } from '@/utils/courseInstructor'
 import { inferProgramKind, programSlugInputPreview, programSlugPreview, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
@@ -112,6 +113,37 @@ const STEP_META: readonly WizardStepMeta[] = [
   { id: 4, title: 'السعر والتسجيل', hint: 'تسعير، مقاعد، حالة النشر' },
   { id: 5, title: 'المراجعة والنشر', hint: 'تأكيد ثم الحفظ' },
 ]
+
+/** The step that shows each AI-assisted field (the suggestion is shown inside the field, in that step). */
+const ASSIST_FIELD_STEP: Record<AssistField, number> = {
+  title: 1,
+  short_description: 1,
+  description: 1,
+  location_type: 2,
+  target_audience: 3,
+  learning_outcomes: 3,
+  requirements: 3,
+}
+
+/** Focus targets by id (the step renders behind an exit animation, so the element may appear a moment later). */
+const FIELD_ID = {
+  title: 'program-field-title',
+  short_description: 'program-field-short-description',
+  description: 'program-field-description',
+  target_audience: 'program-field-target-audience',
+  learning_outcomes: 'program-field-learning-outcomes',
+  requirements: 'program-field-requirements',
+  idea: 'program-ai-idea',
+} as const
+
+function focusWhenReady(id: string, tries = 30) {
+  const el = document.getElementById(id)
+  if (el) {
+    el.focus()
+    return
+  }
+  if (tries > 0) window.setTimeout(() => focusWhenReady(id, tries - 1), 50)
+}
 
 function draftKey(editing: boolean, id?: number | string) {
   return `emc-wizard-course-draft-v2-${editing ? String(id) : 'new'}`
@@ -551,6 +583,13 @@ export function CourseProgramFormModal({
   const listHref = programsListPath ?? (location.pathname || '/dashboard/super-admin/crud/programs')
 
   const [currentStep, setCurrentStep] = useState(1)
+  /**
+   * The workshop request this NEW program is drafted from: the prop (the request page's «إنشاء مسودة ورشة من الطلب»), or
+   * the id kept in the local draft when that draft is restored. A restore re-fetches the request (`sourceCheck`), which is
+   * where the server checks access again; a refused / deleted request drops the link (never sent on save).
+   */
+  const [sourceRequestId, setSourceRequestId] = useState<number | null>(null)
+  const [sourceCheck, setSourceCheck] = useState(0)
   const [busy, setBusy] = useState(false)
   const [successOpen, setSuccessOpen] = useState(false)
   const [savedCourse, setSavedCourse] = useState<Course | null>(null)
@@ -632,7 +671,9 @@ export function CourseProgramFormModal({
     setSeenTarget({ open, initial, editing: persistedEditing, source: sourceWorkshopRequestId })
   }
   if (resetTarget && open) {
-    setCurrentStep(1)
+    // from a workshop request the form opens on «المدرب والجدولة»: the request's date / trainer are decided there
+    setCurrentStep(!initial && sourceWorkshopRequestId ? 2 : 1)
+    setSourceRequestId(!initial && sourceWorkshopRequestId ? sourceWorkshopRequestId : null)
     setSuccessOpen(false)
     setSavedCourse(null)
     setCreatedDraft(null)
@@ -777,7 +818,9 @@ export function CourseProgramFormModal({
     const k = draftKey(persistedEditing, initial?.id)
     try {
       const raw = localStorage.getItem(k)
-      setDraftHint(Boolean(raw && !persistedEditing))
+      // Opening from a workshop request starts a new draft on purpose (it replaces any older one); otherwise an older draft is
+      // offered and kept untouched until the admin restores or dismisses it.
+      setDraftHint(Boolean(raw && !persistedEditing && !(sourceWorkshopRequestId && !initial)))
     } catch {
       setDraftHint(false)
     }
@@ -811,8 +854,12 @@ export function CourseProgramFormModal({
     return () => window.clearTimeout(id)
   }, [successOpen, savedCourse?.slug, savedCourse?.public_section, savedCourse?.program_type, savedCourse?.session_format, lastSavedAsPublished, navigate, onSaved, onClose])
 
+  /** The source request id the local draft keeps (kept current from the assist hook below). */
+  const draftSourceRef = useRef<number | null>(null)
   const persistDraft = useCallback(() => {
     if (!open || createdDraft || serverDraftCreatedRef.current) return
+    // never overwrite a saved draft that is still offered for restore (the fresh empty form used to replace it after 500 ms)
+    if (draftHint) return
     const k = draftKey(persistedEditing, initial?.id)
     // the slug is kept in a draft only as something the admin TYPED, with the saved slug it was typed against
     const slugBase = String(initial?.slug ?? '').trim()
@@ -859,6 +906,8 @@ export function CourseProgramFormModal({
       keywords,
       adminNotes,
       requiresPlacementTest,
+      // the request this draft came from (only while the server has not refused it); re-checked when restored
+      ...(draftSourceRef.current ? { sourceWorkshopRequestId: draftSourceRef.current } : {}),
     }
     try {
       localStorage.setItem(k, JSON.stringify(pack))
@@ -871,6 +920,7 @@ export function CourseProgramFormModal({
     }
   }, [
     open,
+    draftHint,
     persistedEditing,
     createdDraft,
     initial?.id,
@@ -973,6 +1023,13 @@ export function CourseProgramFormModal({
       if (str(p.keywords)) setKeywords(str(p.keywords))
       if (str(p.adminNotes)) setAdminNotes(str(p.adminNotes))
       if (bool(p.requiresPlacementTest) !== undefined) setRequiresPlacementTest(bool(p.requiresPlacementTest)!)
+      // the source request comes back with the draft, and is fetched again (the server re-checks access to it)
+      const draftSource = typeof p.sourceWorkshopRequestId === 'number' && Number.isInteger(p.sourceWorkshopRequestId) && p.sourceWorkshopRequestId > 0 ? p.sourceWorkshopRequestId : null
+      if (!persistedEditing && draftSource) {
+        setSourceRequestId(draftSource)
+        setSourceCheck((n) => n + 1)
+      }
+      setDraftHint(false)
       toast.success('تمت استعادة المسودة')
     } catch {
       toast.error('تعذّر قراءة المسودة')
@@ -1086,7 +1143,10 @@ export function CourseProgramFormModal({
       },
     },
   }
-  const ai = useProgramAiAssist({ open, creating: !editing, sourceWorkshopRequestId, bindings: assistBindings })
+  const ai = useProgramAiAssist({ open, creating: !editing, sourceWorkshopRequestId: sourceRequestId, sourceCheck, bindings: assistBindings })
+  useLayoutEffect(() => {
+    draftSourceRef.current = ai.saveSourceRequestId
+  })
   /** Where the public page of this program will live (/workshops or /courses), by the same rule as the server. */
   const publicSection = sectionOfProgram({ program_type: programTypeForPayload(kind, sessionFormat), session_format: sessionFormatToApi(sessionFormat) })
 
@@ -1181,6 +1241,32 @@ export function CourseProgramFormModal({
     [isOneSession, startTime, clearField],
   )
 
+  /**
+   * «استخدام الموعد المقترح»: the request's date (and times, when it gives them) through the same rules as typing them —
+   * a workshop's end date follows its start date, its end time comes from the request's end, or start + length. A date-only
+   * proposal leaves the times as they are (for the manager). Nothing is saved; the schedule is confirmed as before.
+   */
+  const applyProposedSchedule = useCallback(
+    ({ date, start, end }: ProposedScheduleChoice) => {
+      changeStartDate(date)
+      if (!start) return
+      const s = toHHmm(start)
+      setStartTime(s)
+      clearField('start_time')
+      clearField('study_time')
+      if (end) {
+        const e = toHHmm(end)
+        setEndTime(e)
+        clearField('end_time')
+        if (isOneSession) setDurationMinutes(durationBetween(s, e))
+      } else if (isOneSession) {
+        if (durationMinutes != null) autoEndTime(s, durationMinutes)
+        else if (endTime) setDurationMinutes(durationBetween(s, endTime))
+      }
+    },
+    [changeStartDate, clearField, isOneSession, durationMinutes, endTime, autoEndTime],
+  )
+
   const showLocationField = locationType === 'offline' || locationType === 'hybrid'
 
   // The program's address (`/programs/{slug}`). The server makes the slug from the name when the program is created; the admin may type
@@ -1202,6 +1288,7 @@ export function CourseProgramFormModal({
   function validateStep(step: number): boolean {
     if (step === 1) {
       if (!title.trim()) {
+        setFieldErrors((prev) => ({ ...prev, title: 'عنوان البرنامج مطلوب' }))
         toast.warning('عنوان البرنامج مطلوب')
         return false
       }
@@ -1309,6 +1396,33 @@ export function CourseProgramFormModal({
     if (!validateStep(currentStep)) return
     setCurrentStep((s) => Math.min(STEP_META.length, s + 1))
   }
+
+  /**
+   * Save-time validation covers every step (the form may have been opened on step 2): the first invalid step is shown and,
+   * for a missing title, the title field gets the focus.
+   */
+  function validateForSave(steps: readonly number[]): boolean {
+    for (const s of steps) {
+      if (validateStep(s)) continue
+      if (s !== currentStep) setCurrentStep(s)
+      if (s === 1) focusWhenReady(FIELD_ID.title)
+      return false
+    }
+    return true
+  }
+
+  /** «تنقيح النص» of the AI contact alert: take the manager to the first text that holds the contact data. */
+  const editContactSource = useCallback(() => {
+    const first = ai.contactSources[0]
+    if (!first || first === 'idea' || first === 'request') {
+      focusWhenReady(first === 'request' ? FIELD_ID.description : FIELD_ID.idea)
+      return
+    }
+    if (first === 'location_type') return
+    const step = ASSIST_FIELD_STEP[first]
+    if (step !== currentStep) setCurrentStep(step)
+    focusWhenReady(FIELD_ID[first])
+  }, [ai.contactSources, currentStep])
 
   function goBack() {
     setCurrentStep((s) => Math.max(1, s - 1))
@@ -1423,7 +1537,7 @@ export function CourseProgramFormModal({
   async function ensureCourseForInvitation(): Promise<number | null> {
     setFieldErrors({})
     const keptStatus = activeCourse ? normalizeCourseStatus(String(activeCourse.status ?? 'draft')) : 'draft'
-    const valid = keptStatus === 'draft' ? validateStep(1) : validateStep(1) && validateStep(2) && validateStep(3) && validateStep(4)
+    const valid = validateForSave(keptStatus === 'draft' ? [1] : [1, 2, 3, 4])
     if (!valid) return null
     // a workshop's time rules also guard the draft: a blanked (overflow) or misordered end time must never be saved over the old server value
     if (isOneSession && workshopTimeError) {
@@ -1509,7 +1623,7 @@ export function CourseProgramFormModal({
 
   async function submit() {
     setFieldErrors({})
-    if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(4)) return
+    if (!validateForSave([1, 2, 3, 4])) return
     setBusy(true)
     try {
       const payload = buildPayload()
@@ -1646,7 +1760,7 @@ export function CourseProgramFormModal({
     if (currentStep === 1) {
       return (
         <FormSectionCard title="المحتوى الأساسي" eyebrow="الخطوة 1" icon={BookOpen}>
-          <ProgramAiAssistPanel assist={ai} />
+          <ProgramAiAssistPanel assist={ai} stepOf={(f) => ASSIST_FIELD_STEP[f]} ideaInputId={FIELD_ID.idea} onEditContact={editContactSource} />
           <div
             role="presentation"
             onDragOver={(e) => {
@@ -1727,6 +1841,7 @@ export function CourseProgramFormModal({
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             العنوان
             <input
+              id={FIELD_ID.title}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value)
@@ -1773,6 +1888,7 @@ export function CourseProgramFormModal({
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             الوصف المختصر
             <textarea
+              id={FIELD_ID.short_description}
               value={shortDescription}
               onChange={(e) => {
                 setShortDescription(e.target.value)
@@ -1790,6 +1906,7 @@ export function CourseProgramFormModal({
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             الوصف الكامل
             <textarea
+              id={FIELD_ID.description}
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value)
@@ -1956,6 +2073,9 @@ export function CourseProgramFormModal({
 
           <div className="space-y-3 border-t border-slate-200/80 pt-4">
             <p className="text-[12px] font-bold text-slate-600">اختيار المدرب قائمة المدربين فقط</p>
+            {ai.proposedInstructor && !selectedInstructor ?
+              <ProposedInstructor proposal={ai.proposedInstructor} onSearch={setInstructorQuery} />
+            : null}
             <div className="relative">
               <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input
@@ -2057,6 +2177,9 @@ export function CourseProgramFormModal({
             <p role="alert" className="mt-2 text-[12px] font-bold text-rose-600" data-testid="program-schedule-error">
               {fieldErrors.schedule || fieldErrors.starts_at || fieldErrors.ends_at}
             </p>
+          : null}
+          {ai.proposedSchedule ?
+            <ProposedSchedule proposal={ai.proposedSchedule} currentDate={startDate} currentStart={startTime} onUse={applyProposedSchedule} />
           : null}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -2287,7 +2410,7 @@ export function CourseProgramFormModal({
             <ProgramFieldAssist assist={ai} field="target_audience" value={targetAudience}>
             <label className="block text-[11px] font-black text-[#0C2A4B]">
               الفئة المستهدفة
-              <input value={targetAudience} onChange={(e) => setTargetAudience(e.target.value)} className={EMC_WIZARD_INPUT_BASE} />
+              <input id={FIELD_ID.target_audience} value={targetAudience} onChange={(e) => setTargetAudience(e.target.value)} className={EMC_WIZARD_INPUT_BASE} />
             </label>
             </ProgramFieldAssist>
 
@@ -2338,6 +2461,7 @@ export function CourseProgramFormModal({
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             ماذا ستتعلم؟ (نقطة قصيرة لكل سطر)
             <textarea
+              id={isWorkshop ? FIELD_ID.learning_outcomes : undefined}
               value={learnText}
               onChange={(e) => {
                 setLearnText(normalizeBulletListText(e.target.value))
@@ -2361,6 +2485,7 @@ export function CourseProgramFormModal({
               <label className="block text-[11px] font-black text-[#0C2A4B]">
                 المتطلبات المسبقة (نقطة قصيرة لكل سطر)
                 <textarea
+                  id={FIELD_ID.requirements}
                   value={prerequisites}
                   onChange={(e) => {
                     setPrerequisites(normalizeBulletListText(e.target.value))
@@ -2380,6 +2505,7 @@ export function CourseProgramFormModal({
               <label className="block text-[11px] font-black text-[#0C2A4B]">
                 المخرجات التعليمية (نقطة قصيرة لكل سطر)
                 <textarea
+                  id={FIELD_ID.learning_outcomes}
                   value={learningOutcomes}
                   onChange={(e) => {
                     setLearningOutcomes(normalizeBulletListText(e.target.value))
@@ -2440,6 +2566,16 @@ export function CourseProgramFormModal({
             <input type="checkbox" checked={priceFree} onChange={(e) => setPriceFree(e.target.checked)} className="size-4 rounded border-slate-300" />
             البرنامج مجاني
           </label>
+          {ai.proposedPrice ?
+            <ProposedPrice
+              proposal={ai.proposedPrice}
+              current={{ free: priceFree, price }}
+              onUse={(free, amount) => {
+                setPriceFree(free)
+                if (!free) setPrice(amount)
+              }}
+            />
+          : null}
           {!priceFree ?
             <label className="block text-[11px] font-black text-[#0C2A4B]">
               السعر
@@ -2551,6 +2687,8 @@ export function CourseProgramFormModal({
     )
   }, [
     ai,
+    editContactSource,
+    applyProposedSchedule,
     currentStep,
     title,
     slug,

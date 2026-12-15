@@ -3,107 +3,63 @@ import { Link } from 'react-router'
 import { AlertCircle, ExternalLink, Loader2, ListChecks, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BTN_SECONDARY, CARD, FOCUS_RING } from '@/components/aiDraft/styles'
-import type { PrefillNeedsDecision } from '@/api/workshopRequestsApi'
+import { ContactDataAlert, ContactRemovedNote } from '@/components/aiDraft/InlineDraftSuggestions'
 import { AiSuggestionBadge } from './ProgramFieldAssist'
-import type { ProgramAiAssist } from './useProgramAiAssist'
+import { CONTACT_SOURCE_LABEL, type AssistField, type ProgramAiAssist } from './useProgramAiAssist'
 
-const ORDINAL = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس']
-
-function formatDate(raw: string | null): string {
-  if (!raw) return ''
-  const day = raw.slice(0, 10)
-  const d = new Date(`${day}T12:00:00`)
-  if (Number.isNaN(d.getTime())) return day
-  return new Intl.DateTimeFormat('ar', { year: 'numeric', month: 'long', day: 'numeric', numberingSystem: 'latn' }).format(d)
-}
-
-function DecisionItem({ item }: { item: PrefillNeedsDecision }) {
-  if (item.field === 'schedule') {
-    return (
-      <li data-testid="needs-decision-schedule">
-        <p className="font-black text-amber-900">{item.labelAr}</p>
-        <ul className="mt-1 space-y-0.5">
-          {item.options.map((o) => (
-            <li key={o.option} className="flex flex-wrap items-center gap-x-2">
-              <span>الخيار {ORDINAL[o.option - 1] ?? o.option}:</span>
-              <span className="tabular-nums" dir="auto">{[formatDate(o.date), o.time].filter(Boolean).join(' · ')}</span>
-              {item.selectedOption === o.option ? <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-black text-amber-900">المختار في الطلب</span> : null}
-            </li>
-          ))}
-        </ul>
-      </li>
-    )
-  }
-  if (item.field === 'price') {
-    return (
-      <li data-testid="needs-decision-price">
-        <span className="font-black text-amber-900">{item.labelAr}: </span>
-        {item.type === 'free' ? 'مجاني' : `مدفوع${item.amount != null ? ` — ${item.amount} ريال` : ''}`}
-      </li>
-    )
-  }
+/** AI notes to check (needs_confirmation). The request's proposals (date, price, trainer) sit next to their own fields. */
+export function AiNotesPanel({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null
   return (
-    <li data-testid="needs-decision-instructor">
-      <span className="font-black text-amber-900">{item.labelAr}: </span>
-      {item.name}
-      {item.jobTitle ? ` — ${item.jobTitle}` : ''}
-    </li>
-  )
-}
-
-/** «يحتاج تحديدًا»: values to confirm through the form's own steps — never written into the date / price / trainer fields. */
-export function NeedsDecisionPanel({ items, notes }: { items: PrefillNeedsDecision[]; notes: string[] }) {
-  if (items.length === 0 && notes.length === 0) return null
-  return (
-    <section aria-label="يحتاج تحديدًا" data-testid="needs-decision" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-semibold leading-relaxed text-amber-950">
-      <p className="flex items-center gap-2 text-xs font-black text-amber-900">
+    <section aria-label="ملاحظات للتأكد منها" data-testid="needs-decision" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-semibold leading-relaxed text-amber-950">
+      <p className="flex flex-wrap items-center gap-2 font-black text-amber-900">
         <ListChecks size={15} aria-hidden="true" />
-        يحتاج تحديدًا
+        ملاحظات للتأكد منها <AiSuggestionBadge />
       </p>
-      {items.length > 0 ?
-        <>
-          <p className="mt-1 text-[11px] font-bold text-amber-900/80">
-            قيم مقترحة في الطلب للتأكيد، لا تُكتب في الحقول تلقائيًا: اعتمد الموعد والسعر من خطواتهما، وعيّن المدرب أو ادعُه من خطوة «المدرب والجدولة».
-          </p>
-          <ul className="mt-2 space-y-2">
-            {items.map((item) => (
-              <DecisionItem key={item.field} item={item} />
-            ))}
-          </ul>
-        </>
-      : null}
-      {notes.length > 0 ?
-        <div className="mt-3">
-          <p className="flex items-center gap-2 font-black text-amber-900">
-            ملاحظات للتأكد منها <AiSuggestionBadge />
-          </p>
-          <ul className="mt-1 list-disc space-y-0.5 ps-5" data-testid="needs-decision-notes">
-            {notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      : null}
+      <ul className="mt-1 list-disc space-y-0.5 ps-5" data-testid="needs-decision-notes">
+        {notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
     </section>
   )
 }
 
+const STEP_NAME: Record<number, string> = { 1: 'الخطوة 1', 2: 'الخطوة 2', 3: 'الخطوة 3', 4: 'الخطوة 4' }
+
 /**
- * Step 1 of the program form: where the draft came from (the request, with a link to it), what still needs a decision,
- * and «اقتراح تعبئة الحقول». Renders nothing when neither a request nor the AI helper is available.
+ * Step 1 of the program form: where the draft came from (the request, with a link to it), the AI notes, and «اقتراح تعبئة
+ * الحقول» (idea box + button + «تطبيق الاقتراحات على الحقول الفارغة»). The suggestions themselves are shown INSIDE their
+ * fields, each in its own step; here only a one-line pointer says which steps hold them. Renders nothing when neither a
+ * request nor the AI helper is available.
  */
-export function ProgramAiAssistPanel({ assist }: { assist: ProgramAiAssist }) {
-  const ideaId = useId()
+export function ProgramAiAssistPanel({
+  assist,
+  stepOf,
+  ideaInputId,
+  onEditContact,
+}: {
+  assist: ProgramAiAssist
+  /** The form step that shows a field (for the pointer «الاقتراحات داخل حقولها: …»). */
+  stepOf?: (field: AssistField) => number
+  /** id for the idea textarea (so «تنقيح النص» can focus it). */
+  ideaInputId?: string
+  /** «تنقيح النص»: take the manager to the text that holds the contact data. */
+  onEditContact?: () => void
+}) {
+  const autoId = useId()
+  const ideaId = ideaInputId ?? autoId
   const ideaHintId = useId()
   const { source, canUseAi } = assist
   if (source.status === 'none' && !canUseAi) return null
 
   const requestLink = source.status === 'ready' ? `/dashboard/admin/workshop-requests/${source.requestId}` : null
+  const steps = stepOf ? [...new Set(assist.visibleFields.map(stepOf))].sort((a, b) => a - b) : []
 
   return (
     <div className="space-y-3" data-testid="program-ai-assist">
       {source.status !== 'none' ?
-        <div className={cn(CARD, 'flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700')}>
+        <div className={cn(CARD, 'flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700')} data-testid="program-source">
           {source.status === 'loading' ?
             <span className="inline-flex items-center gap-2" role="status">
               <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -117,7 +73,9 @@ export function ProgramAiAssistPanel({ assist }: { assist: ProgramAiAssist }) {
           : <span className="inline-flex items-center gap-2 text-amber-800" role="status">
               <AlertCircle size={14} aria-hidden="true" />
               {source.status === 'forbidden' ?
-                'لا تملك صلاحية الاطلاع على طلب الورشة، فلم تُعبّأ الحقول منه. يمكنك إكمال النموذج يدويًا.'
+                'لا تملك صلاحية الاطلاع على طلب الورشة، فلن تُربط المسودة به ولم تُعبّأ الحقول منه. يمكنك إكمال النموذج يدويًا.'
+              : source.status === 'missing' ?
+                'لم يعد طلب الورشة المرتبط متاحًا، فلن تُربط المسودة به. يمكنك إكمال النموذج يدويًا.'
               : 'تعذّر تحميل بيانات طلب الورشة الآن. يمكنك إكمال النموذج يدويًا.'}
             </span>
           }
@@ -130,7 +88,7 @@ export function ProgramAiAssistPanel({ assist }: { assist: ProgramAiAssist }) {
         </div>
       : null}
 
-      <NeedsDecisionPanel items={assist.needsDecision} notes={assist.notes} />
+      <AiNotesPanel notes={assist.notes} />
 
       {canUseAi ?
         <section aria-labelledby={`${ideaId}-h`} className="rounded-2xl border border-dashed border-deepBlue/30 bg-slate-50 p-4">
@@ -152,7 +110,7 @@ export function ProgramAiAssistPanel({ assist }: { assist: ProgramAiAssist }) {
             placeholder="مثال: ورشة عملية لموظفي الموارد البشرية عن كتابة الوصف الوظيفي"
           />
           <p id={ideaHintId} className="mt-1 text-[10px] font-bold text-slate-500">
-            تظهر الاقتراحات بجانب كل حقل لتراجعها؛ لا يتغيّر نصّك ولا يُحفظ البرنامج إلا بقرارك.
+            يظهر كل اقتراح داخل حقله في خطوته لتراجعه؛ لا يتغيّر نصّك ولا يُحفظ البرنامج إلا بقرارك.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
@@ -168,6 +126,22 @@ export function ProgramAiAssistPanel({ assist }: { assist: ProgramAiAssist }) {
               <button type="button" onClick={assist.applyToEmpty} disabled={assist.emptyTargets.length === 0} className={BTN_SECONDARY}>
                 تطبيق الاقتراحات على الحقول الفارغة
               </button>
+            : null}
+          </div>
+          {steps.length > 0 ?
+            <p className="mt-2 text-[11px] font-bold text-slate-600" data-testid="program-ai-steps">
+              الاقتراحات معروضة داخل حقولها في: {steps.map((s) => STEP_NAME[s] ?? `الخطوة ${s}`).join('، ')}
+            </p>
+          : null}
+          {assist.contactRemoved ? <ContactRemovedNote className="mt-2" /> : null}
+          <div aria-live="polite">
+            {assist.contactAlert ?
+              <div className="mt-3">
+                <ContactDataAlert onEditText={onEditContact} onUseCleaned={() => void assist.suggest({ cleaned: true })} />
+                <p className="mt-1 text-[10px] font-bold text-slate-500" data-testid="program-ai-contact-where">
+                  في: {assist.contactSources.map((s) => CONTACT_SOURCE_LABEL[s]).join('، ')}
+                </p>
+              </div>
             : null}
           </div>
           {assist.error ?

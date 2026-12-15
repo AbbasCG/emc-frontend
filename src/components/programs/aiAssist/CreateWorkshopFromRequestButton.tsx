@@ -10,15 +10,31 @@ const PROGRAMS_CONSOLE_PATH = '/dashboard/admin/programs'
 
 const workshopDraftFromRequestPath = (requestId: number) => `${PROGRAMS_CONSOLE_PATH}?from_request=${requestId}`
 
+/** The workflow step owned by «إدارة البرامج والمسارات»: the only step where a workshop draft is made from the request. */
+const PROGRAMS_REQUEST_STEP = 2
+
 /**
- * «إنشاء مسودة ورشة من الطلب» on a workshop request. Shown only to whoever may open the programs console (the same page-access
- * decision as the route) AND may create a program from this request (the prefill endpoint answers 403 otherwise). It only
- * navigates: the form opens as a new workshop and nothing is saved until the manager presses a save button there.
+ * «إنشاء مسودة ورشة من الطلب» on a workshop request. Shown only while the request is at the programs step (step 2) and not
+ * rejected, to whoever may open the programs console (the same page-access decision as the route) AND may create a program
+ * from this request (the prefill endpoint answers 403 otherwise; it is not even asked outside that step). It only navigates:
+ * the form opens as a new workshop on «المدرب والجدولة», and nothing is saved until the manager presses a save button there.
  */
-export function CreateWorkshopFromRequestButton({ requestId, className }: { requestId: number; className?: string }) {
+export function CreateWorkshopFromRequestButton({
+  requestId,
+  currentStep,
+  rejected = false,
+  className,
+}: {
+  requestId: number
+  /** The request's `current_step` (1..7). */
+  currentStep: number | null | undefined
+  rejected?: boolean
+  className?: string
+}) {
   const navigate = useNavigate()
   const { canAccessPath } = usePageAccess()
-  const mayOpenConsole = canAccessPath(PROGRAMS_CONSOLE_PATH) === true
+  const atProgramsStep = currentStep === PROGRAMS_REQUEST_STEP && !rejected
+  const mayOpenConsole = atProgramsStep && canAccessPath(PROGRAMS_CONSOLE_PATH) === true
   const [allowed, setAllowed] = useState<boolean | null>(null)
 
   useEffect(() => {
