@@ -1,13 +1,20 @@
 import { useState } from 'react'
-import { Check, Info, Sparkles, X } from 'lucide-react'
+import { Check, Info, ShieldAlert, Sparkles, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { composeDescription, ticketSections, linesToList } from './compose'
+import type { PrivateCategory } from './privateData'
 import type { AutoTicketSuggestion } from './useAutoTicketDraft'
 
 type Props = {
   suggestion: AutoTicketSuggestion | null
   pending: boolean
   note: string | null
+  /** Contact data found in the description: nothing was sent automatically (categories only, never the values). */
+  contact?: PrivateCategory[] | null
+  /** «تنقيح النص»: take the user back to the description. */
+  onEditText?: () => void
+  /** «استخدام نسخة بدون هذه البيانات»: send a masked COPY; the description itself is not changed. */
+  onUseCleaned?: () => void
   /** The title the user typed, so the panel can say it stays until «اعتماد العنوان». */
   currentTitle: string
   onAcceptTitle: (title: string) => void
@@ -30,9 +37,11 @@ const BTN_QUIET = cn(BTN, 'text-slate-600 hover:bg-slate-100')
  * title / description when the user presses one of its buttons; it never submits, and it never touches priority,
  * department, assignee or status. Every button is `type="button"` so none of them can submit the form.
  */
-export default function InlineDraftSuggestions({ suggestion, pending, note, currentTitle, onAcceptTitle, onAcceptDescription, onAcceptAll, onDismiss }: Props) {
+export default function InlineDraftSuggestions({ suggestion, pending, note, contact, onEditText, onUseCleaned, currentTitle, onAcceptTitle, onAcceptDescription, onAcceptAll, onDismiss }: Props) {
   return (
     <div aria-live="polite" aria-busy={pending} data-testid="ai-auto-draft" className="mt-3 space-y-2">
+      {contact && contact.length > 0 ? <ContactDataAlert onEditText={onEditText} onUseCleaned={onUseCleaned} /> : null}
+
       {pending && !suggestion ? (
         <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           <Sparkles size={13} aria-hidden="true" />
@@ -63,7 +72,44 @@ export default function InlineDraftSuggestions({ suggestion, pending, note, curr
   )
 }
 
-type CardProps = Omit<Props, 'suggestion' | 'note'> & { suggestion: AutoTicketSuggestion }
+/** The automatic suggestion held back: the description holds a likely email / phone number (never repeated here). */
+export function ContactDataAlert({ onEditText, onUseCleaned, className }: { onEditText?: () => void; onUseCleaned?: () => void; className?: string }) {
+  return (
+    <div data-testid="ai-contact-alert" className={cn('rounded-2xl border border-amber-300 bg-amber-50 p-3 text-right', className)}>
+      <p className="flex items-start gap-1.5 text-xs font-bold text-amber-900">
+        <ShieldAlert size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+        <span>
+          يحتوي النص على بريد إلكتروني أو رقم هاتف محتمل
+          <span className="mt-0.5 block font-semibold text-amber-900/80">لم يُرسل شيء للذكاء الاصطناعي. نقّح النص، أو أرسل نسخة تُستبدل فيها هذه البيانات دون أن يتغيّر نصّك.</span>
+        </span>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {onEditText ? (
+          <button type="button" className={BTN_OUTLINE} onClick={onEditText}>
+            تنقيح النص
+          </button>
+        ) : null}
+        {onUseCleaned ? (
+          <button type="button" className={BTN_OUTLINE} onClick={onUseCleaned}>
+            استخدام نسخة بدون هذه البيانات
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** «أُزيلت بيانات تواصل من النص قبل الإرسال». */
+export function ContactRemovedNote({ className }: { className?: string }) {
+  return (
+    <p data-testid="ai-contact-removed" className={cn('flex items-center gap-1.5 text-[11px] font-semibold text-slate-600', className)}>
+      <Info size={12} aria-hidden="true" className="shrink-0" />
+      أُزيلت بيانات تواصل من النص قبل الإرسال
+    </p>
+  )
+}
+
+type CardProps = Omit<Props, 'suggestion' | 'note' | 'contact' | 'onEditText' | 'onUseCleaned'> & { suggestion: AutoTicketSuggestion }
 
 function SuggestionCard({ suggestion, pending, currentTitle, onAcceptTitle, onAcceptDescription, onAcceptAll, onDismiss }: CardProps) {
   const [titleTaken, setTitleTaken] = useState(false)
@@ -92,6 +138,7 @@ function SuggestionCard({ suggestion, pending, currentTitle, onAcceptTitle, onAc
           <p className="mt-1 text-xs text-slate-600">
             مبني على نص الوصف فقط، دون المرفقات. لن يتغيّر شيء في النموذج حتى تعتمده، ولن يُرسَل البلاغ إلا بزر الإرسال.
           </p>
+          {suggestion.contactDataRemoved ? <ContactRemovedNote className="mt-1" /> : null}
         </div>
         {pending ? <span className="text-[11px] font-semibold text-slate-500">يجري تحديث الاقتراح…</span> : null}
       </div>

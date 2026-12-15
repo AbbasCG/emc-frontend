@@ -49,6 +49,7 @@ const TicketSubmitPage: React.FC = () => {
   const [description, setDescription]   = useState('');
   const [priority, setPriority]         = useState<TicketPriority>('MEDIUM');
   const [attachments, setAttachments]   = useState<TicketAttachment[]>([]);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   // Automatic TEXT-ONLY suggestion while the user writes the description. Images never go through it: they stay
   // behind the explicit «صياغة بالذكاء الاصطناعي» dialog and its privacy gate.
@@ -424,6 +425,7 @@ const TicketSubmitPage: React.FC = () => {
                 />
               </div>
               <textarea
+                ref={descriptionRef}
                 rows={6}
                 value={description}
                 onChange={(e) => {
@@ -439,6 +441,9 @@ const TicketSubmitPage: React.FC = () => {
                 suggestion={autoDraft.suggestion}
                 pending={autoDraft.pending}
                 note={autoDraft.note}
+                contact={autoDraft.contact}
+                onEditText={() => descriptionRef.current?.focus()}
+                onUseCleaned={autoDraft.sendCleaned}
                 currentTitle={title}
                 onAcceptTitle={acceptAutoTitle}
                 onAcceptDescription={acceptAutoDescription}

@@ -44,6 +44,8 @@ export type AiDraftResult<K extends AiDraftKind = AiDraftKind> = {
   kind: K
   draft: K extends 'ticket' ? TicketDraft : TaskDraft
   needsConfirmation: string[]
+  /** The server masked emails / phone numbers in the text before calling the provider (absent on older servers). */
+  contactDataRemoved?: boolean
 }
 
 export type AiDraftErrorCode =
@@ -214,6 +216,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
   if (!data || !raw) throw new AiDraftError('ai_invalid_output')
 
   const needsConfirmation = strList(data.needs_confirmation)
+  const masked = data.contact_data_removed === true ? { contactDataRemoved: true } : {}
 
   if (kind === 'ticket') {
     const draft: TicketDraft = {
@@ -225,7 +228,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
     }
     if (!draft.title && !draft.problemDescription) throw new AiDraftError('ai_invalid_output')
 
-    return { kind, draft, needsConfirmation }
+    return { kind, draft, needsConfirmation, ...masked }
   }
 
   const draft: TaskDraft = {
@@ -236,7 +239,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
   }
   if (!draft.title && !draft.requirement) throw new AiDraftError('ai_invalid_output')
 
-  return { kind, draft, needsConfirmation }
+  return { kind, draft, needsConfirmation, ...masked }
 }
 
 /** The server may take up to its own 20 s model timeout; leave room for the upload. */
@@ -276,6 +279,8 @@ export type ProgramDraftResult = {
   kind: 'program'
   draft: ProgramDraft
   needsConfirmation: string[]
+  /** The server masked emails / phone numbers before calling the provider (absent on older servers). */
+  contactDataRemoved?: boolean
 }
 
 /** The current values of the form, so the suggestion builds on what the manager already wrote. */
@@ -315,7 +320,7 @@ export function parseProgramDraftResult(body: unknown): ProgramDraftResult {
     && draft.learningOutcomes.length === 0 && draft.requirements.length === 0 && !draft.locationType
   if (empty) throw new AiDraftError('ai_invalid_output')
 
-  return { kind: 'program', draft, needsConfirmation: strList(data.needs_confirmation) }
+  return { kind: 'program', draft, needsConfirmation: strList(data.needs_confirmation), ...(data.contact_data_removed === true ? { contactDataRemoved: true } : {}) }
 }
 
 /** Only what has a value is sent: an empty idea / field is left out of the JSON body. */

@@ -106,8 +106,46 @@ export function detectInText(text: string, categories: readonly PrivateCategory[
   return categories.filter((c) => found.has(c))
 }
 
+/** What replaces a masked value in the copy that is sent (the user's own field is never changed). */
+export const MASKED_CONTACT_AR: Record<'email' | 'phone', string> = {
+  email: '[بريد محذوف]',
+  phone: '[هاتف محذوف]',
+}
+
+/**
+ * A copy of `text` with every likely email address / phone number replaced by {@link MASKED_CONTACT_AR}. Same rules as
+ * {@link detectInText} (so whatever triggers the alert is exactly what is masked); every other character, Arabic digits
+ * included, is kept as written.
+ */
+export function maskContactData(text: string): string {
+  return text
+    .split(/(\r?\n)/)
+    .map((line) => {
+      if (line === '\n' || line === '\r\n' || line === '') return line
+      // drop the direction marks for matching, remembering where each kept character sits in the original line
+      const kept: number[] = []
+      let plain = ''
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i]!
+        if (BIDI_MARKS_ONE.test(c)) continue
+        kept.push(i)
+        plain += c
+      }
+      const hits = findHits(normalizeDigits(plain), ['email', 'phone']).sort((a, b) => b.start - a.start)
+      let out = line
+      for (const h of hits) {
+        const from = kept[h.start]!
+        const to = kept[h.end - 1]! + 1
+        out = out.slice(0, from) + MASKED_CONTACT_AR[h.category as 'email' | 'phone'] + out.slice(to)
+      }
+      return out
+    })
+    .join('')
+}
+
 /** Direction marks the OCR engine wraps around mixed-direction words (LRM, RLM, embeddings, isolates). */
 const BIDI_MARKS = /[‎‏‪-‮⁦-⁩]/g
+const BIDI_MARKS_ONE = /[‎‏‪-‮⁦-⁩]/
 
 /** One OCR word as plain text for matching: no direction marks, ASCII digits, trimmed. */
 const cleanWord = (text: string): string => normalizeDigits(text.replace(BIDI_MARKS, '')).trim()

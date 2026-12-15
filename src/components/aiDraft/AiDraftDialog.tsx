@@ -16,7 +16,8 @@ import { buildApplied, taskSections, ticketSections, type AppliedDraft, type Dra
 import ImageGatePanel from './ImageGatePanel'
 import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY, CARD } from './styles'
 import { ToggleRow } from './parts'
-import { detectInText, TEXT_NOTICE_AR } from './privateData'
+import { detectInText, maskContactData, TEXT_NOTICE_AR } from './privateData'
+import { ContactRemovedNote } from './InlineDraftSuggestions'
 import { useImageGate } from './useImageGate'
 
 export type AiDraftImage = { id: string; file: File }
@@ -35,7 +36,7 @@ type Props = {
 
 type Mode = 'text' | 'image'
 
-type Editable = { title: string; includeTitle: boolean; sections: DraftSection[]; needsConfirmation: string[] }
+type Editable = { title: string; includeTitle: boolean; sections: DraftSection[]; needsConfirmation: string[]; contactDataRemoved: boolean }
 
 const TEXT_SENTENCE_AR = 'سيُرسل الوصف فقط للذكاء الاصطناعي لتحسين الصياغة'
 
@@ -86,7 +87,7 @@ function ModeCard({ name, checked, disabled, onSelect, icon: Icon, title, hint }
 function toEditable(result: AiDraftResult): Editable {
   const sections = result.kind === 'ticket' ? ticketSections(result.draft as TicketDraft) : taskSections(result.draft as TaskDraft)
 
-  return { title: result.draft.title, includeTitle: result.draft.title.trim() !== '', sections, needsConfirmation: result.needsConfirmation }
+  return { title: result.draft.title, includeTitle: result.draft.title.trim() !== '', sections, needsConfirmation: result.needsConfirmation, contactDataRemoved: result.contactDataRemoved === true }
 }
 
 export default function AiDraftDialog({ kind, text: initialText, category, images, limits, onClose, onApply }: Props) {
@@ -228,6 +229,7 @@ export default function AiDraftDialog({ kind, text: initialText, category, image
     >
       {editable ? (
         <div className="space-y-3" data-testid="ai-draft-result" onPaste={keepPasteInside}>
+          {editable.contactDataRemoved ? <ContactRemovedNote className="px-1" /> : null}
           {editable.needsConfirmation.length > 0 ? (
             <div role="note" data-testid="needs-confirmation" className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
               <p className="flex items-center gap-2 text-xs font-black text-amber-900">
@@ -311,6 +313,12 @@ export default function AiDraftDialog({ kind, text: initialText, category, image
                 <span className="min-w-0 flex-1">{TEXT_NOTICE_AR[c]}</span>
               </div>
             ))}
+            {textNotices.length > 0 ? (
+              // edits only the copy in this dialog (what is sent), never the form's own description
+              <button type="button" onClick={() => setText(maskContactData(text))} disabled={sending} className={BTN_SECONDARY} data-testid="ai-use-cleaned">
+                استخدام نسخة بدون هذه البيانات
+              </button>
+            ) : null}
           </div>
 
           {mode === 'text' ? (

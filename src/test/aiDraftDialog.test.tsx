@@ -582,3 +582,44 @@ describe('the draft', () => {
     expect(mocks.request).not.toHaveBeenCalled()
   })
 })
+
+describe('contact data in the dialog text, and leaving without sending', () => {
+  it('«استخدام نسخة بدون هذه البيانات» masks only the copy in the dialog, which is what is sent', async () => {
+    const { onApply } = setup({ description: 'راسلني على demo.student@example.test أو اتصل +31 6 12345678' })
+    await openDialog()
+    await userEvent.click(screen.getByTestId('ai-use-cleaned'))
+    const sentField = screen.getByLabelText(/النص الذي سيُرسل/) as HTMLTextAreaElement
+    expect(sentField.value).toBe('راسلني على [بريد محذوف] أو اتصل [هاتف محذوف]')
+    expect(screen.queryByTestId('text-notice-email')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ai-use-cleaned')).not.toBeInTheDocument()
+
+    await userEvent.click(sendButton())
+    await screen.findByTestId('ai-draft-result')
+    expect(mocks.request.mock.calls[0][1].text).toBe('راسلني على [بريد محذوف] أو اتصل [هاتف محذوف]')
+    expect(onApply).not.toHaveBeenCalled()
+  })
+
+  it('shows the server note when it removed contact data', async () => {
+    mocks.request.mockResolvedValue({ ...TICKET_RESULT, contactDataRemoved: true })
+    setup()
+    await openDialog()
+    await userEvent.click(sendButton())
+    await screen.findByTestId('ai-draft-result')
+    expect(screen.getByTestId('ai-contact-removed')).toHaveTextContent('أُزيلت بيانات تواصل من النص قبل الإرسال')
+  })
+
+  it('image mode: «إلغاء» after the redacted copy is ready and confirmed sends nothing', async () => {
+    mocks.scan.mockResolvedValue(scanOk([EMAIL_BOX]))
+    const { onApply } = setup()
+    await openImageMode()
+    await userEvent.click(screen.getByRole('button', { name: 'طمس المناطق المرصودة' }))
+    await prepareFinalCopy()
+    await confirmFinalCopy()
+    expect(sendButton()).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mocks.request).not.toHaveBeenCalled()
+    expect(onApply).not.toHaveBeenCalled()
+  })
+})

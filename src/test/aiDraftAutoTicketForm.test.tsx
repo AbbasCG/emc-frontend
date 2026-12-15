@@ -212,3 +212,61 @@ describe('automatic suggestion in the ticket create form', () => {
     expect(screen.queryByTestId('ai-auto-draft-card')).not.toBeInTheDocument()
   })
 })
+
+describe('contact data in the description (checked before any automatic request)', () => {
+  const WITH_PHONE = `${LONG} ويمكن التواصل معي على 0501234567 أو test.user@example.com`
+
+  it('does not auto-send: an alert in the suggestion area with «تنقيح النص» and «استخدام نسخة بدون هذه البيانات»', async () => {
+    await renderForm()
+    await typeAndWait(WITH_PHONE)
+    fireEvent.blur(description())
+    await flush()
+    expect(mocks.request).not.toHaveBeenCalled()
+
+    const alert = screen.getByTestId('ai-contact-alert')
+    expect(within(screen.getByTestId('ai-auto-draft')).getByTestId('ai-contact-alert')).toBe(alert)
+    expect(alert).toHaveTextContent('يحتوي النص على بريد إلكتروني أو رقم هاتف محتمل')
+    // never repeats the value itself
+    expect(alert).not.toHaveTextContent('0501234567')
+    expect(alert).not.toHaveTextContent('example.com')
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'تنقيح النص' }))
+    expect(description()).toHaveFocus()
+  })
+
+  it('the cleaned copy sends the masked text; the field keeps what the user wrote', async () => {
+    await renderForm()
+    await typeAndWait(WITH_PHONE)
+    fireEvent.click(screen.getByRole('button', { name: 'استخدام نسخة بدون هذه البيانات' }))
+    await requested(1)
+
+    const sent = mocks.request.mock.calls[0][1].text as string
+    expect(sent).toContain('[هاتف محذوف]')
+    expect(sent).toContain('[بريد محذوف]')
+    expect(sent).not.toContain('0501234567')
+    expect(sent).not.toContain('example.com')
+    expect(description()).toHaveValue(WITH_PHONE)
+    expect(screen.queryByTestId('ai-contact-alert')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('ai-auto-draft-card')).getByTestId('ai-contact-removed')).toHaveTextContent('أُزيلت بيانات تواصل من النص قبل الإرسال')
+  })
+
+  it('re-checks after edits: removing the number hides the alert and the clean text is sent as usual', async () => {
+    await renderForm()
+    await typeAndWait(`${LONG} 0501234567`)
+    expect(screen.getByTestId('ai-contact-alert')).toBeInTheDocument()
+    expect(mocks.request).not.toHaveBeenCalled()
+
+    await typeAndWait(LONG)
+    expect(screen.queryByTestId('ai-contact-alert')).not.toBeInTheDocument()
+    await requested(1)
+    expect(mocks.request.mock.calls[0][1].text).toBe(LONG)
+  })
+
+  it('shows the server\'s own note when it removed contact data', async () => {
+    mocks.request.mockResolvedValue({ ...RESULT, contactDataRemoved: true })
+    await renderForm()
+    await typeAndWait(LONG)
+    await requested(1)
+    expect(screen.getByTestId('ai-contact-removed')).toBeInTheDocument()
+  })
+})
