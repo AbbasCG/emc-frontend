@@ -3,7 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { AxiosError } from 'axios'
 import { MemoryRouter } from 'react-router'
 
-/** «الرفض بانتظار الإبلاغ»: the open / sent tabs, the shared send editor, and a clear 403 for anyone without the send permission. */
+/**
+ * «الرفض بانتظار الإبلاغ»: the open / sent tabs, the shared send editor, and a clear 403 for anyone who may not open the list. Viewing
+ * and sending are separate: the send controls render only when the server says `can_send` (page AND row); missing → hidden.
+ */
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/api/axios', () => ({ default: { get: mocks.get, post: mocks.post, patch: vi.fn(), put: vi.fn() } }))
 
@@ -27,9 +30,15 @@ const item = (over: Record<string, unknown> = {}) => ({
   notice_sent_by: null,
   notice_sent_at: null,
   notice_error: null,
+  can_send: true,
   ...over,
 })
-const page = (items: unknown[]) => ({ data: { success: true, data: items, meta: { current_page: 1, last_page: 1, per_page: 20, total: items.length } } })
+const page = (items: unknown[], extra: Record<string, unknown> = { can_send: true }) => ({
+  data: { success: true, data: items, meta: { current_page: 1, last_page: 1, per_page: 20, total: items.length }, ...extra },
+})
+const forbidden = (code: string, message: string) =>
+  new AxiosError('x', '403', undefined, undefined, { status: 403, statusText: '', headers: {}, config: {} as never, data: { success: false, code, message } })
+const READ_ONLY = 'عرض فقط — إرسال قرار الرفض لمدير إدارة الجودة والحوكمة أو للعضو الذي فوّضه.'
 
 const mount = () => render(<MemoryRouter><WorkshopRejectionNoticesPage /></MemoryRouter>)
 
@@ -70,16 +79,103 @@ describe('«الرفض بانتظار الإبلاغ»', () => {
     expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
   })
 
-  it('explains a 403 instead of showing an empty list', async () => {
-    mocks.get.mockRejectedValue(
-      new AxiosError('x', '403', undefined, undefined, {
-        status: 403, statusText: '', headers: {}, config: {} as never,
-        data: { success: false, code: 'SEND_REJECTION_FORBIDDEN', message: 'هذه القائمة متاحة لمن يملك صلاحية إرسال الرفض لمقدم الطلب.' },
-      }),
-    )
+  it('explains a legacy 403 (SEND_REJECTION_FORBIDDEN on the list) instead of showing an empty list', async () => {
+    mocks.get.mockRejectedValue(forbidden('SEND_REJECTION_FORBIDDEN', 'هذه القائمة متاحة لمن يملك صلاحية إرسال الرفض لمقدم الطلب.'))
     mount()
     const box = await screen.findByTestId('queue-forbidden')
     expect(box).toHaveTextContent('لا تملك صلاحية إبلاغ مقدمي الطلبات بالرفض')
     expect(box).toHaveTextContent('هذه القائمة متاحة لمن يملك صلاحية إرسال الرفض لمقدم الطلب.')
+  })
+
+  it('explains the new view refusal (REJECTION_QUEUE_FORBIDDEN)', async () => {
+    mocks.get.mockRejectedValue(forbidden('REJECTION_QUEUE_FORBIDDEN', 'هذه القائمة متاحة لإدارة الجودة والحوكمة والدعم الفني.'))
+    mount()
+    const box = await screen.findByTestId('queue-forbidden')
+    expect(box).toHaveTextContent('لا تملك صلاحية عرض قائمة الرفض بانتظار الإبلاغ')
+    expect(box).toHaveTextContent('هذه القائمة متاحة لإدارة الجودة والحوكمة والدعم الفني.')
+    expect(screen.queryByTestId('rejection-queue-item')).toBeNull()
+  })
+})
+
+describe('«الرفض بانتظار الإبلاغ» — view vs send', () => {
+  it('a support viewer (page can_send false) sees the list read-only: stage, who rejected, reason — no send control', async () => {
+    mocks.get.mockResolvedValue(page([item({ can_send: false }), item({ id: 42, notice_status: 'failed', notice_error: 'SMTP timeout', can_send: false })], { can_send: false }))
+    mount()
+
+    const rows = await screen.findAllByTestId('rejection-queue-item')
+    expect(rows).toHaveLength(2)
+    expect(screen.getByTestId('queue-read-only')).toHaveTextContent(READ_ONLY)
+    expect(rows[0]).toHaveTextContent('المرحلة 3 · إدارة العمليات والتشغيل')
+    expect(rows[0]).toHaveTextContent('عمر')
+    expect(rows[0]).toHaveTextContent('لا توجد قاعة متاحة')
+    expect(rows[1]).toHaveTextContent('تعذّر الإرسال: SMTP timeout')
+    expect(screen.queryByRole('button', { name: /إرسال إلى مقدم الطلب/ })).toBeNull()
+    expect(screen.queryByTestId('rejection-notice-editor')).toBeNull()
+    expect(screen.queryByTestId('queue-row-read-only')).toBeNull()
+    expect(mocks.post).not.toHaveBeenCalled()
+  })
+
+  it('a page can_send false wins over a row can_send true', async () => {
+    mocks.get.mockResolvedValue(page([item({ can_send: true })], { can_send: false }))
+    mount()
+    await screen.findByTestId('rejection-queue-item')
+    expect(screen.getByTestId('queue-read-only')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+  })
+
+  it('missing flags (page and row) → no send control (fail closed)', async () => {
+    const bare = item()
+    delete (bare as Record<string, unknown>).can_send
+    mocks.get.mockResolvedValue(page([bare], {}))
+    mount()
+    await screen.findByTestId('rejection-queue-item')
+    expect(screen.getByTestId('queue-read-only')).toHaveTextContent(READ_ONLY)
+    expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+  })
+
+  it('a missing row flag within a sending page hides that row only', async () => {
+    const bare = item({ id: 43 })
+    delete (bare as Record<string, unknown>).can_send
+    mocks.get.mockResolvedValue(page([item(), item({ id: 42, can_send: false }), bare]))
+    mount()
+
+    const rows = await screen.findAllByTestId('rejection-queue-item')
+    expect(screen.queryByTestId('queue-read-only')).toBeNull()
+    expect(within(rows[0]).getByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeInTheDocument()
+    expect(within(rows[1]).queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+    expect(within(rows[1]).getByTestId('queue-row-read-only')).toBeInTheDocument()
+    expect(within(rows[2]).queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+  })
+
+  it('a send refused with 403 SEND_REJECTION_FORBIDDEN shows an Arabic message and hides the form for that row', async () => {
+    mocks.get.mockResolvedValue(page([item(), item({ id: 42 })]))
+    mocks.post.mockRejectedValueOnce(forbidden('SEND_REJECTION_FORBIDDEN', 'أُلغي تفويضك بإرسال قرار الرفض.'))
+    mount()
+
+    const rows = await screen.findAllByTestId('rejection-queue-item')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'إرسال إلى مقدم الطلب' }))
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'إرسال' }))
+
+    const refused = await within(rows[0]).findByTestId('queue-send-refused')
+    expect(refused).toHaveTextContent('أُلغي تفويضك بإرسال قرار الرفض.')
+    expect(refused).toHaveTextContent(READ_ONLY)
+    expect(within(rows[0]).queryByTestId('rejection-notice-editor')).toBeNull()
+    expect(within(rows[0]).queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+    expect(mocks.post).toHaveBeenCalledTimes(1)
+    // the list stays, no reload was asked for
+    expect(mocks.get).toHaveBeenCalledTimes(1)
+    expect(rows[1]).toBeInTheDocument()
+  })
+
+  it('a 403 without a code (English server text) still closes the row with Arabic copy', async () => {
+    mocks.get.mockResolvedValue(page([item()]))
+    mocks.post.mockRejectedValueOnce(new AxiosError('x', '403', undefined, undefined, { status: 403, statusText: '', headers: {}, config: {} as never, data: { message: 'Forbidden' } }))
+    mount()
+
+    const row = await screen.findByTestId('rejection-queue-item')
+    fireEvent.click(within(row).getByRole('button', { name: 'إرسال إلى مقدم الطلب' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'إرسال' }))
+    expect(await within(row).findByTestId('queue-send-refused')).toHaveTextContent('لا تملك صلاحية')
+    expect(within(row).queryByTestId('rejection-notice-editor')).toBeNull()
   })
 })

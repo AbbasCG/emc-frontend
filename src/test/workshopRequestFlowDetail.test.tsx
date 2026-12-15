@@ -466,7 +466,33 @@ describe('rejected request — notice to the requester', () => {
   it('without the send permission the decision is shown read-only', async () => {
     serve(detail(rejected({}, false)))
     mount()
+    const panel = await screen.findByTestId('rejection-panel')
+    expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+    expect(within(panel).getByTestId('rejection-read-only')).toHaveTextContent('عرض فقط — إرسال قرار الرفض لمدير إدارة الجودة والحوكمة أو للعضو الذي فوّضه.')
+    expect(within(panel).getByTestId('rejection-reason')).toHaveTextContent('لا توجد قاعة متاحة في المواعيد المقترحة')
+  })
+
+  it('a missing can_send_rejection flag hides the send control (fail closed)', async () => {
+    const f = rejected({})
+    // `rejected` builds a fresh actions object (spread of NO_ACTIONS), so dropping the key here touches nothing shared
+    delete (f.actions as Record<string, unknown>).can_send_rejection
+    serve(detail(f))
+    mount()
     await screen.findByTestId('rejection-panel')
     expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+  })
+
+  it('a send refused with 403 SEND_REJECTION_FORBIDDEN shows an Arabic message and hides the editor', async () => {
+    serve(detail(rejected({})))
+    mocks.post.mockRejectedValueOnce(conflict(403, { code: 'SEND_REJECTION_FORBIDDEN', message: 'أُلغي تفويضك بإرسال قرار الرفض.' }))
+    mount()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'إرسال إلى مقدم الطلب' }))
+    fireEvent.click(within(screen.getByTestId('rejection-notice-editor')).getByRole('button', { name: 'إرسال' }))
+
+    expect(await screen.findByTestId('rejection-send-refused')).toHaveTextContent('أُلغي تفويضك بإرسال قرار الرفض.')
+    expect(screen.queryByTestId('rejection-notice-editor')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+    expect(screen.getByTestId('rejection-panel')).toBeInTheDocument()
   })
 })

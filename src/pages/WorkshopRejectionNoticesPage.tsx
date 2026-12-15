@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronLeft, ChevronRight, Inbox, Loader2, MailCheck, RefreshCw, Send, ShieldOff } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Inbox, Loader2, MailCheck, RefreshCw, Send, ShieldOff } from 'lucide-react'
 import {
   fetchRejectionNoticeQueue,
+  REJECTION_QUEUE_FORBIDDEN,
+  SEND_REJECTION_FORBIDDEN,
   sendWorkshopRejectionNotice,
   WorkshopFlowError,
   type RejectionQueueItem,
   type RejectionQueuePage,
 } from '@/api/workshopRequestsApi'
 import { cn } from '@/lib/utils'
-import { formatFlowDateTime, workshopRequestPath, WORKSHOP_REQUESTS_PATH } from '@/components/workshopRequests/flowFormat'
+import {
+  formatFlowDateTime,
+  REJECTION_SEND_READ_ONLY_NOTICE as READ_ONLY_NOTICE,
+  workshopRequestPath,
+  WORKSHOP_REQUESTS_PATH,
+} from '@/components/workshopRequests/flowFormat'
 import { BTN_PRIMARY, BTN_SECONDARY, FLOW_CARD, FOCUS, HINT } from '@/components/workshopRequests/flowUi'
 import { NoticeChip, SentNotice } from '@/components/workshopRequests/RejectionPanel'
 import { RejectionNoticeEditor } from '@/components/workshopRequests/RejectionNoticeEditor'
@@ -21,14 +28,30 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'sent', label: 'تم الإبلاغ' },
 ]
 
-type Load = { state: 'loading' } | { state: 'ready'; page: RejectionQueuePage } | { state: 'forbidden'; message: string } | { state: 'error'; message: string }
+type Load =
+  | { state: 'loading' }
+  | { state: 'ready'; page: RejectionQueuePage }
+  | { state: 'forbidden'; code: string | null; message: string }
+  | { state: 'error'; message: string }
 
-function QueueItem({ item, onSent }: { item: RejectionQueueItem; onSent: (message: string) => void }) {
+const SEND_REFUSED_FALLBACK = 'لا تملك صلاحية إرسال قرار الرفض لهذا الطلب الآن.'
+
+const FORBIDDEN_TITLE: Record<string, string> = {
+  [REJECTION_QUEUE_FORBIDDEN]: 'لا تملك صلاحية عرض قائمة الرفض بانتظار الإبلاغ',
+  // older servers refused the list itself with the send code
+  [SEND_REJECTION_FORBIDDEN]: 'لا تملك صلاحية إبلاغ مقدمي الطلبات بالرفض',
+}
+
+function QueueItem({ item, pageCanSend, onSent }: { item: RejectionQueueItem; pageCanSend: boolean; onSent: (message: string) => void }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [lastError, setLastError] = useState<string | null>(item.notice.status === 'failed' ? item.notice.error : null)
+  // the server refused the send (403, e.g. the delegation was revoked meanwhile): this row stays read-only
+  const [refused, setRefused] = useState<string | null>(null)
   const inFlight = useRef(false)
-  const sendable = item.notice.status === 'pending' || item.notice.status === 'failed'
+  const awaiting = item.notice.status === 'pending' || item.notice.status === 'failed'
+  // both server flags must say yes (missing → false), and a refused send closes the row
+  const sendable = awaiting && pageCanSend && item.can_send && refused === null
 
   async function send(finalText: string): Promise<string | null> {
     if (inFlight.current) return null
@@ -40,6 +63,11 @@ function QueueItem({ item, onSent }: { item: RejectionQueueItem; onSent: (messag
       return null
     } catch (e) {
       const err = e instanceof WorkshopFlowError ? e : null
+      if (err && (err.status === 403 || err.code === SEND_REJECTION_FORBIDDEN)) {
+        setEditing(false)
+        setRefused(err.message || SEND_REFUSED_FALLBACK)
+        return null
+      }
       // already sent / in progress elsewhere: the list is refreshed instead of repeating the send
       if (err && (err.code === 'REJECTION_ALREADY_SENT' || err.code === 'REJECTION_NOTICE_IN_PROGRESS' || err.code === 'NOT_PENDING_REJECTION_NOTICE')) {
         onSent(`${err.message} تم تحديث القائمة.`)
@@ -101,6 +129,14 @@ function QueueItem({ item, onSent }: { item: RejectionQueueItem; onSent: (messag
           {lastError ? <p className="text-[12px] font-bold text-red-700">تعذّر الإرسال: {lastError}</p> : null}
         </div>
       : null}
+      {!sendable && awaiting && lastError ? <p className="text-[12px] font-bold text-red-700">تعذّر الإرسال: {lastError}</p> : null}
+      {refused ?
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800 ring-1 ring-amber-200" role="alert" data-testid="queue-send-refused">
+          {refused} {READ_ONLY_NOTICE}
+        </p>
+      : pageCanSend && !item.can_send && awaiting ?
+        <p className={HINT} data-testid="queue-row-read-only">الإرسال غير متاح لك في هذا الطلب حاليًا.</p>
+      : null}
       {item.notice.status === 'sending' ? <p className={HINT}>جارٍ الإرسال…</p> : null}
 
       {sendable && editing ?
@@ -118,8 +154,8 @@ function QueueItem({ item, onSent }: { item: RejectionQueueItem; onSent: (messag
 
 /**
  * «الرفض بانتظار الإبلاغ»: rejected workshop requests whose requester has not been told yet (and, on the second tab, those already
- * told). Whoever holds the send permission writes the final text and sends it from here or from the request page; anyone else gets a
- * clear 403 explanation instead of an empty list.
+ * told). Only the Quality & Governance manager and the active member he delegated send (server flags `can_send`, page and row); the
+ * support viewers (super_admin, tech_admin, admin) see the list read-only; anyone else gets a clear 403 explanation.
  */
 export default function WorkshopRejectionNoticesPage() {
   const [tab, setTab] = useState<Tab>('open')
@@ -141,7 +177,7 @@ export default function WorkshopRejectionNoticesPage() {
     void fetchRejectionNoticeQueue(tab, page, ctrl.signal).then((res) => {
       if (ctrl.signal.aborted) return
       if (res.ok) setLoad({ state: 'ready', page: res.page })
-      else if (res.status === 403) setLoad({ state: 'forbidden', message: res.message })
+      else if (res.status === 403) setLoad({ state: 'forbidden', code: res.code, message: res.message })
       else setLoad({ state: 'error', message: res.message })
     })
     return () => ctrl.abort()
@@ -219,7 +255,7 @@ export default function WorkshopRejectionNoticesPage() {
         : load.state === 'forbidden' ?
           <div className={cn(FLOW_CARD, 'flex flex-col items-center gap-3 py-10 text-center')} data-testid="queue-forbidden">
             <ShieldOff className="h-10 w-10 text-amber-600" aria-hidden="true" />
-            <p className="text-[15px] font-black text-deepBlue">لا تملك صلاحية إبلاغ مقدمي الطلبات بالرفض</p>
+            <p className="text-[15px] font-black text-deepBlue">{(load.code ? FORBIDDEN_TITLE[load.code] : undefined) ?? 'لا تملك صلاحية عرض هذه القائمة'}</p>
             <p className={cn(HINT, 'max-w-md')}>{load.message}</p>
             <Link to={WORKSHOP_REQUESTS_PATH} className={BTN_SECONDARY}>العودة إلى طلبات البرامج</Link>
           </div>
@@ -233,9 +269,15 @@ export default function WorkshopRejectionNoticesPage() {
             <p className="text-[14px] font-bold text-slate-500">{tab === 'open' ? 'لا توجد حالات رفض بانتظار الإبلاغ.' : 'لا توجد حالات رفض مُبلَّغ عنها بعد.'}</p>
           </div>
         : <>
+            {!load.page.can_send ?
+              <p className="flex items-start gap-2 rounded-2xl bg-slate-50 px-4 py-3 text-[13px] font-bold text-slate-700 ring-1 ring-slate-200" data-testid="queue-read-only">
+                <Eye className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                {READ_ONLY_NOTICE}
+              </p>
+            : null}
             <ul className="space-y-4" aria-label={tab === 'open' ? 'حالات بانتظار الإبلاغ' : 'حالات تم الإبلاغ عنها'}>
               {load.page.items.map((item) => (
-                <QueueItem key={`${item.id}-${item.notice.status}`} item={item} onSent={onSent} />
+                <QueueItem key={`${item.id}-${item.notice.status}`} item={item} pageCanSend={load.page.can_send} onSent={onSent} />
               ))}
             </ul>
             {load.page.meta.last_page > 1 ?

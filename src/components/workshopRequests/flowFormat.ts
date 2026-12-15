@@ -62,6 +62,9 @@ export const OPERATIONS_BOARD_PATH = '/dashboard/operations/board'
 export const WORKSHOP_REQUESTS_PATH = '/dashboard/admin/workshop-requests'
 export const REJECTION_NOTICES_PATH = '/dashboard/admin/workshop-requests/rejection-notices'
 
+/** Who may send the final rejection notice — shown wherever a rejection is visible read-only (support viewers, other staff). */
+export const REJECTION_SEND_READ_ONLY_NOTICE = 'عرض فقط — إرسال قرار الرفض لمدير إدارة الجودة والحوكمة أو للعضو الذي فوّضه.'
+
 export const boardTaskPath = (taskId: number) => `${OPERATIONS_BOARD_PATH}?task=${taskId}`
 export const programConsolePath = (programId: number) => `${PROGRAMS_CONSOLE_PATH}?id=${programId}`
 export const workshopRequestPath = (id: number) => `${WORKSHOP_REQUESTS_PATH}/${id}`

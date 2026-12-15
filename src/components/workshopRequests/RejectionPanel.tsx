@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { MailWarning, Send, ShieldAlert } from 'lucide-react'
-import { sendWorkshopRejectionNotice, type FlowRejection, type RejectionNotice } from '@/api/workshopRequestsApi'
+import { Eye, MailWarning, Send, ShieldAlert } from 'lucide-react'
+import { SEND_REJECTION_FORBIDDEN, sendWorkshopRejectionNotice, type FlowRejection, type RejectionNotice } from '@/api/workshopRequestsApi'
 import { cn } from '@/lib/utils'
-import { formatFlowDateTime } from './flowFormat'
+import { formatFlowDateTime, REJECTION_SEND_READ_ONLY_NOTICE } from './flowFormat'
 import { BTN_PRIMARY, FLOW_CARD, HINT, SECTION_TITLE, type RunFlowAction } from './flowUi'
 import { RejectionNoticeEditor } from './RejectionNoticeEditor'
 
@@ -43,8 +43,9 @@ export function SentNotice({ notice }: { notice: RejectionNotice }) {
 }
 
 /**
- * The rejected request, as the staff see it: the internal decision (who, where, when, why) and the requester notice's state. Whoever
- * holds the send permission writes the final text here and sends it; a failed delivery can be retried.
+ * The rejected request, as the staff see it: the internal decision (who, where, when, why) and the requester notice's state. Only the
+ * Quality & Governance manager and the active member he delegated (server flag `actions.can_send_rejection`) write the final text here
+ * and send it; a failed delivery can be retried. A send the server refuses (403) closes the editor and leaves the panel read-only.
  */
 export function RejectionPanel({
   requestId,
@@ -60,8 +61,10 @@ export function RejectionPanel({
   run: RunFlowAction
 }) {
   const [editing, setEditing] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const notice = rejection.notice
-  const sendable = canSend && (notice.status === 'pending' || notice.status === 'failed')
+  const awaiting = notice.status === 'pending' || notice.status === 'failed'
+  const sendable = canSend && refused === null && awaiting
 
   return (
     <section className={cn(FLOW_CARD, 'ring-red-200')} aria-labelledby="rejection-title" data-testid="rejection-panel">
@@ -109,6 +112,17 @@ export function RejectionPanel({
         : null}
         {notice.status === 'sending' ? <p className={HINT}>جارٍ إرسال القرار لمقدم الطلب…</p> : null}
 
+        {refused ?
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800 ring-1 ring-amber-200" role="alert" data-testid="rejection-send-refused">
+            {refused} {REJECTION_SEND_READ_ONLY_NOTICE}
+          </p>
+        : !canSend && awaiting ?
+          <p className="flex items-start gap-2 text-[12px] font-bold text-slate-600" data-testid="rejection-read-only">
+            <Eye className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+            {REJECTION_SEND_READ_ONLY_NOTICE}
+          </p>
+        : null}
+
         {sendable && !editing ?
           <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => setEditing(true)}>
             <Send className="h-4 w-4" aria-hidden="true" />
@@ -124,6 +138,11 @@ export function RejectionPanel({
             onCancel={() => setEditing(false)}
             onSend={async (finalText) => {
               const err = await run(() => sendWorkshopRejectionNotice(requestId, finalText))
+              if (err && (err.status === 403 || err.code === SEND_REJECTION_FORBIDDEN)) {
+                setEditing(false)
+                setRefused(err.message || 'لا تملك صلاحية إرسال قرار الرفض لهذا الطلب الآن.')
+                return null
+              }
               if (!err) setEditing(false)
               return err ? err.message : null
             }}

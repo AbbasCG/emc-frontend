@@ -725,6 +725,7 @@ const FLOW_ERROR_COPY: Record<string, string> = {
   REJECTION_NOTICE_IN_PROGRESS: 'الإرسال جارٍ بالفعل؛ حدّث الصفحة بعد قليل.',
   NOT_PENDING_REJECTION_NOTICE: 'لا يوجد رفض بانتظار الإبلاغ في هذا الطلب.',
   SEND_REJECTION_FORBIDDEN: 'لا تملك صلاحية إرسال الرفض لمقدم الطلب.',
+  REJECTION_QUEUE_FORBIDDEN: 'لا تملك صلاحية عرض قائمة الرفض بانتظار الإبلاغ.',
   OPERATIONS_SETUP_INCOMPLETE: 'أكمل متطلبات التجهيز قبل القبول.',
   SETUP_ONLY_AT_OPERATIONS_STEP: 'متطلبات التجهيز تُسجَّل في مرحلة إدارة العمليات والتشغيل فقط.',
 }
@@ -863,7 +864,12 @@ export function linkWorkshopRequestProgram(id: number, courseId: number, expecte
   return postFlow(`/admin/workshop-requests/${id}/link-program`, { course_id: courseId, expected_step: expectedStep }, 'تعذّر ربط البرنامج.')
 }
 
-/** POST …/send-rejection — 200 sent; 502 failed (the error carries the request, retry allowed). */
+/** The send action was refused (403): only the Quality & Governance manager and the active member he delegated may send. */
+export const SEND_REJECTION_FORBIDDEN = 'SEND_REJECTION_FORBIDDEN'
+/** The rejection-notices list itself was refused (403). Older servers answered the list with SEND_REJECTION_FORBIDDEN. */
+export const REJECTION_QUEUE_FORBIDDEN = 'REJECTION_QUEUE_FORBIDDEN'
+
+/** POST …/send-rejection — 200 sent; 502 failed (the error carries the request, retry allowed); 403 SEND_REJECTION_FORBIDDEN refused. */
 export function sendWorkshopRejectionNotice(id: number, finalText: string): Promise<FlowActionResult> {
   return postFlow(`/admin/workshop-requests/${id}/send-rejection`, { final_text: finalText.trim() }, 'تعذّر إرسال الرفض لمقدم الطلب.')
 }
@@ -887,14 +893,20 @@ export interface RejectionQueueItem {
   rejected_at: string | null
   reason: string | null
   notice: RejectionNotice
+  /** The viewer may send this row's notice now (server-decided). Missing or not `true` → false (fail closed). */
+  can_send: boolean
 }
 
 export interface RejectionQueuePage {
   items: RejectionQueueItem[]
   meta: { current_page: number; last_page: number; total: number }
+  /** The viewer may send rejection notices at all. Support viewers (super_admin, tech_admin, admin) get false: read-only. */
+  can_send: boolean
 }
 
-export type RejectionQueueResult = { ok: true; page: RejectionQueuePage } | { ok: false; status: number | null; message: string }
+export type RejectionQueueResult =
+  | { ok: true; page: RejectionQueuePage }
+  | { ok: false; status: number | null; code: string | null; message: string }
 
 function parseQueueItem(raw: Record<string, unknown>): RejectionQueueItem | null {
   const id = numOrNull(raw.id)
@@ -923,6 +935,7 @@ function parseQueueItem(raw: Record<string, unknown>): RejectionQueueItem | null
     rejected_at: textOrNull(raw.rejected_at),
     reason: typeof raw.reason === 'string' ? raw.reason : null,
     notice,
+    can_send: bool(raw.can_send),
   }
 }
 
@@ -939,10 +952,12 @@ export async function fetchRejectionNoticeQueue(status: RejectionQueueFilter, pa
       page: {
         items,
         meta: { current_page: numOrNull(meta.current_page) ?? page, last_page: numOrNull(meta.last_page) ?? 1, total: numOrNull(meta.total) ?? items.length },
+        // top-level `can_send` (also read from `meta` in case the server nests it); anything but `true` → read-only
+        can_send: bool(body.can_send) || bool(meta.can_send),
       },
     }
   } catch (e) {
     const err = toFlowError(e, 'تعذّر تحميل قائمة الرفض بانتظار الإبلاغ.')
-    return { ok: false, status: err.status, message: err.message }
+    return { ok: false, status: err.status, code: err.code, message: err.message }
   }
 }
