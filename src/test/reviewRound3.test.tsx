@@ -27,6 +27,8 @@ vi.mock('@/api/taskScopeApi', () => ({ fetchTaskScopeDepartments: api.scopeDepar
 vi.mock('@/api/tasksApi', () => ({ fetchTasks: api.fetchTasks, fetchMyTasks: vi.fn(), fetchTask: vi.fn(), updateTask: vi.fn(), addTaskComment: vi.fn() }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 7, name: 'مدير' } }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+// The task window's «الإجراء التالي» card reads the task's actions through the HTTP client: nothing is served here (no action offered).
+vi.mock('@/api/axios', () => ({ default: { get: vi.fn(async () => ({ data: { success: true, data: { available_actions: [] } } })), post: vi.fn(), patch: vi.fn(), put: vi.fn() } }))
 
 import TaskCreateModal from '@/components/operations/TaskCreateModal'
 import TaskReassignModal from '@/components/operations/TaskReassignModal'

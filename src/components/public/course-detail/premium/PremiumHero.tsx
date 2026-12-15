@@ -29,8 +29,10 @@ type Props = {
   rating: number | null
   reviewCount: number
   wishlisted: boolean
-  onToggleWishlist: () => void
-  onShare: () => void
+  /** Absent → no wishlist button (the marketing preview). */
+  onToggleWishlist?: () => void
+  /** Absent → no share button (the marketing preview). */
+  onShare?: () => void
   onVideoPreview?: () => void
   cta: ReactNode
   /** «متى؟» (ProgramScheduleLine): right under the title, so the date is seen before the enroll button without scrolling. */
@@ -168,27 +170,31 @@ export default function PremiumHero({
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {cta}
-            <button
-              type="button"
-              onClick={onShare}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/[0.14] px-3.5 text-sm font-bold text-white backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-white/40 hover:bg-white/25"
-            >
-              <Share2 className="h-4 w-4" />
-              مشاركة
-            </button>
-            <button
-              type="button"
-              onClick={onToggleWishlist}
-              aria-label={wishlisted ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
-              className={cn(
-                'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
-                wishlisted
-                  ? 'border-rose-300/35 bg-rose-400/18 text-rose-100'
-                  : 'border-white/25 bg-white/[0.14] text-white hover:border-white/40 hover:bg-white/25',
-              )}
-            >
-              <Heart className={cn('h-4 w-4', wishlisted && 'fill-current')} />
-            </button>
+            {onShare ?
+              <button
+                type="button"
+                onClick={onShare}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/[0.14] px-3.5 text-sm font-bold text-white backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-white/40 hover:bg-white/25"
+              >
+                <Share2 className="h-4 w-4" />
+                مشاركة
+              </button>
+            : null}
+            {onToggleWishlist ?
+              <button
+                type="button"
+                onClick={onToggleWishlist}
+                aria-label={wishlisted ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+                className={cn(
+                  'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
+                  wishlisted
+                    ? 'border-rose-300/35 bg-rose-400/18 text-rose-100'
+                    : 'border-white/25 bg-white/[0.14] text-white hover:border-white/40 hover:bg-white/25',
+                )}
+              >
+                <Heart className={cn('h-4 w-4', wishlisted && 'fill-current')} />
+              </button>
+            : null}
           </div>
         </motion.div>
 

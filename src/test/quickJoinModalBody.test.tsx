@@ -253,7 +253,7 @@ describe('QuickJoinModalBody — learning path', () => {
     await fillAndSubmit(user)
 
     await waitFor(() => expect(screen.getByText('quickJoin.success.titleWithProgram')).toBeInTheDocument())
-    expect(enrollInLearningPath).toHaveBeenCalledWith('data-path')
+    expect(enrollInLearningPath).toHaveBeenCalledWith('data-path', 3)
     expect(screen.getByRole('link', { name: /quickJoin\.success\.startLearning/ })).toHaveAttribute('href', '/dashboard/student/learning-paths/3')
   })
 

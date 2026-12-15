@@ -1,7 +1,13 @@
 import axios from 'axios'
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
-import { forgetRegistrationSource, rememberedRegistrationSource, type RegistrationSource } from '@/utils/registrationSource'
+import {
+  forgetRegistrationSource,
+  forgetViaCode,
+  rememberedRegistrationSource,
+  withViaSourceCode,
+  type RegistrationSource,
+} from '@/utils/registrationSource'
 
 /** Avoid generic global 422 toast — Register page shows field-level errors */
 const silent = { skipErrorToast: true as const }
@@ -22,6 +28,8 @@ export type RegistrationSubmitPayload = {
   phone_country_code?: string
   /** Where the registration came from (allowlisted and set once by the server). Omitted = the one remembered for this course, if any. */
   source?: RegistrationSource
+  /** «مصدر رابط التسجيل»: the platform link code (`?via=`) of THIS course. Omitted = the one remembered for this course, if any. */
+  source_code?: string
 }
 
 /** Body for POST `/courses/{id}/register` — course id is in the URL */
@@ -33,12 +41,19 @@ export type RegistrationResponse = {
   payment_id?: number | null
 }
 
-/** The remembered source (see `registrationSource.ts`) is attached unless the caller named one. */
+/** The remembered source and platform link code (see `registrationSource.ts`) are attached unless the caller named them. */
 function withSource<T extends { source?: RegistrationSource }>(courseId: number, body: T): T {
-  if (body.source) return body
-  const remembered = rememberedRegistrationSource(courseId)
+  const remembered = body.source ? null : rememberedRegistrationSource(courseId)
 
-  return remembered ? { ...body, source: remembered } : body
+  return withViaSourceCode('course', courseId, remembered ? { ...body, source: remembered } : body)
+}
+
+/**
+ * The platform link code is kept until the registration is active: a paid registration (it answers with a checkout page) keeps it for
+ * the checkout and a retried payment; anything else (free, pending approval, already registered) is done with it.
+ */
+function settleViaCode(courseId: number, checkoutUrl: string | null | undefined): void {
+  if (!checkoutUrl) forgetViaCode('course', courseId)
 }
 
 /**
@@ -61,6 +76,7 @@ export async function registerForCourse(
   const res = await apiClient.post<{ data: RegistrationResponse }>(path, withSource(courseId, body), silent)
   const out = unwrapData<RegistrationResponse>(res.data)
   forgetRegistrationSource(courseId)
+  settleViaCode(courseId, out?.checkout_url)
   if (import.meta.env.DEV) {
     console.log('[EMC registration submit] response', { httpStatus: res.status, id: out?.id })
   }
@@ -88,7 +104,9 @@ export async function submitCourseRegistration(
     }
     const res = await apiClient.post<{ data: RegistrationResponse }>('/register', withSource(course_id, payload), silent)
     forgetRegistrationSource(course_id)
-    return unwrapData<RegistrationResponse>(res.data)
+    const out = unwrapData<RegistrationResponse>(res.data)
+    settleViaCode(course_id, out?.checkout_url)
+    return out
   }
 }
 
@@ -118,15 +136,17 @@ function statusOf(body: unknown): string | null {
  */
 export async function registerSignedInForCourse(courseId: number, source: RegistrationSource): Promise<SignedInRegistration> {
   try {
-    const res = await apiClient.post<unknown>(`/courses/${courseId}/register`, { source }, silent)
+    const res = await apiClient.post<unknown>(`/courses/${courseId}/register`, withViaSourceCode('course', courseId, { source }), silent)
     const b = rec(res.data) ?? {}
     const checkout = typeof b.checkout_url === 'string' && b.checkout_url ? b.checkout_url : null
     forgetRegistrationSource(courseId)
+    settleViaCode(courseId, checkout)
 
     return { status: statusOf(res.data), checkoutUrl: checkout, alreadyRegistered: false }
   } catch (e) {
     if (axios.isAxiosError(e) && e.response?.status === 409) {
       forgetRegistrationSource(courseId)
+      forgetViaCode('course', courseId)
       return { status: statusOf(e.response.data), checkoutUrl: null, alreadyRegistered: true }
     }
     throw e

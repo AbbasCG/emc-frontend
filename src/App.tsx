@@ -303,6 +303,11 @@ const HrVolunteerPointsApprovalPage = lazy(() => import('./pages/hr/HrVolunteerP
 // ── Lazy: workshop request workflow ──────────────────────────────────────────
 const WorkshopRequestsPage        = lazy(() => import('./pages/WorkshopRequestsPage'))
 const WorkshopRequestDetailPage   = lazy(() => import('./pages/WorkshopRequestDetailPage'))
+const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectionNoticesPage'))
+const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
+const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
+const ProgramsInsightsPage        = lazy(() => import('./pages/insights/ProgramsInsightsPage'))
+const QualityInsightsPage         = lazy(() => import('./pages/insights/QualityInsightsPage'))
 
 // ── Lazy: dashboard pages — super admin ──────────────────────────────────────
 const SuperAdminOverviewPage      = lazy(() => import('./pages/super-admin/SuperAdminOverviewPage'))
@@ -898,7 +903,12 @@ function App() {
                   <Route path="/dashboard/admin/ai/insights" element={<AdminAiInsightsPage />} />
                   <Route path="/dashboard/admin/ai/usage" element={<AdminAiUsagePage />} />
                   <Route path="/dashboard/admin/workshop-requests" element={<Suspense fallback={<RouteFallback />}><WorkshopRequestsPage /></Suspense>} />
+                  <Route path="/dashboard/admin/workshop-requests/rejection-notices" element={<Suspense fallback={<RouteFallback />}><WorkshopRejectionNoticesPage /></Suspense>} />
                   <Route path="/dashboard/admin/workshop-requests/:id" element={<Suspense fallback={<RouteFallback />}><WorkshopRequestDetailPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/materials" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialsPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/materials/:type/:id/preview" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialPreviewPage /></Suspense>} />
+                  <Route path="/dashboard/programs/insights" element={<Suspense fallback={<RouteFallback />}><ProgramsInsightsPage /></Suspense>} />
+                  <Route path="/dashboard/quality/insights" element={<Suspense fallback={<RouteFallback />}><QualityInsightsPage /></Suspense>} />
                   </Route>
 
                   {/* ── Admin alias routes (requirement list) redirect to canonical paths ── */}

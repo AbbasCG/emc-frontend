@@ -1,5 +1,5 @@
 import api from './axios'
-import { forgetRegistrationSource, rememberedRegistrationSource } from '@/utils/registrationSource'
+import { forgetRegistrationSource, forgetViaCode, rememberedRegistrationSource, withViaSourceCode } from '@/utils/registrationSource'
 
 export interface CheckoutResult {
   success: boolean
@@ -15,13 +15,16 @@ export interface CheckoutResult {
  */
 export async function initiateCheckout(courseId: number, couponCode?: string | null): Promise<CheckoutResult> {
   const source = rememberedRegistrationSource(courseId)
-  const body = { ...(couponCode ? { coupon_code: couponCode } : {}), ...(source ? { source } : {}) }
+  // «مصدر رابط التسجيل»: the platform link code remembered for THIS course only (never another item's)
+  const body = withViaSourceCode('course', courseId, { ...(couponCode ? { coupon_code: couponCode } : {}), ...(source ? { source } : {}) })
   const res = await api.post(
     `/courses/${courseId}/checkout`,
     Object.keys(body).length > 0 ? body : undefined,
     { skipErrorToast: true },
   )
   forgetRegistrationSource(courseId)
+  // a free checkout (coupon to €0) is an active enrolment now; a paid one keeps the code until the payment is done (a retry sends it again)
+  if ((res.data as Partial<CheckoutResult> | undefined)?.free === true) forgetViaCode('course', courseId)
   return res.data
 }
 

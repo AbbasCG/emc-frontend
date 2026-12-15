@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   BadgeDollarSign,
   Calendar,
@@ -26,6 +25,7 @@ import type { FinanceOrder } from '@/types/intelligence'
 import { FinanceSubnav } from '@/components/intelligence'
 import toast from '@/lib/toast'
 import FinanceDate from '@/components/finance/FinanceDate'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { formatFinanceForeignCurrency, formatFinanceDateTime } from '@/utils/financeFormatters'
 
 /* ─── Status config ────────────────────────────────────────────────────────── */
@@ -137,109 +137,91 @@ function OrderDrawer({ order, onClose }: { order: FinanceOrder; onClose: () => v
   const name = order.user?.name ?? 'مجهول'
   const phone = [order.user?.phone_country_code, order.user?.phone].filter(Boolean).join(' ') || null
 
-  return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0" style={{ zIndex: 300 }} onClick={onClose}>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
-        <motion.aside
-          initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-          transition={{ type: 'spring', stiffness: 380, damping: 40 }}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute inset-y-0 start-0 flex w-full max-w-[420px] flex-col bg-white shadow-2xl"
-          dir="rtl"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0077B6]/10">
-                <Receipt size={16} className="text-[#0077B6]" />
-              </div>
-              <div>
-                <p className="text-[14px] font-black text-slate-800">{order.order_number}</p>
-                <p className="text-[11px] text-slate-400">تفاصيل الطلب</p>
-              </div>
-            </div>
-            <button type="button" onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:bg-slate-50">
-              <X size={14} />
-            </button>
-          </div>
-
-          {/* Body */}
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-            {/* Student info */}
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/50 px-4 py-3.5">
-              <Avatar name={name} src={order.user?.avatar_url} px={44} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-black text-slate-800">{name}</p>
-                {order.user?.email && (
-                  <p className="truncate text-[11px] text-slate-400">{order.user.email}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Contact */}
-            <div className="space-y-2">
-              <CopyRow icon={Mail} label="البريد الإلكتروني" value={order.user?.email} />
-              <CopyRow icon={Phone} label="الهاتف" value={phone} mono />
-              <CopyRow icon={ClipboardList} label="رقم الطلب" value={order.order_number} mono />
-              {order.invoice && (
-                <CopyRow icon={FileText} label="رقم الفاتورة" value={order.invoice.invoice_number} mono />
-              )}
-            </div>
-
-            {/* Order details */}
-            <div className="overflow-hidden rounded-2xl border border-slate-100">
-              <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3">
-                <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">تفاصيل الطلب</p>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {[
-                  { label: 'الحالة',        value: <StatusBadge status={order.status} /> },
-                  { label: 'المبلغ',         value: <span dir="ltr" className="font-black text-slate-800">{fmtCurrency(order.total, order.currency)}</span> },
-                  order.subtotal != null ? { label: 'المبلغ الأساسي', value: fmtCurrency(order.subtotal, order.currency) } : null,
-                  order.tax_amount != null ? { label: 'الضريبة', value: fmtCurrency(order.tax_amount, order.currency) } : null,
-                  { label: 'طريقة الدفع',   value: order.payment_provider ?? '—' },
-                  { label: 'النوع',          value: order.type ?? '—' },
-                  { label: 'تاريخ الدفع',   value: <FinanceDate value={order.paid_at} showTime /> },
-                  { label: 'تاريخ الإنشاء', value: <FinanceDate value={order.created_at} showTime /> },
-                ].filter(Boolean).map((row, i) => (
-                  <div key={i} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <span className="shrink-0 text-[11px] font-bold text-slate-400">{(row as { label: string }).label}</span>
-                    <span className="text-end text-[12px] font-semibold text-slate-600">{(row as { value: React.ReactNode }).value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Course / item */}
-            {order.course && (
-              <div className="overflow-hidden rounded-2xl border border-slate-100">
-                <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">البرنامج / الدورة</p>
-                </div>
-                <div className="px-4 py-3.5">
-                  <p className="text-[13px] font-bold text-slate-800">{order.course.title}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Invoice download */}
-            {order.invoice && (
-              <button
-                type="button"
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0077B6]/[0.08] py-3 text-[13px] font-black text-[#0077B6] transition hover:bg-[#0077B6]/[0.14]"
-              >
-                <Download size={14} />
-                تحميل الفاتورة
-              </button>
-            )}
-          </div>
-        </motion.aside>
+  // The shell (src/components/ui/CenteredDialog.tsx): a centered window in a portal on the body, focus trapped and returned,
+  // Escape and the backdrop close it, the page behind does not scroll.
+  return (
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="md"
+      testId="finance-order-detail"
+      leading={
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-customBlue/10">
+          <Receipt size={16} className="text-customBlue" />
+        </div>
+      }
+      title={order.order_number}
+      subtitle="تفاصيل الطلب"
+      bodyClassName="space-y-4 bg-white"
+    >
+      {/* Student info */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/50 px-4 py-3.5">
+        <Avatar name={name} src={order.user?.avatar_url} px={44} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-black text-slate-800">{name}</p>
+          {order.user?.email && (
+            <p className="truncate text-[11px] text-slate-400">{order.user.email}</p>
+          )}
+        </div>
       </div>
-    </AnimatePresence>,
-    document.body,
+
+      {/* Contact */}
+      <div className="space-y-2">
+        <CopyRow icon={Mail} label="البريد الإلكتروني" value={order.user?.email} />
+        <CopyRow icon={Phone} label="الهاتف" value={phone} mono />
+        <CopyRow icon={ClipboardList} label="رقم الطلب" value={order.order_number} mono />
+        {order.invoice && (
+          <CopyRow icon={FileText} label="رقم الفاتورة" value={order.invoice.invoice_number} mono />
+        )}
+      </div>
+
+      {/* Order details */}
+      <div className="overflow-hidden rounded-2xl border border-slate-100">
+        <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">تفاصيل الطلب</p>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {[
+            { label: 'الحالة',        value: <StatusBadge status={order.status} /> },
+            { label: 'المبلغ',         value: <span dir="ltr" className="font-black text-slate-800">{fmtCurrency(order.total, order.currency)}</span> },
+            order.subtotal != null ? { label: 'المبلغ الأساسي', value: fmtCurrency(order.subtotal, order.currency) } : null,
+            order.tax_amount != null ? { label: 'الضريبة', value: fmtCurrency(order.tax_amount, order.currency) } : null,
+            { label: 'طريقة الدفع',   value: order.payment_provider ?? '—' },
+            { label: 'النوع',          value: order.type ?? '—' },
+            { label: 'تاريخ الدفع',   value: <FinanceDate value={order.paid_at} showTime /> },
+            { label: 'تاريخ الإنشاء', value: <FinanceDate value={order.created_at} showTime /> },
+          ].filter(Boolean).map((row, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span className="shrink-0 text-[11px] font-bold text-slate-400">{(row as { label: string }).label}</span>
+              <span className="text-end text-[12px] font-semibold text-slate-600">{(row as { value: React.ReactNode }).value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Course / item */}
+      {order.course && (
+        <div className="overflow-hidden rounded-2xl border border-slate-100">
+          <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+            <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">البرنامج / الدورة</p>
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-[13px] font-bold text-slate-800">{order.course.title}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Invoice download */}
+      {order.invoice && (
+        <button
+          type="button"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0077B6]/[0.08] py-3 text-[13px] font-black text-[#0077B6] transition hover:bg-[#0077B6]/[0.14]"
+        >
+          <Download size={14} />
+          تحميل الفاتورة
+        </button>
+      )}
+    </CenteredDialog>
   )
 }
 

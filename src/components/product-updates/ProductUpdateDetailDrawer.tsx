@@ -1,10 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
-  X, Megaphone, Edit2, Trash2, Send, ExternalLink, CheckCircle, Eye, ArrowLeft, Rocket,
+  Megaphone, Edit2, Trash2, Send, ExternalLink, CheckCircle, Eye, ArrowLeft, Rocket,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { ProductUpdate } from '@/api/productUpdatesApi'
 import {
   formatProductUpdateCount,
@@ -29,9 +28,6 @@ type Props = {
   onDelete: (item: ProductUpdate) => void
 }
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
 export function ProductUpdateDetailDrawer({
   item,
   onClose,
@@ -41,103 +37,62 @@ export function ProductUpdateDetailDrawer({
   onDelete,
 }: Props) {
   const reduce = useReducedMotion()
-  const panelRef = useRef<HTMLElement>(null)
-  const closeBtnRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!item) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    closeBtnRef.current?.focus()
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-        return
-      }
-      if (e.key !== 'Tab' || !panelRef.current) return
-      const nodes = panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)
-      if (nodes.length === 0) return
-      const first = nodes[0]
-      const last = nodes[nodes.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [item, onClose])
-
-  if (typeof document === 'undefined') return null
-
   const tm = item ? getTypeMeta(item) : null
   const TypeIcon = tm?.icon ?? Megaphone
 
-  return createPortal(
-    <AnimatePresence>
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape for the top layer only,
+  // the page behind does not scroll. The admin actions stay in its footer.
+  return (
+    <CenteredDialog
+      open={Boolean(item && tm)}
+      onClose={onClose}
+      size="md"
+      testId="product-update-detail"
+      closeLabel="إغلاق"
+      initialFocus="panel"
+      leading={
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-customBlue/15 to-brand-500/10 ring-1 ring-customBlue/15">
+          <TypeIcon className="h-5 w-5 text-customBlue" aria-hidden />
+        </div>
+      }
+      eyebrow={<span className="text-customBlue">ما الجديد؟</span>}
+      title="تفاصيل تحديثات المنصة"
+      bodyClassName="bg-white"
+      footer={
+        item ?
+          <div className="flex flex-wrap gap-2" dir="rtl">
+            {item.status === 'draft' && (
+              <button
+                type="button"
+                onClick={() => onPublish(item)}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden />
+                نشر
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onEdit(item)}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-bold text-deepBlue transition hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue/40"
+            >
+              <Edit2 className="h-3.5 w-3.5" aria-hidden />
+              تعديل
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(item)}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400/50"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              حذف
+            </button>
+          </div>
+        : null
+      }
+    >
       {item && tm && (
         <>
-          <motion.button
-            type="button"
-            aria-label="إغلاق تفاصيل التحديث"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduce ? 0 : 0.2 }}
-            className="fixed inset-0 z-[200] bg-[#0F172A]/45 backdrop-blur-[3px]"
-            onClick={onClose}
-          />
-          <motion.aside
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="product-update-drawer-title"
-            dir="rtl"
-            initial={reduce ? { opacity: 0 } : { x: '100%' }}
-            animate={reduce ? { opacity: 1 } : { x: 0 }}
-            exit={reduce ? { opacity: 0 } : { x: '100%' }}
-            transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-            className="fixed inset-y-0 right-0 z-[201] flex w-full max-w-[min(100vw,480px)] flex-col border-l border-ink-100/80 bg-white shadow-[-16px_0_48px_rgba(15,23,42,0.14)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Sticky header */}
-            <header className="sticky top-0 z-10 border-b border-ink-100 bg-white/95 px-5 py-4 backdrop-blur-md">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-customBlue/15 to-brand-500/10 ring-1 ring-customBlue/15">
-                    <TypeIcon className="h-5 w-5 text-customBlue" aria-hidden />
-                  </div>
-                  <div className="min-w-0 text-right">
-                    <p className="text-[10px] font-black uppercase tracking-[0.14em] text-customBlue">
-                      ما الجديد؟
-                    </p>
-                    <h2 id="product-update-drawer-title" className="mt-0.5 text-base font-black text-deepBlue sm:text-lg">
-                      تفاصيل تحديثات المنصة
-                    </h2>
-                  </div>
-                </div>
-                <button
-                  ref={closeBtnRef}
-                  type="button"
-                  onClick={onClose}
-                  aria-label="إغلاق"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-ink-100 text-deepBlue/70 transition hover:border-customBlue/35 hover:bg-brand-50 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue/40"
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-            </header>
-
-            {/* Scrollable body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
               {/* Metadata */}
               <div className="flex flex-wrap items-center gap-2">
                 <TypeBadge item={item} />
@@ -386,43 +341,8 @@ export function ProductUpdateDetailDrawer({
                   </div>
                 </motion.div>
               </section>
-            </div>
-
-            {/* Sticky admin footer */}
-            <footer className="sticky bottom-0 border-t border-ink-100 bg-slate-50/95 px-5 py-3 backdrop-blur-md">
-              <div className="flex flex-wrap gap-2" dir="rtl">
-                {item.status === 'draft' && (
-                  <button
-                    type="button"
-                    onClick={() => onPublish(item)}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden />
-                    نشر
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onEdit(item)}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-bold text-deepBlue transition hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue/40"
-                >
-                  <Edit2 className="h-3.5 w-3.5" aria-hidden />
-                  تعديل
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(item)}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400/50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                  حذف
-                </button>
-              </div>
-            </footer>
-          </motion.aside>
         </>
       )}
-    </AnimatePresence>,
-    document.body,
+    </CenteredDialog>
   )
 }

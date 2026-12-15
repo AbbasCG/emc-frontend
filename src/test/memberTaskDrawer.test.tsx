@@ -16,7 +16,9 @@ vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), war
 
 import OpsTasksMyPage from '@/pages/operations/admin/OpsTasksMyPage'
 import OpsTasksKanbanPage from '@/pages/operations/admin/OpsTasksKanbanPage'
-import { acceptMyTask, commentOnMyTask, fetchMyTask, fetchMyTasks, setMyTaskStatus, toggleMyChecklist } from '@/api/tasksApi'
+import * as tasksApi from '@/api/tasksApi'
+import { acceptMyTask, commentOnMyTask, fetchMyTask, fetchMyTasks, toggleMyChecklist } from '@/api/tasksApi'
+import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints'
 import { taskApiMessage } from '@/api/taskErrors'
 
 const httpError = (status: number, data: unknown = {}) =>
@@ -51,16 +53,17 @@ describe('own-only task endpoints (the real api layer)', () => {
     expect(t.checklist?.[0]).toMatchObject({ id: 5, label: 'خطوة أولى', done: false })
   })
 
-  it('comments with { comment }, ticks with { is_completed }, moves with PATCH /my-work/tasks/{id}/status', async () => {
+  it('comments with { comment }, ticks with { is_completed }; there is no free status write any more', async () => {
     http.post.mockResolvedValue({ data: { success: true } })
     http.put.mockResolvedValue({ data: { success: true } })
-    http.patch.mockResolvedValue({ data: { success: true } })
     await commentOnMyTask(12, 'تم')
     await toggleMyChecklist(12, 5, true)
-    await setMyTaskStatus(12, 'needs_evaluation')
     expect(http.post.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/comments', { comment: 'تم' }])
     expect(http.put.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/checklist/5', { is_completed: true }])
-    expect(http.patch.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/status', { status: 'needs_evaluation' }])
+    // the stage moves only through POST /operations/tasks/{id}/actions: the member endpoints send nothing for a status
+    expect('setMyTaskStatus' in tasksApi).toBe(false)
+    await MEMBER_ENDPOINTS.patch(12, { status: 'needs_evaluation' })
+    expect(http.patch).not.toHaveBeenCalled()
   })
 
   it('403 / 404 / 409 / 423 become Arabic, never the framework text', async () => {
@@ -68,10 +71,8 @@ describe('own-only task endpoints (the real api layer)', () => {
     await expect(fetchMyTask(12)).rejects.toThrow('ليست لديك صلاحية لهذا الإجراء على هذه المهمة.')
     http.get.mockRejectedValue(httpError(404, { message: 'Not Found' }))
     await expect(fetchMyTask(12)).rejects.toThrow('هذه المهمة غير موجودة أو لم تعد مسندة إليك.')
-    http.patch.mockRejectedValue(httpError(409, { message: 'Conflict' }))
-    await expect(setMyTaskStatus(12, 'planning')).rejects.toThrow('اقبل المهمة أولًا قبل تحريك حالتها.')
-    http.patch.mockRejectedValue(httpError(423, { message: 'Locked' }))
-    await expect(setMyTaskStatus(12, 'planning')).rejects.toThrow('هذه المهمة مقفلة ولا يمكن تحريكها.')
+    http.put.mockRejectedValue(httpError(423, { message: 'Locked' }))
+    await expect(toggleMyChecklist(12, 5, true)).rejects.toThrow('هذه المهمة مقفلة ولا يمكن تحريكها.')
     http.post.mockRejectedValue(httpError(409, { message: 'Conflict' }))
     await expect(acceptMyTask(12)).rejects.toThrow('لم تعد هذه المهمة بانتظار ردّك')
   })
@@ -98,11 +99,19 @@ describe('own-only task endpoints (the real api layer)', () => {
 describe('«مهامي» drawer, as a plain member', () => {
   const mount = () => render(<MemoryRouter><OpsTasksMyPage /></MemoryRouter>)
 
-  /** The list comes from /my-work/tasks; everything else the drawer asks for is answered here. */
-  function serve(task: Record<string, unknown> = resource()) {
+  const SUBMIT = { key: 'submit_for_review', label: 'تسليم للاعتماد والتقييم', target_status: 'needs_evaluation', requires_reason: false, requires_assignee: false, requires_evaluation: false }
+
+  /**
+   * The list comes from /my-work/tasks; everything else the drawer asks for is answered here. `actions`: what the board read of the
+   * task (GET /operations/work-board/tasks/{id}, read by the «الإجراء التالي» card) offers; null = that read refuses.
+   */
+  function serve(task: Record<string, unknown> = resource(), actions: unknown[] | null = []) {
     http.get.mockImplementation(async (url: string) => {
       if (url === '/my-work/tasks') return { data: { success: true, data: [task], meta: { total: 1, truncated: false } } }
       if (url === `/my-work/tasks/${task.id}`) return { data: { success: true, data: task } }
+      if (url === `/operations/work-board/tasks/${task.id}` && actions !== null) {
+        return { data: { success: true, data: { ...task, available_actions: actions, capabilities: { is_mine: true, can_edit: false, can_reassign: false } }, meta: { department_id: 3 } } }
+      }
       throw httpError(403, { message: 'Forbidden' }) // any management endpoint
     })
   }
@@ -111,7 +120,7 @@ describe('«مهامي» drawer, as a plain member', () => {
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /تصميم منشور/ }))
 
-    return screen.findByRole('complementary')
+    return screen.findByTestId('task-detail-panel')
   }
 
   it('opens from the own-only endpoint: no management call, no Forbidden toast', async () => {
@@ -125,43 +134,46 @@ describe('«مهامي» drawer, as a plain member', () => {
     expect(mocks.toastError).not.toHaveBeenCalled()
   })
 
-  it('does not offer priority edits; the status offers no «مكتملة»', async () => {
+  it('does not offer priority edits, and the status is shown, never picked', async () => {
     serve()
     const drawer = await openDrawer()
     await within(drawer).findByText('ابدأ بالمسودة')
     expect(within(drawer).getByTestId('priority-readonly')).toHaveTextContent('مرتفعة')
     expect(within(drawer).queryByRole('combobox', { name: 'الأولوية' })).not.toBeInTheDocument()
-    const status = within(drawer).getByRole('combobox', { name: 'الحالة' })
-    const options = within(status).getAllByRole('option').map((o) => o.textContent)
-    expect(options).not.toContain('مكتملة')
-    expect(options).toContain('بحاجة لتقييم')
+    expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
+    expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('قيد التنفيذ')
   })
 
-  it('moving the stage uses the own-only status endpoint', async () => {
-    serve()
-    http.patch.mockResolvedValue({ data: { success: true } })
+  it('the stage moves only through «الإجراء التالي»: the action with the status the member saw, never the free status endpoint', async () => {
+    serve(resource(), [SUBMIT])
+    http.post.mockResolvedValue({
+      data: { success: true, message: 'تم تسليم المهمة، وهي الآن بانتظار الاعتماد والتقييم.', data: { ...resource({ status: 'needs_evaluation' }), available_actions: [], capabilities: { is_mine: true } }, meta: { action: 'submit_for_review', from_status: 'in_progress', to_status: 'needs_evaluation' } },
+    })
     const drawer = await openDrawer()
-    await userEvent.selectOptions(within(drawer).getByRole('combobox', { name: 'الحالة' }), 'needs_evaluation')
-    await waitFor(() => expect(http.patch).toHaveBeenCalled())
-    expect(http.patch.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/status', { status: 'needs_evaluation' }])
+    await userEvent.click(await within(drawer).findByRole('button', { name: 'تسليم للاعتماد والتقييم' }))
+
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/operations/tasks/12/actions', { action: 'submit_for_review', expected_status: 'in_progress' }, { skipErrorToast: true }))
+    await waitFor(() => expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('بحاجة لتقييم'))
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('تم تسليم المهمة، وهي الآن بانتظار الاعتماد والتقييم.')
+    expect(http.patch).not.toHaveBeenCalled()
   })
 
-  it('a refused move says why in Arabic (423 locked) and puts the old stage back', async () => {
-    serve()
-    http.patch.mockRejectedValue(httpError(423, { message: 'Locked' }))
+  it('a refused action says why in Arabic (423 TASK_LOCKED) and the stage stays as it was', async () => {
+    serve(resource(), [SUBMIT])
+    http.post.mockRejectedValue(httpError(423, { success: false, code: 'TASK_LOCKED', message: 'Locked' }))
     const drawer = await openDrawer()
-    await userEvent.selectOptions(within(drawer).getByRole('combobox', { name: 'الحالة' }), 'needs_evaluation')
+    await userEvent.click(await within(drawer).findByRole('button', { name: 'تسليم للاعتماد والتقييم' }))
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('هذه المهمة مقفلة ولا يمكن تحريكها.'))
-    expect((within(drawer).getByRole('combobox', { name: 'الحالة' }) as HTMLSelectElement).value).toBe('in_progress')
+    expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('قيد التنفيذ')
   })
 
-  it('a completed task: the status is read-only, with a hint', async () => {
+  it('a completed task: the status is read-only, and the card says nothing is left to do', async () => {
     serve(resource({ status: 'completed' }))
     const drawer = await openDrawer()
     await within(drawer).findByText('ابدأ بالمسودة')
     expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
     expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('مكتملة')
-    expect(within(drawer).getByTestId('status-hint')).toHaveTextContent('ولا يغيّر العضو حالتها')
+    expect(await within(drawer).findByTestId('next-action-waiting')).toHaveTextContent('المهمة مكتملة')
   })
 
   it('comments through the own-only endpoint', async () => {
@@ -203,13 +215,19 @@ describe('«مهامي» drawer, as a plain member', () => {
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('هذه المهمة غير موجودة أو لم تعد مسندة إليك.'))
   })
 
-  it('a task waiting for the member\'s answer cannot be moved: read-only status, accept first', async () => {
-    serve(resource({ acceptance_status: 'pending', status: 'planning' }))
+  it('a task waiting for the member\'s answer offers only the answer (accept / decline), from the server', async () => {
+    serve(resource({ acceptance_status: 'pending', status: 'planning' }), [
+      { key: 'accept', label: 'قبول المهمة', target_status: 'planning', requires_reason: false, requires_assignee: false, requires_evaluation: false },
+      { key: 'decline', label: 'الاعتذار عن المهمة', target_status: 'planning', requires_reason: true, requires_assignee: false, requires_evaluation: false },
+    ])
     mocks.toastError.mockClear()
     mount()
     await userEvent.click(within(await screen.findByTestId('work-item')).getAllByRole('button')[0])
-    const drawer = await screen.findByRole('complementary')
-    expect(await within(drawer).findByTestId('status-hint')).toHaveTextContent('اقبل المهمة أولًا')
+    const drawer = await screen.findByTestId('task-detail-panel')
+    const card = await within(drawer).findByTestId('next-action-card')
+    await within(card).findByRole('button', { name: 'قبول المهمة' })
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['قبول المهمة', 'الاعتذار عن المهمة'])
+    expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
   })
 })
 
@@ -222,15 +240,12 @@ describe('the management pages keep the management endpoints and editable detail
     })
     render(<MemoryRouter><OpsTasksKanbanPage /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: /تصميم منشور/ }))
-    const drawer = await screen.findByRole('complementary')
+    const drawer = await screen.findByTestId('task-detail-panel')
     expect(await within(drawer).findByRole('combobox', { name: 'الأولوية' })).toBeInTheDocument()
     expect(http.get.mock.calls.map((c) => c[0])).toContain('/operations/tasks/12')
-    const status = within(drawer).getByRole('combobox', { name: 'الحالة' })
-    // the manager picks among the statuses the server accepts by hand: «مكتملة» and «بانتظار الاعتماد» are the evaluation's and the HR approval's results
-    const labels = within(status).getAllByRole('option').map((o) => o.textContent)
-    expect(labels).toContain('بحاجة لتقييم')
-    expect(labels).not.toContain('مكتملة')
-    expect(labels).not.toContain('بانتظار الاعتماد')
+    // no status is picked by hand, not even by a manager: it is shown, and moves through the «الإجراء التالي» actions
+    expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
+    expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('قيد التنفيذ')
   })
 })
 

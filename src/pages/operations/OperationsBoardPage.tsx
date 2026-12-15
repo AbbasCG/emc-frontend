@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { AlertCircle, KanbanSquare, List, Lock, Plus, RefreshCw, Star, User, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { AlertCircle, KanbanSquare, List, Lock, Plus, RefreshCw, Star, User, Users, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageAccess } from '@/contexts/PageAccessContext'
 import { ASSIGNEE_WORKSPACE_LABEL, ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
-import { fetchDepartmentOptions } from '@/api/jobTitlesApi'
 import { acceptMyTask, rejectMyTask } from '@/api/tasksApi'
 import { taskApiMessage } from '@/api/taskErrors'
-import { NO_TASK_ACTIONS, type WorkBoardCard, type WorkBoardScope } from '@/api/operationsWorkBoardApi'
+import { TASK_ACTION_CODE_MESSAGES, type TaskActionResult } from '@/api/taskActionsApi'
+import { NO_TASK_ACTIONS, type WorkBoardCard, type WorkBoardMeta, type WorkBoardScope } from '@/api/operationsWorkBoardApi'
 import StatusBoard from '@/components/ui/StatusBoard'
 import OpsLoadError from '@/components/operations/OpsLoadError'
 import TaskCreateModal from '@/components/operations/TaskCreateModal'
@@ -16,6 +16,7 @@ import TaskDetailPanel from '@/components/operations/TaskDetailPanel'
 import TaskReassignModal from '@/components/operations/TaskReassignModal'
 import TaskRejectModal from '@/components/operations/TaskRejectModal'
 import BoardTaskManagement from '@/components/operations/BoardTaskManagement'
+import MarketingTaskReadOnlyDrawer from '@/components/workshopRequests/MarketingTaskReadOnlyDrawer'
 import WorkItemCard from '@/components/operations/myWork/WorkItemCard'
 import MyWorkFilters from '@/components/operations/myWork/MyWorkFilters'
 import { RejectTaskModal as RejectTicketAssignmentModal } from '@/components/tickets/modals/RejectTaskModal'
@@ -25,7 +26,7 @@ import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useNow } from '@/hooks/useNow'
 import { useWorkBoard } from '@/hooks/useWorkBoard'
-import { MY_WORK_COLUMNS, MY_WORK_COLUMN_LABEL, type MyWorkColumnKey } from '@/lib/myWorkColumns'
+import { MY_WORK_COLUMNS, MY_WORK_COLUMN_LABEL, columnForTask, type MyWorkColumnKey } from '@/lib/myWorkColumns'
 import { DEFAULT_WORK_FILTERS, filterWorkItems, workBoardCardToItem, type WorkFilters, type WorkItem } from '@/lib/myWork'
 import { allCards, anyHasMore, cardToBoardTask, matchesQuickView, type QuickView } from '@/lib/workBoard'
 import { formatDue } from '@/lib/dueDate'
@@ -49,6 +50,42 @@ const MANAGER_ROLES = new Set(['admin', 'super_admin', 'tech_admin', 'operations
 const FIELD = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-deepBlue outline-none focus:border-customBlue focus:ring-1 focus:ring-customBlue'
 
 type ViewMode = 'kanban' | 'list'
+
+/**
+ * The department filter lives in the URL (`?department=`), so it survives opening and closing a card and every other filter, and a
+ * link can carry it. No parameter = the viewer's DEFAULT department, asked for as `department_id=default` from the very first read
+ * (the board never reads «every department» first, so nothing flashes); `all` = «كل الإدارات» (only when the server allows it);
+ * a number = that department, sent as is (the server answers 403 DEPARTMENT_NOT_ALLOWED when it is not one of the viewer's, and the
+ * page falls back to the default). Opening the board from the sidebar has no parameter, so it starts again from the default.
+ *
+ * Several departments: the SERVER picks the default (BoardTaskVisibility::defaultDepartment), never this page: the user's PRIMARY
+ * department (user_departments.is_primary) when exactly one is marked; otherwise the FIRST by the departments' stable order
+ * (sort_order, then id); one department = that one; none = no filter (a central user with no department sees everything). The
+ * source comes back as `meta.default_department_source` and the page says it in a small hint when it explains the choice
+ * (primary / first by order).
+ */
+const DEPARTMENT_PARAM = 'department'
+type DepartmentParam = number | 'default' | 'all'
+
+function parseDepartmentParam(raw: string | null): DepartmentParam {
+  if (raw === 'all') return 'all'
+  if (raw !== null && /^\d+$/.test(raw) && Number(raw) > 0) return Number(raw)
+
+  return 'default'
+}
+
+type DepartmentMeta = Pick<WorkBoardMeta, 'applied_department_id' | 'default_department_id' | 'default_department_source' | 'departments' | 'all_allowed'>
+
+/** The small line under the selector when the default needs explaining (several departments). Null = nothing to say. */
+function departmentHint(meta: DepartmentMeta | null): string | null {
+  if (!meta || meta.applied_department_id === null || meta.applied_department_id !== meta.default_department_id) return null
+  if (meta.default_department_source === 'primary') return 'معروضة إدارتك الأساسية افتراضيًا.'
+  if (meta.default_department_source === 'first_sorted') return 'لك أكثر من إدارة دون إدارة أساسية، فعُرضت أولاها بالترتيب؛ اختر غيرها من القائمة.'
+
+  return null
+}
+
+const HAS_ARABIC = /[\u0600-\u06FF]/
 
 function errorCopy(status: number | null): { title: string; message: string } {
   if (status === 403) return { title: 'لا تملك صلاحية عرض هذه اللوحة', message: 'تواصل مع المسؤول إن كنت تحتاجها.' }
@@ -76,8 +113,6 @@ export default function OperationsBoardPage() {
   const [scope, setScope] = useState<WorkBoardScope>('all')
   const [quick, setQuick] = useState<QuickView>('all')
   const [filters, setFilters] = useState<WorkFilters>(DEFAULT_WORK_FILTERS)
-  const [deptFilter, setDeptFilter] = useState('')
-  const [departments, setDepartments] = useState<Array<{ id: number; name: string }>>([])
   const [view, setView] = useState<ViewMode>('kanban')
   const [showCreate, setShowCreate] = useState(false)
   // The ONE form edits too: the id of the task being edited (null = none), and the card whose reassign dialog is open.
@@ -91,19 +126,151 @@ export default function OperationsBoardPage() {
   const [decliningTicketId, setDecliningTicketId] = useState<number | null>(null)
 
   const now = useNow(60_000)
+  const [searchParams] = useSearchParams()
+  // The page's own query writes (`task`, `department`) go through ONE stable updater that always starts from the latest query, so two
+  // writes in a row (a deep link switching the department, then a close dropping the task) never undo each other, and the effects that
+  // use it do not re-run whenever the query changes.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const searchRef = useRef(location.search)
+  useEffect(() => {
+    searchRef.current = location.search
+  }, [location.search])
+  const updateParams = useCallback(
+    (mutate: (p: URLSearchParams) => void) => {
+      const next = new URLSearchParams(searchRef.current)
+      mutate(next)
+      const qs = next.toString()
+      const search = qs ? `?${qs}` : ''
+      if (search === searchRef.current) return
+      searchRef.current = search
+      navigate({ search }, { replace: true })
+    },
+    [navigate],
+  )
+  const departmentParam = parseDepartmentParam(searchParams.get(DEPARTMENT_PARAM))
   // The search goes to the server (it covers every card, not only the ones loaded) after a pause in typing.
   const search = useDebouncedValue(filters.search, 350)
-  const board = useWorkBoard({ scope, kind: filters.kind, departmentId: deptFilter ? Number(deptFilter) : null, search })
-  const { columns, meta, loading, error, refresh, reload, loadMore, loadingMore } = board
+  const board = useWorkBoard({ scope, kind: filters.kind, departmentId: departmentParam === 'all' ? null : departmentParam, search })
+  const { columns, meta, loading, error, refresh, reload, loadMore, loadingMore, patchCard } = board
   useAutoRefresh(() => void refresh())
 
+  // The selector keeps the LAST answer's departments while a new read is on its way (a read for another department clears `meta`).
+  const [deptMeta, setDeptMeta] = useState<DepartmentMeta | null>(null)
+  if (meta && (deptMeta === null || meta.applied_department_id !== deptMeta.applied_department_id || meta.departments !== deptMeta.departments || meta.all_allowed !== deptMeta.all_allowed || meta.default_department_id !== deptMeta.default_department_id)) {
+    setDeptMeta({
+      applied_department_id: meta.applied_department_id,
+      default_department_id: meta.default_department_id,
+      default_department_source: meta.default_department_source,
+      departments: meta.departments,
+      all_allowed: meta.all_allowed,
+    })
+  }
+  const [deptNotice, setDeptNotice] = useState<string | null>(null)
+
+  /** `value`: a department id, `all`, or null = back to the default (the parameter is dropped). The `task` parameter is kept. */
+  const setDepartmentParam = useCallback(
+    (value: string | null) => {
+      updateParams((p) => {
+        if (value === null) p.delete(DEPARTMENT_PARAM)
+        else p.set(DEPARTMENT_PARAM, value)
+      })
+    },
+    [updateParams],
+  )
+
+  // An explicit department the viewer may not view: the server's Arabic reason, then the default department.
+  useEffect(() => {
+    if (error?.code !== 'DEPARTMENT_NOT_ALLOWED') return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the refusal is said once, where the selector is, then the default is read
+    setDeptNotice(error.message && HAS_ARABIC.test(error.message) ? error.message : TASK_ACTION_CODE_MESSAGES.DEPARTMENT_NOT_ALLOWED)
+    setDepartmentParam(null)
+  }, [error, setDepartmentParam])
+
+  // «كل الإدارات» in a link for a viewer who may not have it: the default instead.
+  useEffect(() => {
+    if (meta && departmentParam === 'all' && !meta.all_allowed) setDepartmentParam(null)
+  }, [meta, departmentParam, setDepartmentParam])
+
   const drawer = useBoardTaskDrawer(() => void refresh())
+  const { openTaskById, close: closeDrawer, applyDetail, reloadSelected } = drawer
+
+  // Deep link: `?task={id}` (e.g. «فتح مهمة التسويق» on a workshop request) opens that task's drawer on load, on reload and whenever
+  // the parameter changes; closing the drawer drops the parameter. The server decides whether the viewer may open the task
+  // (GET /operations/work-board/tasks/{id}); a card outside the current department opens too, and the department filter then follows
+  // the task's department (when it is one the viewer may pick).
+  const rawTaskParam = searchParams.get('task')
+  const linkedTaskId = rawTaskParam !== null && /^\d+$/.test(rawTaskParam) && Number(rawTaskParam) > 0 ? Number(rawTaskParam) : null
+  const [deepLinkError, setDeepLinkError] = useState<string | null>(null)
+  const dropTaskParam = useCallback(() => updateParams((p) => p.delete('task')), [updateParams])
+
+  /** The department of the task a link opened, waiting for the board's department list to know whether it may be picked. */
+  const [linkedDepartment, setLinkedDepartment] = useState<{ id: number | null } | null>(null)
 
   useEffect(() => {
-    void fetchDepartmentOptions()
-      .then((rows) => setDepartments(rows.map((r) => ({ id: r.id, name: r.name_ar || r.name || String(r.id) }))))
-      .catch(() => setDepartments([]))
-  }, [])
+    if (linkedTaskId === null) return
+    let alive = true
+    void openTaskById(linkedTaskId).then((res) => {
+      if (!alive) return
+      setDeepLinkError(res.ok ? null : res.message)
+      if (!res.ok) dropTaskParam()
+      else if (!res.readOnly) setLinkedDepartment({ id: res.departmentId })
+    })
+    return () => {
+      alive = false
+    }
+  }, [linkedTaskId, openTaskById, dropTaskParam])
+
+  useEffect(() => {
+    if (!linkedDepartment || !deptMeta) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- consumed once the department list is known
+    setLinkedDepartment(null)
+    const target = linkedDepartment.id
+    if (target === null) {
+      // A task without a department (seen by the central roles only): every department, when that is allowed.
+      if (deptMeta.all_allowed && deptMeta.applied_department_id !== null) setDepartmentParam('all')
+      return
+    }
+    // The viewer's own task in a department they do not follow stays open, without a filter the server would refuse.
+    if (deptMeta.applied_department_id === target || !deptMeta.departments.some((d) => d.id === target)) return
+    setDepartmentParam(String(target))
+  }, [linkedDepartment, deptMeta, setDepartmentParam])
+
+  const closeTaskDrawer = useCallback(() => {
+    closeDrawer()
+    dropTaskParam()
+  }, [closeDrawer, dropTaskParam])
+
+  /** An action answered 200: the drawer shows the returned task, its card moves to its new column at once, then a quiet re-read. */
+  const onActionDone = useCallback(
+    (r: TaskActionResult) => {
+      applyDetail(r.detail)
+      const t = r.detail.task
+      patchCard(`task:${t.id}`, (c) => {
+        const acceptance = t.acceptance_status ?? c.acceptance
+        const pendingMine = r.detail.capabilities.is_mine && acceptance === 'pending'
+
+        return {
+          ...c,
+          status: t.status,
+          acceptance,
+          column: columnForTask(t.status, acceptance),
+          assignee: t.assignee_id ? { id: t.assignee_id, name: t.assignee_name ?? c.assignee?.name ?? '' } : null,
+          is_mine: r.detail.capabilities.is_mine,
+          available_actions: r.detail.actions,
+          capabilities: { ...c.capabilities, can_accept: pendingMine, can_reject: pendingMine, can_edit: r.detail.capabilities.can_edit, can_reassign: r.detail.capabilities.can_reassign },
+        }
+      })
+      void refresh()
+    },
+    [applyDetail, patchCard, refresh],
+  )
+
+  /** 409: what the user saw is stale; the task and the board are read again (the card already said so). */
+  const onActionStale = useCallback(() => {
+    void reloadSelected()
+    void refresh()
+  }, [reloadSelected, refresh])
 
   const cards = useMemo(() => allCards(columns), [columns])
   const loadedAll = !anyHasMore(columns)
@@ -140,7 +307,17 @@ export default function OperationsBoardPage() {
     setEditingId(id)
   }
   const firstLoad = loading && meta === null
-  const departmentSelectShown = canManage || departments.length > 0
+  // The selector is the server's list (`meta.departments`), with «كل الإدارات» only when `meta.all_allowed`; it shows what the
+  // server APPLIED. Nothing is shown before the first answer, so «كل الإدارات» never flashes.
+  const departments = deptMeta?.departments ?? []
+  const departmentSelectShown = deptMeta !== null && departments.length > 0
+  const departmentValue =
+    meta ? (meta.applied_department_id === null ? 'all' : String(meta.applied_department_id))
+    : departmentParam === 'all' ? 'all'
+    : typeof departmentParam === 'number' ? String(departmentParam)
+    : deptMeta?.default_department_id != null ? String(deptMeta.default_department_id)
+    : 'all'
+  const hint = departmentHint(meta ? deptMeta : null)
 
   const accept = useCallback(
     async (item: WorkItem) => {
@@ -171,7 +348,7 @@ export default function OperationsBoardPage() {
     else setDecliningTask({ id: item.id, title: item.title })
   }
 
-  const openTask = (item: WorkItem) => void drawer.openTask(item.id, item.isMine === true)
+  const openTask = (item: WorkItem) => void drawer.openTask(item.id)
   const cardOf = (item: WorkItem) => cards.find((c) => c.key === item.key) ?? null
   // After an edit / reassign: the board columns AND the open drawer (when there is one), so nothing keeps showing the old values.
   const afterTaskWrite = () => {
@@ -207,7 +384,8 @@ export default function OperationsBoardPage() {
     )
   }
 
-  const err = error ? errorCopy(error.status) : null
+  // A refused department is not a broken board: it is said by the selector and the default is read instead.
+  const err = error && error.code !== 'DEPARTMENT_NOT_ALLOWED' ? errorCopy(error.status) : null
   // the assignee workspace works on the same assignments from the other side; offered only to someone who may open it
   const workspaceAllowed = canAccessPath(ASSIGNEE_WORKSPACE_PATH)
 
@@ -315,17 +493,42 @@ export default function OperationsBoardPage() {
       <div className="space-y-2">
         <MyWorkFilters value={filters} onChange={setFilters} counts={counts} searchLabel="بحث في مهام وتذاكر اللوحة" testId="operations-board-filters" />
         {departmentSelectShown ?
-          <label className="flex items-center gap-2 text-xs font-black text-deepBlue">
-            الإدارة
-            <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className={FIELD} aria-label="الإدارة">
-              <option value="">كل الإدارات</option>
-              {departments.map((d) => (
-                <option key={d.id} value={String(d.id)}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex items-center gap-2 text-xs font-black text-deepBlue">
+              الإدارة
+              <select
+                value={departmentValue}
+                onChange={(e) => {
+                  setDeptNotice(null)
+                  setDepartmentParam(e.target.value)
+                }}
+                className={FIELD}
+                aria-label="الإدارة"
+                data-testid="department-filter"
+              >
+                {deptMeta?.all_allowed ? <option value="all">كل الإدارات</option> : null}
+                {departmentValue !== 'all' && !departments.some((d) => String(d.id) === departmentValue) ?
+                  <option value={departmentValue}>الإدارة المحددة</option>
+                : null}
+                {departments.map((d) => (
+                  <option key={d.id} value={String(d.id)}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {hint ?
+              <span className="text-[11px] font-bold text-slate-400" data-testid="department-hint">{hint}</span>
+            : null}
+          </div>
+        : null}
+        {deptNotice ?
+          <div role="alert" data-testid="department-error" className="flex items-start justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
+            <span className="min-w-0 break-words">{deptNotice}</span>
+            <button type="button" onClick={() => setDeptNotice(null)} aria-label="إخفاء التنبيه" className="shrink-0 rounded-lg p-1 text-amber-900 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/60">
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
         : null}
         {clientFiltering && !loadedAll ?
           <p className="text-[11px] font-bold text-slate-400" data-testid="partial-note">
@@ -333,6 +536,18 @@ export default function OperationsBoardPage() {
           </p>
         : null}
       </div>
+
+      {deepLinkError ?
+        <div role="alert" data-testid="deep-link-error" className="flex items-start justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{deepLinkError}</span>
+          </span>
+          <button type="button" onClick={() => setDeepLinkError(null)} aria-label="إخفاء التنبيه" className="shrink-0 rounded-lg p-1 text-amber-900 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/60">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      : null}
 
       {err ?
         <OpsLoadError compact title={err.title} message={err.message} onRetry={() => void reload()} />
@@ -428,14 +643,20 @@ export default function OperationsBoardPage() {
           : null}
         </div>}
 
+      {/* A workshop request's marketing task opened by a media & marketing member who neither holds nor manages it: shown only. */}
+      <MarketingTaskReadOnlyDrawer task={drawer.selected} open={drawer.open && drawer.readOnly} onClose={closeTaskDrawer} />
+
       <TaskDetailPanel
         task={drawer.selected}
-        open={drawer.open}
-        onClose={drawer.close}
+        open={drawer.open && !drawer.readOnly}
+        onClose={closeTaskDrawer}
         onPatch={drawer.onPatch}
         memberView={drawer.memberView}
         onToggleChecklist={drawer.onToggleChecklist}
         onComment={drawer.onComment}
+        actions={drawer.actions}
+        onActionDone={onActionDone}
+        onActionStale={onActionStale}
         extraActions={openedCard && (canManage || openedCard.capabilities.can_edit || openedCard.capabilities.can_reassign) ? <BoardTaskManagement
             card={openedCard}
             detail={drawer.selected}

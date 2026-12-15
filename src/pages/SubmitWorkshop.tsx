@@ -22,13 +22,13 @@ import AppAlert from '../components/ui/AppAlert'
 import AppBadge from '../components/ui/AppBadge'
 import AppButton from '../components/ui/AppButton'
 import AppCheckboxGroup from '../components/ui/AppCheckboxGroup'
-import AppFileUpload from '../components/ui/AppFileUpload'
 import AppInput from '../components/ui/AppInput'
 import AppRadioGroup from '../components/ui/AppRadioGroup'
 import AppTextarea from '../components/ui/AppTextarea'
 import EmcDatePicker from '../components/ui/EmcDatePicker'
 import EmcTimePicker from '../components/ui/EmcTimePicker'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
+import { WorkshopImageField } from '@/components/workshopRequests/WorkshopImageField'
 
 type ValidationErrors = Record<string, string[]>
 
@@ -278,7 +278,8 @@ export default function SubmitWorkshop() {
   const [form, setForm] = useState<WorkshopFormValues>(initialForm)
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedLocations, setSelectedLocations] = useState<string[]>([])
-  const [speakerPhoto, setSpeakerPhoto] = useState<File | null>(null)
+  // «صورة الورشة (اختياري)»: the request is sent fine without it
+  const [workshopImage, setWorkshopImage] = useState<File | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
   const [apiError, setApiError] = useState('')
@@ -302,7 +303,7 @@ export default function SubmitWorkshop() {
     setForm(initialForm)
     setSelectedCategories([])
     setSelectedLocations([])
-    setSpeakerPhoto(null)
+    setWorkshopImage(null)
     setStep(1)
     setValidationErrors({})
     setApiError('')
@@ -431,7 +432,7 @@ export default function SubmitWorkshop() {
     })
     selectedCategories.forEach((category) => payload.append('categories[]', category))
     selectedLocations.forEach((locationType) => payload.append('location_types[]', locationType))
-    if (speakerPhoto) payload.append('speaker_photo', speakerPhoto)
+    if (workshopImage) payload.append('workshop_image', workshopImage)
 
     try {
       setIsSubmitting(true)
@@ -750,15 +751,7 @@ export default function SubmitWorkshop() {
                         />
                       </div>
 
-                      <AppFileUpload
-                        label="صورة المتحدث"
-                        name="speaker_photo"
-                        file={speakerPhoto}
-                        onChange={setSpeakerPhoto}
-                        accept="image/*"
-                        hint="JPG أو PNG، ويفضل ألا تتجاوز 5MB"
-                        error={getError('speaker_photo')}
-                      />
+                      <WorkshopImageField file={workshopImage} onChange={setWorkshopImage} error={getError('workshop_image')} />
                     </motion.div>
                   )}
 

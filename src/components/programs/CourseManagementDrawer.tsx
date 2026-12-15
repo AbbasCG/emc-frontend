@@ -39,6 +39,7 @@ import type { OpsDepartmentOption } from '@/api/adminCoursesApi'
 import { initialsFromName } from '@/pages/super-admin/crud/shared/initials'
 import { adminRoleLabelAr } from '@/pages/super-admin/users/assignableRoles'
 import { programPublicPath } from '@/utils/programLinks'
+import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
 
 const CourseProgramFormModal = lazy(() =>
   import('@/pages/super-admin/crud/programs/CourseProgramFormModal').then((m) => ({ default: m.CourseProgramFormModal })),
@@ -617,18 +618,22 @@ export function CourseManagementDrawer({
       id: 'registrations',
       labelAr: 'التسجيلات',
       content: (
-        <ListPanel
-          empty="لا توجد تسجيلات"
-          items={d.registrations ?? []}
-          manageHref="/dashboard/admin/registrations"
-          manageLabel="إدارة التسجيلات"
-          render={(r: NonNullable<AdminCourseDetail['registrations']>[number]) => (
-            <div key={r.id} className="rounded-xl border border-[#0C2A4B]/8 px-4 py-3">
-              <p className="text-[13px] font-black text-[#0C2A4B]">{r.student ?? r.email ?? '—'}</p>
-              <p className="mt-1 text-[11px] text-[#0C2A4B]/50">{r.status} · {fmtDate(r.submitted_at)}</p>
-            </div>
-          )}
-        />
+        <div className="space-y-5">
+          {/* «مصدر رابط التسجيل»: hidden by the component itself for a viewer without registration_sources.view (403) */}
+          <RegistrationSourceReport type={kind === 'workshop' ? 'workshop' : 'course'} id={course.id} />
+          <ListPanel
+            empty="لا توجد تسجيلات"
+            items={d.registrations ?? []}
+            manageHref="/dashboard/admin/registrations"
+            manageLabel="إدارة التسجيلات"
+            render={(r: NonNullable<AdminCourseDetail['registrations']>[number]) => (
+              <div key={r.id} className="rounded-xl border border-[#0C2A4B]/8 px-4 py-3">
+                <p className="text-[13px] font-black text-[#0C2A4B]">{r.student ?? r.email ?? '—'}</p>
+                <p className="mt-1 text-[11px] text-[#0C2A4B]/50">{r.status} · {fmtDate(r.submitted_at)}</p>
+              </div>
+            )}
+          />
+        </div>
       ),
     },
     {

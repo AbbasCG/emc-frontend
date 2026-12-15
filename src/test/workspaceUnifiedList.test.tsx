@@ -42,7 +42,8 @@ const mocks = vi.hoisted(() => ({
   acceptMyTask: vi.fn(),
   rejectMyTask: vi.fn(),
   fetchMyTask: vi.fn(),
-  setMyTaskStatus: vi.fn(),
+  boardTask: vi.fn(),
+  taskAction: vi.fn(),
   commentOnMyTask: vi.fn(),
   toggleMyChecklist: vi.fn(),
   getTicket: vi.fn(),
@@ -58,7 +59,6 @@ vi.mock('@/api/tasksApi', () => ({
   acceptMyTask: mocks.acceptMyTask,
   rejectMyTask: mocks.rejectMyTask,
   fetchMyTask: mocks.fetchMyTask,
-  setMyTaskStatus: mocks.setMyTaskStatus,
   commentOnMyTask: mocks.commentOnMyTask,
   toggleMyChecklist: mocks.toggleMyChecklist,
   fetchMyTasks: vi.fn(),
@@ -66,6 +66,12 @@ vi.mock('@/api/tasksApi', () => ({
   fetchTask: vi.fn(),
   updateTask: vi.fn(),
   addTaskComment: vi.fn(),
+}))
+// The «الإجراء التالي» card: the task's actions (GET /operations/work-board/tasks/{id}) and the action itself, answered by the fake server.
+vi.mock('@/api/taskActionsApi', async (orig) => ({
+  ...(await orig<typeof import('@/api/taskActionsApi')>()),
+  fetchBoardTask: (...a: unknown[]) => mocks.boardTask(...a),
+  performTaskAction: (...a: unknown[]) => mocks.taskAction(...a),
 }))
 vi.mock('@/services/ticketService', () => ({
   ticketService: {
@@ -158,9 +164,28 @@ beforeEach(() => {
 
     return { success: true }
   })
-  mocks.setMyTaskStatus.mockImplementation(async (id: number, status: OpsTask['status']) => {
-    const t = mocks.server.tasks.find((x) => x.id === id)
-    if (t) t.status = status
+  // what the server offers the assignee: start a planned task, hand in a running one
+  const ACTIONS: Partial<Record<OpsTask['status'], { key: string; label: string; target_status: OpsTask['status']; message: string }>> = {
+    planning: { key: 'start_execution', label: 'بدء التنفيذ', target_status: 'in_progress', message: 'بدأ تنفيذ المهمة.' },
+    in_progress: { key: 'submit_for_review', label: 'تسليم للاعتماد والتقييم', target_status: 'needs_evaluation', message: 'تم تسليم المهمة، وهي الآن بانتظار الاعتماد والتقييم.' },
+  }
+  const detailOf = (t: OpsTask) => {
+    const a = t.acceptance_status === 'pending' ? undefined : ACTIONS[t.status]
+
+    return {
+      task: clone(t), departmentId: 3, capabilities: { is_mine: true, can_edit: false, can_reassign: false },
+      actions: a ? [{ key: a.key, label: a.label, target_status: a.target_status, requires_reason: false, requires_assignee: false, requires_evaluation: false }] : [],
+    }
+  }
+  mocks.boardTask.mockImplementation(async (id: number) => detailOf(mocks.server.tasks.find((x) => x.id === id) as OpsTask))
+  mocks.taskAction.mockImplementation(async (id: number, body: { action: string; expected_status: OpsTask['status'] }) => {
+    const t = mocks.server.tasks.find((x) => x.id === id) as OpsTask
+    const a = ACTIONS[t.status]
+    if (!a || a.key !== body.action || body.expected_status !== t.status) throw new Error('unexpected action in the test')
+    const from = t.status
+    t.status = a.target_status
+
+    return { message: a.message, detail: detailOf(t), fromStatus: from, toStatus: t.status }
   })
   mocks.commentOnMyTask.mockImplementation(async (id: number, text: string) => {
     const t = mocks.server.tasks.find((x) => x.id === id)
@@ -244,8 +269,9 @@ describe('a member outside technology: only tasks', () => {
     expect(within(screen.getByTestId('workspace-task-detail')).getByTestId('task-status')).toHaveTextContent('قيد التخطيط')
     expect(statValue('تنتظر قبولك')).toBe('0')
     expect(screen.queryByText('جاري تحميل مساحة العمل...')).not.toBeInTheDocument()
-    // the stage control opens up once the task is accepted
-    expect(screen.getByLabelText('حرّك مهمتك بين المراحل')).toBeInTheDocument()
+    // once accepted, the next step is the server's action (never a status select)
+    expect(await screen.findByRole('button', { name: 'بدء التنفيذ' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     // the accept block is gone: focus moves to the details heading (not the body) and the result is announced
     expect(screen.getByRole('heading', { level: 2, name: 'مراجعة المحتوى' })).toHaveFocus()
     expect(screen.getByTestId('workspace-live')).toHaveTextContent('تم قبول المهمة')
@@ -270,7 +296,7 @@ describe('a member outside technology: only tasks', () => {
     expect(screen.getByText('لا مهام نشطة حالياً')).toBeInTheDocument()
   })
 
-  it('moves the task between stages, ticks the checklist and comments, through the member endpoints', async () => {
+  it('moves the task through «الإجراء التالي» (the action with the status the member saw), ticks the checklist and comments through the member endpoints', async () => {
     setServer('tasks', [task({ status: 'planning', checklist: [{ id: 1, label: 'مسودة', done: false }] })])
     const user = userEvent.setup()
     mount()
@@ -278,10 +304,17 @@ describe('a member outside technology: only tasks', () => {
     await user.click(await screen.findByTestId('workspace-task-card'))
     const detail = await screen.findByTestId('workspace-task-detail')
 
-    await user.selectOptions(within(detail).getByLabelText('حرّك مهمتك بين المراحل'), 'in_progress')
-    await waitFor(() => expect(mocks.setMyTaskStatus).toHaveBeenCalledWith(12, 'in_progress'))
+    expect(within(detail).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(detail).getByTestId('status-readonly')).toHaveTextContent('قيد التخطيط')
+    await user.click(await within(detail).findByRole('button', { name: 'بدء التنفيذ' }))
+    await waitFor(() => expect(mocks.taskAction).toHaveBeenCalledWith(12, { action: 'start_execution', expected_status: 'planning' }))
+    expect(mocks.taskAction).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(within(screen.getByTestId('workspace-task-card')).getByTestId('task-status')).toHaveTextContent('قيد التنفيذ'))
+    expect(within(detail).getByTestId('status-readonly')).toHaveTextContent('قيد التنفيذ')
     expect(statValue('قيد التنفيذ')).toBe('1')
+    expect(screen.getByTestId('workspace-live')).toHaveTextContent('بدأ تنفيذ المهمة.')
+    // the next step follows the new stage
+    expect(await within(detail).findByRole('button', { name: 'تسليم للاعتماد والتقييم' })).toBeInTheDocument()
 
     await user.click(await within(detail).findByRole('checkbox', { name: 'مسودة' }))
     await waitFor(() => expect(mocks.toggleMyChecklist).toHaveBeenCalledWith(12, 1, true))
@@ -292,7 +325,7 @@ describe('a member outside technology: only tasks', () => {
     expect(await within(detail).findByText('تم البدء')).toBeInTheDocument()
   })
 
-  it('a task the member may not move by hand shows its stage read-only, with the reason', async () => {
+  it('a task waiting for the member\'s answer shows its stage read-only: the accept block is the next step, no action card', async () => {
     setServer('tasks', [pendingTask()])
     const user = userEvent.setup()
     mount()
@@ -302,6 +335,8 @@ describe('a member outside technology: only tasks', () => {
 
     expect(within(detail).getByTestId('status-hint')).toHaveTextContent('اقبل المهمة أولًا')
     expect(within(detail).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(detail).queryByTestId('next-action-card')).not.toBeInTheDocument()
+    expect(mocks.taskAction).not.toHaveBeenCalled()
   })
 
   it('computes the tab counts, the four cards and the header total from the listed tasks only', async () => {
@@ -551,10 +586,10 @@ describe('summary cards and result messages', () => {
     expect(mocks.toastDismiss).toHaveBeenCalled()
     expect(screen.getByTestId('workspace-live')).toHaveTextContent('')
 
-    // another action clears what the previous one said
-    mocks.toastDismiss.mockClear()
-    await user.selectOptions(await screen.findByLabelText('حرّك مهمتك بين المراحل'), 'in_progress')
-    expect(mocks.toastDismiss).toHaveBeenCalled()
+    // another action replaces what the previous one said with its own result
+    await user.click(await screen.findByRole('button', { name: 'بدء التنفيذ' }))
+    await waitFor(() => expect(screen.getByTestId('workspace-live')).toHaveTextContent('بدأ تنفيذ المهمة.'))
+    expect(screen.getByTestId('workspace-live')).not.toHaveTextContent('تم قبول المهمة')
   })
 })
 

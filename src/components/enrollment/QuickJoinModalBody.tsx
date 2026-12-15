@@ -202,7 +202,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
     // Learning path.
     try {
       if (!intent.isFree) {
-        const checkout = await checkoutLearningPath(intent.slug)
+        const checkout = await checkoutLearningPath(intent.slug, intent.id)
         if (checkout.checkout_url) {
           window.location.assign(checkout.checkout_url)
           return
@@ -211,7 +211,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
         setPhase('partial')
         return
       }
-      const result = await enrollInLearningPath(intent.slug)
+      const result = await enrollInLearningPath(intent.slug, intent.id)
       if (result.success || result.enrolled) {
         markSuccess()
         return

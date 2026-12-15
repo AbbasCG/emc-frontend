@@ -55,7 +55,7 @@ export type BoardColumns = Record<string, BoardTask[]>
 
 /** أعمدة اللوحة بالترتيب المعروض، بأسمائها العربية. */
 export const BOARD_COLUMNS: Array<{ key: string; label: string }> = [
-  { key: 'idea', label: 'أفكار' },
+  { key: 'idea', label: 'جديدة' },
   { key: 'under_review', label: 'قيد المراجعة' },
   { key: 'planning', label: 'تخطيط' },
   { key: 'waiting_approval', label: 'بانتظار الاعتماد' },
@@ -109,11 +109,6 @@ export type BoardTaskInput = {
   due_date?: string
   due_datetime?: string
   notes?: string
-}
-
-/** تحريك الحالة */
-export async function updateBoardTaskStatus(id: number, status: string): Promise<void> {
-  await apiClient.patch(`/operations/board/tasks/${id}/status`, { status })
 }
 
 /** إنشاء مهمة متقدمة مع دعم المرفقات والإسناد الجماعي */

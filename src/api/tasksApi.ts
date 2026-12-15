@@ -82,13 +82,6 @@ export function toggleMyChecklist(id: number, itemId: number, done: boolean): Pr
   }, 'تعذّر تحديث بند القائمة.')
 }
 
-/** Move one of THEIR tasks between stages (own-only endpoint; a task still waiting for their answer is refused). */
-export function setMyTaskStatus(id: number, status: TaskStatus): Promise<void> {
-  return guarded(async () => {
-    await apiClient.patch(`/my-work/tasks/${id}/status`, { status }, { skipErrorToast: true })
-  }, 'تعذّر تغيير مرحلة المهمة.', 'اقبل المهمة أولًا قبل تحريك حالتها.')
-}
-
 /**
  * Management lists. `all`: every task of the agile board (no pagination, any status); `overdue`: the server's own
  * overdue rule. `mine` is {@link fetchMyTasks} (kept here so the workspace hook has one entry point). Errors are
@@ -116,7 +109,8 @@ export async function fetchTask(id: number): Promise<OpsTask> {
 
 export async function updateTask(
   id: number,
-  body: Partial<Pick<OpsTask, 'status' | 'priority' | 'title' | 'description'>> & {
+  // No `status`: a task's status changes only through the named actions (POST /operations/tasks/{id}/actions, taskActionsApi).
+  body: Partial<Pick<OpsTask, 'priority' | 'title' | 'description'>> & {
     checklist?: { id: number; done: boolean }[]
   },
 ): Promise<OpsTask> {

@@ -30,6 +30,7 @@ import { formatWallClockTime24 } from '@/utils/amsterdamTime'
 import { AnimatePresence, motion } from 'framer-motion'
 import EmcDatePicker from '@/components/ui/EmcDatePicker'
 import EmcTimePicker from '@/components/ui/EmcTimePicker'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 
 /* ── Helpers ─────────────────────────────────────────────────────── */
 
@@ -451,173 +452,147 @@ function DetailsDrawer({ row, onClose }: { row: AdminSession; onClose: () => voi
   const st = computeArabicStatus(row)
   const students: SessionLinkOpenStudent[] = row.link_open_students ?? []
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll.
   return (
-    <div
-      className="fixed inset-0 z-[60]"
-      onClick={onClose}
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="md"
+      testId="session-detail"
+      eyebrow="تفاصيل الجلسة"
+      title={row.title ?? normCourseTitle(row.course_title ?? row.course_name)}
+      bodyClassName="space-y-6 bg-white"
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
+      {/* Status */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ${st.cls}`}>
+          <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+          {st.label}
+        </span>
+        {row.location_type && (
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${LOCATION_COLORS[row.location_type] ?? 'bg-slate-100 text-slate-600'}`}>
+            <MapPin size={10} />
+            {LOCATION_LABELS[row.location_type] ?? row.location_type}
+          </span>
+        )}
+      </div>
 
-      {/* Panel */}
-      <motion.aside
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-        className="absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white shadow-2xl"
-        dir="rtl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Drawer header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">تفاصيل الجلسة</p>
-            <h2 className="mt-1 text-base font-black leading-snug text-[#0C2A4B]">
-              {row.title ?? normCourseTitle(row.course_title ?? row.course_name)}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:text-slate-600"
-          >
-            <X size={14} />
-          </button>
+      {/* Course + Instructor */}
+      <section>
+        <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">معلومات الدورة</p>
+        <div className="rounded-xl border border-slate-100 bg-slate-50/60 divide-y divide-slate-100">
+          {row.course_title && (
+            <div className="flex items-center gap-3 px-4 py-3 text-sm">
+              <BookOpen size={14} className="shrink-0 text-[#0077B6]" />
+              <div>
+                <p className="text-[10px] font-bold text-slate-400">الدورة</p>
+                <p className="font-black text-[#0C2A4B]">{normCourseTitle(row.course_title)}</p>
+              </div>
+            </div>
+          )}
+          {row.instructor_name && (
+            <div className="flex items-center gap-3 px-4 py-3 text-sm">
+              <GraduationCap size={14} className="shrink-0 text-[#0077B6]" />
+              <div>
+                <p className="text-[10px] font-bold text-slate-400">المدرب</p>
+                <p className="font-black text-[#0C2A4B]">{normInstructor(row.instructor_name)}</p>
+              </div>
+            </div>
+          )}
         </div>
+      </section>
 
-        <div className="space-y-6 px-6 py-6">
-          {/* Status */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black ${st.cls}`}>
-              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
-              {st.label}
-            </span>
-            {row.location_type && (
-              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${LOCATION_COLORS[row.location_type] ?? 'bg-slate-100 text-slate-600'}`}>
-                <MapPin size={10} />
-                {LOCATION_LABELS[row.location_type] ?? row.location_type}
-              </span>
-            )}
+      {/* Timing */}
+      <section>
+        <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">التوقيت</p>
+        <div className="rounded-xl border border-slate-100 bg-slate-50/60 divide-y divide-slate-100">
+          <div className="flex items-center gap-3 px-4 py-3 text-sm">
+            <Calendar size={14} className="shrink-0 text-[#0077B6]" />
+            <div>
+              <p className="text-[10px] font-bold text-slate-400">التاريخ</p>
+              <p className="font-black text-[#0C2A4B]">{fmtDate(deriveSessionDate(row)) || '—'}</p>
+            </div>
           </div>
-
-          {/* Course + Instructor */}
-          <section>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">معلومات الدورة</p>
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 divide-y divide-slate-100">
-              {row.course_title && (
-                <div className="flex items-center gap-3 px-4 py-3 text-sm">
-                  <BookOpen size={14} className="shrink-0 text-[#0077B6]" />
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400">الدورة</p>
-                    <p className="font-black text-[#0C2A4B]">{normCourseTitle(row.course_title)}</p>
-                  </div>
-                </div>
-              )}
-              {row.instructor_name && (
-                <div className="flex items-center gap-3 px-4 py-3 text-sm">
-                  <GraduationCap size={14} className="shrink-0 text-[#0077B6]" />
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400">المدرب</p>
-                    <p className="font-black text-[#0C2A4B]">{normInstructor(row.instructor_name)}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Timing */}
-          <section>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">التوقيت</p>
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 divide-y divide-slate-100">
-              <div className="flex items-center gap-3 px-4 py-3 text-sm">
-                <Calendar size={14} className="shrink-0 text-[#0077B6]" />
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400">التاريخ</p>
-                  <p className="font-black text-[#0C2A4B]">{fmtDate(deriveSessionDate(row)) || '—'}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 px-4 py-3 text-sm">
-                <Clock size={14} className="shrink-0 text-[#0077B6]" />
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400">الوقت</p>
-                  <p className="font-black text-[#0C2A4B]">
-                    {row.start_time ? formatWallClockTime24(row.start_time) : '—'}
-                    {row.end_time ? ` – ${formatWallClockTime24(row.end_time)}` : ''}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Meeting link */}
-          <section>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">رابط الاجتماع</p>
-            {row.meeting_link ?? row.meeting_url ? (
-              <a
-                href={row.meeting_link ?? row.meeting_url ?? '#'}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded-xl border border-[#0077B6]/20 bg-[#0077B6]/5 px-4 py-3 text-sm font-black text-[#0077B6] transition hover:bg-[#0077B6]/10"
-              >
-                <Link2 size={14} />
-                فتح رابط الاجتماع
-              </a>
-            ) : (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700">
-                لا يوجد رابط اجتماع لهذه الجلسة
+          <div className="flex items-center gap-3 px-4 py-3 text-sm">
+            <Clock size={14} className="shrink-0 text-[#0077B6]" />
+            <div>
+              <p className="text-[10px] font-bold text-slate-400">الوقت</p>
+              <p className="font-black text-[#0C2A4B]">
+                {row.start_time ? formatWallClockTime24(row.start_time) : '—'}
+                {row.end_time ? ` – ${formatWallClockTime24(row.end_time)}` : ''}
               </p>
-            )}
-          </section>
+            </div>
+          </div>
+        </div>
+      </section>
 
-          {/* Stats */}
-          <section className="grid grid-cols-3 gap-3">
-            {[
-              { label: 'الحضور', value: fmtNum(row.attendance_count ?? 0), icon: Users, color: 'text-[#0077B6]' },
-              { label: 'فتحوا الرابط', value: fmtNum(row.link_open_count ?? students.length), icon: Eye, color: 'text-emerald-600' },
-              { label: 'لم يفتحوا', value: fmtNum(Math.max(0, (row.attendance_count ?? 0) - (row.link_open_count ?? students.length))), icon: AlertCircle, color: 'text-slate-400' },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
-                <s.icon size={16} className={`mx-auto mb-1 ${s.color}`} />
-                <p className={`text-xl font-black ${s.color}`}>{s.value}</p>
-                <p className="text-[10px] font-bold text-slate-400">{s.label}</p>
+      {/* Meeting link */}
+      <section>
+        <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">رابط الاجتماع</p>
+        {row.meeting_link ?? row.meeting_url ? (
+          <a
+            href={row.meeting_link ?? row.meeting_url ?? '#'}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2 rounded-xl border border-[#0077B6]/20 bg-[#0077B6]/5 px-4 py-3 text-sm font-black text-[#0077B6] transition hover:bg-[#0077B6]/10"
+          >
+            <Link2 size={14} />
+            فتح رابط الاجتماع
+          </a>
+        ) : (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700">
+            لا يوجد رابط اجتماع لهذه الجلسة
+          </p>
+        )}
+      </section>
+
+      {/* Stats */}
+      <section className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'الحضور', value: fmtNum(row.attendance_count ?? 0), icon: Users, color: 'text-[#0077B6]' },
+          { label: 'فتحوا الرابط', value: fmtNum(row.link_open_count ?? students.length), icon: Eye, color: 'text-emerald-600' },
+          { label: 'لم يفتحوا', value: fmtNum(Math.max(0, (row.attendance_count ?? 0) - (row.link_open_count ?? students.length))), icon: AlertCircle, color: 'text-slate-400' },
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
+            <s.icon size={16} className={`mx-auto mb-1 ${s.color}`} />
+            <p className={`text-xl font-black ${s.color}`}>{s.value}</p>
+            <p className="text-[10px] font-bold text-slate-400">{s.label}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Link open students */}
+      <section>
+        <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+          الطلاب الذين فتحوا الرابط ({students.length})
+        </p>
+        {students.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm font-bold text-slate-400">
+            لم يفتح أي طالب الرابط بعد
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white overflow-hidden">
+            {students.map((s, i) => (
+              <div key={i} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[11px] font-black text-emerald-700">
+                  {(s.name ?? '؟').charAt(0)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-black text-[#0C2A4B]">{s.name ?? '—'}</p>
+                  <p className="truncate text-[11px] text-slate-400">{s.email ?? '—'}</p>
+                </div>
+                {s.opened_at && (
+                  <p className="shrink-0 text-[10px] font-bold text-slate-400">
+                    {formatWallClockTime24(new Date(s.opened_at).toTimeString().slice(0, 5))}
+                  </p>
+                )}
               </div>
             ))}
-          </section>
-
-          {/* Link open students */}
-          <section>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-              الطلاب الذين فتحوا الرابط ({students.length})
-            </p>
-            {students.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm font-bold text-slate-400">
-                لم يفتح أي طالب الرابط بعد
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white overflow-hidden">
-                {students.map((s, i) => (
-                  <div key={i} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[11px] font-black text-emerald-700">
-                      {(s.name ?? '؟').charAt(0)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-black text-[#0C2A4B]">{s.name ?? '—'}</p>
-                      <p className="truncate text-[11px] text-slate-400">{s.email ?? '—'}</p>
-                    </div>
-                    {s.opened_at && (
-                      <p className="shrink-0 text-[10px] font-bold text-slate-400">
-                        {formatWallClockTime24(new Date(s.opened_at).toTimeString().slice(0, 5))}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </motion.aside>
-    </div>
+          </div>
+        )}
+      </section>
+    </CenteredDialog>
   )
 }
 

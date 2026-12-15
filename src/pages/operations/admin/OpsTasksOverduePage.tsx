@@ -9,7 +9,7 @@ import { AlarmClock } from 'lucide-react'
 import { useTasksWorkspace } from '../hooks/useTasksWorkspace'
 
 export default function OpsTasksOverduePage() {
-  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment } =
+  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment, onActionDone, onActionStale } =
     useTasksWorkspace('overdue')
 
   if (loading) return <OpsPageSkeleton />
@@ -47,6 +47,8 @@ export default function OpsTasksOverduePage() {
         onPatch={onPatch}
         onToggleChecklist={onToggleChecklist}
         onComment={onComment}
+        onActionDone={onActionDone}
+        onActionStale={onActionStale}
       />
     </div>
   )

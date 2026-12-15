@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  X, CheckCircle2, XCircle, RotateCcw, Upload, Download,
+  CheckCircle2, XCircle, RotateCcw, Upload, Download,
   Clock, FileText, User, Building2, DollarSign, Calendar, ArrowRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -13,6 +12,7 @@ import {
   executiveApprove, executiveReject, uploadAttachment,
 } from '@/api/financialRequestsApi'
 import FinanceDate from '@/components/finance/FinanceDate'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 
 interface Props {
   request: FinancialRequest
@@ -98,60 +98,70 @@ export default function FinancialRequestDetailView({ request: initialReq, onClos
   const canFinanceAct = (viewerRole === 'finance_manager' || viewerRole === 'super_admin') && req.status === 'finance_review'
   const canExecAct    = (viewerRole === 'executive_admin' || viewerRole === 'super_admin') && req.status === 'executive_review'
 
-  const modal = (
-    <div className="fixed inset-0 z-modal-overlay overflow-hidden" dir="rtl">
-      <div className="absolute inset-0 bg-[#0F172A]/60 backdrop-blur-sm" onClick={onClose} />
-      <motion.aside
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-        className="absolute inset-y-0 left-0 flex w-full max-w-2xl flex-col bg-white shadow-2xl"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* ── Header ── */}
-        <div className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-bl from-deepBlue/5 to-white px-6 py-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-black ${STATUS_COLORS[req.status as FinancialRequestStatus]}`}>
-                  {STATUS_LABELS[req.status as FinancialRequestStatus]}
-                </span>
-                <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${PRIORITY_COLORS[req.priority as keyof typeof PRIORITY_COLORS]}`}>
-                  {PRIORITY_LABELS[req.priority as keyof typeof PRIORITY_LABELS]}
-                </span>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 tabular-nums" dir="ltr">
-                  #{req.id}
-                </span>
-              </div>
-
-              <h2 className="mt-2.5 text-xl font-black leading-snug text-deepBlue line-clamp-2">{req.title}</h2>
-
-              <div className="mt-3 flex flex-wrap items-center gap-4 text-[12px] text-deepBlue/50">
-                <span className="flex items-center gap-1.5">
-                  <Building2 size={13} /> {req.department?.name ?? '—'}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <User size={13} /> {req.requester?.name ?? '—'}
-                </span>
-                {req.needed_by_date && (
-                  <span className="flex items-center gap-1.5 tabular-nums" dir="ltr">
-                    <Calendar size={13} /> <FinanceDate value={req.needed_by_date} />
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-deepBlue/40 hover:bg-slate-100 hover:text-deepBlue transition-colors"
-            >
-              <X size={16} />
-            </button>
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape for the top layer only,
+  // the page behind does not scroll. The parent mounts this only while a request is open.
+  return (
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="financial-request-detail"
+      closeLabel="إغلاق"
+      eyebrow={
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-black ${STATUS_COLORS[req.status as FinancialRequestStatus]}`}>
+            {STATUS_LABELS[req.status as FinancialRequestStatus]}
+          </span>
+          <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${PRIORITY_COLORS[req.priority as keyof typeof PRIORITY_COLORS]}`}>
+            {PRIORITY_LABELS[req.priority as keyof typeof PRIORITY_LABELS]}
+          </span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 tabular-nums" dir="ltr">
+            #{req.id}
+          </span>
+        </span>
+      }
+      title={<span className="line-clamp-2">{req.title}</span>}
+      headerExtra={
+        <>
+          <div className="flex flex-wrap items-center gap-4 text-[12px] text-deepBlue/50">
+            <span className="flex items-center gap-1.5">
+              <Building2 size={13} /> {req.department?.name ?? '—'}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <User size={13} /> {req.requester?.name ?? '—'}
+            </span>
+            {req.needed_by_date && (
+              <span className="flex items-center gap-1.5 tabular-nums" dir="ltr">
+                <Calendar size={13} /> <FinanceDate value={req.needed_by_date} />
+              </span>
+            )}
           </div>
 
+          {/* ── Tabs ── */}
+          <div className="-mb-3.5 mt-3 flex gap-0 overflow-x-auto sm:-mb-4">
+            {TABS.map(t => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                aria-pressed={tab === t.key}
+                className={`shrink-0 px-4 py-3 text-[12px] font-bold border-b-2 transition-all ${
+                  tab === t.key
+                    ? 'border-customOrange bg-white text-customOrange'
+                    : 'border-transparent text-deepBlue/40 hover:text-deepBlue hover:bg-slate-50'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+      scrollResetKey={tab}
+      bodyClassName="bg-white p-0 sm:p-0"
+    >
           {/* Amount strip */}
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-deepBlue/10 bg-deepBlue/5 px-5 py-3">
+          <div className="mx-6 mt-5 flex items-center gap-3 rounded-2xl border border-deepBlue/10 bg-deepBlue/5 px-5 py-3">
             <DollarSign size={18} className="text-deepBlue/40" />
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-deepBlue/40">المبلغ المطلوب</p>
@@ -161,27 +171,7 @@ export default function FinancialRequestDetailView({ request: initialReq, onClos
               </p>
             </div>
           </div>
-        </div>
 
-        {/* ── Tabs ── */}
-        <div className="flex gap-0 border-b border-slate-100 bg-slate-50 overflow-x-auto">
-          {TABS.map(t => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`shrink-0 px-4 py-3 text-[12px] font-bold border-b-2 transition-all ${
-                tab === t.key
-                  ? 'border-customOrange bg-white text-customOrange'
-                  : 'border-transparent text-deepBlue/40 hover:text-deepBlue hover:bg-white/50'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ── Content ── */}
-        <div className="flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
@@ -485,12 +475,8 @@ export default function FinancialRequestDetailView({ request: initialReq, onClos
               )}
             </motion.div>
           </AnimatePresence>
-        </div>
-      </motion.aside>
-    </div>
+    </CenteredDialog>
   )
-
-  return createPortal(modal, document.body)
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────────

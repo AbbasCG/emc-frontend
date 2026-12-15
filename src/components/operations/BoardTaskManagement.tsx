@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
-import { Lock, LockOpen, Pencil, Star, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { Lock, LockOpen, Pencil, UserPlus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { claimTask, lockTask, unlockTask } from '@/api/operationsBoardApi'
 import type { WorkBoardCard } from '@/api/operationsWorkBoardApi'
 import { taskApiMessage } from '@/api/taskErrors'
-import TaskEvaluationModal from '@/components/operations/TaskEvaluationModal'
-import { cardToBoardTask } from '@/lib/workBoard'
 import type { OpsTask } from '@/types/operations'
 
 /**
@@ -13,32 +11,29 @@ import type { OpsTask } from '@/types/operations'
  * Each button is a call to the endpoint that already guards it (the server answers 403 to anyone who may not); the card only
  * supplies what the dialogs show.
  *
- *  - lock, evaluate, claim: only for the roles the old board offered them to (`canManage`);
+ *  - lock, claim: only for the roles the old board offered them to (`canManage`). The evaluation is no longer here: it is the
+ *    `approve` action of the «الإجراء التالي» card (a status change, so it goes through the actions like every other one);
  *  - «تعديل المهمة» and the reassign action: only when the SERVER says so for this task (`capabilities.can_edit` /
  *    `can_reassign`: the viewer holds the permission, the task is in their scope and it is not locked), whatever the role.
  *    Their dialogs belong to the page (the board's cards offer the same two actions), so this only asks the page to open them.
  */
 export default function BoardTaskManagement({
   card,
-  detail,
   canManage,
   onChanged,
   onEdit,
   onReassign,
 }: {
   card: WorkBoardCard
-  /** The task as the drawer loaded it: the evaluation dialog also needs what a public card never carries. */
+  /** The task as the drawer loaded it (kept for the callers; the dialogs it fed now live in the page and the action card). */
   detail?: OpsTask | null
-  /** The old role check: lock / unlock, evaluate, claim. */
+  /** The old role check: lock / unlock, claim. */
   canManage: boolean
   onChanged: () => void
   onEdit: (card: WorkBoardCard) => void
   onReassign: (card: WorkBoardCard) => void
 }) {
   const [busy, setBusy] = useState(false)
-  const [evaluating, setEvaluating] = useState(false)
-  // One object per card/detail, so the reassign dialog does not re-read the department's members on every board refresh.
-  const task = useMemo(() => cardToBoardTask(card, detail), [card, detail])
   const unassigned = card.assignee === null
   const declined = card.acceptance === 'rejected'
 
@@ -75,13 +70,6 @@ export default function BoardTaskManagement({
         </button>
         : null}
 
-        {canManage && card.status === 'needs_evaluation' ?
-          <button type="button" disabled={busy} onClick={() => setEvaluating(true)} className={`${btn} border-amber-500 bg-amber-500 text-white hover:bg-amber-600`}>
-            <Star size={13} className="fill-white" aria-hidden="true" />
-            تقييم واعتماد المهمة
-          </button>
-        : null}
-
         {canManage && unassigned ?
           <button type="button" disabled={busy} onClick={() => void run(() => claimTask(card.id), 'تم استلام المهمة وتعيينها لك بنجاح', 'تعذر استلام المهمة')} className={`${btn} border-customBlue/30 bg-customBlue/10 text-customBlue`}>
             استلام المهمة لنفسي
@@ -102,8 +90,6 @@ export default function BoardTaskManagement({
           </button>
         : null}
       </div>
-
-      <TaskEvaluationModal task={task} open={evaluating} onClose={() => setEvaluating(false)} onEvaluated={onChanged} />
     </section>
   )
 }

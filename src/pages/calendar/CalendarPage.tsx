@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import {
   X, Plus, CalendarClock, MapPin, Loader2,
@@ -20,6 +19,7 @@ import CalendarMonthView from '@/components/calendar/CalendarMonthView'
 import CalendarWeekView from '@/components/calendar/CalendarWeekView'
 import CalendarDayView from '@/components/calendar/CalendarDayView'
 import { useAuth } from '@/contexts/AuthContext'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { CalendarEventRecord, CalendarFilterKind, CalendarEventInput } from '@/types/phase7'
 import {
   formatCalendarDate,
@@ -95,24 +95,10 @@ function EventDrawer({
       event.type === 'learning_path')
   const instructorName = event.instructor?.name ?? event.owner?.name
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll.
   return (
-    <motion.div
-      key="drawer"
-      initial={{ x: '100%', opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '100%', opacity: 0 }}
-      transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-      className="fixed inset-y-0 left-0 z-modal-content flex w-full max-w-md flex-col border-r border-slate-100 bg-white shadow-2xl sm:max-w-sm md:max-w-md"
-      dir="rtl"
-    >
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 className="max-w-[85%] truncate text-base font-black text-navy">{event.title}</h2>
-        <button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100">
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="flex-1 space-y-5 overflow-y-auto p-5">
+    <CenteredDialog open onClose={onClose} title={event.title} size="md" testId="calendar-event-detail" closeLabel="إغلاق" bodyClassName="space-y-5 bg-white">
         {event.image_url && (
           <img
             src={event.image_url}
@@ -225,8 +211,7 @@ function EventDrawer({
             )}
           </div>
         )}
-      </div>
-    </motion.div>
+    </CenteredDialog>
   )
 }
 
@@ -527,22 +512,6 @@ export default function CalendarPage() {
     }
   }
 
-  // Body scroll lock when event drawer is open
-  useEffect(() => {
-    if (!selected) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
-  }, [selected])
-
-  // Escape key closes event drawer
-  useEffect(() => {
-    if (!selected) return
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected(null) }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [selected])
-
   const showCreateBtn = canCreateEvent(user?.role)
   const activeFilterLabel = filterTypeLabel(filter)
 
@@ -690,23 +659,8 @@ export default function CalendarPage() {
         )}
       </div>
 
-      {createPortal(
-        <AnimatePresence>
-          {selected && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-modal-overlay bg-black/30"
-                onClick={() => setSelected(null)}
-              />
-              <EventDrawer event={selected} role={user?.role} onClose={() => setSelected(null)} />
-            </>
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
+      {/* Event details: a centered window (it scroll-locks the page and answers Escape itself). */}
+      {selected && <EventDrawer event={selected} role={user?.role} onClose={() => setSelected(null)} />}
 
       <AnimatePresence>
         {showCreate && (

@@ -53,7 +53,7 @@ export default function ProgramScheduleLine({ line, className }: Props) {
     >
       <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-sand" aria-hidden />
       <div className="min-w-0 space-y-0.5">
-        {line.state === 'unset' && <p>{t('courseDetailsPage.scheduleLine.unset')}</p>}
+        {line.state === 'unset' && <p>{line.note || t('courseDetailsPage.scheduleLine.unset')}</p>}
 
         {line.state === 'meeting' && (
           <>
@@ -118,7 +118,7 @@ export default function ProgramScheduleLine({ line, className }: Props) {
         )}
 
         {line.state === 'liveEnded' && <p>{t('courseDetailsPage.scheduleLine.liveEnded')}</p>}
-        {line.state === 'liveUnset' && <p>{t('courseDetailsPage.scheduleLine.liveUnset')}</p>}
+        {line.state === 'liveUnset' && <p>{line.note || t('courseDetailsPage.scheduleLine.liveUnset')}</p>}
 
         {line.state === 'dates' && (
           <p>

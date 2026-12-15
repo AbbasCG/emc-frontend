@@ -26,7 +26,7 @@ const KINDS: { id: Kind; label: string }[] = [
  * (the user's own work, tickets included) is a separate page.
  */
 export default function OpsTasksListPage() {
-  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment } =
+  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment, onActionDone, onActionStale } =
     useTasksWorkspace('all')
   const [dept, setDept] = useState<string>('all')
   const [status, setStatus] = useState<TaskStatus | 'all'>('all')
@@ -139,6 +139,8 @@ export default function OpsTasksListPage() {
         onPatch={onPatch}
         onToggleChecklist={onToggleChecklist}
         onComment={onComment}
+        onActionDone={onActionDone}
+        onActionStale={onActionStale}
       />
     </div>
   )

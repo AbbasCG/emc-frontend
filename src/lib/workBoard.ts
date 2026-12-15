@@ -67,6 +67,27 @@ export function dedupeBoard(cols: BoardColumns): BoardColumns {
   return out
 }
 
+/**
+ * One card moved to the column of its new state (after an action the server confirmed): removed where it was (that column's
+ * count minus one), put first in its new column (plus one). `update` returns the new card, or null to leave the board as it is.
+ */
+export function moveCard(cols: BoardColumns, key: string, update: (card: WorkBoardCard) => WorkBoardCard | null): BoardColumns {
+  const from = MY_WORK_COLUMNS.find((c) => cols[c.key].items.some((i) => i.key === key))?.key
+  if (!from) return cols
+  const current = cols[from].items.find((i) => i.key === key)!
+  const next = update(current)
+  if (!next) return cols
+  if (next.column === from) return { ...cols, [from]: { ...cols[from], items: cols[from].items.map((i) => (i.key === key ? next : i)) } }
+  const kindKey = next.kind === 'task' ? 'tasks' : 'tickets'
+  const out = { ...cols }
+  const src = cols[from]
+  const dst = cols[next.column]
+  out[from] = { ...src, count: Math.max(0, src.count - 1), counts: { ...src.counts, [kindKey]: Math.max(0, src.counts[kindKey] - 1) }, items: src.items.filter((i) => i.key !== key) }
+  out[next.column] = { ...dst, count: dst.count + 1, counts: { ...dst.counts, [kindKey]: dst.counts[kindKey] + 1 }, items: [next, ...dst.items.filter((i) => i.key !== key)] }
+
+  return out
+}
+
 export type QuickView = 'all' | 'pending_eval' | 'unassigned' | 'rejected'
 
 /** The three management quick views of the old board. They read fields on the card only (status / acceptance / assignee). */

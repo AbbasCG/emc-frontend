@@ -14,12 +14,12 @@ import { useNow } from '@/hooks/useNow';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { acceptMyTask, rejectMyTask } from '@/api/tasksApi';
 import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints';
-import { TASK_STATUS_AR } from '@/data/operationsLabels';
 import { taskApiMessage } from '@/api/taskErrors';
 import TaskRejectModal from '@/components/operations/TaskRejectModal';
 import { buildWorkspaceRows, countWorkspace } from '@/lib/workspaceRows';
 import { workspaceFailureText } from '@/lib/workspaceLoadFailure';
-import type { OpsTask, TaskStatus } from '@/types/operations';
+import type { OpsTask } from '@/types/operations';
+import type { TaskActionResult } from '@/api/taskActionsApi';
 import type { Ticket, TicketAttachment } from '@/types/ticket';
 import TicketStatusBadge from './TicketStatusBadge';
 import SlaCountdownTimer from './SlaCountdownTimer';
@@ -276,25 +276,28 @@ const AssigneeWorkspacePage: React.FC = () => {
     }
   };
 
-  const handleTaskStatus = async (task: OpsTask, status: TaskStatus) => {
-    if (taskActing || status === task.status) return;
-    const before = task.status;
-    clearResultMessages();
-    setTaskActing(true);
-    applyTaskPatch(task.id, { status });
-    try {
-      await MEMBER_ENDPOINTS.patch(task.id, { status });
-      setLiveMessage(`تم تغيير مرحلة المهمة إلى «${TASK_STATUS_AR[status]}»`);
-      await Promise.all([refresh(), loadTaskDetail(task.id)]);
-    } catch (e) {
-      const message = taskApiMessage(e, 'تعذّر تغيير مرحلة المهمة.');
-      toast.error(message);
-      setLiveMessage(message);
-      applyTaskPatch(task.id, { status: before });
-      void refresh();
-    } finally {
-      setTaskActing(false);
+  /**
+   * The «الإجراء التالي» card moved the task (it already showed the server's message): the returned stage goes on the card and in the
+   * detail at once, the result is announced, focus returns to the heading (the pressed button may be gone), then both are read again.
+   */
+  const handleTaskActionDone = (task: OpsTask, result: TaskActionResult) => {
+    const next = result.detail.task;
+    applyTaskPatch(task.id, {
+      status: next.status,
+      acceptance_status: next.acceptance_status ?? task.acceptance_status,
+      ...(next.assignee_id !== undefined ? { assignee_id: next.assignee_id, assignee_name: next.assignee_name } : {}),
+    });
+    // the card in the list always follows; the announcement and the focus only while THIS task is still the one open
+    if (selectedTaskRef.current === task.id) {
+      setLiveMessage(result.message);
+      focusDetailHeading(task.id);
     }
+    void Promise.all([refresh(), loadTaskDetail(task.id)]);
+  };
+
+  /** 409: the task changed elsewhere (the card already said so): read the list and the task again. */
+  const handleTaskActionStale = (task: OpsTask) => {
+    void Promise.all([refresh(), loadTaskDetail(task.id)]);
   };
 
   const handleTaskChecklist = async (task: OpsTask, itemId: number, done: boolean) => {
@@ -794,7 +797,8 @@ const AssigneeWorkspacePage: React.FC = () => {
                   now={now}
                   onAccept={() => void handleAcceptTaskItem(selectedTask)}
                   onDecline={() => setDeclining({ id: selectedTask.id, title: selectedTask.title })}
-                  onStatus={(status) => void handleTaskStatus(selectedTask, status)}
+                  onActionDone={(result) => handleTaskActionDone(selectedTask, result)}
+                  onActionStale={() => handleTaskActionStale(selectedTask)}
                   onToggleChecklist={(id, done) => handleTaskChecklist(selectedTask, id, done)}
                   onComment={(text) => handleTaskComment(selectedTask, text)}
                 />

@@ -44,6 +44,7 @@ import {
   type UserSearchResult,
 } from '@/services/teamApi'
 import { errorToast, successToast } from '@/lib/toast'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { RowActionsMenu } from '@/pages/super-admin/crud/shared/RowActions'
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
@@ -370,132 +371,109 @@ function DetailDrawer({ row, onClose }: { row: FlatRow | null; onClose: () => vo
   const src = row?.member.image ?? null
   const isPublic = row?.member.is_active !== false
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll.
   return (
-    <AnimatePresence>
+    <CenteredDialog
+      open={row !== null}
+      onClose={onClose}
+      title="بطاقة العضو"
+      size="sm"
+      testId="team-member-detail"
+      bodyClassName="space-y-5 bg-white"
+      footer={(requestClose) => (
+        <button
+          type="button"
+          onClick={requestClose}
+          className="w-full rounded-xl border border-slate-200 py-2.5 text-[12px] font-black text-deepBlue hover:bg-slate-50"
+        >
+          إغلاق
+        </button>
+      )}
+    >
       {row && (
         <>
-          <motion.button
-            type="button"
-            aria-label="إغلاق"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-modal-overlay bg-black/30 backdrop-blur-[2px]"
-            onClick={onClose}
-          />
-          <motion.aside
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className="fixed inset-y-0 right-0 z-modal-content flex w-full max-w-sm flex-col border-l border-slate-100 bg-white shadow-2xl"
-            dir="rtl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <p className="font-black text-deepBlue">بطاقة العضو</p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-6">
-              <div className="flex flex-col items-center gap-3 text-center">
-                <Avatar src={src} name={row.member.name_ar} size="lg" />
-                <div>
-                  <p className="text-lg font-black text-deepBlue">{row.member.name_ar}</p>
-                  {row.member.name_en && (
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                      {row.member.name_en}
-                    </p>
-                  )}
-                  <p className="mt-1 text-[13px] font-semibold text-slate-600">
-                    {row.member.position_ar}
-                  </p>
-                </div>
-                <div className="flex flex-wrap justify-center gap-1.5">
-                  {row.member.is_leader && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black text-amber-800">
-                      <Crown size={9} /> قائد
-                    </span>
-                  )}
-                  {row.member.is_executive && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-customBlue/20 bg-customBlue/[0.07] px-2.5 py-0.5 text-[10px] font-black text-customBlue">
-                      <Shield size={9} /> تنفيذي
-                    </span>
-                  )}
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
-                      isPublic
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {isPublic ? <Eye size={9} /> : <EyeOff size={9} />}
-                    {isPublic ? 'ظاهر على الموقع' : 'داخلي فقط'}
-                  </span>
-                  <AccountBadge member={row.member} />
-                </div>
-              </div>
-
-              {row.member.bio_ar && (
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-right">
-                  <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">نبذة</p>
-                  <p className="mt-1 text-[13px] font-semibold leading-relaxed text-slate-700">
-                    {row.member.bio_ar}
-                  </p>
-                </div>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <Avatar src={src} name={row.member.name_ar} size="lg" />
+            <div>
+              <p className="text-lg font-black text-deepBlue">{row.member.name_ar}</p>
+              {row.member.name_en && (
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  {row.member.name_en}
+                </p>
               )}
-
-              <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-right">
-                {[
-                  { label: 'الإدارة', value: row.dept.name_ar },
-                  { label: 'رقم العضو', value: `#${row.member.id}` },
-                  ...(row.member.role_key ? [{ label: 'مفتاح الدور', value: row.member.role_key }] : []),
-                  {
-                    label: 'الصورة',
-                    value: row.member.image
-                      ? 'صورة مخصصة'
-                      : row.member.user_avatar_url
-                      ? 'صورة الحساب'
-                      : 'لا توجد صورة',
-                  },
-                  ...(row.member.user_id
-                    ? [{ label: 'مرتبط بمستخدم', value: `#${row.member.user_id}` }]
-                    : []),
-                  ...(row.member.user_name
-                    ? [{ label: 'اسم المستخدم', value: row.member.user_name }]
-                    : []),
-                  ...(row.member.user_email
-                    ? [{ label: 'بريد المستخدم', value: row.member.user_email }]
-                    : []),
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex items-start justify-between gap-3">
-                    <span className="shrink-0 text-[11px] font-black uppercase tracking-wide text-slate-400">
-                      {label}
-                    </span>
-                    <span className="text-right text-[13px] font-semibold text-deepBlue">{value}</span>
-                  </div>
-                ))}
-              </div>
+              <p className="mt-1 text-[13px] font-semibold text-slate-600">
+                {row.member.position_ar}
+              </p>
             </div>
-
-            <div className="border-t border-slate-100 p-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full rounded-xl border border-slate-200 py-2.5 text-[12px] font-black text-deepBlue hover:bg-slate-50"
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {row.member.is_leader && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black text-amber-800">
+                  <Crown size={9} /> قائد
+                </span>
+              )}
+              {row.member.is_executive && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-customBlue/20 bg-customBlue/[0.07] px-2.5 py-0.5 text-[10px] font-black text-customBlue">
+                  <Shield size={9} /> تنفيذي
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
+                  isPublic
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-slate-100 text-slate-500'
+                }`}
               >
-                إغلاق
-              </button>
+                {isPublic ? <Eye size={9} /> : <EyeOff size={9} />}
+                {isPublic ? 'ظاهر على الموقع' : 'داخلي فقط'}
+              </span>
+              <AccountBadge member={row.member} />
             </div>
-          </motion.aside>
+          </div>
+
+          {row.member.bio_ar && (
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-right">
+              <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">نبذة</p>
+              <p className="mt-1 text-[13px] font-semibold leading-relaxed text-slate-700">
+                {row.member.bio_ar}
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-right">
+            {[
+              { label: 'الإدارة', value: row.dept.name_ar },
+              { label: 'رقم العضو', value: `#${row.member.id}` },
+              ...(row.member.role_key ? [{ label: 'مفتاح الدور', value: row.member.role_key }] : []),
+              {
+                label: 'الصورة',
+                value: row.member.image
+                  ? 'صورة مخصصة'
+                  : row.member.user_avatar_url
+                  ? 'صورة الحساب'
+                  : 'لا توجد صورة',
+              },
+              ...(row.member.user_id
+                ? [{ label: 'مرتبط بمستخدم', value: `#${row.member.user_id}` }]
+                : []),
+              ...(row.member.user_name
+                ? [{ label: 'اسم المستخدم', value: row.member.user_name }]
+                : []),
+              ...(row.member.user_email
+                ? [{ label: 'بريد المستخدم', value: row.member.user_email }]
+                : []),
+            ].map(({ label, value }) => (
+              <div key={label} className="flex items-start justify-between gap-3">
+                <span className="shrink-0 text-[11px] font-black uppercase tracking-wide text-slate-400">
+                  {label}
+                </span>
+                <span className="text-right text-[13px] font-semibold text-deepBlue">{value}</span>
+              </div>
+            ))}
+          </div>
         </>
       )}
-    </AnimatePresence>
+    </CenteredDialog>
   )
 }
 

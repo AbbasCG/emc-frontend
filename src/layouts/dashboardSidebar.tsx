@@ -29,7 +29,9 @@ import {
   LayoutDashboard,
   Layers,
   Mail,
+  MailX,
   Megaphone,
+  Share2,
   Percent,
   PieChart,
   Plug2,
@@ -79,6 +81,7 @@ export const exactMatchSidebarRoutes = new Set([
   '/dashboard/hr',
   '/dashboard/hr/volunteer-points-approval',
   '/dashboard/marketing',
+  '/dashboard/marketing/materials',
   '/dashboard/support',
   '/dashboard/volunteer',
   '/dashboard/department',
@@ -415,7 +418,9 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'المالية',                 href: '/dashboard/finance',             icon: Wallet          },
         { label: 'الموارد البشرية',         href: '/dashboard/hr',                  icon: Briefcase       },
         { label: 'الجودة والحوكمة',         href: '/dashboard/quality',             icon: ClipboardCheck  },
+        { label: 'مؤشرات الجودة',           href: '/dashboard/quality/insights',    icon: BarChart3       },
         { label: 'الإعلام والتسويق',        href: '/dashboard/marketing',           icon: Megaphone       },
+        { label: 'مواد النشر والروابط',     href: '/dashboard/marketing/materials', icon: Share2          },
         { label: 'الدعم الفني',             href: '/dashboard/support',             icon: ShieldQuestion  },
         { label: 'الشركاء',                 href: '/dashboard/partner',             icon: HeartHandshake  },
         { label: 'المتطوعون',               href: '/dashboard/ops/volunteers',       icon: UserCheck       },
@@ -424,6 +429,7 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'مساحة الإدارات',          href: '/dashboard/department',          icon: Building2       },
         { label: 'اللوحة التنفيذية',        href: '/dashboard/executive',           icon: PieChart        },
         { label: 'مدير البرامج',            href: '/dashboard/admin/programs',      icon: BookMarked      },
+        { label: 'مؤشرات البرامج والمسارات', href: '/dashboard/programs/insights', icon: PieChart        },
         { label: 'مدير العمليات',           href: '/dashboard/admin/operations',    icon: Sparkles        },
         { label: 'مدير الشراكات',          href: '/dashboard/admin/partners',      icon: HeartHandshake  },
         { label: 'مدير المجتمع',           href: '/dashboard/admin/volunteers',    icon: Users           },
@@ -527,6 +533,7 @@ function techAdminSidebar(): SidebarNavGroup[] {
         { label: 'الشركاء',                  href: '/dashboard/admin/partners',                icon: Briefcase      },
         { label: 'طلبات الشراكة',           href: '/dashboard/admin/partnership-requests',    icon: HeartHandshake },
         { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests',       icon: Presentation   },
+        { label: 'الرفض بانتظار الإبلاغ', href: '/dashboard/admin/workshop-requests/rejection-notices', icon: MailX },
         { label: 'طلبات المستشارين',        href: '/dashboard/admin/consultant-applications', icon: UserCheck      },
         { label: 'تحليلات الزوار',          href: '/dashboard/admin/visitor-analytics',       icon: Star           },
         { label: 'استيراد الكتالوج',        href: '/dashboard/admin/catalog-import',          icon: FileText       },
@@ -780,6 +787,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
       {
         items: [
           { label: 'لوحة الجودة', href: '/dashboard/quality', icon: LayoutDashboard },
+          { label: 'مؤشرات الجودة', href: '/dashboard/quality/insights', icon: BarChart3 },
         ],
       },
       {
@@ -798,6 +806,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         items: [
           { label: 'مراجعات البرامج', href: '/dashboard/quality/reviews', icon: ClipboardCheck },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },
+          { label: 'الرفض بانتظار الإبلاغ', href: '/dashboard/admin/workshop-requests/rejection-notices', icon: MailX },
         ],
       },
       {
@@ -909,6 +918,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
       {
         items: [
           { label: 'التسويق', href: '/dashboard/marketing', icon: Megaphone },
+          { label: 'مواد النشر والروابط', href: '/dashboard/marketing/materials', icon: Share2 },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },
           membersNavItem(),
         ],
@@ -1035,7 +1045,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
           defaultOpen: false,
           items: [
             { label: 'الهيكلة والتسكين الإداري', href: '/dashboard/department/structure', icon: FolderTree },
-            { label: 'تفويض الصلاحيات', href: '/dashboard/department/permissions', icon: ShieldCheck },
+            { label: 'صلاحيات أعضاء الإدارة', href: '/dashboard/department/permissions', icon: ShieldCheck },
             { label: 'صالة الاجتماعات', href: '/dashboard/department/meeting-lounge', icon: Presentation },
             membersNavItem(),
           ],
@@ -1073,7 +1083,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         title: 'إدارة الفريق والهيكلة',
         items: [
           { label: 'الهيكلة والتسكين الإداري', href: '/dashboard/department/structure', icon: FolderTree },
-          { label: 'تفويض الصلاحيات', href: '/dashboard/department/permissions', icon: ShieldCheck },
+          { label: 'صلاحيات أعضاء الإدارة', href: '/dashboard/department/permissions', icon: ShieldCheck },
           { label: 'التقارير الأسبوعية', href: '/dashboard/operations/weekly-reports', icon: FileBarChart },
           { label: 'تقارير الاجتماعات', href: '/dashboard/operations/meeting-reports', icon: Calendar },
           membersNavItem(),
@@ -1152,6 +1162,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         items: [
           { label: 'لوحة التحكم',     href: '/dashboard/programs-manager', icon: LayoutDashboard },
           { label: 'مؤشرات البرامج',  href: '/dashboard/admin/kpi',        icon: PieChart        },
+          { label: 'مؤشرات البرامج والمسارات', href: '/dashboard/programs/insights', icon: BarChart3 },
           { label: 'التقارير',         href: '/dashboard/admin/reports',    icon: FileBarChart    },
         ],
       },

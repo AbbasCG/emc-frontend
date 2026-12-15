@@ -145,6 +145,32 @@ describe('grants of every kind reach the menu', () => {
   })
 })
 
+describe('the pages added by the workshop request flow round (catalog 146)', () => {
+  const FLOW_PAGES: Record<string, string> = {
+    'operations.workshop_rejection_notices': '/dashboard/admin/workshop-requests/rejection-notices',
+    'organizational_departments.marketing_materials': '/dashboard/marketing/materials',
+    'organizational_departments.programs_insights': '/dashboard/programs/insights',
+    'quality.insights': '/dashboard/quality/insights',
+    'organizational_departments.permissions_delegation': '/dashboard/department/permissions',
+  }
+
+  it('each one is a menu item once the manifest grants it, whatever the role, and is gone when it does not', () => {
+    for (const [key, href] of Object.entries(FLOW_PAGES)) {
+      expect(hrefs(resolve('volunteer', manifest({ only: [key] })).groups), key).toContain(href)
+      expect(hrefs(resolve('volunteer', manifest({ only: [] })).groups), key).not.toContain(href)
+      expect(isPathAllowed(manifest({ only: [] }), href), key).toBe(false)
+    }
+  })
+
+  it('the material preview sub-route rides on the materials entry and is never a menu item of its own', () => {
+    const granted = manifest({ only: ['organizational_departments.marketing_materials'] })
+    expect(findPageForPath(granted, '/dashboard/marketing/materials/workshop/7/preview')?.key).toBe('organizational_departments.marketing_materials')
+    expect(isPathAllowed(granted, '/dashboard/marketing/materials/workshop/7/preview')).toBe(true)
+    expect(isPathAllowed(manifest({ only: [] }), '/dashboard/marketing/materials/workshop/7/preview')).toBe(false)
+    expect(hrefs(resolve('volunteer', granted).groups).filter((h) => h.includes('/preview'))).toEqual([])
+  })
+})
+
 describe('groups', () => {
   it('a group appears only when it has a visible child, and empty groups are dropped', () => {
     const allDenied = manifest({ only: [] })
@@ -272,6 +298,46 @@ describe('menu and route guard agree for every sidebar item, for every role', ()
         const mapped = findPageForPath(pages, item.href) !== null
         expect(mapped || STRUCTURAL_SIDEBAR_PATHS.has(item.href), `${role} ${item.href}`).toBe(true)
       }
+    }
+  })
+})
+
+describe('«الرفض بانتظار الإبلاغ» in the menu equals the server rule (operations.workshop_rejection_notices), whatever the role', () => {
+  const KEY = 'operations.workshop_rejection_notices'
+  const HREF = '/dashboard/admin/workshop-requests/rejection-notices'
+  const ROLES = ['quality_manager', 'department_member', 'programs_manager', 'operations_manager'] as const
+  const SOURCES: PageAccessSource[] = ['role', 'department_member', 'department_leader', 'user_allow']
+
+  it('the route belongs to that key alone: the workshop requests page never carries it', () => {
+    expect(findPageForPath(manifest(), HREF)?.key).toBe(KEY)
+    // every other page granted, this one not → the route is denied, not «nested under» the requests list
+    expect(isPathAllowed(manifest({ deny: [KEY] }), HREF)).toBe(false)
+    expect(isPathAllowed(manifest({ only: ['operations.workshop_requests'] }), HREF)).toBe(false)
+  })
+
+  it.each(ROLES)('%s: present iff the manifest grants the key, from any source', (role) => {
+    for (const source of SOURCES) {
+      // the key alone, or the whole catalog: the item is shown either way
+      expect(hrefs(resolve(role, manifest({ only: [KEY], sources: [source] })).groups), `${role} only/${source}`).toContain(HREF)
+      expect(hrefs(resolve(role, manifest({ sources: [source] })).groups), `${role} all/${source}`).toContain(HREF)
+    }
+    // the whole catalog but the key (the requests list included), or nothing: never shown, even for a role whose static menu lists it
+    expect(hrefs(resolve(role, manifest({ deny: [KEY] })).groups), `${role} deny`).not.toContain(HREF)
+    expect(hrefs(resolve(role, manifest({ only: ['operations.workshop_requests'] })).groups), `${role} list only`).not.toContain(HREF)
+    expect(hrefs(resolve(role, manifest({ only: [] })).groups), `${role} none`).not.toContain(HREF)
+  })
+
+  it('listed once, never twice, for a role whose static menu already has it', () => {
+    for (const role of ROLES) {
+      expect(hrefs(resolve(role, manifest()).groups).filter((h) => h === HREF), role).toHaveLength(1)
+    }
+  })
+
+  it.each(ROLES)('%s: absent while the manifest is loading or has failed, even with a granting manifest in hand', (role) => {
+    const granting = manifest({ only: [KEY] })
+    for (const status of ['idle', 'loading', 'error'] as const) {
+      expect(hrefs(resolve(role, granting, status).groups), `${role} ${status}`).not.toContain(HREF)
+      expect(hrefs(resolve(role, [], status).groups), `${role} ${status} empty`).not.toContain(HREF)
     }
   })
 })

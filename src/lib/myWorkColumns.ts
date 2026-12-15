@@ -23,7 +23,7 @@ export interface MyWorkColumn {
 
 /** The columns, in the order they are shown. Every column is always rendered, even when empty. */
 export const MY_WORK_COLUMNS: readonly MyWorkColumn[] = [
-  { key: 'ideas', label: 'أفكار', empty: 'لا أفكار بعد' },
+  { key: 'ideas', label: 'جديدة', empty: 'لا مهام جديدة' },
   { key: 'pending', label: 'بانتظار الاستلام', empty: 'لا شيء بانتظار قبولك' },
   { key: 'planning', label: 'قيد المراجعة والتخطيط', empty: 'لا مهام قيد التخطيط' },
   { key: 'in_progress', label: 'قيد التنفيذ', empty: 'لا شيء قيد التنفيذ' },

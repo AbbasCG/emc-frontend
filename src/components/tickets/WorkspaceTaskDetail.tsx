@@ -1,11 +1,12 @@
 import { CalendarClock, CheckSquare, Flag, MessageSquare, ThumbsDown, ThumbsUp, User as UserIcon } from 'lucide-react'
-import type { OpsTask, TaskStatus } from '@/types/operations'
+import type { OpsTask } from '@/types/operations'
+import type { TaskActionResult } from '@/api/taskActionsApi'
 import ChecklistEditor from '@/components/operations/ChecklistEditor'
 import CommentThread from '@/components/operations/CommentThread'
-import { TASK_STATUS_AR } from '@/data/operationsLabels'
+import OpsTaskStatusBadge from '@/components/operations/OpsTaskStatusBadge'
+import TaskNextActionCard from '@/components/operations/TaskNextActionCard'
 import { formatDue } from '@/lib/dueDate'
 import { taskToWorkItem } from '@/lib/myWork'
-import { STATUS_LOCK_HINT, statusControl } from '@/lib/taskStatusTransitions'
 import { formatEstimate, hasEstimate, TASK_SCOPE_RULES } from '@/lib/taskEstimate'
 import { taskAwaitsAcceptance } from '@/lib/workspaceRows'
 import { InfoRow, SectionTitle, WorkspaceKindBadge } from './WorkspaceParts'
@@ -15,8 +16,9 @@ import { WorkspaceTaskStatus } from './WorkspaceTaskCard'
 /**
  * A task opened in the detail column of «مساحة العمل المكلّف بها»: the same navy header, the same sections and the same accept
  * block as a ticket, but its own content (description, stage, checklist, discussion). It never renders ticket-only parts
- * (internal notes, deployment, attachments of a request). The stage follows the server's own rules (`TaskTransitionRules`,
- * mirrored by `statusControl`) through the member endpoints; everything arrives as props, so the page owns the data.
+ * (internal notes, deployment, attachments of a request). The stage is SHOWN, never picked: it moves only through the
+ * «الإجراء التالي» card (the actions the server offers this member, POST /operations/tasks/{id}/actions with the status they saw);
+ * while the task waits for their answer, the accept block above is the next step. Everything arrives as props, so the page owns the data.
  */
 export default function WorkspaceTaskDetail({
   task,
@@ -26,26 +28,29 @@ export default function WorkspaceTaskDetail({
   now,
   onAccept,
   onDecline,
-  onStatus,
+  onActionDone,
+  onActionStale,
   onToggleChecklist,
   onComment,
 }: {
   task: OpsTask
   includesTickets: boolean
-  /** An accept / decline / stage change is in flight. */
+  /** An accept / decline is in flight. */
   acting: boolean
   detailLoading: boolean
   now: number
   onAccept: () => void
   onDecline: () => void
-  onStatus: (status: TaskStatus) => void
+  /** An action of the «الإجراء التالي» card went through (the card already said so): the page shows the returned task. */
+  onActionDone: (result: TaskActionResult) => void
+  /** The task changed under the member (409): the page reads it and the list again (the card already said so). */
+  onActionStale: () => void
   onToggleChecklist: (id: number, done: boolean) => Promise<void>
   onComment: (text: string) => Promise<void>
 }) {
   const item = taskToWorkItem(task, { name: task.assignee_name ?? '' }, now)
   const awaiting = taskAwaitsAcceptance(task)
   const priority = taskPriorityMeta(task.priority)
-  const control = statusControl(task, true)
   const checklist = task.checklist ?? []
   const done = checklist.filter((c) => c.done).length
 
@@ -116,29 +121,17 @@ export default function WorkspaceTaskDetail({
           </section>
         )}
 
-        {/* ── Stage (the server's own rules) ── */}
+        {/* ── Stage: shown, never picked; it moves only through «الإجراء التالي» (the server's actions) ── */}
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-5">
           <SectionTitle icon={<Flag className="h-3.5 w-3.5" />}>مرحلة المهمة</SectionTitle>
-          {control.mode === 'locked' ? (
-            <div className="space-y-1" data-testid="status-readonly">
-              <p className="text-sm font-bold text-navy">{TASK_STATUS_AR[task.status]}</p>
-              <p className="text-xs text-muted-500" data-testid="status-hint">{STATUS_LOCK_HINT[control.reason]}</p>
-            </div>
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-700" data-testid="status-readonly">
+            <span>المرحلة الحالية:</span>
+            <OpsTaskStatusBadge status={task.status} />
+          </div>
+          {awaiting ? (
+            <p className="text-xs text-muted-500" data-testid="status-hint">اقبل المهمة أولًا من الأعلى؛ بعدها تظهر هنا خطوتها التالية.</p>
           ) : (
-            <div>
-              <label htmlFor="workspace-task-status" className="mb-1.5 block text-xs font-bold text-slate-700">حرّك مهمتك بين المراحل</label>
-              <select
-                id="workspace-task-status"
-                value={task.status}
-                disabled={acting}
-                onChange={(e) => onStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-navy outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
-              >
-                {control.options.map((k) => (
-                  <option key={k} value={k}>{TASK_STATUS_AR[k]}</option>
-                ))}
-              </select>
-            </div>
+            <TaskNextActionCard task={task} onDone={onActionDone} onStale={onActionStale} />
           )}
         </section>
 

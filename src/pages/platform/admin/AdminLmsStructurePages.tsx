@@ -38,6 +38,7 @@ import AdminLmsShell from '@/components/lms/AdminLmsShell'
 import { fmtDate, fmtNum, normCourseTitle } from '@/components/lms/lmsFormatters'
 import { CourseSelectField } from '@/components/lms/CourseSelectField'
 import ConfirmDeleteModal from '@/components/ui/ConfirmDeleteModal'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import toast from '@/lib/toast'
 import type { LmsLesson, LmsModule, LmsQuiz } from '@/types/platform'
 
@@ -440,200 +441,178 @@ function ModuleDrawer({
 
   const courseLabel = detail.course?.title ?? normCourseTitle(detail.course_title ?? detail.course_name)
 
+  // The shell (src/components/ui/CenteredDialog.tsx): centered, focus trapped and returned, Escape and the backdrop close
+  // it, the page behind does not scroll. The tabs sit in its sticky header.
   return (
-    <AnimatePresence>
-      <motion.div
-        key="drawer-backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[55] bg-black/30 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <motion.div
-        key="drawer-panel"
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-        className="fixed inset-y-0 left-0 z-[56] flex w-full max-w-lg flex-col bg-white shadow-2xl"
-        dir="rtl"
-      >
-        {/* Drawer header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#0C2A4B]/8 px-5 py-4">
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#0077B6]">وحدة تعليمية</p>
-            <h2 className="mt-0.5 line-clamp-2 text-[15px] font-black text-[#0C2A4B]">{detail.title}</h2>
-            {courseLabel && (
-              <div className="mt-1 flex items-center gap-1">
-                <GraduationCap size={11} className="text-[#0077B6]" />
-                <span className="text-[11px] font-bold text-[#0077B6]">{courseLabel}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => { onEdit(detail); onClose() }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0C2A4B]/10 px-3 py-1.5 text-[11px] font-black text-[#0C2A4B] transition hover:bg-slate-50"
-            >
-              <Pencil size={11} /> تعديل
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-[#0C2A4B]/40 hover:bg-slate-100"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-0 overflow-x-auto border-b border-[#0C2A4B]/8 px-4">
-          {DRAWER_TABS.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={[
-                'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[11px] font-black transition',
-                tab === key
-                  ? 'border-[#0077B6] text-[#0077B6]'
-                  : 'border-transparent text-[#0C2A4B]/45 hover:text-[#0C2A4B]',
-              ].join(' ')}
-            >
-              <Icon size={12} />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Drawer body */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {loading && (
-            <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-8 w-8 animate-spin text-[#0077B6]" />
+    <CenteredDialog
+      open
+      onClose={onClose}
+      size="lg"
+      testId="module-detail"
+      eyebrow={<span className="text-customBlue">وحدة تعليمية</span>}
+      title={<span className="line-clamp-2">{detail.title}</span>}
+      headerActions={
+        <button
+          type="button"
+          onClick={() => { onEdit(detail); onClose() }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-deepBlue/10 px-3 py-1.5 text-[11px] font-black text-deepBlue transition hover:bg-slate-50"
+        >
+          <Pencil size={11} /> تعديل
+        </button>
+      }
+      headerExtra={
+        <>
+          {courseLabel && (
+            <div className="flex items-center gap-1">
+              <GraduationCap size={11} className="text-customBlue" />
+              <span className="text-[11px] font-bold text-customBlue">{courseLabel}</span>
             </div>
           )}
+          <div className="-mb-3.5 mt-2 flex gap-0 overflow-x-auto sm:-mb-4">
+            {DRAWER_TABS.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                aria-pressed={tab === key}
+                className={[
+                  'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[11px] font-black transition',
+                  tab === key
+                    ? 'border-customBlue text-customBlue'
+                    : 'border-transparent text-deepBlue/45 hover:text-deepBlue',
+                ].join(' ')}
+              >
+                <Icon size={12} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+      scrollResetKey={tab}
+      bodyClassName="bg-white"
+    >
+      {loading && (
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0077B6]" />
+        </div>
+      )}
 
-          {!loading && tab === 'overview' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: 'الحالة',     value: detail.status === 'active' ? 'نشط' : detail.status === 'draft' ? 'مسودة' : 'غير نشط' },
-                  { label: 'الترتيب',    value: detail.sort_order != null ? String(detail.sort_order) : '—' },
-                  { label: 'تاريخ الإنشاء', value: fmtDate(detail.created_at) || '—' },
-                  { label: 'آخر تحديث',  value: fmtDate(detail.updated_at) || '—' },
-                ].map(({ label, value }) => (
-                  <div key={label} className="rounded-xl border border-[#0C2A4B]/6 bg-slate-50 p-3">
-                    <p className="text-[10px] font-black text-[#0C2A4B]/40">{label}</p>
-                    <p className="mt-0.5 text-[13px] font-bold text-[#0C2A4B]">{value}</p>
-                  </div>
-                ))}
+      {!loading && tab === 'overview' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: 'الحالة',     value: detail.status === 'active' ? 'نشط' : detail.status === 'draft' ? 'مسودة' : 'غير نشط' },
+              { label: 'الترتيب',    value: detail.sort_order != null ? String(detail.sort_order) : '—' },
+              { label: 'تاريخ الإنشاء', value: fmtDate(detail.created_at) || '—' },
+              { label: 'آخر تحديث',  value: fmtDate(detail.updated_at) || '—' },
+            ].map(({ label, value }) => (
+              <div key={label} className="rounded-xl border border-[#0C2A4B]/6 bg-slate-50 p-3">
+                <p className="text-[10px] font-black text-[#0C2A4B]/40">{label}</p>
+                <p className="mt-0.5 text-[13px] font-bold text-[#0C2A4B]">{value}</p>
               </div>
-              {detail.description && (
-                <div className="rounded-xl border border-[#0C2A4B]/6 bg-slate-50 p-4">
-                  <p className="mb-1 text-[10px] font-black text-[#0C2A4B]/40">الوصف</p>
-                  <p className="text-[13px] leading-relaxed text-[#0C2A4B]/70">{detail.description}</p>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  { label: 'دروس',   count: detail.lessons_count ?? detail.lessons?.length ?? 0,     color: 'bg-blue-50 text-blue-700' },
-                  { label: 'جلسات',  count: detail.sessions_count ?? detail.sessions?.length ?? 0,   color: 'bg-violet-50 text-violet-700' },
-                  { label: 'مواد',   count: detail.materials_count ?? detail.materials?.length ?? 0,  color: 'bg-emerald-50 text-emerald-700' },
-                  { label: 'واجبات', count: detail.assignments_count ?? detail.assignments?.length ?? 0, color: 'bg-amber-50 text-amber-700' },
-                ].map(({ label, count, color }) => (
-                  <div key={label} className={`rounded-xl p-3 text-center ${color}`}>
-                    <p className="text-xl font-black">{count}</p>
-                    <p className="text-[10px] font-bold opacity-70">{label}</p>
-                  </div>
-                ))}
+            ))}
+          </div>
+          {detail.description && (
+            <div className="rounded-xl border border-[#0C2A4B]/6 bg-slate-50 p-4">
+              <p className="mb-1 text-[10px] font-black text-[#0C2A4B]/40">الوصف</p>
+              <p className="text-[13px] leading-relaxed text-[#0C2A4B]/70">{detail.description}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: 'دروس',   count: detail.lessons_count ?? detail.lessons?.length ?? 0,     color: 'bg-blue-50 text-blue-700' },
+              { label: 'جلسات',  count: detail.sessions_count ?? detail.sessions?.length ?? 0,   color: 'bg-violet-50 text-violet-700' },
+              { label: 'مواد',   count: detail.materials_count ?? detail.materials?.length ?? 0,  color: 'bg-emerald-50 text-emerald-700' },
+              { label: 'واجبات', count: detail.assignments_count ?? detail.assignments?.length ?? 0, color: 'bg-amber-50 text-amber-700' },
+            ].map(({ label, count, color }) => (
+              <div key={label} className={`rounded-xl p-3 text-center ${color}`}>
+                <p className="text-xl font-black">{count}</p>
+                <p className="text-[10px] font-bold opacity-70">{label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!loading && tab === 'lessons' && (
+        <DrawerList
+          items={detail.lessons ?? []}
+          label="درس"
+          emptyText="لا توجد دروس في هذه الوحدة"
+          renderItem={(l: { id: number; title?: string; sort_order?: number; status?: string }) => (
+            <div className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <BookOpen size={13} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{l.title ?? `درس ${l.id}`}</p>
+                {l.sort_order != null && <p className="text-[10px] text-[#0C2A4B]/40">ترتيب {l.sort_order}</p>}
+              </div>
+              {l.status && <span className="text-[10px] font-bold text-slate-400">{l.status}</span>}
+            </div>
+          )}
+        />
+      )}
+
+      {!loading && tab === 'sessions' && (
+        <DrawerList
+          items={detail.sessions ?? []}
+          label="جلسة"
+          emptyText="لا توجد جلسات في هذه الوحدة"
+          renderItem={(s: { id: number; title?: string; session_date?: string; status?: string }) => (
+            <div className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                <Video size={13} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{s.title ?? `جلسة ${s.id}`}</p>
+                {s.session_date && <p className="text-[10px] text-[#0C2A4B]/40">{fmtDate(s.session_date)}</p>}
+              </div>
+              {s.status && <span className="text-[10px] font-bold text-slate-400">{s.status}</span>}
+            </div>
+          )}
+        />
+      )}
+
+      {!loading && tab === 'materials' && (
+        <DrawerList
+          items={detail.materials ?? []}
+          label="مادة"
+          emptyText="لا توجد مواد في هذه الوحدة"
+          renderItem={(mat: { id: number; title?: string; type?: string }) => (
+            <div className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <FileText size={13} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{mat.title ?? `مادة ${mat.id}`}</p>
+                {mat.type && <p className="text-[10px] text-[#0C2A4B]/40">{mat.type}</p>}
               </div>
             </div>
           )}
+        />
+      )}
 
-          {!loading && tab === 'lessons' && (
-            <DrawerList
-              items={detail.lessons ?? []}
-              label="درس"
-              emptyText="لا توجد دروس في هذه الوحدة"
-              renderItem={(l: { id: number; title?: string; sort_order?: number; status?: string }) => (
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                    <BookOpen size={13} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{l.title ?? `درس ${l.id}`}</p>
-                    {l.sort_order != null && <p className="text-[10px] text-[#0C2A4B]/40">ترتيب {l.sort_order}</p>}
-                  </div>
-                  {l.status && <span className="text-[10px] font-bold text-slate-400">{l.status}</span>}
-                </div>
-              )}
-            />
+      {!loading && tab === 'assignments' && (
+        <DrawerList
+          items={detail.assignments ?? []}
+          label="واجب"
+          emptyText="لا توجد واجبات في هذه الوحدة"
+          renderItem={(a: { id: number; title?: string; due_date?: string }) => (
+            <div className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <ClipboardList size={13} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{a.title ?? `واجب ${a.id}`}</p>
+                {a.due_date && <p className="text-[10px] text-[#0C2A4B]/40">الموعد النهائي: {fmtDate(a.due_date)}</p>}
+              </div>
+            </div>
           )}
-
-          {!loading && tab === 'sessions' && (
-            <DrawerList
-              items={detail.sessions ?? []}
-              label="جلسة"
-              emptyText="لا توجد جلسات في هذه الوحدة"
-              renderItem={(s: { id: number; title?: string; session_date?: string; status?: string }) => (
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-                    <Video size={13} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{s.title ?? `جلسة ${s.id}`}</p>
-                    {s.session_date && <p className="text-[10px] text-[#0C2A4B]/40">{fmtDate(s.session_date)}</p>}
-                  </div>
-                  {s.status && <span className="text-[10px] font-bold text-slate-400">{s.status}</span>}
-                </div>
-              )}
-            />
-          )}
-
-          {!loading && tab === 'materials' && (
-            <DrawerList
-              items={detail.materials ?? []}
-              label="مادة"
-              emptyText="لا توجد مواد في هذه الوحدة"
-              renderItem={(mat: { id: number; title?: string; type?: string }) => (
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                    <FileText size={13} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{mat.title ?? `مادة ${mat.id}`}</p>
-                    {mat.type && <p className="text-[10px] text-[#0C2A4B]/40">{mat.type}</p>}
-                  </div>
-                </div>
-              )}
-            />
-          )}
-
-          {!loading && tab === 'assignments' && (
-            <DrawerList
-              items={detail.assignments ?? []}
-              label="واجب"
-              emptyText="لا توجد واجبات في هذه الوحدة"
-              renderItem={(a: { id: number; title?: string; due_date?: string }) => (
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                    <ClipboardList size={13} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold text-[#0C2A4B]">{a.title ?? `واجب ${a.id}`}</p>
-                    {a.due_date && <p className="text-[10px] text-[#0C2A4B]/40">الموعد النهائي: {fmtDate(a.due_date)}</p>}
-                  </div>
-                </div>
-              )}
-            />
-          )}
-        </div>
-      </motion.div>
-    </AnimatePresence>
+        />
+      )}
+    </CenteredDialog>
   )
 }
 

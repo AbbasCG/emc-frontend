@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   BadgeDollarSign, Check, CheckCircle2, Clock3, Copy,
   CreditCard, FileSpreadsheet, Loader2, Mail, Phone,
-  Search, X, XCircle,
+  Search, XCircle,
 } from 'lucide-react'
 import { FinanceSubnav } from '@/components/intelligence'
 import FinanceDate from '@/components/finance/FinanceDate'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { formatFinanceCount, formatFinanceForeignCurrency, formatFinanceDateTime } from '@/utils/financeFormatters'
 import EmcDatePicker from '@/components/ui/EmcDatePicker'
 import { fetchFinancePayments } from '@/api/financeApi'
@@ -138,90 +138,59 @@ function PaymentDrawer({ payment, onClose }: { payment: FinancePaymentRow; onClo
   const avatarBg = ['bg-sky-500', 'bg-violet-500', 'bg-teal-500', 'bg-rose-500', 'bg-amber-500']
   const bg = avatarBg[payment.id % avatarBg.length]
 
-  const drawer = (
-    <AnimatePresence>
-      <motion.div
-        className="fixed inset-0"
-        style={{ zIndex: 300 }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-      >
-        {/* Overlay */}
-        <div className="absolute inset-0 bg-deepBlue/30 backdrop-blur-sm" onClick={onClose} />
-
-        {/* Drawer */}
-        <motion.div
-          dir="rtl"
-          className="absolute inset-y-0 end-0 flex w-full max-w-md flex-col bg-white shadow-2xl"
-          initial={{ x: '100%' }}
-          animate={{ x: 0 }}
-          exit={{ x: '100%' }}
-          transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">تفاصيل الدفعة</p>
-            <button type="button" onClick={onClose} className="rounded-xl p-1.5 transition hover:bg-slate-100">
-              <X size={18} className="text-slate-500" />
-            </button>
+  // The shell (src/components/ui/CenteredDialog.tsx): a centered window in a portal on the body, focus trapped and returned,
+  // Escape and the backdrop close it, the page behind does not scroll.
+  return (
+    <CenteredDialog open onClose={onClose} title="تفاصيل الدفعة" size="md" testId="finance-payment-detail" bodyClassName="space-y-6 bg-white">
+      {/* Student */}
+      <div className="flex items-center gap-4">
+        {payment.student_avatar ? (
+          <img src={payment.student_avatar} alt={name} className="h-14 w-14 rounded-full object-cover ring-2 ring-slate-100" />
+        ) : (
+          <div className={`flex h-14 w-14 items-center justify-center rounded-full ${bg} text-sm font-black text-white`}>
+            {initials(name)}
           </div>
+        )}
+        <div>
+          <p className="text-base font-black text-deepBlue">{name}</p>
+          <p className="text-xs font-semibold text-slate-500">{itemLabel} {itemTitle}</p>
+        </div>
+      </div>
 
-          <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
-            {/* Student */}
-            <div className="flex items-center gap-4">
-              {payment.student_avatar ? (
-                <img src={payment.student_avatar} alt={name} className="h-14 w-14 rounded-full object-cover ring-2 ring-slate-100" />
-              ) : (
-                <div className={`flex h-14 w-14 items-center justify-center rounded-full ${bg} text-sm font-black text-white`}>
-                  {initials(name)}
-                </div>
-              )}
-              <div>
-                <p className="text-base font-black text-deepBlue">{name}</p>
-                <p className="text-xs font-semibold text-slate-500">{itemLabel} {itemTitle}</p>
-              </div>
-            </div>
+      {/* Contact */}
+      {(email || phone) && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">معلومات التواصل</p>
+          {email && <CopyRow icon={Mail} label="البريد" value={email} />}
+          {phone && <CopyRow icon={Phone} label="الهاتف" value={phone} />}
+        </div>
+      )}
 
-            {/* Contact */}
-            {(email || phone) && (
-              <div className="space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">معلومات التواصل</p>
-                {email && <CopyRow icon={Mail} label="البريد" value={email} />}
-                {phone && <CopyRow icon={Phone} label="الهاتف" value={phone} />}
-              </div>
-            )}
-
-            {/* Amount */}
-            <div className="space-y-2">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">بيانات الدفعة</p>
-              <div className="rounded-2xl border border-deepBlue/[0.07] bg-gradient-to-br from-slate-50 to-white p-4 text-center">
-                <p className="text-3xl font-black text-deepBlue tabular-nums" dir="ltr">
-                  {fmtCurrency(payment.amount, payment.currency ?? 'EUR')}
-                </p>
-                <div className="mt-2 flex items-center justify-center gap-2">
-                  <StatusBadge status={payment.status} />
-                </div>
-              </div>
-            </div>
-
-            {/* Meta */}
-            <div className="space-y-2 text-sm">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">تفاصيل أخرى</p>
-              <Row label="رقم الطلب" value={payment.order_number ?? '—'} />
-              <Row label="رقم الفاتورة" value={payment.invoice_number ?? '—'} />
-              <Row label="مزود الدفع" value={PROVIDER_AR[payment.provider] ?? payment.provider ?? '—'} />
-              <Row label="طريقة الدفع" value={payment.payment_method ?? '—'} />
-              <Row label="تاريخ الإنشاء" value={<FinanceDate value={payment.created_at} showTime />} />
-              <Row label="تاريخ الدفع" value={<FinanceDate value={payment.confirmed_at} showTime />} />
-            </div>
+      {/* Amount */}
+      <div className="space-y-2">
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">بيانات الدفعة</p>
+        <div className="rounded-2xl border border-deepBlue/[0.07] bg-gradient-to-br from-slate-50 to-white p-4 text-center">
+          <p className="text-3xl font-black text-deepBlue tabular-nums" dir="ltr">
+            {fmtCurrency(payment.amount, payment.currency ?? 'EUR')}
+          </p>
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <StatusBadge status={payment.status} />
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Meta */}
+      <div className="space-y-2 text-sm">
+        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">تفاصيل أخرى</p>
+        <Row label="رقم الطلب" value={payment.order_number ?? '—'} />
+        <Row label="رقم الفاتورة" value={payment.invoice_number ?? '—'} />
+        <Row label="مزود الدفع" value={PROVIDER_AR[payment.provider] ?? payment.provider ?? '—'} />
+        <Row label="طريقة الدفع" value={payment.payment_method ?? '—'} />
+        <Row label="تاريخ الإنشاء" value={<FinanceDate value={payment.created_at} showTime />} />
+        <Row label="تاريخ الدفع" value={<FinanceDate value={payment.confirmed_at} showTime />} />
+      </div>
+    </CenteredDialog>
   )
-
-  return createPortal(drawer, document.body)
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {

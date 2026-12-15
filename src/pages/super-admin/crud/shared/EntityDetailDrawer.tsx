@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
+import { sizeFromWidthClass } from '@/components/ui/centeredDialogSize'
 
 export type EntityDetailTab = {
   id: string
@@ -73,7 +71,9 @@ type EntityDetailDrawerProps = {
 }
 
 /**
- * Large RTL drawer for “view details” — prefer over small CrudModal for read-only inspection.
+ * Large “view details” window — prefer over small CrudModal for read-only inspection. It used to slide in from the
+ * screen edge; it now opens centered through the platform's one window shell (CenteredDialog). The API is unchanged:
+ * `widthClassName` is mapped to the window's size, the avatar / badges / tabs sit in its sticky header.
  */
 export function EntityDetailDrawer({
   open,
@@ -89,9 +89,6 @@ export function EntityDetailDrawer({
   defaultTabId,
   scrollBody = true,
 }: EntityDetailDrawerProps) {
-  const panelRef = useRef<HTMLElement>(null)
-  useFocusTrap(panelRef, { active: open, onEscape: onClose })
-
   const orderedTabs = tabs ?? []
   const [active, setActive] = useState(() => defaultTabId ?? orderedTabs[0]?.id ?? '')
 
@@ -119,121 +116,48 @@ export function EntityDetailDrawer({
     }
   }
 
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
-
-  if (typeof document === 'undefined') return null
-
-  return createPortal(
-    <AnimatePresence>
-      {open ?
-        <>
-          <motion.button
-            type="button"
-            aria-label="إغلاق اللوحة"
-            dir="rtl"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-modal-overlay bg-[#0F172A]/45 backdrop-blur-md"
-            onClick={onClose}
-          />
-          <motion.aside
-            ref={panelRef}
-            role="dialog"
-            aria-modal
-            aria-labelledby="emc-entity-drawer-title"
-            dir="rtl"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-            className={cn(
-              'fixed inset-y-0 right-0 z-modal-content flex w-full flex-col border-l border-white/15 bg-white/[0.97] shadow-[-16px_0_56px_rgba(15,23,42,0.14)] backdrop-blur-2xl',
-              widthClassName,
-            )}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="border-b border-ink-100/80 bg-gradient-to-l from-white via-brand-50/35 to-white px-5 py-5">
-              <div className="flex items-start justify-between gap-4 rtl:flex-row-reverse">
-                <div className="flex min-w-0 flex-1 items-start gap-4 rtl:flex-row-reverse">
-                  {avatar ?
-                    <div className="shrink-0">{avatar}</div>
-                  : null}
-                  <div className="min-w-0 flex-1 text-right">
-                    <h2
-                      id="emc-entity-drawer-title"
-                      className="text-lg font-black leading-tight text-deepBlue sm:text-xl"
-                    >
-                      {title}
-                    </h2>
-                    {subtitle ?
-                      <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-muted-600">{subtitle}</p>
-                    : null}
-                    {badges ? <div className="mt-3 flex flex-wrap justify-end gap-2">{badges}</div> : null}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-ink-100 text-deepBlue/70 transition hover:border-customBlue/35 hover:bg-brand-50 hover:text-customBlue"
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-
-              {orderedTabs.length > 1 ?
-                <div className="mt-5 flex flex-wrap gap-1 rounded-2xl border border-ink-100/80 bg-slate-50/80 p-1">
-                  {orderedTabs.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActive(t.id)}
-                      className={cn(
-                        'rounded-xl px-3 py-2 text-[11px] font-black transition',
-                        active === t.id ?
-                          'bg-white text-deepBlue shadow-sm ring-1 ring-ink-100'
-                        : 'text-muted-600 hover:text-deepBlue',
-                      )}
-                    >
-                      {t.labelAr}
-                    </button>
-                  ))}
-                </div>
-              : null}
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div
-                className={cn(
-                  'flex-1 text-right rtl:text-right',
-                  scrollBody ? 'overflow-y-auto px-5 py-5' : 'flex min-h-0 flex-col overflow-hidden px-5 py-3',
-                )}
-              >
-                {activeContent}
-              </div>
-            </div>
-
-            {footerSlot ?
-              <div className="border-t border-ink-100 bg-slate-50/95 px-5 py-4 text-right shadow-[0_-8px_32px_rgba(15,23,42,0.06)] rtl:text-right">
-                {footerSlot}
+  return (
+    <CenteredDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      leading={avatar}
+      size={sizeFromWidthClass(widthClassName, 'xl')}
+      closeLabel="إغلاق اللوحة"
+      scrollBody={scrollBody}
+      scrollResetKey={active}
+      headerExtra={
+        badges || orderedTabs.length > 1 ?
+          <>
+            {badges ? <div className="flex flex-wrap justify-end gap-2">{badges}</div> : null}
+            {orderedTabs.length > 1 ?
+              <div className={cn('flex flex-wrap gap-1 rounded-2xl border border-ink-100/80 bg-slate-50/80 p-1', badges ? 'mt-3' : null)}>
+                {orderedTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActive(t.id)}
+                    aria-pressed={active === t.id}
+                    className={cn(
+                      'rounded-xl px-3 py-2 text-[11px] font-black transition',
+                      active === t.id ?
+                        'bg-white text-deepBlue shadow-sm ring-1 ring-ink-100'
+                      : 'text-muted-600 hover:text-deepBlue',
+                    )}
+                  >
+                    {t.labelAr}
+                  </button>
+                ))}
               </div>
             : null}
-          </motion.aside>
-        </>
-      : null}
-    </AnimatePresence>,
-    document.body,
+          </>
+        : null
+      }
+      footer={footerSlot ? <div className="text-right">{footerSlot}</div> : undefined}
+      bodyClassName={cn('bg-white text-right', scrollBody ? null : 'py-3')}
+    >
+      {activeContent}
+    </CenteredDialog>
   )
 }

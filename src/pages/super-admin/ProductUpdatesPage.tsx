@@ -23,6 +23,7 @@ import {
 import { CrudModal } from '@/pages/super-admin/crud/shared/Modal'
 import { KpiCards } from '@/pages/super-admin/crud/shared/KpiStrip'
 import { ProductUpdateDetailDrawer } from '@/components/product-updates/ProductUpdateDetailDrawer'
+import { NestedLayer } from '@/components/ui/NestedLayer'
 import { ProductUpdateTableRow } from '@/components/product-updates/ProductUpdateTableRow'
 import { formatProductUpdateCount } from '@/utils/productUpdateFormatters'
 import {
@@ -815,10 +816,10 @@ export default function ProductUpdatesPage() {
         onDelete={item => setConfirmItem({ item, action: 'delete' })}
       />
 
-      {/* Confirm Dialog */}
+      {/* Confirm Dialog — in a NestedLayer: it opens over the centered details window (z-modal-content) and owns Escape / clicks there. */}
       <AnimatePresence>
         {confirmItem && (
-          <>
+          <NestedLayer>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="fixed inset-0 z-[200] bg-black/40 backdrop-blur-sm" onClick={() => setConfirmItem(null)} />
             <div className="fixed inset-0 z-[201] flex items-center justify-center p-4">
@@ -850,7 +851,7 @@ export default function ProductUpdatesPage() {
                 </div>
               </motion.div>
             </div>
-          </>
+          </NestedLayer>
         )}
       </AnimatePresence>
     </div>

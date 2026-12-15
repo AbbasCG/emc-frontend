@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { CheckCircle2, FileText, Loader2, Receipt, ShoppingBag, TrendingUp, X, XCircle } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { CheckCircle2, FileText, Loader2, Receipt, ShoppingBag, TrendingUp, XCircle } from 'lucide-react'
 import { getStudentOrders, type Order } from '@/api/checkoutApi'
 import toast from '@/lib/toast'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { fmtDate } from '@/components/lms/lmsFormatters'
 import { formatEuro } from '@/utils/currency'
 
@@ -140,55 +141,43 @@ export default function StudentOrdersPage() {
         )}
       </div>
 
-      {/* Detail Drawer */}
-      <AnimatePresence>
+      {/* Order details: a centered window (portal on the body, focus trap, Escape / backdrop close, page scroll lock). */}
+      <CenteredDialog
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title="تفاصيل الطلب"
+        size="md"
+        testId="student-order-detail"
+        bodyClassName="space-y-5 bg-white"
+      >
         {selected && (
-          <div className="fixed inset-0 z-50" onClick={() => setSelected(null)}>
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
-            <motion.aside
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 35 }}
-              onClick={(e) => e.stopPropagation()}
-              className="absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white shadow-2xl"
-              dir="rtl"
-            >
-              <div className="sticky top-0 flex items-center justify-between border-b border-deepBlue/[0.06] bg-white/90 p-5 backdrop-blur-sm">
-                <h2 className="font-black text-deepBlue">تفاصيل الطلب</h2>
-                <button onClick={() => setSelected(null)} className="flex size-8 items-center justify-center rounded-full hover:bg-slate-100">
-                  <X size={16} className="text-deepBlue/50" />
-                </button>
-              </div>
-              <div className="space-y-5 p-5">
-                <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4">
-                  <span className="text-sm text-deepBlue/50">الحالة</span>
-                  <span className={`rounded-full px-3 py-1 text-xs font-black ${(STATUS_AR[selected.status] ?? STATUS_AR.pending).cls}`}>
-                    {(STATUS_AR[selected.status] ?? STATUS_AR.pending).label}
-                  </span>
-                </div>
-                {selected.payment_under_review && (
-                  <p role="status" className="rounded-2xl bg-amber-50 p-4 text-xs font-semibold leading-6 text-amber-900 ring-1 ring-amber-200">
-                    تم استلام الدفعة وهي محفوظة مع الفاتورة. التسجيل قيد المراجعة المالية، ولا حاجة للدفع مرة أخرى.
-                  </p>
-                )}
-                <DrawerSection title="الطلب">
-                  <DrawerRow label="رقم الطلب"  value={selected.order_number} mono />
-                  <DrawerRow label="الدورة"     value={selected.course?.title ?? '—'} />
-                  <DrawerRow label="المبلغ"     value={fmtCurrency(selected.total, selected.currency)} />
-                  <DrawerRow label="تاريخ الدفع" value={fmtDate(selected.paid_at)} />
-                </DrawerSection>
-                {selected.invoice && (
-                  <DrawerSection title="الفاتورة">
-                    <DrawerRow label="رقم الفاتورة" value={selected.invoice.invoice_number} mono />
-                    <DrawerRow label="تاريخ الإصدار" value={fmtDate(selected.invoice.issued_at)} />
-                  </DrawerSection>
-                )}
-              </div>
-            </motion.aside>
-          </div>
+          <>
+            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4">
+              <span className="text-sm text-deepBlue/50">الحالة</span>
+              <span className={`rounded-full px-3 py-1 text-xs font-black ${(STATUS_AR[selected.status] ?? STATUS_AR.pending).cls}`}>
+                {(STATUS_AR[selected.status] ?? STATUS_AR.pending).label}
+              </span>
+            </div>
+            {selected.payment_under_review && (
+              <p role="status" className="rounded-2xl bg-amber-50 p-4 text-xs font-semibold leading-6 text-amber-900 ring-1 ring-amber-200">
+                تم استلام الدفعة وهي محفوظة مع الفاتورة. التسجيل قيد المراجعة المالية، ولا حاجة للدفع مرة أخرى.
+              </p>
+            )}
+            <DrawerSection title="الطلب">
+              <DrawerRow label="رقم الطلب"  value={selected.order_number} mono />
+              <DrawerRow label="الدورة"     value={selected.course?.title ?? '—'} />
+              <DrawerRow label="المبلغ"     value={fmtCurrency(selected.total, selected.currency)} />
+              <DrawerRow label="تاريخ الدفع" value={fmtDate(selected.paid_at)} />
+            </DrawerSection>
+            {selected.invoice && (
+              <DrawerSection title="الفاتورة">
+                <DrawerRow label="رقم الفاتورة" value={selected.invoice.invoice_number} mono />
+                <DrawerRow label="تاريخ الإصدار" value={fmtDate(selected.invoice.issued_at)} />
+              </DrawerSection>
+            )}
+          </>
         )}
-      </AnimatePresence>
+      </CenteredDialog>
     </div>
   )
 }

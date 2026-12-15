@@ -91,9 +91,10 @@ describe('fetchTasks (management)', () => {
 })
 
 describe('updateTask', () => {
-  it('sends the server priority vocabulary', async () => {
+  it('sends the server priority vocabulary, and never a status (it moves only through the named actions)', async () => {
     http.patch.mockResolvedValue({ data: { success: true, data: resource } })
-    await updateTask(4, { priority: 'critical', status: 'in_progress' })
-    expect(http.patch.mock.calls[0][1]).toEqual({ priority: 'urgent', status: 'in_progress' })
+    await updateTask(4, { priority: 'critical', title: 'عنوان' })
+    expect(http.patch.mock.calls[0][1]).toEqual({ priority: 'urgent', title: 'عنوان' })
+    expect(http.patch.mock.calls[0][1]).not.toHaveProperty('status')
   })
 })

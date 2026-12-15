@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { fetchQualityReviews, createQualityReview, approveQualityReview } from '@/api/qualityApi'
 import toast from '@/lib/toast'
+import { CenteredDialog } from '@/components/ui/CenteredDialog'
 
 // ─── API payload types ────────────────────────────────────────────────────────
 interface QualityReview {
@@ -440,98 +441,84 @@ export default function QualityReviewsPage() {
         </div>
       )}
 
-      {/* ── Detail Drawer rendered via portal to escape layout stacking context ── */}
-      <AnimatePresence>
-        {selected && createPortal(
+      {/* ── Review details: a centered window (portal on the body, focus trap, Escape / backdrop close, page scroll lock) ── */}
+      <CenteredDialog
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title="تفاصيل المراجعة"
+        size="md"
+        testId="quality-review-detail"
+        bodyClassName="space-y-6 bg-white"
+      >
+        {selected && (
           <>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 z-modal-overlay bg-black/30"
-              onClick={() => setSelected(null)}
-            />
-            <motion.div
-              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed inset-y-0 right-0 z-modal-content w-full max-w-lg bg-white shadow-2xl overflow-y-auto"
-              dir="rtl"
-            >
-              <div className="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between">
-                <h2 className="font-black text-deepBlue text-base">تفاصيل المراجعة</h2>
-                <button onClick={() => setSelected(null)} className="p-1.5 hover:bg-slate-100 rounded-lg">
-                  <X className="w-4 h-4" />
-                </button>
+            {/* Header */}
+            <div className="flex items-center gap-4 bg-slate-50 rounded-2xl p-4">
+              <ScoreRing score={selected.overall_score} />
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-deepBlue">{selected.reviewer?.name ?? selected.reviewer_name ?? '—'}</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {selected.reviewable_type ?? ''}{selected.reviewable_id ? ` #${selected.reviewable_id}` : ''}
+                </p>
               </div>
-              <div className="p-6 space-y-6">
-                {/* Header */}
-                <div className="flex items-center gap-4 bg-slate-50 rounded-2xl p-4">
-                  <ScoreRing score={selected.overall_score} />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-deepBlue">{selected.reviewer?.name ?? selected.reviewer_name ?? '—'}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {selected.reviewable_type ?? ''}{selected.reviewable_id ? ` #${selected.reviewable_id}` : ''}
-                    </p>
-                  </div>
-                  <StatusBadge status={selected.status ?? 'draft'} />
-                </div>
+              <StatusBadge status={selected.status ?? 'draft'} />
+            </div>
 
-                {/* Score Bars */}
-                <section>
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">محاور التقييم</h3>
-                  <div className="space-y-3">
-                    {scoreFields.map(sf => {
-                      const val = selected[sf.key]
-                      const pct = val != null ? Math.min(100, Math.round(Number(val) * 10)) : 0
-                      const barColor = pct >= 70 ? 'bg-emerald-500' : pct >= 40 ? 'bg-amber-500' : pct > 0 ? 'bg-rose-500' : 'bg-slate-200'
-                      return (
-                        <div key={sf.key}>
-                          <div className="flex justify-between text-xs mb-1">
-                            <span className="text-slate-600">{sf.label}{sf.required && <span className="text-rose-400 mr-0.5">*</span>}</span>
-                            <span className="font-semibold text-deepBlue">{val != null ? Number(val).toFixed(1) : '—'}</span>
-                          </div>
-                          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div className={`h-full ${barColor} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </section>
-
-                {selected.notes && (
-                  <section>
-                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">ملاحظات</h3>
-                    <p className="text-sm text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">{selected.notes}</p>
-                  </section>
-                )}
-
-                {selected.recommendations && (
-                  <section>
-                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">التوصيات</h3>
-                    <p className="text-sm text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">{selected.recommendations}</p>
-                  </section>
-                )}
-
-                <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-100">
-                  <p>أُنشئت: {selected.created_at ? new Date(selected.created_at).toLocaleString('en-US') : '—'}</p>
-                  {selected.reviewed_at && <p>رُوجعت: {new Date(selected.reviewed_at).toLocaleString('en-US')}</p>}
-                </div>
-
-                {selected.status === 'submitted' && (
-                  <button
-                    onClick={() => handleApprove(selected.id)}
-                    disabled={approving}
-                    className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    {approving ? 'جاري الاعتماد...' : 'اعتماد المراجعة'}
-                  </button>
-                )}
+            {/* Score Bars */}
+            <section>
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">محاور التقييم</h3>
+              <div className="space-y-3">
+                {scoreFields.map(sf => {
+                  const val = selected[sf.key]
+                  const pct = val != null ? Math.min(100, Math.round(Number(val) * 10)) : 0
+                  const barColor = pct >= 70 ? 'bg-emerald-500' : pct >= 40 ? 'bg-amber-500' : pct > 0 ? 'bg-rose-500' : 'bg-slate-200'
+                  return (
+                    <div key={sf.key}>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-slate-600">{sf.label}{sf.required && <span className="text-rose-400 mr-0.5">*</span>}</span>
+                        <span className="font-semibold text-deepBlue">{val != null ? Number(val).toFixed(1) : '—'}</span>
+                      </div>
+                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div className={`h-full ${barColor} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-            </motion.div>
-          </>,
-          document.body
+            </section>
+
+            {selected.notes && (
+              <section>
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">ملاحظات</h3>
+                <p className="text-sm text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">{selected.notes}</p>
+              </section>
+            )}
+
+            {selected.recommendations && (
+              <section>
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">التوصيات</h3>
+                <p className="text-sm text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">{selected.recommendations}</p>
+              </section>
+            )}
+
+            <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-100">
+              <p>أُنشئت: {selected.created_at ? new Date(selected.created_at).toLocaleString('en-US') : '—'}</p>
+              {selected.reviewed_at && <p>رُوجعت: {new Date(selected.reviewed_at).toLocaleString('en-US')}</p>}
+            </div>
+
+            {selected.status === 'submitted' && (
+              <button
+                onClick={() => handleApprove(selected.id)}
+                disabled={approving}
+                className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {approving ? 'جاري الاعتماد...' : 'اعتماد المراجعة'}
+              </button>
+            )}
+          </>
         )}
-      </AnimatePresence>
+      </CenteredDialog>
 
       {/* ── Create Modal rendered via portal ── */}
       <AnimatePresence>

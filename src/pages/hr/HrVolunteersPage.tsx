@@ -24,6 +24,7 @@ import {
 } from '@/api/volunteersHubApi'
 import VolunteerStatusModal from '@/components/operations/VolunteerStatusModal'
 import VolunteerDetailDrawer from '@/components/operations/VolunteerDetailDrawer'
+import { NestedLayer } from '@/components/ui/NestedLayer'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { withoutAccountMessage } from '@/utils/volunteerMessages'
@@ -619,17 +620,20 @@ export default function HrVolunteersPage() {
       </div>
 
       {/* ── Modals & Drawers ────────────────────────────────────────────── */}
+      {/* A NestedLayer: the status modal opens over the centered volunteer window (z-modal-content) and owns Escape there. */}
       {statusModalVolunteer && (
-        <VolunteerStatusModal
-          volunteer={statusModalVolunteer}
-          onClose={() => setStatusModalVolunteer(null)}
-          onSuccess={() => {
-            loadData()
-            if (detailVolunteer && detailVolunteer.id === statusModalVolunteer.id) {
-              setDetailVolunteer(null)
-            }
-          }}
-        />
+        <NestedLayer>
+          <VolunteerStatusModal
+            volunteer={statusModalVolunteer}
+            onClose={() => setStatusModalVolunteer(null)}
+            onSuccess={() => {
+              loadData()
+              if (detailVolunteer && detailVolunteer.id === statusModalVolunteer.id) {
+                setDetailVolunteer(null)
+              }
+            }}
+          />
+        </NestedLayer>
       )}
 
       {detailVolunteer && (
