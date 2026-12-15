@@ -302,8 +302,54 @@ export interface Piece {
   /** «إضافة محتوى» / workshop plan: the slot and the publish time proposed at creation. */
   slot: PlanSlot | null
   proposed_publish_at: string | null
-  /** Notes kept from the Excel import (detail only). */
-  import_notes: string[]
+  /** Notes kept from the Excel import (detail only), one entry per labelled note; formats flattened into one entry. */
+  import_notes: ImportNote[]
+}
+
+export interface ImportNote {
+  key: string
+  label: string
+  value: string
+}
+
+/** Labels of the notes an import keeps on a piece (the server's PlanRows::NOTE_LABELS, without the «(ملاحظة)» suffix). */
+export const IMPORT_NOTE_LABELS: Record<string, string> = {
+  session: 'الجلسة',
+  content_owner: 'مسؤول المحتوى',
+  designer: 'مسؤول التصميم',
+  draft_status: 'حالة المسودة',
+  source: 'المصدر/ملاحظات التحقق',
+  formats: 'المقاسات المقترحة',
+}
+
+const noteText = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
+
+/**
+ * `import_notes` is an object ({session, content_owner, designer, draft_status, source, formats: {platform: hint}}); an older
+ * list of strings is still read. Empty entries are dropped; `formats` becomes one «المقاسات المقترحة» line.
+ */
+export function normalizeImportNotes(v: unknown): ImportNote[] {
+  if (Array.isArray(v)) return v.map(noteText).filter((t) => t !== '').map((value, i) => ({ key: `note-${i}`, label: '', value }))
+  if (!isObj(v)) return []
+  const out: ImportNote[] = []
+  for (const [key, raw] of Object.entries(v)) {
+    let value = noteText(raw)
+    if (key === 'formats' && (isObj(raw) || Array.isArray(raw))) {
+      value = Object.entries(raw)
+        .map(([k, hint]) => {
+          const text = noteText(hint)
+          const platform = oneOf(PLATFORMS, k)
+          if (!text) return ''
+
+          return platform ? `${PLATFORM_LABELS[platform]}: ${text}` : text
+        })
+        .filter((t) => t !== '')
+        .join('، ')
+    }
+    if (value !== '') out.push({ key, label: IMPORT_NOTE_LABELS[key] ?? key, value })
+  }
+
+  return out
 }
 
 export interface CampaignItem {
@@ -630,7 +676,7 @@ export function normalizePiece(v: unknown): Piece {
     created_at: strOrNull(r.created_at),
     slot: oneOf(PLAN_SLOTS, r.slot),
     proposed_publish_at: strOrNull(r.proposed_publish_at),
-    import_notes: arr(r.import_notes).filter((n): n is string => typeof n === 'string' && n.trim() !== ''),
+    import_notes: normalizeImportNotes(r.import_notes),
   }
 }
 
@@ -1118,7 +1164,7 @@ export type PlanSlot = (typeof PLAN_SLOTS)[number]
 export const PLAN_SLOT_LABELS: Record<PlanSlot, string> = {
   announcement: 'الإعلان الرئيسي',
   carousel: 'كاروسيل تعليمي',
-  morning_reminder: 'تذكير صباح الورشة',
+  morning_reminder: 'تذكير يوم الورشة صباحًا',
   reminder_30m: 'تنبيه قبل البدء بـ30 دقيقة',
   live_now: 'بدأت الآن',
   other: 'قطعة أخرى',
@@ -1252,11 +1298,23 @@ export const IMPORT_CONFLICT_LABELS: Record<string, string> = {
   campaign_multiple: 'تطابق أكثر من حملة',
 }
 
+/** A diff side as the server sends it: text, a list (platforms) or nothing. Times stay ISO; the UI formats them. */
+export type ImportDiffValue = string | string[] | null
+
 export interface ImportDiff {
   field: string
   label: string
-  from: string | null
-  to: string | null
+  from: ImportDiffValue
+  to: ImportDiffValue
+  /** This field was also changed in the app since the last import (the file would overwrite that edit). */
+  edited_in_app: boolean
+}
+
+function diffValue(v: unknown): ImportDiffValue {
+  if (Array.isArray(v)) return v.map(noteText).filter((t) => t !== '')
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+
+  return strOrNull(v)
 }
 
 export interface ImportConflict {
@@ -1306,7 +1364,7 @@ export interface ImportSummary {
 
 export interface ImportBatch {
   id: number
-  status: 'preview' | 'applied' | 'discarded' | 'expired'
+  status: 'preview' | 'applied' | 'discarded' | 'expired' | 'failed'
   file_name: string
   /** The file changes nothing (every row is unchanged). */
   identical: boolean
@@ -1374,7 +1432,7 @@ export function normalizeImportRow(v: unknown): ImportRow {
     campaign: idTitle(r.campaign),
     diffs: arr(r.diffs)
       .filter(isObj)
-      .map((d) => ({ field: str(d.field), label: str(d.label, str(d.field)), from: strOrNull(d.from), to: strOrNull(d.to) })),
+      .map((d) => ({ field: str(d.field), label: str(d.label, str(d.field)), from: diffValue(d.from), to: diffValue(d.to), edited_in_app: bool(d.edited_in_app) })),
     conflict: c
       ? {
           code,
@@ -1415,7 +1473,7 @@ export function normalizeImportBatch(v: unknown): ImportBatch {
 
   return {
     id: int(r.id),
-    status: oneOf(['preview', 'applied', 'discarded', 'expired'] as const, r.status) ?? 'preview',
+    status: oneOf(['preview', 'applied', 'discarded', 'expired', 'failed'] as const, r.status) ?? 'preview',
     file_name: str(r.file_name),
     identical: r.identical === undefined ? summary.new + summary.updates + summary.conflicts === 0 : bool(r.identical),
     summary,

@@ -257,7 +257,27 @@ describe('phase 3: program block, workshop plan, import, export', () => {
     expect(api.normalizeCampaign({ id: 4 })).toMatchObject({ program: null, can: { createPieces: false, workshopPlan: false } })
     expect(api.normalizeProgram({ duration_minutes: 0 })?.duration_minutes).toBeNull()
     expect(api.normalizeProgram({ start_date: '2026-12-27', currency: 'EUR', price: '10' })).toMatchObject({ starts_at: null, start_date: '2026-12-27', currency: 'EUR' })
-    expect(api.normalizePiece(rawPiece({ slot: 'live_now', proposed_publish_at: '2026-12-20T18:00:00Z', import_notes: ['من الملف', ''] }))).toMatchObject({ slot: 'live_now', proposed_publish_at: '2026-12-20T18:00:00Z', import_notes: ['من الملف'] })
+    expect(
+      api.normalizePiece(
+        rawPiece({
+          slot: 'live_now',
+          proposed_publish_at: '2026-12-20T18:00:00Z',
+          import_notes: { session: 'الجلسة 2', designer: '', source: 'تحقق من الرابط', formats: { instagram: 'Reel 9:16', whatsapp: '', x: 'بطاقة' }, extra: 5 },
+        }),
+      ),
+    ).toMatchObject({
+      slot: 'live_now',
+      proposed_publish_at: '2026-12-20T18:00:00Z',
+      import_notes: [
+        { key: 'session', label: 'الجلسة', value: 'الجلسة 2' },
+        { key: 'source', label: 'المصدر/ملاحظات التحقق', value: 'تحقق من الرابط' },
+        { key: 'formats', label: 'المقاسات المقترحة', value: 'إنستغرام: Reel 9:16، بطاقة' },
+        { key: 'extra', label: 'extra', value: '5' },
+      ],
+    })
+    // An older list of strings is still read; anything else is no notes.
+    expect(api.normalizeImportNotes(['من الملف', ' ', 3])).toEqual([{ key: 'note-0', label: '', value: 'من الملف' }, { key: 'note-1', label: '', value: '3' }])
+    expect(api.normalizeImportNotes('نص')).toEqual([])
     expect(api.normalizePiece(rawPiece({ slot: 'nope' })).slot).toBeNull()
     expect(api.normalizeModuleCan({ import: true, export: '1' })).toMatchObject({ import: true, export: true })
     expect(api.NO_MODULE_CAN).toMatchObject({ import: false, export: false })
@@ -311,7 +331,7 @@ describe('phase 3: program block, workshop plan, import, export', () => {
     file_name: 'plan.xlsx',
     rows: [
       { row: 2, group: 'new', title: 'إعلان', platforms: ['instagram'], campaign: { id: 3, title: 'ح' }, workshop_name: 'ورشة', undated: 1 },
-      { row: 3, group: 'update', piece_id: 7, piece_ref: 'MC-7', diffs: [{ field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب' }, { field: 'cta' }], needs_confirmation: 1, piece_stage: 'published', published: true, notes: ['ملاحظة', '', 4] },
+      { row: 3, group: 'update', piece_id: 7, piece_ref: 'MC-7', diffs: [{ field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب', edited_in_app: true }, { field: 'cta' }, { field: 'platforms', from: ['instagram', 1], to: ['instagram', 'facebook'] }, { field: 'n', from: 2, to: false }], needs_confirmation: 1, piece_stage: 'published', published: true, notes: ['ملاحظة', '', 4] },
       { row: 4, conflict: { code: 'campaign_multiple', campaign_options: [{ id: 3, title: 'ح' }, { id: 0 }], can_create_campaign: true } },
       { row: 5, group: 'unchanged' },
     ],
@@ -322,7 +342,12 @@ describe('phase 3: program block, workshop plan, import, export', () => {
     const b = api.normalizeImportBatch(rawBatch)
     expect(b.rows.map((r) => r.group)).toEqual(['new', 'update', 'conflict', 'unchanged'])
     expect(b.rows[0]).toMatchObject({ workshop_name: 'ورشة', undated: true })
-    expect(b.rows[1].diffs).toEqual([{ field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب' }, { field: 'cta', label: 'cta', from: null, to: null }])
+    expect(b.rows[1].diffs).toEqual([
+      { field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب', edited_in_app: true },
+      { field: 'cta', label: 'cta', from: null, to: null, edited_in_app: false },
+      { field: 'platforms', label: 'platforms', from: ['instagram', '1'], to: ['instagram', 'facebook'], edited_in_app: false },
+      { field: 'n', label: 'n', from: '2', to: 'false', edited_in_app: false },
+    ])
     expect(b.rows[1]).toMatchObject({ needs_confirmation: true, piece_stage: 'published', published: true, notes: ['ملاحظة'] })
     expect(b.rows[2].conflict).toEqual({ code: 'campaign_multiple', message: 'تطابق أكثر من حملة', campaign_options: [{ id: 3, title: 'ح' }], can_create_campaign: true })
     expect(b.summary).toEqual({ rows: 4, new: 1, updates: 1, unchanged: 1, conflicts: 1, skipped: 0, not_in_file: 1 })
