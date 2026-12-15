@@ -38,7 +38,7 @@ import type { CatalogTrackRow } from '@/api/superAdminCatalogApi'
 import type { OpsDepartmentOption } from '@/api/adminCoursesApi'
 import { initialsFromName } from '@/pages/super-admin/crud/shared/initials'
 import { adminRoleLabelAr } from '@/pages/super-admin/users/assignableRoles'
-import { absolutePublicUrl, programPath } from '@/utils/programLinks'
+import { absolutePublicUrl, programPath, usableSlug } from '@/utils/programLinks'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import toast from '@/lib/toast'
 import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
@@ -400,7 +400,7 @@ export function CourseManagementDrawer({
 
   const d = detail ?? (course as AdminCourseDetail)
   // the program's joining page /programs/{slug} (register → join → attendance); never the public /workshops or /courses page
-  const joinSlug = (d.slug ?? '').trim()
+  const joinSlug = usableSlug(d.slug)
   const joinPath = joinSlug ? programPath(joinSlug) : null
   const copyJoinLink = async () => {
     if (!joinPath) return

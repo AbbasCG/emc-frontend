@@ -1,7 +1,7 @@
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
 import { overviewFiltersToParams, type OverviewFilters, type ProgramKind } from '@/api/programsAttendanceOverviewApi'
-import { programPath } from '@/utils/programLinks'
+import { joinPageUrlOn } from '@/utils/programLinks'
 
 /**
  * Programs manager dashboard (round PMD-1):
@@ -241,13 +241,7 @@ function shareUrl(v: unknown): string | null {
  * the program details screen copies. Without a usable slug there is no link.
  */
 function joinPageUrl(serverUrl: string | null, slug: string | null): string | null {
-  // no slug (or a dot path that would resolve elsewhere) → no joining page to hand out, never the public section page
-  if (serverUrl === null || slug === null || slug === '.' || slug === '..') return null
-  try {
-    return new URL(programPath(slug), serverUrl).href
-  } catch {
-    return null // a malformed slug never breaks the whole summary
-  }
+  return joinPageUrlOn(serverUrl, slug)
 }
 
 const READINESS_KEYS: readonly ReadinessKey[] = ['join_link', 'instructor', 'published', 'registration']

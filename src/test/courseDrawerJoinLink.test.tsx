@@ -52,8 +52,15 @@ describe('course drawer — joining page link', () => {
     expect(screen.queryByText('صفحة الزائر')).toBeNull()
   })
 
+  it('the details tab link points at the joining page too, percent-encoded for an Arabic slug', async () => {
+    mount({ id: 7, title: 'ورشة', slug: ' ورشة-الذكاء ', status: 'published', type: 'workshop' } as unknown as Course)
+    await userEvent.click(await screen.findByText('الإعدادات'))
+    const link = await screen.findByRole('link', { name: 'صفحة الانضمام' })
+    expect(link).toHaveAttribute('href', `/programs/${encodeURIComponent('ورشة-الذكاء')}`)
+  })
+
   it('a program without a slug offers no joining link', async () => {
-    mount({ id: 6, title: 'دورة', slug: '', status: 'draft' } as unknown as Course)
+    mount({ id: 6, title: 'دورة', slug: '..', status: 'draft' } as unknown as Course)
     await waitFor(() => expect(fetchDetail).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'صفحة الانضمام' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'نسخ الرابط' })).toBeNull()

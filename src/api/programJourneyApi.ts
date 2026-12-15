@@ -1,6 +1,6 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
-import { programPath } from '@/utils/programLinks'
+import { joinPageUrlOn, programPath } from '@/utils/programLinks'
 
 /**
  * Public side of the program journey: the share page (`/programs/:slug[/sessions/:code]`), the join action, and the evaluation link.
@@ -106,22 +106,6 @@ function normalizeOccurrence(raw: unknown): ProgramOccurrence | null {
   }
 }
 
-/**
- * The link to share for a program is its joining page `/programs/{slug}` on the host of the server's link (the server's `share_url`
- * names the public `/workshops` or `/courses` page). Without a usable slug or a readable server link there is none.
- */
-function joinPageUrl(serverUrl: string | null, slug: string | null): string | null {
-  if (serverUrl === null || slug === null || slug === '.' || slug === '..') return null
-  try {
-    const base = new URL(serverUrl)
-    if (base.protocol !== 'https:' && base.protocol !== 'http:') return null
-
-    return new URL(programPath(slug), base).href
-  } catch {
-    return null
-  }
-}
-
 function normalizeShare(body: unknown): ProgramShare {
   const d = asRecord(unwrapData<unknown>(body)) ?? {}
   const p = asRecord(d.program) ?? {}
@@ -162,7 +146,7 @@ function normalizeShare(body: unknown): ProgramShare {
       targetCode: str(a.target_code),
     },
     registration: { isOpen: r.is_open === true, seatsLeft: num(r.seats_left) },
-    links: { shareUrl: joinPageUrl(str(l.share_url), str(d.canonical_slug) ?? str(p.canonical_slug) ?? str(p.slug)), sessionUrl: str(l.session_url) },
+    links: { shareUrl: joinPageUrlOn(str(l.share_url), str(d.canonical_slug) ?? str(p.canonical_slug) ?? str(p.slug)), sessionUrl: str(l.session_url) },
   }
 }
 
