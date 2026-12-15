@@ -112,8 +112,8 @@ export type AdminProgramOverview = {
     occurrences: AdminOccurrence[]
   }
   /**
-   * `publicUrl`: THE link to copy and share (`/workshops/{slug}` or `/courses/{slug}`); null from an older server, then `programUrl` is
-   * shared. `programUrl`: the EMC join page `/programs/{slug}`, the base of every meeting's own address.
+   * `programUrl`: THE link to copy and share, the EMC joining page `/programs/{slug}` (register, join and attendance), and the base of
+   * every meeting's own address. `publicUrl`: the program's public page (`/workshops/{slug}` or `/courses/{slug}`), not handed out here.
    */
   share: { publicUrl: string | null; programUrl: string | null; registrationStatusLabel: string | null; registrationIsOpen: boolean }
   counts: {

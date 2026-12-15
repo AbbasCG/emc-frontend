@@ -244,7 +244,7 @@ describe('overview: the top of the page', () => {
 
 // ── share card ──────────────────────────────────────────────────────────────
 
-describe('«رابط التسجيل والمشاركة»', () => {
+describe('«رابط التسجيل والانضمام»', () => {
   it('shows the share address and registration status, and «نسخ الرابط» copies it and says so', async () => {
     mockApi()
     const user = userEvent.setup()
@@ -252,17 +252,17 @@ describe('«رابط التسجيل والمشاركة»', () => {
     stubClipboard(writeText)
     renderPage()
 
-    const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })).closest('section') as HTMLElement
+    const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والانضمام' })).closest('section') as HTMLElement
     // the field shows the readable path (the program name stays visible on a phone); copying gives the full URL
-    expect(within(card).getByDisplayValue('/workshops/design-ws')).toBeInTheDocument()
+    expect(within(card).getByDisplayValue('/programs/design-ws')).toBeInTheDocument()
     expect(within(card).getByText('التسجيل مفتوح')).toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: 'نسخ الرابط' }))
-    expect(writeText).toHaveBeenCalledWith('https://emc.test/workshops/design-ws')
+    expect(writeText).toHaveBeenCalledWith('https://emc.test/programs/design-ws')
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('تم نسخ الرابط'))
   })
 
-  it('shares the public page under its kind (public_url) while every meeting keeps its own joining address', async () => {
+  it('shares the joining page (/programs/{slug}), never the public page in public_url, and every meeting keeps its own joining address', async () => {
     mockApi({
       overview: overview({
         kind: 'course',
@@ -275,12 +275,14 @@ describe('«رابط التسجيل والمشاركة»', () => {
     stubClipboard(writeText)
     renderPage()
 
-    const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })).closest('section') as HTMLElement
-    expect(within(card).getByDisplayValue('/courses/design-ws')).toBeInTheDocument()
+    const card = (await screen.findByRole('heading', { name: 'رابط التسجيل والانضمام' })).closest('section') as HTMLElement
+    expect(within(card).getByDisplayValue('/programs/design-ws')).toBeInTheDocument()
+    expect(within(card).queryByDisplayValue('/courses/design-ws')).not.toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'نسخ الرابط' }))
-    expect(writeText).toHaveBeenCalledWith('https://emc.test/courses/design-ws')
+    expect(writeText).toHaveBeenCalledWith('https://emc.test/programs/design-ws')
     const wa = decodeURIComponent((within(card).getByTestId('share-whatsapp') as HTMLAnchorElement).href)
-    expect(wa).toContain('https://emc.test/courses/design-ws?src=wa')
+    expect(wa).toContain('https://emc.test/programs/design-ws?src=wa')
+    expect(wa).not.toContain('/courses/')
     expect(within(await screen.findByTestId('meeting-links')).getByDisplayValue('/programs/design-ws/sessions/AB12CD')).toBeInTheDocument()
   })
 
@@ -290,7 +292,7 @@ describe('«رابط التسجيل والمشاركة»', () => {
     stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
     renderPage()
 
-    const field = await screen.findByDisplayValue('/workshops/design-ws')
+    const field = await screen.findByDisplayValue('/programs/design-ws')
     await user.click(screen.getByRole('button', { name: 'نسخ الرابط' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(toast.success).not.toHaveBeenCalled()
@@ -327,7 +329,7 @@ describe('«رابط التسجيل والمشاركة»', () => {
   it('a workshop shows no per-meeting list', async () => {
     mockApi()
     renderPage()
-    await screen.findByRole('heading', { name: 'رابط التسجيل والمشاركة' })
+    await screen.findByRole('heading', { name: 'رابط التسجيل والانضمام' })
     expect(screen.queryByTestId('meeting-links')).not.toBeInTheDocument()
   })
 })

@@ -303,6 +303,12 @@ function ReadyCard({
       </span>
       <h1 className="mt-3 text-balance font-display text-2xl font-black tracking-tight text-deepBlue" data-testid="program-title">{program.title}</h1>
       {program.instructorName ? <p className="mt-1 text-sm font-bold text-slate-500">المدرب: {program.instructorName}</p> : null}
+      {/* share this joining page itself (never the public /workshops or /courses page) */}
+      {program.slug ?
+        <div className="mt-3">
+          <CopyButton text={programUrl(program.slug)} label="نسخ رابط الصفحة" testId="copy-program-link" />
+        </div>
+      : null}
       {program.excerpt ? <p className="mt-3 text-sm font-semibold leading-7 text-slate-600">{program.excerpt}</p> : null}
       <p className="mt-3 text-sm font-black text-deepBlue" data-testid="program-price">
         {program.isFree ? 'مجاني' : program.price !== null ? <bdi dir="ltr">{program.price} {program.currency ?? ''}</bdi> : null}

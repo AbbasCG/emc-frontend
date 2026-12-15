@@ -1,6 +1,6 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
-import { programPath } from '@/utils/programLinks'
+import { joinPageUrlOn, programPath } from '@/utils/programLinks'
 
 /**
  * Public side of the program journey: the share page (`/programs/:slug[/sessions/:code]`), the join action, and the evaluation link.
@@ -80,6 +80,7 @@ export type ProgramShare = {
   viewer: { authenticated: boolean; timezone: string | null; registrationStatus: string | null; needsTimezone: boolean }
   action: ShareAction
   registration: { isOpen: boolean; seatsLeft: number | null }
+  /** `shareUrl`: the joining page `/programs/{slug}` to share (never the public `/workshops` or `/courses` page). */
   links: { shareUrl: string | null; sessionUrl: string | null }
 }
 
@@ -145,7 +146,7 @@ function normalizeShare(body: unknown): ProgramShare {
       targetCode: str(a.target_code),
     },
     registration: { isOpen: r.is_open === true, seatsLeft: num(r.seats_left) },
-    links: { shareUrl: str(l.share_url), sessionUrl: str(l.session_url) },
+    links: { shareUrl: joinPageUrlOn(str(l.share_url), str(d.canonical_slug) ?? str(p.canonical_slug) ?? str(p.slug)), sessionUrl: str(l.session_url) },
   }
 }
 

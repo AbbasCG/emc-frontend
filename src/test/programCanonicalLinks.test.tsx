@@ -109,20 +109,20 @@ function overview(kind: 'workshop' | 'course', programUrl: string) {
 
 describe('ShareLinkCard: readable to people, real when copied or shared', () => {
   it('names the program as the link, copies the real URL and builds the WhatsApp link with src=wa', async () => {
-    // an older server sends only the join page: the card still hands out the PUBLIC page of the workshop, built by the same function
-    // from the stored slug on this origin (never /programs/{slug}), real (percent-encoded)
-    const real = `${window.location.origin}/workshops/${ENC}`
-    render(<ShareLinkCard overview={overview('workshop', `https://emc.test/programs/${CANONICAL}`)} />)
+    // the card hands out the joining page the server sends (/programs/{slug}), real (percent-encoded): never the public /workshops page,
+    // which has no join button
+    const real = `https://emc.test/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('workshop', `https://emc.test/programs/${ENC}`)} />)
 
     const row = screen.getByTestId('program-share-link')
     const open = within(row).getByTestId('program-share-link-open')
     expect(open).toHaveTextContent('التسويق الرقمي')
-    expect(open).toHaveTextContent('فتح صفحة الورشة')
+    expect(open).toHaveTextContent('فتح صفحة الانضمام للورشة')
     expect(open).toHaveAttribute('href', real)
     expect(open).toHaveAttribute('target', '_blank')
     expect(open).toHaveAttribute('rel', 'noopener noreferrer')
     // the field shows the readable path (no origin, so the name shows on a phone) in the normal font
-    const field = within(row).getByDisplayValue(`/workshops/${CANONICAL}`)
+    const field = within(row).getByDisplayValue(`/programs/${CANONICAL}`)
     expect(field.className).not.toMatch(/font-mono/)
 
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -144,11 +144,55 @@ describe('ShareLinkCard: readable to people, real when copied or shared', () => 
     expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toBe(`التسويق الرقمي\n${real}?src=wa`)
   })
 
+  it('an answer without program_url: the joining page is built from the stored slug on this origin, never /workshops', async () => {
+    const real = `${window.location.origin}/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('workshop', '')} />)
+
+    const row = screen.getByTestId('program-share-link')
+    expect(within(row).getByTestId('program-share-link-open')).toHaveAttribute('href', real)
+    expect(within(row).getByDisplayValue(`/programs/${CANONICAL}`)).toBeInTheDocument()
+    expect(document.body.innerHTML).not.toContain('/workshops/')
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(within(row).getByRole('button', { name: 'نسخ الرابط' }))
+    expect(writeText).toHaveBeenCalledWith(real)
+  })
+
+  it('an unencoded Arabic program_url from the server: copy, WhatsApp and the open link are encoded; the field stays readable', async () => {
+    const real = `https://emc.test/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('workshop', `https://emc.test/programs/${CANONICAL}`)} />)
+
+    const row = screen.getByTestId('program-share-link')
+    expect(within(row).getByTestId('program-share-link-open')).toHaveAttribute('href', real)
+    expect(within(row).getByDisplayValue(`/programs/${CANONICAL}`)).toBeInTheDocument()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(within(row).getByRole('button', { name: 'نسخ الرابط' }))
+    expect(writeText).toHaveBeenCalledWith(real)
+    const href = screen.getByTestId('share-whatsapp').getAttribute('href') ?? ''
+    expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toBe(`التسويق الرقمي\n${real}?src=wa`)
+  })
+
+  it('a course without program_url: the main link, WhatsApp and every meeting are built on the same joining page', () => {
+    const base = `${window.location.origin}/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('course', '')} />)
+
+    expect(screen.getByTestId('program-share-link-open')).toHaveAttribute('href', base)
+    const href = screen.getByTestId('share-whatsapp').getAttribute('href') ?? ''
+    expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toBe(`التسويق الرقمي\n${base}?src=wa`)
+    expect(within(screen.getByTestId('meeting-share-AB12CD')).getByTestId('meeting-share-AB12CD-open')).toHaveAttribute('href', `${base}/sessions/AB12CD`)
+  })
+
+  it('a server address with no program segment is not handed out: the card builds the joining page from the slug', () => {
+    render(<ShareLinkCard overview={overview('workshop', 'https://emc.test/programs/')} />)
+    expect(screen.getByTestId('program-share-link-open')).toHaveAttribute('href', `${window.location.origin}/programs/${ENC}`)
+  })
+
   it('a course meeting row: its name opens /programs/{slug}/sessions/{code}, and «نسخ رابط اللقاء» copies the real URL', async () => {
     const real = `https://emc.test/programs/${ENC}/sessions/AB12CD`
     render(<ShareLinkCard overview={overview('course', `https://emc.test/programs/${ENC}`)} />)
 
-    expect(screen.getByTestId('program-share-link-open')).toHaveTextContent('فتح صفحة الدورة')
+    expect(screen.getByTestId('program-share-link-open')).toHaveTextContent('فتح صفحة الانضمام للدورة')
     const row = screen.getByTestId('meeting-share-AB12CD')
     const open = within(row).getByTestId('meeting-share-AB12CD-open')
     expect(open).toHaveTextContent('اللقاء الافتتاحي')

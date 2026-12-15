@@ -15,6 +15,30 @@ export function programPath(slug: string, code?: string | null): string {
   return code ? `${base}/sessions/${encodeURIComponent(code)}` : base
 }
 
+/** A slug that names a program page: trimmed, not empty and not a dot path (`.`/`..` would resolve to another address). */
+export function usableSlug(slug: string | null | undefined): string | null {
+  const s = (slug ?? '').trim()
+
+  return s && s !== '.' && s !== '..' ? s : null
+}
+
+/**
+ * The joining page `/programs/{slug}` on the host of a server link (http/https only; its path, query and hash are dropped). Null
+ * without a usable slug or a readable server link. Used wherever the server names the public page but the joining page is handed out.
+ */
+export function joinPageUrlOn(serverUrl: string | null | undefined, slug: string | null | undefined): string | null {
+  const s = usableSlug(slug)
+  if (!serverUrl || s === null) return null
+  try {
+    const base = new URL(serverUrl)
+    if (base.protocol !== 'https:' && base.protocol !== 'http:') return null
+
+    return new URL(programPath(s), base).href
+  } catch {
+    return null
+  }
+}
+
 /** The public section a program is listed in: a workshop (one-session program, or a legacy `workshop` row) under `/workshops`, a course under `/courses`. */
 export type PublicSection = 'workshops' | 'courses'
 

@@ -124,11 +124,11 @@ export function QuickCardsSection({ load, onOpenPrograms }: { load: SummaryLoad;
 
 // ── «الآن والقادم» ────────────────────────────────────────────────────────────
 
-/** Copies the public program page; when the browser refuses the clipboard the address is shown in its own field to copy by hand. */
+/** Copies the program's joining page (/programs/{slug}); when the browser refuses the clipboard the address is shown in its own field to copy by hand. */
 async function copyShare(url: string, onManual: () => void) {
   const ok = await copyText(url)
   if (ok) {
-    toast.success('تم نسخ رابط المشاركة')
+    toast.success('تم نسخ رابط الانضمام')
     return
   }
   onManual()
@@ -211,7 +211,7 @@ function MeetingCard({ item, live, zone, linkState }: { item: NowNextItem; live:
               data-testid="open-program-page"
               className={`inline-flex min-h-[2.25rem] items-center gap-1 rounded-lg border border-navy/12 px-3 py-1.5 text-[11px] font-black text-navy hover:bg-slate-50 ${focusRing}`}
             >
-              {item.kind === 'course' ? 'فتح صفحة الدورة' : 'فتح صفحة الورشة'} <ExternalLink size={11} aria-hidden />
+              {item.kind === 'course' ? 'فتح صفحة الانضمام للدورة' : 'فتح صفحة الانضمام للورشة'} <ExternalLink size={11} aria-hidden />
               <span className="sr-only">: {item.title} (في تبويب جديد)</span>
             </a>
             <button
@@ -219,11 +219,11 @@ function MeetingCard({ item, live, zone, linkState }: { item: NowNextItem; live:
               onClick={() => void copyShare(item.shareUrl ?? '', () => setManual(true))}
               className={`inline-flex min-h-[2.25rem] items-center gap-1 rounded-lg border border-navy/12 px-3 py-1.5 text-[11px] font-black text-navy hover:bg-slate-50 ${focusRing}`}
             >
-              <Copy size={11} aria-hidden /> نسخ رابط المشاركة
+              <Copy size={11} aria-hidden /> نسخ رابط الانضمام
             </button>
           </>
         ) : (
-          <span className="self-center text-[11px] font-semibold text-navy/45">لا رابط مشاركة متاح</span>
+          <span className="self-center text-[11px] font-semibold text-navy/45">لا رابط انضمام متاح</span>
         )}
       </div>
       {manual && item.shareUrl ? (
@@ -232,7 +232,7 @@ function MeetingCard({ item, live, zone, linkState }: { item: NowNextItem; live:
           dir="ltr"
           value={displayProgramPath(item.shareUrl)}
           title={item.shareUrl}
-          aria-label={`رابط المشاركة — ${item.title}`}
+          aria-label={`رابط الانضمام — ${item.title}`}
           onFocus={(e) => e.currentTarget.select()}
           onCopy={(e) => {
             // the field shows the readable address; a copy from it still gives the real (percent-encoded) one

@@ -349,7 +349,7 @@ describe('sections', () => {
     expect(callsTo('/admin/programs-dashboard/summary')).toHaveLength(summaryCalls)
   })
 
-  it('«الآن والقادم»: live first with «يجري الآن», readiness in words, viewer-zone time, copy of the public link only', async () => {
+  it('«الآن والقادم»: live first with «يجري الآن», readiness in words, viewer-zone time, copy of the joining link only', async () => {
     renderDashboard()
     const live = await screen.findByTestId('now-live')
     const next = screen.getByTestId('now-next')
@@ -362,11 +362,14 @@ describe('sections', () => {
     expect(within(live).getByTestId('meeting-when')).toHaveTextContent('الجمعة 11 ديسمبر 2026، 01:30–02:30')
     expect(within(within(live).getByTestId('meeting-when')).getByTestId('nl-reference')).toHaveTextContent('بتوقيت هولندا: الخميس 10 ديسمبر 2026')
 
-    fireEvent.click(within(live).getByRole('button', { name: /نسخ رابط المشاركة/ }))
-    await waitFor(() => expect(copyText).toHaveBeenCalledWith('https://emc.example/workshops/w-11'))
-    expect(toast.success).toHaveBeenCalledWith('تم نسخ رابط المشاركة')
+    // the joining page /programs/{slug} on the server's host, not the public /workshops page the server names
+    fireEvent.click(within(live).getByRole('button', { name: /نسخ رابط الانضمام/ }))
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('https://emc.example/programs/w-11'))
+    expect(toast.success).toHaveBeenCalledWith('تم نسخ رابط الانضمام')
+    expect(within(live).getByTestId('open-program-page')).toHaveAttribute('href', 'https://emc.example/programs/w-11')
+    expect(within(live).getByTestId('open-program-page')).toHaveTextContent('فتح صفحة الانضمام للورشة')
     // a non-http share URL is never offered
-    expect(within(next).queryByRole('button', { name: /نسخ رابط المشاركة/ })).toBeNull()
+    expect(within(next).queryByRole('button', { name: /نسخ رابط الانضمام/ })).toBeNull()
     expect(within(next).getByTestId('readiness-state')).toHaveTextContent('جاهز')
   })
 
@@ -420,6 +423,16 @@ describe('sections', () => {
     expect(item && attentionHref(item)).toBe('/dashboard/admin/programs/9?tab=evaluations')
     expect(normalizeAttentionItem({ course_id: 0, label_ar: 'x' })).toBeNull()
     expect(normalizeNowNextItem(nowNextItem({ share_url: 'javascript:alert(1)' }))?.shareUrl).toBeNull()
+    // an unpublished program (no server link) gets no joining link either; an Arabic slug is copied percent-encoded
+    expect(normalizeNowNextItem(nowNextItem({ share_url: null }))?.shareUrl).toBeNull()
+    expect(normalizeNowNextItem(nowNextItem({ slug: 'ورشة', share_url: 'https://emc.example/courses/x' }))?.shareUrl)
+      .toBe(`https://emc.example/programs/${encodeURIComponent('ورشة')}`)
+    // without a usable slug there is no joining link (never the public section page)
+    expect(normalizeNowNextItem(nowNextItem({ slug: null }))?.shareUrl).toBeNull()
+    expect(normalizeNowNextItem(nowNextItem({ slug: '..' }))?.shareUrl).toBeNull()
+    // reserved characters stay inside the slug; the server link's scheme and host are kept, its query and hash dropped
+    expect(normalizeNowNextItem(nowNextItem({ slug: 'a/b?c#d', share_url: 'http://emc.example/workshops/x?utm=1#top' }))?.shareUrl)
+      .toBe('http://emc.example/programs/a%2Fb%3Fc%23d')
     const garbage = normalizeDashboardSummary({ data: { kpis: { attendance: { present: 5, registered: 0, rate: 12 } }, attention: { items: 'x', total: -3 } } })
     expect(garbage.kpis.attendance).toMatchObject({ part: 5, whole: 0, rate: null })
     expect(garbage.attention).toEqual({ items: [], total: 0 })
