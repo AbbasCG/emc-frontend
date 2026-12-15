@@ -238,12 +238,16 @@ function shareUrl(v: unknown): string | null {
 /**
  * The joining page of a program, on the host the server's link is on. The server's `share_url` (the public `/workshops` or `/courses`
  * page) only tells that the program has a page to share (it is published); what is handed out is `/programs/{slug}`, the same page
- * the program details screen copies. Without a slug the server's link is kept as it is.
+ * the program details screen copies. Without a usable slug there is no link.
  */
 function joinPageUrl(serverUrl: string | null, slug: string | null): string | null {
-  if (serverUrl === null || slug === null) return serverUrl
-
-  return new URL(programPath(slug), serverUrl).href
+  // no slug (or a dot path that would resolve elsewhere) → no joining page to hand out, never the public section page
+  if (serverUrl === null || slug === null || slug === '.' || slug === '..') return null
+  try {
+    return new URL(programPath(slug), serverUrl).href
+  } catch {
+    return null // a malformed slug never breaks the whole summary
+  }
 }
 
 const READINESS_KEYS: readonly ReadinessKey[] = ['join_link', 'instructor', 'published', 'registration']

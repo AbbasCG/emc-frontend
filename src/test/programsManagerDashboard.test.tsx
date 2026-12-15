@@ -427,8 +427,12 @@ describe('sections', () => {
     expect(normalizeNowNextItem(nowNextItem({ share_url: null }))?.shareUrl).toBeNull()
     expect(normalizeNowNextItem(nowNextItem({ slug: 'ورشة', share_url: 'https://emc.example/courses/x' }))?.shareUrl)
       .toBe(`https://emc.example/programs/${encodeURIComponent('ورشة')}`)
-    // without a slug the server's own link is kept
-    expect(normalizeNowNextItem(nowNextItem({ slug: null }))?.shareUrl).toBe('https://emc.example/workshops/w-11')
+    // without a usable slug there is no joining link (never the public section page)
+    expect(normalizeNowNextItem(nowNextItem({ slug: null }))?.shareUrl).toBeNull()
+    expect(normalizeNowNextItem(nowNextItem({ slug: '..' }))?.shareUrl).toBeNull()
+    // reserved characters stay inside the slug; the server link's scheme and host are kept, its query and hash dropped
+    expect(normalizeNowNextItem(nowNextItem({ slug: 'a/b?c#d', share_url: 'http://emc.example/workshops/x?utm=1#top' }))?.shareUrl)
+      .toBe('http://emc.example/programs/a%2Fb%3Fc%23d')
     const garbage = normalizeDashboardSummary({ data: { kpis: { attendance: { present: 5, registered: 0, rate: 12 } }, attention: { items: 'x', total: -3 } } })
     expect(garbage.kpis.attendance).toMatchObject({ part: 5, whole: 0, rate: null })
     expect(garbage.attention).toEqual({ items: [], total: 0 })
