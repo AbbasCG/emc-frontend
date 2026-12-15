@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { AlertCircle, ArrowRight, ExternalLink, EyeOff, Loader2 } from 'lucide-react'
+import { AlertCircle, AlertTriangle, ArrowRight, CalendarClock, ExternalLink, EyeOff, Loader2 } from 'lucide-react'
 import {
   fetchMaterialPreview,
   MATERIAL_TYPES,
   type MaterialPreview,
   type MaterialType,
+  type PreviewScheduleSource,
 } from '@/api/marketingMaterialsApi'
 import { normalizeWorkshopRow } from '@/api/workshopsApi.public'
 import type { LearningPath } from '@/api/learningPathsApi'
@@ -39,6 +40,67 @@ function parseTarget(type: string | undefined, id: string | undefined): { type: 
   if (!MATERIAL_TYPES.includes(type as MaterialType)) return null
   const n = Number(id)
   return Number.isInteger(n) && n > 0 && /^\d{1,10}$/.test(id ?? '') ? { type: type as MaterialType, id: n } : null
+}
+
+export const SCHEDULE_SOURCE_TITLE = 'مصدر الموعد'
+
+/** The neutral chips of a source: where the date comes from, and what is still missing for the public page. */
+function scheduleSourceChips(s: PreviewScheduleSource): string[] {
+  switch (s.source) {
+    case 'approved_request':
+      return ['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد']
+    case 'program':
+      return s.program_confirmed === false ? ['من جدول البرنامج', 'غير منشور بعد'] : ['من جدول البرنامج']
+    case 'none':
+      return ['لا يوجد موعد بعد']
+  }
+}
+
+const WORKSHOP_REQUESTS_PATH = '/dashboard/admin/workshop-requests'
+
+/**
+ * «مصدر الموعد» (staff only, inside the preview banner, never in the visitor layout): where the date the preview draws comes from, the
+ * approved workshop request it was taken from, and the server's warning when the program's date differs from that request.
+ */
+function ScheduleSourceNote({ source }: { source: PreviewScheduleSource }) {
+  const chip = 'inline-flex items-center rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-black text-slate-700'
+  return (
+    <div data-testid="preview-schedule-source" data-source={source.source} className="mx-auto mt-2 max-w-[88rem] space-y-1.5 border-t border-amber-200 pt-2">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-bold text-amber-900">
+        <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="font-black">{SCHEDULE_SOURCE_TITLE}:</span>
+        {source.label_ar ? <span data-testid="schedule-source-label">{source.label_ar}</span> : null}
+        {scheduleSourceChips(source).map((text) => (
+          <span key={text} className={chip} data-testid="schedule-source-chip">
+            {text}
+          </span>
+        ))}
+        {source.request_id && source.request_status !== null ?
+          <Link
+            to={`${WORKSHOP_REQUESTS_PATH}/${source.request_id}`}
+            data-testid="schedule-source-request"
+            className="rounded text-[12px] font-black text-deepBlue underline underline-offset-2 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+          >
+            طلب الورشة <bdi>#{source.request_id}</bdi>
+          </Link>
+        : source.request_id ?
+          // the server sends request_status only to a viewer who may open the request: anyone else gets the number, not a link
+          <span data-testid="schedule-source-request-text" className="text-[12px] font-black text-amber-900">
+            طلب الورشة <bdi>#{source.request_id}</bdi>
+          </span>
+        : null}
+      </p>
+      {source.differs_from_request && source.warning_ar ?
+        <p
+          data-testid="schedule-source-warning"
+          className="flex items-start gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[12px] font-black text-orange-900"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{source.warning_ar}</span>
+        </p>
+      : null}
+    </div>
+  )
 }
 
 /** The banner on top of every preview: what this page is, that nothing here registers, and the live page when there is one. */
@@ -80,6 +142,7 @@ function PreviewBanner({ preview }: { preview: MaterialPreview | null }) {
           </Link>
         </div>
       </div>
+      {preview?.schedule_source ? <ScheduleSourceNote source={preview.schedule_source} /> : null}
     </div>
   )
 }
@@ -121,7 +184,10 @@ function PreviewBody({ preview }: { preview: MaterialPreview }) {
   }
 
   if (course && derived) {
-    return <CourseDetailView course={course} derived={derived} enrollCta={PREVIEW_CTA} />
+    // a date known without its time (public_schedule not confirmed): the «when» line names that date's source instead of «not set»
+    const source = preview.schedule_source
+    const unsetNote = source && source.source !== 'none' && source.label_ar ? source.label_ar : null
+    return <CourseDetailView course={course} derived={derived} enrollCta={PREVIEW_CTA} scheduleUnsetNote={unsetNote} />
   }
 
   if (workshop) {

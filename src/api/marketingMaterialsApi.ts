@@ -180,6 +180,28 @@ export function materialPreviewHref(type: MaterialType, id: number): string {
 
 export type PreviewSection = 'workshops' | 'courses' | 'learning-paths'
 
+/** Where the date the preview shows comes from: the program's own schedule, the approved workshop request, or nowhere yet. */
+export type PreviewScheduleSourceKind = 'program' | 'approved_request' | 'none'
+
+/** «مصدر الموعد» — staff-only facts about the date the preview draws (never shown on the public page). */
+export interface PreviewScheduleSource {
+  source: PreviewScheduleSourceKind
+  /** true = the public page shows this date; false = the program has it but does not publish it yet; null = a learning path. */
+  program_confirmed: boolean | null
+  /** YYYY-MM-DD */
+  displayed_date: string | null
+  /** HH:MM, Europe/Amsterdam wall clock */
+  displayed_time: string | null
+  timezone: string
+  request_id: number | null
+  request_status: string | null
+  approved_date: string | null
+  approved_time: string | null
+  differs_from_request: boolean
+  label_ar: string
+  warning_ar: string | null
+}
+
 export interface MaterialPreview {
   type: MaterialType
   status: string
@@ -188,6 +210,46 @@ export interface MaterialPreview {
   public_page_url: string | null
   /** The SAME shape as the public detail endpoint of its section (registration disabled, no meeting link). */
   data: Record<string, unknown>
+  /** null with an older API (no `schedule_source`) or an answer that cannot be read: the page then adds nothing. */
+  schedule_source: PreviewScheduleSource | null
+}
+
+const SCHEDULE_SOURCES: readonly PreviewScheduleSourceKind[] = ['program', 'approved_request', 'none']
+
+function textOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' ? v.trim() : null
+}
+
+function matchOrNull(v: unknown, pattern: RegExp): string | null {
+  const s = textOrNull(v)
+  return s && pattern.test(s) ? s : null
+}
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/u
+const HM = /^\d{2}:\d{2}$/u
+
+/** The top-level `schedule_source` of the preview answer, read defensively: an unknown or missing source → null (nothing shown). */
+export function parseScheduleSource(raw: unknown): PreviewScheduleSource | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const source = SCHEDULE_SOURCES.includes(r.source as PreviewScheduleSourceKind) ? (r.source as PreviewScheduleSourceKind) : null
+  if (!source) return null
+  const requestId = typeof r.request_id === 'number' ? r.request_id : typeof r.request_id === 'string' ? Number(r.request_id) : Number.NaN
+
+  return {
+    source,
+    program_confirmed: typeof r.program_confirmed === 'boolean' ? r.program_confirmed : null,
+    displayed_date: matchOrNull(r.displayed_date, YMD),
+    displayed_time: matchOrNull(r.displayed_time, HM),
+    timezone: textOrNull(r.timezone) ?? 'Europe/Amsterdam',
+    request_id: Number.isInteger(requestId) && requestId > 0 ? requestId : null,
+    request_status: textOrNull(r.request_status),
+    approved_date: matchOrNull(r.approved_date, YMD),
+    approved_time: matchOrNull(r.approved_time, HM),
+    differs_from_request: r.differs_from_request === true,
+    label_ar: textOrNull(r.label_ar) ?? '',
+    warning_ar: textOrNull(r.warning_ar),
+  }
 }
 
 export type MaterialPreviewResult = { ok: true; preview: MaterialPreview } | { ok: false; status: number | null; message: string }
@@ -218,6 +280,7 @@ export async function fetchMaterialPreview(type: MaterialType, id: number, signa
         },
         public_page_url: typeof body.public_page_url === 'string' && body.public_page_url ? body.public_page_url : null,
         data: data as Record<string, unknown>,
+        schedule_source: parseScheduleSource(body.schedule_source),
       },
     }
   } catch (error) {

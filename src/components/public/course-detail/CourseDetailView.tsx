@@ -119,6 +119,8 @@ export type CourseDetailViewProps = {
   enrollCta: PublicEnrollCta
   /** The viewer's own time zone (signed in), for the schedule line. */
   viewerTimezone?: string | null
+  /** Replaces «الموعد لم يُحدد بعد» when the schedule is not confirmed (the staff preview: a date known without its time). */
+  scheduleUnsetNote?: string | null
   wishlisted?: boolean
   /** Absent → no wishlist button (the preview). */
   onToggleWishlist?: () => void
@@ -143,6 +145,7 @@ export default function CourseDetailView({
   derived,
   enrollCta,
   viewerTimezone = null,
+  scheduleUnsetNote = null,
   wishlisted = false,
   onToggleWishlist,
   onShare,
@@ -160,10 +163,10 @@ export default function CourseDetailView({
   const arabicUi = !/^(en|nl)/iu.test(uiLanguage ?? '')
   // live (every workshop), self-paced (no date: «التعلّم حسب وقتك») or recorded with live meetings (the next live meeting)
   const learningFormat = programLearningFormat(course)
-  const scheduleLine = useMemo(
-    () => programScheduleLine(course.public_schedule, { timezone: viewerZone, language: uiLanguage, format: learningFormat }),
-    [course.public_schedule, viewerZone, uiLanguage, learningFormat],
-  )
+  const scheduleLine = useMemo(() => {
+    const line = programScheduleLine(course.public_schedule, { timezone: viewerZone, language: uiLanguage, format: learningFormat })
+    return line.state === 'unset' && scheduleUnsetNote ? { ...line, note: scheduleUnsetNote } : line
+  }, [course.public_schedule, viewerZone, uiLanguage, learningFormat, scheduleUnsetNote])
   const journeySteps = useMemo(() => {
     const selfPaced = learningFormat === 'self_paced'
     return buildJourneySteps(

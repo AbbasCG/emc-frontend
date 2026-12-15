@@ -23,8 +23,8 @@ export type ScheduleWhen = {
 export type ScheduleLine =
   /** Nothing to say (an older API without `public_schedule`, a path without dates). */
   | { state: 'hidden' }
-  /** «الموعد لم يُحدد بعد» */
-  | { state: 'unset' }
+  /** «الموعد لم يُحدد بعد»; `note` replaces those words (the staff preview: the date known only without a time, from its source). */
+  | { state: 'unset'; note?: string }
   /** One meeting (a workshop, or a course with a single meeting). */
   | { state: 'meeting'; when: ScheduleWhen; zoneLabel: string; reference: ScheduleWhen | null }
   /** Several meetings: first and last day, and the next meeting while one is still ahead. */
@@ -244,7 +244,7 @@ export function scheduleRows(line: ScheduleLine, t: Translate): ScheduleRow[] {
     case 'hidden':
       return []
     case 'unset':
-      return [{ key: 'when', label: L('label'), value: L('unset') }]
+      return [{ key: 'when', label: L('label'), value: line.note || L('unset') }]
     case 'meeting':
       return [
         { key: 'when', label: L('label'), value: whenText(line.when, t, line.zoneLabel) },

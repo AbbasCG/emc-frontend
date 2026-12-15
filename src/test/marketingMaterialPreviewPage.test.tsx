@@ -20,7 +20,8 @@ vi.mock('@/components/public/PublicSeo', () => ({
   },
 }))
 
-import MarketingMaterialPreviewPage, { PREVIEW_BANNER_TEXT, PREVIEW_CTA_LABEL } from '@/pages/marketing/MarketingMaterialPreviewPage'
+import MarketingMaterialPreviewPage, { PREVIEW_BANNER_TEXT, PREVIEW_CTA_LABEL, SCHEDULE_SOURCE_TITLE } from '@/pages/marketing/MarketingMaterialPreviewPage'
+import { fetchMaterialPreview, parseScheduleSource } from '@/api/marketingMaterialsApi'
 
 const REGISTRATION = { enabled: false, reason: 'preview', message: 'معاينة فقط — التسجيل غير متاح من صفحة المعاينة.' }
 
@@ -178,5 +179,233 @@ describe('the visitor-page preview', () => {
     mount('/dashboard/marketing/materials/banner/1/preview')
     expect(await screen.findByTestId('preview-error')).toHaveTextContent('العنصر غير موجود أو حُذف.')
     expect(http.get).not.toHaveBeenCalled()
+  })
+})
+
+// ─── «مصدر الموعد»: where the date the preview draws comes from (backend schedule_source) ─────────────────────────────────────────────
+
+const sourceOf = (over: Record<string, unknown> = {}) => ({
+  source: 'approved_request',
+  program_confirmed: null,
+  displayed_date: '2027-01-12',
+  displayed_time: '18:00',
+  timezone: 'Europe/Amsterdam',
+  request_id: 31,
+  request_status: 'approved',
+  approved_date: '2027-01-12',
+  approved_time: '18:00',
+  differs_from_request: false,
+  label_ar: 'الموعد من طلب الورشة المعتمد',
+  warning_ar: null,
+  ...over,
+})
+
+const courseData = (over: Record<string, unknown> = {}) => ({
+  id: 7,
+  title: 'دورة تحليل البيانات',
+  slug: 'dora-tahlil',
+  description: 'وصف الدورة',
+  status: 'draft',
+  price: 0,
+  is_free: true,
+  registration_open: false,
+  preview: true,
+  registration_disabled: true,
+  ...over,
+})
+
+const CONFIRMED = {
+  confirmed: true,
+  timezone: 'Europe/Amsterdam',
+  meetings_count: 1,
+  first: { starts_at_utc: '2027-01-12T17:00:00Z', ends_at_utc: '2027-01-12T19:00:00Z' },
+  last: { starts_at_utc: '2027-01-12T17:00:00Z', ends_at_utc: '2027-01-12T19:00:00Z' },
+  next: { starts_at_utc: '2027-01-12T17:00:00Z', ends_at_utc: '2027-01-12T19:00:00Z' },
+}
+const UNCONFIRMED = { confirmed: false, timezone: 'Europe/Amsterdam', meetings_count: 0, first: null, last: null, next: null }
+
+function previewCourse(schedule_source: unknown, data: Record<string, unknown> = courseData({ public_schedule: CONFIRMED })) {
+  answer({ type: 'course', status: 'draft', section: 'courses', data, ...(schedule_source === undefined ? {} : { schedule_source }) })
+  return mount('/dashboard/marketing/materials/course/7/preview')
+}
+
+/** «الموعد لم يُحدد بعد» — this file does not load the Arabic bundle, so the key itself may be what is drawn. */
+const NOT_SET = /الموعد لم يُحدد بعد|courseDetailsPage\.scheduleLine\.unset/
+
+const chipTexts = () => screen.queryAllByTestId('schedule-source-chip').map((c) => c.textContent)
+
+describe('parseScheduleSource (the preview normalizer)', () => {
+  it('reads a full answer as sent', () => {
+    expect(parseScheduleSource(sourceOf({ differs_from_request: true, warning_ar: 'تحذير' }))).toEqual({
+      source: 'approved_request',
+      program_confirmed: null,
+      displayed_date: '2027-01-12',
+      displayed_time: '18:00',
+      timezone: 'Europe/Amsterdam',
+      request_id: 31,
+      request_status: 'approved',
+      approved_date: '2027-01-12',
+      approved_time: '18:00',
+      differs_from_request: true,
+      label_ar: 'الموعد من طلب الورشة المعتمد',
+      warning_ar: 'تحذير',
+    })
+  })
+
+  it('missing, not an object, or an unknown source → null', () => {
+    for (const raw of [undefined, null, 'program', 3, [], {}, { source: 'calendar' }, sourceOf({ source: 'PROGRAM' })]) {
+      expect(parseScheduleSource(raw)).toBeNull()
+    }
+  })
+
+  it('wrong field types fall back safely', () => {
+    const s = parseScheduleSource({
+      source: 'program',
+      program_confirmed: 'yes',
+      displayed_date: '12/01/2027',
+      displayed_time: '6pm',
+      timezone: 5,
+      request_id: '42',
+      request_status: '',
+      approved_date: null,
+      approved_time: undefined,
+      differs_from_request: 'true',
+      label_ar: { ar: 'x' },
+      warning_ar: '   ',
+    })
+    expect(s).toEqual({
+      source: 'program',
+      program_confirmed: null,
+      displayed_date: null,
+      displayed_time: null,
+      timezone: 'Europe/Amsterdam',
+      request_id: 42,
+      request_status: null,
+      approved_date: null,
+      approved_time: null,
+      differs_from_request: false,
+      label_ar: '',
+      warning_ar: null,
+    })
+    expect(parseScheduleSource(sourceOf({ request_id: -3 }))?.request_id).toBeNull()
+    expect(parseScheduleSource(sourceOf({ request_id: 'abc' }))?.request_id).toBeNull()
+  })
+
+  it('fetchMaterialPreview: an older API without schedule_source → null; a sent one is normalized', async () => {
+    answer({ type: 'course', status: 'draft', section: 'courses', data: courseData() })
+    const old = await fetchMaterialPreview('course', 7)
+    expect(old.ok && old.preview.schedule_source).toBeNull()
+
+    answer({ type: 'course', status: 'draft', section: 'courses', data: courseData(), schedule_source: sourceOf({ source: 'none', request_id: null }) })
+    const now = await fetchMaterialPreview('course', 7)
+    expect(now.ok && now.preview.schedule_source?.source).toBe('none')
+  })
+})
+
+describe('the preview banner: «مصدر الموعد»', () => {
+  it('an older API (no schedule_source): nothing new, no crash', async () => {
+    previewCourse(undefined)
+    expect((await screen.findAllByText('دورة تحليل البيانات')).length).toBeGreaterThan(0)
+    expect(screen.queryByTestId('preview-schedule-source')).toBeNull()
+    expect(screen.getByTestId('preview-banner')).not.toHaveTextContent(SCHEDULE_SOURCE_TITLE)
+  })
+
+  it('approved_request: the label, its neutral chips and the request link, inside the staff banner only', async () => {
+    previewCourse(sourceOf())
+    const note = await screen.findByTestId('preview-schedule-source')
+    expect(within(screen.getByTestId('preview-banner')).getByTestId('preview-schedule-source')).toBe(note)
+    expect(note).toHaveTextContent(SCHEDULE_SOURCE_TITLE)
+    expect(within(note).getByTestId('schedule-source-label')).toHaveTextContent('الموعد من طلب الورشة المعتمد')
+    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد'])
+    expect(within(note).getByTestId('schedule-source-request')).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
+    expect(within(note).getByTestId('schedule-source-request')).toHaveTextContent('طلب الورشة #31')
+    expect(screen.queryByTestId('schedule-source-warning')).toBeNull()
+    // the confirmed schedule is drawn by the visitor's «when» line, not replaced
+    expect(screen.getByTestId('program-schedule-line')).toHaveAttribute('data-state', 'meeting')
+    expectNothingRegisters()
+  })
+
+  it('request_status null (a viewer who may not open the request): «طلب الورشة #id» as plain text, no link; the note reads the same', async () => {
+    previewCourse(sourceOf({ request_status: null }))
+    const note = await screen.findByTestId('preview-schedule-source')
+    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد'])
+    expect(within(note).getByTestId('schedule-source-label')).toHaveTextContent('الموعد من طلب الورشة المعتمد')
+    expect(within(note).getByTestId('schedule-source-request-text')).toHaveTextContent('طلب الورشة #31')
+    expect(within(note).queryByTestId('schedule-source-request')).toBeNull()
+    expect(within(note).queryByRole('link')).toBeNull()
+    expect(document.querySelector('a[href^="/dashboard/admin/workshop-requests"]')).toBeNull()
+  })
+
+  it('request_status sent (a viewer who may open the request): «طلب الورشة #id» is a link, never plain text', async () => {
+    previewCourse(sourceOf({ request_status: 'final_approved' }))
+    const note = await screen.findByTestId('preview-schedule-source')
+    expect(within(note).getByRole('link', { name: 'طلب الورشة #31' })).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
+    expect(within(note).queryByTestId('schedule-source-request-text')).toBeNull()
+  })
+
+  it('no request_id: neither a link nor plain text', async () => {
+    previewCourse(sourceOf({ source: 'program', program_confirmed: true, request_id: null, request_status: 'final_approved' }))
+    const note = await screen.findByTestId('preview-schedule-source')
+    expect(within(note).queryByTestId('schedule-source-request')).toBeNull()
+    expect(within(note).queryByTestId('schedule-source-request-text')).toBeNull()
+  })
+
+  it('the published state comes from program_confirmed, not from public_schedule.confirmed (which only means «a date is shown»)', async () => {
+    // a date shown in the preview (confirmed: true) that the program does not publish yet
+    previewCourse(sourceOf({ source: 'program', program_confirmed: false, request_id: null }), courseData({ public_schedule: CONFIRMED }))
+    await screen.findByTestId('preview-schedule-source')
+    expect(screen.getByTestId('program-schedule-line')).toHaveAttribute('data-state', 'meeting')
+    expect(chipTexts()).toContain('غير منشور بعد')
+  })
+
+  it('program: «من جدول البرنامج», plus «غير منشور بعد» only when the program does not publish it yet', async () => {
+    const { unmount } = previewCourse(sourceOf({ source: 'program', program_confirmed: false, request_id: null, label_ar: 'الموعد من جدول البرنامج' }))
+    await screen.findByTestId('preview-schedule-source')
+    expect(chipTexts()).toEqual(['من جدول البرنامج', 'غير منشور بعد'])
+    expect(screen.queryByTestId('schedule-source-request')).toBeNull()
+    unmount()
+
+    previewCourse(sourceOf({ source: 'program', program_confirmed: true, request_id: null, label_ar: 'الموعد من جدول البرنامج' }))
+    await screen.findByTestId('preview-schedule-source')
+    expect(chipTexts()).toEqual(['من جدول البرنامج'])
+  })
+
+  it('none: «لا يوجد موعد بعد», and the «when» line keeps «الموعد لم يُحدد بعد»', async () => {
+    previewCourse(
+      sourceOf({ source: 'none', request_id: null, displayed_date: null, displayed_time: null, label_ar: 'لا يوجد موعد لهذا البرنامج بعد' }),
+      courseData({ public_schedule: UNCONFIRMED }),
+    )
+    await screen.findByTestId('preview-schedule-source')
+    expect(chipTexts()).toEqual(['لا يوجد موعد بعد'])
+    const line = screen.getByTestId('program-schedule-line')
+    expect(line).toHaveAttribute('data-state', 'unset')
+    expect(line).toHaveTextContent(NOT_SET)
+  })
+
+  it('differs_from_request: the server warning, in a warning style; without the flag the warning stays hidden', async () => {
+    const warning = 'موعد البرنامج (14 يناير) يختلف عن الموعد المعتمد في الطلب (12 يناير).'
+    const { unmount } = previewCourse(sourceOf({ source: 'program', program_confirmed: true, differs_from_request: true, warning_ar: warning }))
+    const shown = await screen.findByTestId('schedule-source-warning')
+    expect(shown).toHaveTextContent(warning)
+    expect(shown.className).toMatch(/orange/)
+    expect(within(screen.getByTestId('preview-banner')).getByTestId('schedule-source-warning')).toBe(shown)
+    // a request it differs from is still linked
+    expect(screen.getByTestId('schedule-source-request')).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
+    unmount()
+
+    previewCourse(sourceOf({ source: 'program', program_confirmed: true, differs_from_request: false, warning_ar: warning }))
+    await screen.findByTestId('preview-schedule-source')
+    expect(screen.queryByTestId('schedule-source-warning')).toBeNull()
+  })
+
+  it('an approved date without a time (schedule not confirmed): the «when» line shows the source label instead of «not set»', async () => {
+    const label = 'الموعد من طلب الورشة المعتمد: 12 يناير 2027 (الوقت لم يُحدد بعد)'
+    previewCourse(sourceOf({ displayed_time: null, approved_time: null, label_ar: label }), courseData({ public_schedule: UNCONFIRMED }))
+    await screen.findByTestId('preview-schedule-source')
+    const line = screen.getByTestId('program-schedule-line')
+    expect(line).toHaveAttribute('data-state', 'unset')
+    expect(line).toHaveTextContent(label)
+    expect(line).not.toHaveTextContent(NOT_SET)
+    expect(screen.queryAllByText(NOT_SET)).toEqual([])
   })
 })

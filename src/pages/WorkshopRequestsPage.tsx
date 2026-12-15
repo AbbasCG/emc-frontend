@@ -157,7 +157,7 @@ export default function WorkshopRequestsPage() {
   const [actionMsg, setActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [actingId, setActingId] = useState<number | null>(null)
   const acting = useRef(false)
-  const { canAccessPath } = usePageAccess()
+  const { canAccessPath, status: accessStatus } = usePageAccess()
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /** Imperative refresh from an event handler — outside any effect, so the synchronous
@@ -248,7 +248,9 @@ export default function WorkshopRequestsPage() {
 
   const requests = data?.data ?? []
   const deptLabel = DEPT_LABELS[user?.department ?? ''] ?? user?.department ?? user?.role ?? ''
-  const queueAllowed = canAccessPath(REJECTION_NOTICES_PATH) === true
+  // the server rule (operations.workshop_rejection_notices), read only from a manifest loaded for THIS account: while another
+  // account's manifest is on the way, the provider still holds the previous account's pages
+  const queueAllowed = accessStatus === 'ready' && canAccessPath(REJECTION_NOTICES_PATH) === true
 
   return (
     <main dir="rtl" className="min-h-screen bg-gradient-to-br from-[#f1f5f9] via-white to-[#0077B6]/[0.05] pb-20 pt-[5.25rem]">
