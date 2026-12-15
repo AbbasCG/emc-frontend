@@ -306,6 +306,7 @@ const WorkshopRequestDetailPage   = lazy(() => import('./pages/WorkshopRequestDe
 const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectionNoticesPage'))
 const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
 const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
+const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
 const ProgramsInsightsPage        = lazy(() => import('./pages/insights/ProgramsInsightsPage'))
 const QualityInsightsPage         = lazy(() => import('./pages/insights/QualityInsightsPage'))
 
@@ -907,6 +908,9 @@ function App() {
                   <Route path="/dashboard/admin/workshop-requests/:id" element={<Suspense fallback={<RouteFallback />}><WorkshopRequestDetailPage /></Suspense>} />
                   <Route path="/dashboard/marketing/materials" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialsPage /></Suspense>} />
                   <Route path="/dashboard/marketing/materials/:type/:id/preview" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialPreviewPage /></Suspense>} />
+                  {/* «مخطط المحتوى»: the card of a piece is a routed window over the planner (deep link /dashboard/marketing/planner/pieces/:id). */}
+                  <Route path="/dashboard/marketing/planner" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/pieces/:id" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/programs/insights" element={<Suspense fallback={<RouteFallback />}><ProgramsInsightsPage /></Suspense>} />
                   <Route path="/dashboard/quality/insights" element={<Suspense fallback={<RouteFallback />}><QualityInsightsPage /></Suspense>} />
                   </Route>

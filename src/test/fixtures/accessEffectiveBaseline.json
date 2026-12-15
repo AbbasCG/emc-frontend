@@ -1,6 +1,6 @@
 {
     "generated_by": "tests/Feature/AccessDiffBaselineTest.php",
-    "catalog_count": 146,
+    "catalog_count": 147,
     "catalog": [
         {
             "key": "operations.board",
@@ -1356,6 +1356,21 @@
             "authenticated_baseline": false
         },
         {
+            "key": "organizational_departments.marketing_content",
+            "primary_route": "/dashboard/marketing/planner",
+            "route_patterns": [
+                "/dashboard/marketing/planner",
+                "/dashboard/marketing/planner/pieces/:id"
+            ],
+            "label_ar": "مخطط المحتوى",
+            "category": "organizational_departments",
+            "risk_level": "ADMIN_ONLY",
+            "protected": false,
+            "delegatable": false,
+            "department_scoped": false,
+            "authenticated_baseline": false
+        },
+        {
             "key": "organizational_departments.department_overview",
             "primary_route": "/dashboard/department",
             "route_patterns": [
@@ -2277,6 +2292,7 @@
                     "organizational_departments.section_lead",
                     "organizational_departments.marketing",
                     "organizational_departments.marketing_materials",
+                    "organizational_departments.marketing_content",
                     "organizational_departments.department_overview",
                     "organizational_departments.partners",
                     "organizational_departments.partnership_requests",
@@ -2425,6 +2441,7 @@
                     "organizational_departments.section_lead": "root_authority",
                     "organizational_departments.marketing": "root_authority",
                     "organizational_departments.marketing_materials": "root_authority",
+                    "organizational_departments.marketing_content": "root_authority",
                     "organizational_departments.department_overview": "root_authority",
                     "organizational_departments.partners": "root_authority",
                     "organizational_departments.partnership_requests": "root_authority",
@@ -2578,6 +2595,7 @@
                     "organizational_departments.section_lead",
                     "organizational_departments.marketing",
                     "organizational_departments.marketing_materials",
+                    "organizational_departments.marketing_content",
                     "organizational_departments.department_overview",
                     "organizational_departments.partners",
                     "organizational_departments.partnership_requests",
@@ -2726,6 +2744,7 @@
                     "organizational_departments.section_lead": "root_authority",
                     "organizational_departments.marketing": "root_authority",
                     "organizational_departments.marketing_materials": "root_authority",
+                    "organizational_departments.marketing_content": "root_authority",
                     "organizational_departments.department_overview": "root_authority",
                     "organizational_departments.partners": "root_authority",
                     "organizational_departments.partnership_requests": "root_authority",
@@ -2787,7 +2806,6 @@
                 "context": "none",
                 "note": "role only — no department, no override",
                 "allowed": [
-                    "operations.workshop_rejection_notices",
                     "operations.my_tasks",
                     "operations.tickets",
                     "hr.my_requests",
@@ -2799,7 +2817,6 @@
                     "personal.student_learning"
                 ],
                 "provenance": {
-                    "operations.workshop_rejection_notices": "permission_holder",
                     "operations.my_tasks": "authenticated_baseline",
                     "operations.tickets": "authenticated_baseline",
                     "hr.my_requests": "authenticated_baseline",
@@ -3842,6 +3859,7 @@
                     "organizational_departments.section_lead",
                     "organizational_departments.marketing",
                     "organizational_departments.marketing_materials",
+                    "organizational_departments.marketing_content",
                     "organizational_departments.department_overview",
                     "organizational_departments.partners",
                     "organizational_departments.partnership_requests",
@@ -3990,6 +4008,7 @@
                     "organizational_departments.section_lead": "root_authority",
                     "organizational_departments.marketing": "root_authority",
                     "organizational_departments.marketing_materials": "root_authority",
+                    "organizational_departments.marketing_content": "root_authority",
                     "organizational_departments.department_overview": "root_authority",
                     "organizational_departments.partners": "root_authority",
                     "organizational_departments.partnership_requests": "root_authority",
@@ -4143,6 +4162,7 @@
                     "organizational_departments.section_lead",
                     "organizational_departments.marketing",
                     "organizational_departments.marketing_materials",
+                    "organizational_departments.marketing_content",
                     "organizational_departments.department_overview",
                     "organizational_departments.partners",
                     "organizational_departments.partnership_requests",
@@ -4291,6 +4311,7 @@
                     "organizational_departments.section_lead": "root_authority",
                     "organizational_departments.marketing": "root_authority",
                     "organizational_departments.marketing_materials": "root_authority",
+                    "organizational_departments.marketing_content": "root_authority",
                     "organizational_departments.department_overview": "root_authority",
                     "organizational_departments.partners": "root_authority",
                     "organizational_departments.partnership_requests": "root_authority",
@@ -4352,7 +4373,6 @@
                 "context": "none",
                 "note": "role defaults only",
                 "allowed": [
-                    "operations.workshop_rejection_notices",
                     "operations.my_tasks",
                     "operations.tickets",
                     "hr.my_requests",
@@ -4364,7 +4384,6 @@
                     "personal.student_learning"
                 ],
                 "provenance": {
-                    "operations.workshop_rejection_notices": "permission_holder",
                     "operations.my_tasks": "authenticated_baseline",
                     "operations.tickets": "authenticated_baseline",
                     "hr.my_requests": "authenticated_baseline",

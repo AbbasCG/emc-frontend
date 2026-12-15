@@ -94,6 +94,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard/hr': 'لوحة الموارد البشرية',
   '/dashboard/partner': 'لوحة الشركاء',
   '/dashboard/marketing': 'التسويق',
+  '/dashboard/marketing/planner': 'مخطط المحتوى',
   '/dashboard/support': 'تذاكر الدعم',
   '/dashboard/volunteer': 'المتطوعون',
   '/dashboard/department': 'الإدارات',

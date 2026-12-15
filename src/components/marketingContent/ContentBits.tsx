@@ -1,0 +1,127 @@
+import { AlertTriangle, PauseCircle } from 'lucide-react'
+import {
+  PLATFORM_CODES,
+  PLATFORM_LABELS,
+  REVISION_STATUS_LABELS,
+  STAGE_LABELS,
+  VERSION_STATUS_LABELS,
+  type Labelled,
+  type Platform,
+  type RevisionStatus,
+  type Stage,
+  type VersionStatus,
+} from '@/api/marketingContentApi'
+import { cn } from '@/lib/utils'
+import { PLATFORM_MARK, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+
+/** Small presentational pieces shared by the planner and the content card. */
+
+export function StageChip({ stage, label, className }: { stage: Stage; label?: string; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-black ring-1', STAGE_TONE[stage], className)}>
+      <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', STAGE_DOT[stage])} />
+      {label || STAGE_LABELS[stage]}
+    </span>
+  )
+}
+
+export function VersionStatusChip({ status, className }: { status: VersionStatus; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-black ring-1', VERSION_TONE[status], className)}>
+      <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', VERSION_DOT[status])} />
+      {VERSION_STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+export function RevisionStatusChip({ status }: { status: RevisionStatus }) {
+  return (
+    <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-black ring-1', REVISION_TONE[status])}>
+      {REVISION_STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+export function PlatformMark({ platform, muted = false, className }: { platform: Platform; muted?: boolean; className?: string }) {
+  return (
+    <span
+      title={PLATFORM_LABELS[platform]}
+      className={cn(
+        'inline-flex min-w-[1.75rem] items-center justify-center rounded-md px-1.5 py-0.5 font-latin text-[10px] font-black ring-1',
+        PLATFORM_MARK,
+        muted && 'opacity-50 line-through',
+        className,
+      )}
+    >
+      <span aria-hidden="true">{PLATFORM_CODES[platform]}</span>
+      <span className="sr-only">{PLATFORM_LABELS[platform]}{muted ? ' (غير مفعّلة)' : ''}</span>
+    </span>
+  )
+}
+
+/** «معلّقة» / «متأخر» with their reasons (as a tooltip in compact mode, as a list otherwise). */
+export function PieceFlags({
+  onHold,
+  holdReasons,
+  late,
+  lateReasons,
+  compact = false,
+}: {
+  onHold: boolean
+  holdReasons: Labelled[]
+  late: boolean
+  lateReasons: Labelled[]
+  compact?: boolean
+}) {
+  if (!onHold && !late) return null
+  const reasons = (list: Labelled[]) => list.map((r) => r.label).join('، ')
+
+  return (
+    <div className="flex flex-wrap items-start gap-1.5">
+      {onHold && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200"
+          title={compact ? reasons(holdReasons) : undefined}
+        >
+          <PauseCircle size={12} aria-hidden="true" />
+          معلّقة
+          {compact && holdReasons.length > 0 && <span className="sr-only">: {reasons(holdReasons)}</span>}
+        </span>
+      )}
+      {late && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-black text-danger ring-1 ring-danger/25"
+          title={compact ? reasons(lateReasons) : undefined}
+        >
+          <AlertTriangle size={12} aria-hidden="true" />
+          متأخر
+          {compact && lateReasons.length > 0 && <span className="sr-only">: {reasons(lateReasons)}</span>}
+        </span>
+      )}
+      {!compact && (onHold || late) && (
+        <ul className="w-full space-y-0.5 text-[12px] font-bold text-ink-500">
+          {onHold && holdReasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
+          {late && lateReasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** «منشور X من N» with a thin bar (the label is the information; the bar only echoes it). */
+export function ProgressLabel({ published, active, label }: { published: number; active: number; label: string }) {
+  const pct = active > 0 ? Math.round((published / active) * 100) : 0
+
+  return (
+    <div className="min-w-[6rem]">
+      <p className="text-[11px] font-black text-ink-500">{label}</p>
+      <div className="mt-1 h-1 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+        <div className="h-full rounded-full bg-navy" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+export function PersonName({ person, empty = 'غير مُسنَد' }: { person: { name: string } | null; empty?: string }) {
+  return person ? <span className="font-bold text-ink-600">{person.name}</span> : <span className="font-bold text-ink-300">{empty}</span>
+}
