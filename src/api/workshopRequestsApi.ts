@@ -582,6 +582,8 @@ const FLOW_ERROR_COPY: Record<string, string> = {
   WORKSHOP_REQUEST_ALREADY_LINKED: 'هذا الطلب مرتبط ببرنامج بالفعل.',
   COURSE_ALREADY_LINKED: 'هذا البرنامج مرتبط بطلب ورشة آخر.',
   COURSE_NOT_FOUND: 'البرنامج المحدد غير موجود.',
+  COURSE_NOT_LINKABLE: 'لا يمكن ربط هذا السجل بالطلب',
+  EXPECTED_STEP_REQUIRED: 'تعذّر تحديد مرحلة الطلب الحالية؛ حدّث الصفحة وحاول مجددًا.',
   LINK_ONLY_AT_PROGRAMS_STEP: 'ربط البرنامج متاح في مرحلة إدارة البرامج والمسارات فقط.',
   REJECTION_NOTICE_FAILED: 'تعذّر إرسال البريد لمقدم الطلب؛ يمكنك إعادة المحاولة.',
   REJECTION_ALREADY_SENT: 'تم إبلاغ مقدم الطلب بهذا الرفض مسبقًا.',

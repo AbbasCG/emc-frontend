@@ -16,6 +16,7 @@ import TaskDetailPanel from '@/components/operations/TaskDetailPanel'
 import TaskReassignModal from '@/components/operations/TaskReassignModal'
 import TaskRejectModal from '@/components/operations/TaskRejectModal'
 import BoardTaskManagement from '@/components/operations/BoardTaskManagement'
+import MarketingTaskReadOnlyDrawer from '@/components/workshopRequests/MarketingTaskReadOnlyDrawer'
 import WorkItemCard from '@/components/operations/myWork/WorkItemCard'
 import MyWorkFilters from '@/components/operations/myWork/MyWorkFilters'
 import { RejectTaskModal as RejectTicketAssignmentModal } from '@/components/tickets/modals/RejectTaskModal'
@@ -477,9 +478,12 @@ export default function OperationsBoardPage() {
           : null}
         </div>}
 
+      {/* A workshop request's marketing task opened by a media & marketing member who neither holds nor manages it: shown only. */}
+      <MarketingTaskReadOnlyDrawer task={drawer.selected} open={drawer.open && drawer.readOnly} onClose={closeTaskDrawer} />
+
       <TaskDetailPanel
         task={drawer.selected}
-        open={drawer.open}
+        open={drawer.open && !drawer.readOnly}
         onClose={closeTaskDrawer}
         onPatch={drawer.onPatch}
         memberView={drawer.memberView}

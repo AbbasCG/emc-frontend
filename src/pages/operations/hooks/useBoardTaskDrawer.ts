@@ -22,6 +22,16 @@ async function fetchManagedTaskQuietly(id: number): Promise<OpsTask> {
   return normalizeOpsTask(unwrapLms<unknown>(res.data))
 }
 
+/**
+ * The read-only read of a workshop request's marketing task (GET /marketing/tasks/{id}): for the media & marketing members the
+ * request page offers «فتح مهمة التسويق» to, who are neither its assignee nor a manager. The server has no write route behind it,
+ * so whatever it answers is shown read-only. 404 = not such a task, 403 = not a viewer of it.
+ */
+async function fetchMarketingTaskQuietly(id: number): Promise<OpsTask> {
+  const res = await apiClient.get<unknown>(`/marketing/tasks/${id}`, { skipErrorToast: true })
+  return normalizeOpsTask(unwrapLms<unknown>(res.data))
+}
+
 function deepLinkMessage(e: unknown, status: number | null): string {
   if (status === 403) return 'لا يمكنك فتح هذه المهمة: ليست مسندة إليك، ولا تملك صلاحية عرض مهام الآخرين على اللوحة.'
   if (status === 404) return 'المهمة المطلوبة غير موجودة أو لم تعد متاحة لك.'
@@ -39,12 +49,16 @@ export function useBoardTaskDrawer(onChanged: () => void) {
   const [selected, setSelected] = useState<OpsTask | null>(null)
   const [endpoints, setEndpoints] = useState<TaskEndpoints>(MEMBER_ENDPOINTS)
   const [open, setOpen] = useState(false)
+  /** The task was opened through the marketing read: shown, never edited (no status, checklist, comment or assignment). */
+  const [readOnly, setReadOnly] = useState(false)
+  const readOnlyRef = useRef(false)
   const openSeq = useRef(0)
   const selectedRef = useRef<OpsTask | null>(null)
   const endpointsRef = useRef<TaskEndpoints>(MEMBER_ENDPOINTS)
   useEffect(() => {
     selectedRef.current = selected
     endpointsRef.current = endpoints
+    readOnlyRef.current = readOnly
   })
 
   /**
@@ -56,7 +70,7 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     if (!current) return
     const mine = ++openSeq.current
     try {
-      const full = await endpointsRef.current.fetchOne(current.id)
+      const full = readOnlyRef.current ? await fetchMarketingTaskQuietly(current.id) : await endpointsRef.current.fetchOne(current.id)
       if (mine !== openSeq.current) return
       setSelected(full)
     } catch {
@@ -72,6 +86,7 @@ export function useBoardTaskDrawer(onChanged: () => void) {
       // Another card was opened (or the drawer closed) while this one loaded: its answer must not take the drawer over.
       if (mine !== openSeq.current) return
       setEndpoints(ep)
+      setReadOnly(false)
       setSelected(full)
       setOpen(true)
     } catch (e) {
@@ -94,6 +109,7 @@ export function useBoardTaskDrawer(onChanged: () => void) {
       const full = await fetchOne(id)
       if (mine !== openSeq.current) return { ok: true }
       setEndpoints(ep)
+      setReadOnly(false)
       setSelected(full)
       setOpen(true)
       return { ok: true }
@@ -101,6 +117,23 @@ export function useBoardTaskDrawer(onChanged: () => void) {
       // superseded by another open (or a close): nothing to say about this one
       if (mine !== openSeq.current) return { ok: true }
       const status = statusOf(e)
+      // Not the viewer's own task and not one they manage: it may still be a workshop request's marketing task they may see.
+      if (status === 403 || status === 404) {
+        try {
+          const full = await fetchMarketingTaskQuietly(id)
+          if (mine !== openSeq.current) return { ok: true }
+          setEndpoints(MEMBER_ENDPOINTS)
+          setReadOnly(true)
+          setSelected(full)
+          setOpen(true)
+          return { ok: true }
+        } catch (me) {
+          if (mine !== openSeq.current) return { ok: true }
+          const mStatus = statusOf(me)
+          // A marketing task this viewer may not see is a refusal; «not a marketing task» keeps the first answer.
+          if (mStatus === 403) return { ok: false, status: 403, message: deepLinkMessage(me, 403) }
+        }
+      }
       return { ok: false, status, message: deepLinkMessage(e, status) }
     }
   }, [])
@@ -109,11 +142,12 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     openSeq.current++
     setOpen(false)
     setSelected(null)
+    setReadOnly(false)
   }, [])
 
   const onPatch = useCallback(
     async (patch: Partial<OpsTask>) => {
-      if (!selected) return
+      if (!selected || readOnly) return
       const before = selected
       setSelected({ ...selected, ...patch })
       try {
@@ -125,12 +159,12 @@ export function useBoardTaskDrawer(onChanged: () => void) {
         onChanged()
       }
     },
-    [selected, endpoints, onChanged],
+    [selected, endpoints, readOnly, onChanged],
   )
 
   const onToggleChecklist = useCallback(
     async (itemId: number, done: boolean) => {
-      if (!selected) return
+      if (!selected || readOnly) return
       const before = selected
       const checklist = (selected.checklist ?? []).map((c) => (c.id === itemId ? { ...c, done } : c))
       setSelected({ ...selected, checklist })
@@ -141,12 +175,12 @@ export function useBoardTaskDrawer(onChanged: () => void) {
         setSelected((prev) => (prev && prev.id === before.id ? before : prev))
       }
     },
-    [selected, endpoints],
+    [selected, endpoints, readOnly],
   )
 
   const onComment = useCallback(
     async (text: string) => {
-      if (!selected) return
+      if (!selected || readOnly) return
       try {
         await endpoints.comment(selected.id, text)
         setSelected(await endpoints.fetchOne(selected.id))
@@ -154,8 +188,8 @@ export function useBoardTaskDrawer(onChanged: () => void) {
         toast.error(taskApiMessage(e, 'تعذّر إضافة التعليق.'))
       }
     },
-    [selected, endpoints],
+    [selected, endpoints, readOnly],
   )
 
-  return { selected, open, openTask, openTaskById, reloadSelected, close, onPatch, onToggleChecklist, onComment, memberView: !endpoints.canEditDetails }
+  return { selected, open, openTask, openTaskById, reloadSelected, close, onPatch, onToggleChecklist, onComment, memberView: !endpoints.canEditDetails, readOnly }
 }

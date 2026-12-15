@@ -13,6 +13,10 @@ const PROGRAM_TYPE_AR: Record<string, string> = { workshop: 'ورشة', course: 
 
 type Hit = { id: number; title: string; type: string | null; status: string | null }
 
+/** A published or archived record is never linked to a request (the server answers COURSE_NOT_LINKABLE). */
+const UNLINKABLE_STATUSES = new Set(['published', 'archived'])
+const isLinkableStatus = (status: string | null) => status === null || !UNLINKABLE_STATUSES.has(status)
+
 /** The program the request is linked to: its title, its kind, and a way to open it when the viewer may open the programs console. */
 export function LinkedProgramCard({ program }: { program: FlowLinkedProgram }) {
   const { canAccessPath } = usePageAccess()
@@ -71,7 +75,9 @@ export function ProgramLinkPicker({
   useEffect(() => {
     if (!open || debounced.length < 2) return
     let alive = true
-    void fetchAdminCoursesPage({ search: debounced, per_page: 8 }).then((page) => {
+    // Only what the server will accept (WorkshopFlowService::courseLinkableBy): a workshop record that is not published or archived.
+    // The type is filtered by the API; the status is filtered here, since a draft/review/approved record may be any of several.
+    void fetchAdminCoursesPage({ search: debounced, program_type: 'workshop', per_page: 12 }).then((page) => {
       if (!alive) return
       setSearching(false)
       if (!page) {
@@ -85,7 +91,7 @@ export function ProgramLinkPicker({
             const row = r as unknown as Record<string, unknown>
             return { id: Number(row.id), title: String(row.title ?? ''), type: typeof row.program_type === 'string' ? row.program_type : null, status: typeof row.status === 'string' ? row.status : null }
           })
-          .filter((h) => h.id > 0 && h.title),
+          .filter((h) => h.id > 0 && h.title && isLinkableStatus(h.status)),
       )
     })
     return () => {

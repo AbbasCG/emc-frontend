@@ -7,7 +7,9 @@ import { MY_WORK_COLUMNS } from '@/lib/myWorkColumns'
 /**
  * «فتح مهمة التسويق» lands on `/dashboard/operations/board?task={id}`: the board opens that task's drawer on load (and on a reload,
  * which is the same direct open), through the read the viewer's role is allowed (management for the roles that may open any task,
- * own-only otherwise); a refusal is explained on the page; closing the drawer removes the parameter.
+ * own-only otherwise); a media & marketing member who neither holds nor manages a workshop request's marketing task gets it through
+ * the read-only marketing read (no status, checklist, comment or assignment control); a refusal is explained on the page only when
+ * that read refuses too; closing the drawer removes the parameter.
  */
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -106,24 +108,65 @@ describe('board deep link ?task={id}', () => {
     expect(mocks.get).not.toHaveBeenCalledWith('/operations/tasks/88', expect.anything())
   })
 
-  it('explains a task the viewer may not open, and drops the parameter so a reload does not retry it', async () => {
+  it('explains a task the viewer may not open (own read AND marketing read refuse), and drops the parameter so a reload does not retry it', async () => {
     mocks.role.current = 'marketing'
-    mocks.get.mockResolvedValue(emptyBoard)
+    mocks.get.mockImplementation(async (url: string) => {
+      if (url === '/marketing/tasks/88') throw httpError(403)
+      return emptyBoard
+    })
     mocks.fetchMyTask.mockRejectedValue(httpError(403))
     mount()
 
     expect(await screen.findByTestId('deep-link-error')).toHaveTextContent('لا يمكنك فتح هذه المهمة')
+    expect(mocks.get).toHaveBeenCalledWith('/marketing/tasks/88', { skipErrorToast: true })
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dashboard\/operations\/board$/))
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
   it('says so when the task does not exist', async () => {
     mocks.get.mockImplementation(async (url: string) => {
-      if (url === '/operations/tasks/88') throw httpError(404)
+      if (url === '/operations/tasks/88' || url === '/marketing/tasks/88') throw httpError(404)
       return emptyBoard
     })
     mount()
     expect(await screen.findByTestId('deep-link-error')).toHaveTextContent('المهمة المطلوبة غير موجودة')
+  })
+
+  it('opens a marketing task read-only for a media & marketing member who is not its assignee (own read 404 → marketing read)', async () => {
+    mocks.role.current = 'marketing'
+    mocks.fetchMyTask.mockRejectedValue(httpError(404))
+    mocks.get.mockImplementation(async (url: string) =>
+      url === '/marketing/tasks/88'
+        ? { data: { success: true, data: { ...TASK, assignee_name: null, checklist: [{ id: 1, label: 'المقاسات', done: false }] }, meta: { read_only: true, workshop_request_id: 41 } } }
+        : emptyBoard,
+    )
+    mount()
+
+    const drawer = await screen.findByTestId('marketing-task-readonly')
+    expect(screen.getByRole('heading', { level: 2, name: 'تصميم إعلان الورشة' })).toBeInTheDocument()
+    expect(screen.getByTestId('marketing-readonly-note')).toHaveTextContent('للعرض فقط — يُسند لاحقًا من اللوحة')
+    expect(mocks.get).toHaveBeenCalledWith('/marketing/tasks/88', { skipErrorToast: true })
+    // nothing to act with: no status/priority select, no comment box, the checklist is shown but disabled, no management actions
+    expect(drawer.querySelector('select')).toBeNull()
+    expect(drawer.querySelector('textarea, input[type="text"]')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'المقاسات' })).toBeDisabled()
+    expect(Array.from(drawer.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual(['إغلاق'])
+    expect(screen.queryByTestId('deep-link-error')).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'إغلاق' })[0])
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dashboard\/operations\/board$/))
+    await waitFor(() => expect(screen.queryByTestId('marketing-task-readonly')).toBeNull())
+  })
+
+  it('falls back to the marketing read when the management read refuses (403)', async () => {
+    mocks.get.mockImplementation(async (url: string) => {
+      if (url === '/operations/tasks/88') throw httpError(403)
+      if (url === '/marketing/tasks/88') return { data: { success: true, data: TASK, meta: { read_only: true, workshop_request_id: 41 } } }
+      return emptyBoard
+    })
+    mount()
+    expect(await screen.findByTestId('marketing-readonly-note')).toBeInTheDocument()
+    expect(screen.queryByTestId('deep-link-error')).toBeNull()
   })
 
   it('ignores a malformed parameter', async () => {

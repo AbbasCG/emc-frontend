@@ -81,7 +81,7 @@ const WORKFLOW_STATUS_LABELS: Record<string, string> = {
 }
 
 /** Conflicts that mean «the request changed under you»: refetch, say so, and close the panel that asked. */
-const REFRESH_CODES = new Set(['WORKSHOP_REQUEST_ALREADY_LINKED', 'REJECTION_ALREADY_SENT', 'REJECTION_NOTICE_IN_PROGRESS', 'REQUEST_CLOSED', 'NOT_AT_MARKETING_STEP', 'NOT_PENDING_REJECTION_NOTICE'])
+const REFRESH_CODES = new Set(['EXPECTED_STEP_REQUIRED', 'WORKSHOP_REQUEST_ALREADY_LINKED', 'REJECTION_ALREADY_SENT', 'REJECTION_NOTICE_IN_PROGRESS', 'REQUEST_CLOSED', 'NOT_AT_MARKETING_STEP', 'NOT_PENDING_REJECTION_NOTICE'])
 
 const sectionCard = 'rounded-3xl border border-white/70 bg-white/90 p-5 shadow-sm ring-1 ring-slate-200/60 sm:p-6'
 

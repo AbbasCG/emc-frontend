@@ -348,6 +348,39 @@ describe('step 2 — the program link', () => {
     expect(within(linked).getByRole('link', { name: /فتح البرنامج/ })).toHaveAttribute('href', '/dashboard/admin/programs?id=501')
     expect(screen.getByRole('button', { name: /^قبول$/ })).toBeEnabled()
   })
+
+  it('searches workshop records only, hides published/archived ones, and shows COURSE_NOT_LINKABLE inline in the link panel', async () => {
+    serve(detail(flow(2, { actions: { ...NO_ACTIONS, can_reject: true, can_link_program: true } })))
+    const served = mocks.get.getMockImplementation()!
+    mocks.get.mockImplementation(async (url: string, cfg?: unknown) => {
+      if (url === '/admin/courses') {
+        return { data: { data: [
+          { id: 601, title: 'ورشة المقابلات (مسودة)', program_type: 'workshop', status: 'draft' },
+          { id: 602, title: 'ورشة المقابلات (منشورة)', program_type: 'workshop', status: 'published' },
+          { id: 603, title: 'ورشة المقابلات (مؤرشفة)', program_type: 'workshop', status: 'archived' },
+        ] } }
+      }
+      return served(url, cfg)
+    })
+    mocks.post.mockRejectedValueOnce(new AxiosError('x', '422', undefined, undefined, {
+      status: 422, statusText: '', headers: {}, config: {} as never,
+      data: { success: false, code: 'COURSE_NOT_LINKABLE', message: 'لا يمكن ربط هذا السجل بالطلب', errors: { course_id: ['لا يمكن ربط هذا السجل بالطلب'] } },
+    }))
+    mount()
+
+    fireEvent.click(await screen.findByRole('button', { name: /ربط بسجل موجود/ }))
+    fireEvent.change(screen.getByLabelText('ابحث عن البرنامج المراد ربطه'), { target: { value: 'المقابلات' } })
+    const picker = screen.getByTestId('program-link-picker')
+    fireEvent.click(await within(picker).findByRole('radio', { name: /ورشة المقابلات \(مسودة\)/ }, { timeout: 3000 }))
+    expect(within(picker).queryByText(/منشورة/)).toBeNull()
+    expect(within(picker).queryByText(/مؤرشفة/)).toBeNull()
+    expect(mocks.get).toHaveBeenCalledWith('/admin/courses', expect.objectContaining({ params: expect.objectContaining({ program_type: 'workshop', search: 'المقابلات' }) }))
+
+    fireEvent.click(within(picker).getByRole('button', { name: /ربط البرنامج بالطلب/ }))
+    expect(await within(picker).findByRole('alert')).toHaveTextContent('لا يمكن ربط هذا السجل بالطلب')
+    expect(mocks.post).toHaveBeenCalledWith('/admin/workshop-requests/41/link-program', { course_id: 601, expected_step: 2 }, expect.anything())
+    expect(screen.getByTestId('program-link-picker')).toBeInTheDocument()
+  })
 })
 
 describe('reject', () => {
