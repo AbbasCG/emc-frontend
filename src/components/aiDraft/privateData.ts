@@ -54,7 +54,8 @@ export function luhnValid(digits: string): boolean {
 
 type Hit = { category: PrivateCategory; start: number; end: number }
 
-const EMAIL = /[A-Za-z0-9._%+-]+[ \t]?@[ \t]?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+// start only at the beginning of a token, so a long run without "@" is scanned once (linear) instead of once per position
+const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+[ \t]?@[ \t]?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
 const IBAN = /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{3,4}){3,8}(?![A-Za-z0-9])/g
 const EMIRATES_ID = /(?<!\d)784[- ]?\d{4}[- ]?\d{7}[- ]?\d(?!\d)/g
 const CARD = /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g
