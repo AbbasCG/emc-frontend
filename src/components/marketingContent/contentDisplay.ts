@@ -142,34 +142,51 @@ export function priceLabel(program: { is_free: boolean; price: string | null; cu
   return program.price ? [program.price, program.currency].filter(Boolean).join(' ') : 'مدفوع'
 }
 
-/** Arabic forms of a counted noun: 1, 2, 3–10 and 11+ (also 0). */
+/**
+ * Arabic forms of a counted noun: the singular (1, also the 11+ tamyiz unless `many` differs), the dual in the nominative
+ * («قطعتان») and in the accusative / genitive («قطعتين»), the plural for 3–10, the tamyiz for 11+, and the gender of
+ * «واحد / واحدة» after the singular.
+ */
 export interface CountForms {
   one: string
   two: string
+  twoAcc: string
   few: string
   many: string
+  masculine?: boolean
 }
 
 export const NOUNS = {
-  piece: { one: 'قطعة', two: 'قطعتان', few: 'قطع', many: 'قطعة' },
-  platform: { one: 'منصة', two: 'منصتان', few: 'منصات', many: 'منصة' },
-  draft: { one: 'مسودة', two: 'مسودتان', few: 'مسودات', many: 'مسودة' },
-  version: { one: 'نسخة', two: 'نسختان', few: 'نسخ', many: 'نسخة' },
-  row: { one: 'صف', two: 'صفان', few: 'صفوف', many: 'صفًا' },
-  campaign: { one: 'حملة', two: 'حملتان', few: 'حملات', many: 'حملة' },
+  piece: { one: 'قطعة', two: 'قطعتان', twoAcc: 'قطعتين', few: 'قطع', many: 'قطعة' },
+  platform: { one: 'منصة', two: 'منصتان', twoAcc: 'منصتين', few: 'منصات', many: 'منصة' },
+  draft: { one: 'مسودة', two: 'مسودتان', twoAcc: 'مسودتين', few: 'مسودات', many: 'مسودة' },
+  revision: { one: 'مسودة تعديل', two: 'مسودتا تعديل', twoAcc: 'مسودتي تعديل', few: 'مسودات تعديل', many: 'مسودة تعديل' },
+  version: { one: 'نسخة', two: 'نسختان', twoAcc: 'نسختين', few: 'نسخ', many: 'نسخة' },
+  row: { one: 'صف', two: 'صفان', twoAcc: 'صفين', few: 'صفوف', many: 'صفًا', masculine: true },
+  campaign: { one: 'حملة', two: 'حملتان', twoAcc: 'حملتين', few: 'حملات', many: 'حملة' },
 } satisfies Record<string, CountForms>
 
-/** «1 قطعة», «2 قطعتان», «5 قطع», «12 قطعة» (the number agrees with the noun). */
-export function countLabel(n: number, forms: CountForms): string {
-  const tail = n % 100
-  const form = n === 1 ? forms.one : n === 2 ? forms.two : tail >= 3 && tail <= 10 ? forms.few : forms.many
+/** 'nom' after a passive verb («أُنشئت قطعتان»); 'acc' after a verb noun or a preposition («استيراد مسودتين», «من نسختين»). */
+export type CountCase = 'nom' | 'acc'
 
-  return `${n} ${form}`
+/**
+ * The number agreeing with its noun: 0 «لا قطع», 1 «قطعة واحدة», 2 «قطعتان» / «قطعتين», 3–10 «5 قطع», 11+ «12 قطعة».
+ * A clause about nothing is better left out by the caller; the 0 form is for labels that must always show.
+ */
+export function countLabel(n: number, forms: CountForms, grammaticalCase: CountCase = 'nom'): string {
+  if (n <= 0) return `لا ${forms.few}`
+  if (n === 1) return `${forms.one} ${forms.masculine ? 'واحد' : 'واحدة'}`
+  if (n === 2) return grammaticalCase === 'acc' ? forms.twoAcc : forms.two
+  const tail = n % 100
+
+  return `${n} ${tail >= 3 && tail <= 10 ? forms.few : forms.many}`
 }
 
-/** «منشور 2 من 5 نسخ» — a campaign's published versions out of its active ones. */
+/** «منشور 2 من 5 نسخ», «منشور 1 من نسختين», «لا نسخ بعد» — a campaign's published versions out of its active ones. */
 export function publishedOfLabel(published: number, active: number): string {
-  return `منشور ${published} من ${countLabel(active, NOUNS.version)}`
+  if (active <= 0) return 'لا نسخ بعد'
+
+  return `منشور ${published} من ${countLabel(active, NOUNS.version, 'acc')}`
 }
 
 /** An instant already behind us (a proposed time or a due date that has passed); false for empty / unparsable. */

@@ -1348,6 +1348,8 @@ export interface ImportRow {
   workshop_name: string | null
   /** The row has no publish date (its workshop is not dated yet). */
   undated: boolean
+  /** Platforms the piece has but the file left out: an import never removes a platform, so they stay. */
+  platforms_not_removed: Platform[]
 }
 
 export type ConfirmationReason = 'published' | 'approved' | 'pending' | 'edited_in_app'
@@ -1441,7 +1443,12 @@ export function normalizeImportRow(v: unknown): ImportRow {
           can_create_campaign: bool(c.can_create_campaign),
         }
       : null,
-    notes: arr(r.notes).filter((n): n is string => typeof n === 'string' && n.trim() !== ''),
+    // The kept-platforms note is rendered from platforms_not_removed, so the
+    // server's copy of the same sentence is dropped to avoid showing it twice.
+    notes: arr(r.notes).filter(
+      (n): n is string =>
+        typeof n === 'string' && n.trim() !== '' && !n.startsWith('حذف منصة من ملف Excel'),
+    ),
     needs_confirmation: needs,
     confirmation_reason: confirmationReason(r, code, needs),
     skip_message: group === 'skipped' ? (strOrNull(r.skip_message) ?? strOrNull(rawConflict?.message) ?? CANCELLED_NOTE) : null,
@@ -1449,6 +1456,7 @@ export function normalizeImportRow(v: unknown): ImportRow {
     published: bool(r.published),
     workshop_name: strOrNull(r.workshop_name),
     undated: bool(r.undated),
+    platforms_not_removed: platformList(r.platforms_not_removed),
   }
 }
 
