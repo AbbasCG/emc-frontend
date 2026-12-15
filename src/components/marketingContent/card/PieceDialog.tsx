@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { Copy, RefreshCw } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
@@ -16,6 +16,7 @@ import {
 } from '@/api/marketingContentApi'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import CloseRequest from '../CloseRequest'
 import { PieceFlags, ProgressLabel, StageChip } from '../ContentBits'
 import { CARD_TABS, isTab, type CardTab } from './cardModel'
 import ContentTab from './ContentTab'
@@ -160,18 +161,6 @@ function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; 
       })}
     </div>
   )
-}
-
-/** Asks the window to close (with its own busy / unsaved-input questions) each time `signal` CHANGES after mount. */
-function CloseRequest({ signal, requestClose }: { signal: number; requestClose: () => void }) {
-  const [mountedWith] = useState(signal)
-  useEffect(() => {
-    if (signal !== mountedWith) requestClose()
-    // requestClose changes with the window's state; only a new signal asks again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signal])
-
-  return null
 }
 
 function PublicRef({ value }: { value: string }) {

@@ -102,3 +102,42 @@ export function dayKeyIn(iso: string, timezone: string = viewerTimezone()): stri
 }
 
 export const PLATFORM_ORDER: readonly Platform[] = ['instagram', 'facebook', 'linkedin', 'whatsapp', 'tiktok', 'telegram']
+
+/** The program's audience clocks: Mecca and the Netherlands (EMC's two reference zones). */
+export const NETHERLANDS_TIMEZONE = 'Europe/Amsterdam'
+
+/** «9:00 م مكة | 7:00 م هولندا»; '' for a missing / unparsable instant. */
+export function meccaNlTime(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const mecca = formatInZone(iso, MECCA_TIMEZONE)
+  const nl = formatInZone(iso, NETHERLANDS_TIMEZONE)
+  if (!mecca || !nl) return ''
+
+  return `${mecca.startLabel} مكة | ${nl.startLabel} هولندا`
+}
+
+/** «الأحد 20 ديسمبر 2026 · 9:00 م مكة | 7:00 م هولندا» (the day as it is in Mecca). */
+export function meccaNlAt(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const mecca = formatInZone(iso, MECCA_TIMEZONE)
+
+  return mecca ? `${mecca.dayName} ${mecca.dateLabel} · ${meccaNlTime(iso)}` : ''
+}
+
+/** «ساعتان», «90 دقيقة» … ; '' when unknown. */
+export function durationLabel(minutes: number | null | undefined): string {
+  if (!minutes || minutes <= 0) return ''
+  if (minutes % 60 !== 0) return `${minutes} دقيقة`
+  const h = minutes / 60
+  if (h === 1) return 'ساعة'
+  if (h === 2) return 'ساعتان'
+
+  return h <= 10 ? `${h} ساعات` : `${h} ساعة`
+}
+
+/** «مجاني» or the price the program record carries. */
+export function priceLabel(program: { is_free: boolean; price: string | null; currency?: string | null }): string {
+  if (program.is_free) return 'مجاني'
+
+  return program.price ? [program.price, program.currency].filter(Boolean).join(' ') : 'مدفوع'
+}

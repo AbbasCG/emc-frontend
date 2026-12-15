@@ -5,12 +5,14 @@ import { useModalGuard } from '@/components/ui/modalGuard'
 import {
   PIECE_TYPES,
   PIECE_TYPE_LABELS,
+  PLAN_SLOT_LABELS,
   PLATFORMS,
   PLATFORM_LABELS,
   updatePiece,
   type Piece,
   type PieceType,
 } from '@/api/marketingContentApi'
+import { meccaNlAt } from '../contentDisplay'
 import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
 
@@ -24,6 +26,38 @@ const areaClass =
   'min-h-[88px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold leading-relaxed text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 read-only:bg-ink-50 read-only:text-ink-500'
 const inputClass =
   'min-h-[44px] w-full rounded-xl border border-ink-200 bg-white px-3 text-sm font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:bg-ink-50 read-only:bg-ink-50'
+
+/** Read-only planning facts: the slot in the workshop sequence, the proposed publish time (Mecca | Netherlands), import notes. */
+function PlanningFacts({ piece }: { piece: Piece }) {
+  if (!piece.slot && !piece.proposed_publish_at && piece.import_notes.length === 0) return null
+
+  return (
+    <section aria-label="التخطيط" className="space-y-2 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-100" data-testid="planning-facts">
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-[12px]">
+        {piece.slot && (
+          <div>
+            <dt className="font-bold text-ink-400">نوع القطعة في خطة الورشة</dt>
+            <dd className="font-black text-navy">{PLAN_SLOT_LABELS[piece.slot]}</dd>
+          </div>
+        )}
+        {piece.proposed_publish_at && (
+          <div>
+            <dt className="font-bold text-ink-400">موعد النشر المقترح</dt>
+            <dd className="font-black text-navy">{meccaNlAt(piece.proposed_publish_at)}</dd>
+          </div>
+        )}
+      </dl>
+      {piece.import_notes.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-[12px] font-black text-navy emc-focus-ring">ملاحظات الاستيراد ({piece.import_notes.length})</summary>
+          <ul className="mt-1.5 space-y-1">
+            {piece.import_notes.map((n, i) => <li key={i} className="whitespace-pre-wrap text-[12px] font-semibold text-ink-600">{n}</li>)}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
 
 function ReadValue({ label, value }: { label: string; value: string | null }) {
   return (
@@ -67,6 +101,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
 
   return (
     <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}>
+      <PlanningFacts piece={piece} />
       <section aria-labelledby={`${uid}-base`} className="space-y-3">
         <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>
         {!piece.can.editBase && <p className="text-[12px] font-bold text-ink-400">للقراءة فقط: يعدّل النص الأساسي مدير الإعلام والتسويق، ومسؤول المحتوى في مرحلتي الفكرة والكتابة.</p>}

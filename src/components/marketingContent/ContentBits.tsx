@@ -1,4 +1,4 @@
-import { AlertTriangle, PauseCircle } from 'lucide-react'
+import { AlertTriangle, Check, PauseCircle } from 'lucide-react'
 import {
   PLATFORM_CODES,
   PLATFORM_LABELS,
@@ -12,7 +12,7 @@ import {
   type VersionStatus,
 } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { PLATFORM_MARK, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+import { PLATFORM_MARK, PLATFORM_ORDER, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
 
 /** Small presentational pieces shared by the planner and the content card. */
 
@@ -124,4 +124,45 @@ export function ProgressLabel({ published, active, label }: { published: number;
 
 export function PersonName({ person, empty = 'غير مُسنَد' }: { person: { name: string } | null; empty?: string }) {
   return person ? <span className="font-bold text-ink-600">{person.name}</span> : <span className="font-bold text-ink-300">{empty}</span>
+}
+
+/** Platform toggles (real buttons with aria-pressed), in the module's platform order. */
+export function PlatformPicker({
+  value,
+  onChange,
+  label = 'المنصات',
+  disabled = false,
+}: {
+  value: Platform[]
+  onChange: (next: Platform[]) => void
+  label?: string
+  disabled?: boolean
+}) {
+  const toggle = (p: Platform) => onChange(value.includes(p) ? value.filter((x) => x !== p) : PLATFORM_ORDER.filter((x) => x === p || value.includes(x)))
+
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {PLATFORM_ORDER.map((p) => {
+        const on = value.includes(p)
+
+        return (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => toggle(p)}
+            className={cn(
+              'inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition emc-focus-ring disabled:cursor-not-allowed disabled:opacity-60',
+              on ? 'border border-brand-600 bg-brand-50 text-navy' : 'border border-dashed border-ink-300 bg-white text-ink-500 hover:text-navy',
+            )}
+          >
+            <span aria-hidden="true" className="font-latin text-[10px] font-black">{PLATFORM_CODES[p]}</span>
+            {PLATFORM_LABELS[p]}
+            {on && <Check size={14} aria-hidden="true" className="text-brand-600" />}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
