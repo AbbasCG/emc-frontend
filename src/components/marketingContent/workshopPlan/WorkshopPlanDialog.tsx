@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { CheckCircle2, Info, RotateCcw } from 'lucide-react'
+import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import EmcButton from '@/components/ui/EmcButton'
 import EmcDateTimePicker from '@/components/ui/EmcDateTimePicker'
@@ -17,8 +18,8 @@ import {
 import { successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
-import { PlatformPicker } from '../ContentBits'
-import { meccaNlAt } from '../contentDisplay'
+import { PastChip, PlatformPicker } from '../ContentBits'
+import { countLabel, meccaNlAt, NOUNS } from '../contentDisplay'
 import ProgramFacts from '../ProgramFacts'
 import { createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
 
@@ -55,6 +56,8 @@ export default function WorkshopPlanDialog({
   const [showErrors, setShowErrors] = useState(false)
   const [serverItemErrors, setServerItemErrors] = useState<Record<string, string>>({})
   const [result, setResult] = useState<WorkshopPlanResult | null>(null)
+  // «فتح القطعة الموجودة» with edited drafts: asked first, like any other way out of the window.
+  const [leaveFor, setLeaveFor] = useState<number | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -106,7 +109,7 @@ export default function WorkshopPlanDialog({
     try {
       const res = await createWorkshopPlan(campaignId, sent)
       setResult(res)
-      if (res.created.length > 0) successToast(`أُنشئت ${res.created.length} مسودات في «${data.campaign.title}».`)
+      if (res.created.length > 0) successToast(`أُنشئت ${countLabel(res.created.length, NOUNS.draft)} في «${data.campaign.title}».`)
       onCreated(res)
     } catch (e) {
       const err = toContentError(e)
@@ -119,6 +122,7 @@ export default function WorkshopPlanDialog({
   }
 
   const title = data?.campaign.title
+  const openExisting = (id: number) => (dirty ? setLeaveFor(id) : onOpenPiece(id))
 
   return (
     <CenteredDialog
@@ -154,6 +158,20 @@ export default function WorkshopPlanDialog({
         </>
       )}
     >
+      <ConfirmDialog
+        open={leaveFor !== null}
+        title="فتح القطعة وتجاهل التعديلات؟"
+        description="عدّلت المسودات المقترحة ولم تُنشئها بعد؛ فتح القطعة الموجودة يغلق هذه النافذة."
+        confirmLabel="تجاهل وفتح القطعة"
+        cancelLabel="متابعة التحرير"
+        variant="danger"
+        onConfirm={() => {
+          const id = leaveFor
+          setLeaveFor(null)
+          if (id !== null) onOpenPiece(id)
+        }}
+        onCancel={() => setLeaveFor(null)}
+      />
       {state.status === 'loading' && (
         <div role="status" aria-label="جارٍ تحميل خطة الورشة" className="space-y-3">
           {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-ink-50" />)}
@@ -170,7 +188,7 @@ export default function WorkshopPlanDialog({
         <div className="space-y-3 py-6 text-center">
           <CheckCircle2 size={40} className="mx-auto text-success" aria-hidden="true" />
           <h3 className="text-lg font-black text-navy">
-            {result.created.length > 0 ? `أُنشئت ${result.created.length} مسودات بحالة «فكرة»` : 'لم تُنشأ مسودات'}
+            {result.created.length > 0 ? `أُنشئت ${countLabel(result.created.length, NOUNS.draft)} بحالة «فكرة»` : 'لم تُنشأ مسودات'}
           </h3>
           <p className="text-[13px] font-bold text-ink-500">أُضيفت إلى حملة «{data.campaign.title}». أسند المسؤولين لتبدأ الكتابة.</p>
           {result.skipped.length > 0 && (
@@ -213,17 +231,22 @@ export default function WorkshopPlanDialog({
                 <li key={item.slot} className={cn('rounded-2xl p-3 ring-1', d.checked ? 'bg-white ring-brand-200' : 'bg-ink-50 ring-ink-100')} data-testid={`plan-item-${item.slot}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="inline-flex items-center gap-2 text-[14px] font-black text-navy" htmlFor={`${id}-on`}>
-                      <input id={`${id}-on`} type="checkbox" checked={d.checked} disabled={!canCreate || item.cancelled} onChange={(e) => edit(item.slot, { checked: e.target.checked })} className="h-4 w-4 accent-navy" />
+                      <input id={`${id}-on`} type="checkbox" checked={d.checked} disabled={!canCreate || item.cancelled || item.exists} onChange={(e) => edit(item.slot, { checked: e.target.checked })} className="h-4 w-4 accent-navy" />
                       {item.label}
                     </label>
-                    {publishIso && <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-black text-brand-700">{meccaNlAt(publishIso)}</span>}
+                    {publishIso && (
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-black text-brand-700">{meccaNlAt(publishIso)}</span>
+                        {d.checked && <PastChip at={publishIso} />}
+                      </span>
+                    )}
                   </div>
                   {item.note && <p className="mt-1.5 text-[12px] font-bold text-ink-500">{item.note}</p>}
                   {item.exists && !item.cancelled && (
                     <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] font-bold text-accent-900">
-                      يوجد في الحملة قطعة من هذا النوع؛ لن تُنشأ مرة أخرى إلا إذا اخترتها.
+                      يوجد في الحملة قطعة من هذا النوع؛ لا تُنشأ مرة أخرى، وتعدّلها من بطاقتها.
                       {item.existing_piece_id && (
-                        <button type="button" onClick={() => onOpenPiece(item.existing_piece_id as number)} className="font-black text-navy underline emc-focus-ring">
+                        <button type="button" onClick={() => openExisting(item.existing_piece_id as number)} className="font-black text-navy underline emc-focus-ring">
                           فتح القطعة الموجودة
                         </button>
                       )}
@@ -247,7 +270,10 @@ export default function WorkshopPlanDialog({
                         <PlatformPicker value={d.platforms} onChange={(platforms) => edit(item.slot, { platforms })} label={`منصات ${item.label}`} />
                       </div>
                       <EmcDateTimePicker label="موعد النشر (بتوقيت جهازك)" value={d.publishAt} onChange={(v: string) => edit(item.slot, { publishAt: v })} showDatePresets={false} />
-                      <EmcDateTimePicker label="تسليم النص والتصميم" value={d.dueAt} onChange={(v: string) => edit(item.slot, { dueAt: v })} showDatePresets={false} />
+                      <div className="grid gap-1">
+                        <EmcDateTimePicker label="تسليم النص والتصميم" value={d.dueAt} onChange={(v: string) => edit(item.slot, { dueAt: v })} showDatePresets={false} />
+                        <PastChip at={d.dueAt ? localInputToUtcIso(d.dueAt) : null} label="موعد التسليم مضى" />
+                      </div>
                     </div>
                   )}
                   {err && <p role="alert" className="mt-2 text-[12px] font-bold text-danger">{err}</p>}

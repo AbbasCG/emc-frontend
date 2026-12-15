@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { ProgressLabel } from '../ContentBits'
-import { formatAt, MECCA_TIMEZONE } from '../contentDisplay'
+import { countLabel, formatAt, MECCA_TIMEZONE, NOUNS, publishedOfLabel } from '../contentDisplay'
 import { activeFilterCount, PLANNER_VIEWS, type PlannerState, type PlannerView } from './plannerQuery'
 
 const selectClass =
@@ -66,10 +66,10 @@ export function CampaignStrip({
                 <span className="line-clamp-1 text-[13px] font-black text-navy">{c.title}</span>
                 {when && <span className="text-[11px] font-bold text-ink-500">{when} مكة</span>}
                 <span className="flex items-center justify-between gap-2 text-[11px] font-bold text-ink-400">
-                  <span>{c.pieces_count ?? 0} قطعة{c.on_hold ? ' · معلّقة' : ''}</span>
+                  <span>{countLabel(c.pieces_count ?? 0, NOUNS.piece)}{c.on_hold ? ' · معلّقة' : ''}</span>
                   {c.item?.title && !c.program ? <span className="truncate">{c.item.title}</span> : null}
                 </span>
-                {c.progress && <ProgressLabel {...c.progress} />}
+                {c.progress && <ProgressLabel {...c.progress} label={publishedOfLabel(c.progress.published, c.progress.active)} />}
               </button>
               {c.can.workshopPlan && (
                 <button

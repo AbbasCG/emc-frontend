@@ -1,3 +1,4 @@
+import { countLabel, NOUNS } from '../contentDisplay'
 import { localInputToUtcIso, utcIsoToLocalInput, type PlanItem, type PlanItemInput, type Platform } from '@/api/marketingContentApi'
 
 /** Editable state of the workshop plan window (pure: seeded from the server's proposal, turned back into the POST body). */
@@ -64,12 +65,12 @@ export function planPayload(drafts: PlanDraft[]): PlanItemInput[] {
     })
 }
 
-/** «إنشاء مسودة واحدة» / «إنشاء مسودتين» / «إنشاء 5 مسودات». */
+/** «إنشاء مسودة واحدة» / «إنشاء مسودتين» / «إنشاء 5 مسودات» / «إنشاء 12 مسودة». */
 export function createDraftsLabel(n: number): string {
   if (n === 1) return 'إنشاء مسودة واحدة'
   if (n === 2) return 'إنشاء مسودتين'
 
-  return `إنشاء ${n} مسودات`
+  return `إنشاء ${countLabel(n, NOUNS.draft)}`
 }
 
 /**
