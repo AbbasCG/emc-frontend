@@ -60,8 +60,82 @@ export interface WorkshopRequestDetail {
   approved_date_option?: number | null
   status_label?: string | null
   rejection_notice_status?: RejectionNoticeStatus | null
+  /** The delivery mode operations chose at step 3, else the one the request implies (list rows and detail). */
+  delivery_mode?: DeliveryMode | null
+  delivery_mode_label?: string | null
   /** The request's path, computed by the server for the viewer (detail endpoints only). */
   flow?: WorkshopRequestFlow | null
+}
+
+// ── «متطلبات التجهيز» (step 3) — `flow.operations_setup` ─────────────────────────────────────────────────────
+
+export type DeliveryMode = 'in_person' | 'remote' | 'hybrid'
+export const DELIVERY_MODES: readonly DeliveryMode[] = ['in_person', 'remote', 'hybrid']
+export type OperationsSetupStatus = 'empty' | 'draft' | 'approved'
+
+export interface OperationsSetupEquipment {
+  screen: boolean | null
+  sound: boolean | null
+  internet: boolean | null
+  hall_arrangement: string | null
+}
+
+/** The venue as the server sent it. `coordinator_contact` is ABSENT (not null) for a viewer who may not see it. */
+export interface OperationsSetupVenue {
+  city: string | null
+  address: string | null
+  hall_name: string | null
+  map_url: string | null
+  seat_capacity: number | null
+  equipment: OperationsSetupEquipment
+  doors_open_time: string | null
+  check_in_method: string | null
+  accessibility: string | null
+  coordinator_name: string | null
+  coordinator_contact?: string | null
+  notes: string | null
+}
+
+/** Remote setup. `join_url`, `join_details` and `instructions` are ABSENT for a viewer who may not see them. */
+export interface OperationsSetupRemote {
+  platform: string | null
+  join_url?: string | null
+  join_details?: string | null
+  instructions?: string | null
+}
+
+export interface OperationsSetupMissing {
+  /** The input path of the field, e.g. `setup.venue.city`. */
+  field: string
+  message: string
+}
+
+export interface OperationsSetup {
+  status: OperationsSetupStatus
+  status_label: string | null
+  delivery_mode: DeliveryMode | null
+  delivery_mode_label: string | null
+  delivery_mode_source: 'operations' | 'request' | null
+  requested_delivery_mode: DeliveryMode | null
+  requested_location_types: string[]
+  needs_venue: boolean
+  needs_remote: boolean
+  venue: OperationsSetupVenue
+  remote: OperationsSetupRemote
+  internals_visible: boolean
+  missing_for_approval: OperationsSetupMissing[]
+  updated_by: FlowPerson | null
+  updated_at: string | null
+}
+
+/** The `setup` input of PUT …/operations-setup and of the step-3 approve: sent keys replace the stored ones, null clears. */
+export interface OperationsSetupInput {
+  delivery_mode?: DeliveryMode | null
+  venue?: Partial<Record<Exclude<keyof OperationsSetupVenue, 'equipment' | 'seat_capacity'>, string | null>> & {
+    seat_capacity?: number | string | null
+    equipment?: Partial<{ screen: boolean | null; sound: boolean | null; internet: boolean | null; hall_arrangement: string | null }>
+  }
+  remote?: Partial<Record<keyof OperationsSetupRemote, string | null>>
 }
 
 // ── The request's path («تسلسل الطلب») — the `flow` block of the detail endpoints ──────────────────────────
@@ -148,6 +222,8 @@ export interface FlowActions {
   can_marketing_acknowledge: boolean
   can_send_rejection: boolean
   can_open_marketing_task: boolean
+  /** Step 3: may save «متطلبات التجهيز» (PUT …/operations-setup, or with the approval). */
+  can_edit_operations_setup: boolean
 }
 
 export interface WorkshopRequestFlow {
@@ -159,6 +235,8 @@ export interface WorkshopRequestFlow {
   is_paid: boolean
   steps: FlowStep[]
   schedule: FlowSchedule
+  /** «متطلبات التجهيز»; null when the server sent none (an older server). */
+  operations_setup: OperationsSetup | null
   linked_program: FlowLinkedProgram | null
   marketing_task: FlowMarketingTask | null
   marketing_acknowledged_by: FlowPerson | null
@@ -472,6 +550,61 @@ function parseNotice(raw: unknown): RejectionNotice {
   }
 }
 
+const deliveryMode = (v: unknown): DeliveryMode | null => (DELIVERY_MODES.includes(v as DeliveryMode) ? (v as DeliveryMode) : null)
+const flag = (v: unknown): boolean | null => (v === true ? true : v === false ? false : null)
+const SETUP_STATUSES: readonly OperationsSetupStatus[] = ['empty', 'draft', 'approved']
+
+/**
+ * `flow.operations_setup`, read defensively. The internal keys (`venue.coordinator_contact`, `remote.join_url / join_details /
+ * instructions`) are kept ONLY when the server sent them: their absence means «not for this viewer», and the UI never shows the field.
+ */
+export function parseOperationsSetup(raw: unknown): OperationsSetup | null {
+  if (!isObj(raw)) return null
+  const v = isObj(raw.venue) ? raw.venue : {}
+  const eq = isObj(v.equipment) ? v.equipment : {}
+  const r = isObj(raw.remote) ? raw.remote : {}
+  const cap = numOrNull(v.seat_capacity)
+  const venue: OperationsSetupVenue = {
+    city: textOrNull(v.city),
+    address: textOrNull(v.address),
+    hall_name: textOrNull(v.hall_name),
+    map_url: textOrNull(v.map_url),
+    seat_capacity: cap !== null && cap >= 1 ? Math.trunc(cap) : null,
+    equipment: { screen: flag(eq.screen), sound: flag(eq.sound), internet: flag(eq.internet), hall_arrangement: textOrNull(eq.hall_arrangement) },
+    doors_open_time: textOrNull(v.doors_open_time),
+    check_in_method: textOrNull(v.check_in_method),
+    accessibility: textOrNull(v.accessibility),
+    coordinator_name: textOrNull(v.coordinator_name),
+    notes: textOrNull(v.notes),
+  }
+  if ('coordinator_contact' in v) venue.coordinator_contact = textOrNull(v.coordinator_contact)
+  const remote: OperationsSetupRemote = { platform: textOrNull(r.platform) }
+  for (const key of ['join_url', 'join_details', 'instructions'] as const) {
+    if (key in r) remote[key] = textOrNull(r[key])
+  }
+  const source = raw.delivery_mode_source === 'operations' || raw.delivery_mode_source === 'request' ? raw.delivery_mode_source : null
+  return {
+    status: SETUP_STATUSES.includes(raw.status as OperationsSetupStatus) ? (raw.status as OperationsSetupStatus) : 'empty',
+    status_label: textOrNull(raw.status_label),
+    delivery_mode: deliveryMode(raw.delivery_mode),
+    delivery_mode_label: textOrNull(raw.delivery_mode_label),
+    delivery_mode_source: source,
+    requested_delivery_mode: deliveryMode(raw.requested_delivery_mode),
+    requested_location_types: (Array.isArray(raw.requested_location_types) ? raw.requested_location_types : []).map(text).filter(Boolean),
+    needs_venue: bool(raw.needs_venue),
+    needs_remote: bool(raw.needs_remote),
+    venue,
+    remote,
+    internals_visible: bool(raw.internals_visible),
+    missing_for_approval: (Array.isArray(raw.missing_for_approval) ? raw.missing_for_approval : [])
+      .filter(isObj)
+      .map((m) => ({ field: text(m.field), message: text(m.message) }))
+      .filter((m) => m.field !== ''),
+    updated_by: person(raw.updated_by),
+    updated_at: textOrNull(raw.updated_at),
+  }
+}
+
 /** The `flow` block, read defensively: a field the server did not send becomes its «nothing» value, never a crash. */
 export function parseWorkshopFlow(raw: unknown): WorkshopRequestFlow | null {
   if (!isObj(raw)) return null
@@ -514,6 +647,7 @@ export function parseWorkshopFlow(raw: unknown): WorkshopRequestFlow | null {
         time: textOrNull(o.time),
       })),
     },
+    operations_setup: parseOperationsSetup(raw.operations_setup),
     linked_program:
       lp && numOrNull(lp.id) ?
         { id: numOrNull(lp.id)!, title: text(lp.title) || `#${text(lp.id)}`, slug: textOrNull(lp.slug), program_type: textOrNull(lp.program_type) }
@@ -554,6 +688,7 @@ export function parseWorkshopFlow(raw: unknown): WorkshopRequestFlow | null {
       can_marketing_acknowledge: bool(act.can_marketing_acknowledge),
       can_send_rejection: bool(act.can_send_rejection),
       can_open_marketing_task: bool(act.can_open_marketing_task),
+      can_edit_operations_setup: bool(act.can_edit_operations_setup),
     },
   }
 }
@@ -590,6 +725,8 @@ const FLOW_ERROR_COPY: Record<string, string> = {
   REJECTION_NOTICE_IN_PROGRESS: 'الإرسال جارٍ بالفعل؛ حدّث الصفحة بعد قليل.',
   NOT_PENDING_REJECTION_NOTICE: 'لا يوجد رفض بانتظار الإبلاغ في هذا الطلب.',
   SEND_REJECTION_FORBIDDEN: 'لا تملك صلاحية إرسال الرفض لمقدم الطلب.',
+  OPERATIONS_SETUP_INCOMPLETE: 'أكمل متطلبات التجهيز قبل القبول.',
+  SETUP_ONLY_AT_OPERATIONS_STEP: 'متطلبات التجهيز تُسجَّل في مرحلة إدارة العمليات والتشغيل فقط.',
 }
 
 /** A refused path action: the server's Arabic message, its code, and (when it sent one) the request as it now is. */
@@ -664,21 +801,51 @@ export type ApproveStepInput = {
   selectedDateOption?: number | null
   approvedDate?: string | null
   approvedTime?: string | null
+  /** Step 3: the setup fields changed since the last save (merge semantics); omitted when nothing changed. */
+  setup?: OperationsSetupInput | null
 }
 
 /** POST …/approve — always carries the step the user saw (`expected_step`). */
 export function approveWorkshopRequestStep(id: number, input: ApproveStepInput): Promise<FlowActionResult> {
-  return postFlow(
-    `/admin/workshop-requests/${id}/approve`,
-    compact({
-      expected_step: input.expectedStep,
-      notes: input.notes?.trim(),
-      selected_date_option: input.selectedDateOption,
-      approved_date: input.selectedDateOption ? null : input.approvedDate,
-      approved_time: input.selectedDateOption ? null : input.approvedTime,
-    }),
-    'تعذّرت الموافقة على الطلب.',
-  )
+  const body = compact({
+    expected_step: input.expectedStep,
+    notes: input.notes?.trim(),
+    selected_date_option: input.selectedDateOption,
+    approved_date: input.selectedDateOption ? null : input.approvedDate,
+    approved_time: input.selectedDateOption ? null : input.approvedTime,
+  })
+  // `setup` keeps its nulls (a null clears a stored field), so it is added after the compaction
+  if (input.setup && Object.keys(input.setup).length > 0) body.setup = input.setup
+  return postFlow(`/admin/workshop-requests/${id}/approve`, body, 'تعذّرت الموافقة على الطلب.')
+}
+
+/**
+ * PUT …/operations-setup — saves «متطلبات التجهيز» as a draft at step 3 (the request does not move). Only the changed keys are sent:
+ * the server merges them into the stored document, and a null clears a field.
+ */
+export async function saveWorkshopOperationsSetup(id: number, input: { expectedStep: number; setup: OperationsSetupInput }): Promise<FlowActionResult> {
+  try {
+    const res = await apiClient.put<unknown>(`/admin/workshop-requests/${id}/operations-setup`, { expected_step: input.expectedStep, setup: input.setup }, silent)
+    const payload = isObj(res.data) ? res.data : {}
+    return { message: text(payload.message), detail: detailFrom(payload) }
+  } catch (e) {
+    throw toFlowError(e, 'تعذّر حفظ متطلبات التجهيز.')
+  }
+}
+
+/**
+ * The field errors of a 422 (validation, OPERATIONS_SETUP_INCOMPLETE, or a SCHEDULE_* refusal that carries the setup's missing fields),
+ * keyed by the setup path without its `setup.` prefix (`venue.address`, `delivery_mode`, `remote.join_url`). Other keys are dropped.
+ */
+export function setupFieldErrors(body: Record<string, unknown> | null | undefined): Record<string, string> {
+  const errors = body && isObj(body.errors) ? body.errors : {}
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(errors)) {
+    if (!key.startsWith('setup.')) continue
+    const first = (Array.isArray(value) ? value : [value]).find((m) => typeof m === 'string' && m.trim() !== '')
+    if (typeof first === 'string') out[key.slice('setup.'.length)] = first
+  }
+  return out
 }
 
 /** POST …/reject — the reason is required (client and server). */

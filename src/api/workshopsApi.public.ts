@@ -78,7 +78,8 @@ function pickStr(...vals: unknown[]): string | null {
   return null
 }
 
-function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
+/** One public workshop row (`GET /api/workshops/{slug}` data, or a list row); also read by the marketing preview page. */
+export function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   const id = Number(o.id)

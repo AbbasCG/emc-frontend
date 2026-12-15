@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ImageIcon, Loader2, Upload, X } from 'lucide-react'
+import { Eye, ExternalLink, ImageIcon, Loader2, Upload, X } from 'lucide-react'
 import {
   MATERIAL_IMAGE_ACCEPT,
   materialImageError,
@@ -8,7 +8,7 @@ import {
 } from '@/api/marketingMaterialsApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { successToast } from '@/lib/toast'
-import { TYPE_LABEL } from './materialFormat'
+import { TYPE_LABEL, visitorPageAction } from './materialFormat'
 
 type Props = {
   item: MaterialItem
@@ -16,7 +16,11 @@ type Props = {
   onUploaded: (item: MaterialItem) => void
 }
 
-/** The item's cover (what the public page shows): preview, and upload / replace for a viewer with manage_images. */
+/**
+ * The item's cover (what the public page shows): preview, upload / replace for a viewer with manage_images, and the visitor page next
+ * to it (the public page when published, else the protected preview). A new cover shows at once (versioned URL, no reload); a failed
+ * upload keeps the previous cover on screen and says why, in the server's words.
+ */
 export default function MaterialImageSection({ item, canManageImages, onUploaded }: Props) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -63,6 +67,8 @@ export default function MaterialImageSection({ item, canManageImages, onUploaded
       onUploaded(updated)
       successToast('تم حفظ الصورة.')
     } catch (e) {
+      // the server kept the previous cover: drop the local preview so the screen shows what is really saved
+      setChoice(null)
       setError(getApiErrorMessage(e))
     } finally {
       setSaving(false)
@@ -70,10 +76,26 @@ export default function MaterialImageSection({ item, canManageImages, onUploaded
   }
 
   const shown = preview ?? item.image_url
+  const visitor = visitorPageAction(item)
 
   return (
     <section aria-labelledby={`${inputId}-heading`} className="space-y-3">
-      <h3 id={`${inputId}-heading`} className="text-sm font-black text-deepBlue">{heading}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={`${inputId}-heading`} className="text-sm font-black text-deepBlue">{heading}</h3>
+        {visitor ?
+          <a
+            href={visitor.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="visitor-page-link"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+          >
+            {visitor.kind === 'public' ? <ExternalLink className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+            {visitor.label}
+            <span className="sr-only"> (تفتح في نافذة جديدة)</span>
+          </a>
+        : null}
+      </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
         {shown ?

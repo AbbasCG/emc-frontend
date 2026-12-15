@@ -455,6 +455,11 @@ export default function WorkshopRequestsPage() {
                             <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
                               خطوة {req.current_step} / 7
                             </p>
+                            {req.delivery_mode_label ?
+                              <span className="mt-1 inline-block rounded-lg bg-customBlue/[0.08] px-2 py-0.5 text-[10px] font-black text-customBlue ring-1 ring-customBlue/20" data-testid="delivery-mode-badge">
+                                {req.delivery_mode_label}
+                              </span>
+                            : null}
                           </td>
                           <td className="py-4 pe-3">
                             <p className="text-[13px] font-semibold text-slate-700">{req.requester_name}</p>

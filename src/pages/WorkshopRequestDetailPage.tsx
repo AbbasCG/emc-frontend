@@ -45,7 +45,8 @@ import { RejectionPanel } from '@/components/workshopRequests/RejectionPanel'
 import { SavedSchedule } from '@/components/workshopRequests/ScheduleChooser'
 import { MarketingAcknowledgement } from '@/components/workshopRequests/MarketingStepPanel'
 import { LinkedProgramCard } from '@/components/workshopRequests/ProgramLinkPanel'
-import { MARKETING_STEP, OPTION_ORDINAL, PROGRAMS_STEP, WORKSHOP_REQUESTS_PATH, formatFlowDate } from '@/components/workshopRequests/flowFormat'
+import { OperationsSetupSummary } from '@/components/workshopRequests/OperationsSetupPanel'
+import { MARKETING_STEP, OPERATIONS_STEP, OPTION_ORDINAL, PROGRAMS_STEP, WORKSHOP_REQUESTS_PATH, formatFlowDate } from '@/components/workshopRequests/flowFormat'
 import type { RunFlowAction } from '@/components/workshopRequests/flowUi'
 
 const ROLE_TO_DEPT: Record<string, string> = {
@@ -199,6 +200,7 @@ function flowFromHistory(detail: WorkshopRequestDetail, history: WorkflowHistory
         time: (detail[`proposed_time_${n}` as keyof WorkshopRequestDetail] as string | null) ?? null,
       })),
     },
+    operations_setup: null,
     linked_program: null,
     marketing_task: null,
     marketing_acknowledged_by: null,
@@ -213,6 +215,7 @@ function flowFromHistory(detail: WorkshopRequestDetail, history: WorkflowHistory
       can_marketing_acknowledge: false,
       can_send_rejection: false,
       can_open_marketing_task: false,
+      can_edit_operations_setup: false,
     },
   }
 }
@@ -414,6 +417,7 @@ export default function WorkshopRequestDetailPage() {
   const speakerPhoto = flow?.images.speaker_photo_url ?? detail.speaker_photo_url
   const approvedOption = flow?.schedule.approved_date_option ?? detail.approved_date_option ?? detail.selected_date_option ?? null
   const customApproved = Boolean(flow?.schedule.approved_date) && !flow?.schedule.approved_date_option
+  const editsSetupHere = Boolean(flow && !flow.is_closed && flow.current_step === OPERATIONS_STEP && flow.actions.can_edit_operations_setup)
 
   return (
     <main dir="rtl" className="min-h-screen bg-gradient-to-br from-slate-100 via-white to-customBlue/[0.05] pb-24 pt-[5.25rem]">
@@ -522,6 +526,11 @@ export default function WorkshopRequestDetailPage() {
               <LinkedProgramCard program={flow.linked_program} />
             : null}
             {flow && flow.current_step !== MARKETING_STEP ? <MarketingAcknowledgement flow={flow} /> : null}
+
+            {/* «متطلبات التجهيز» read-only: every stage after it, and any viewer who may not edit it at step 3 (the editor is in the panel) */}
+            {flow && detail.flow && !editsSetupHere && (flow.current_step >= OPERATIONS_STEP || (flow.operations_setup && flow.operations_setup.status !== 'empty')) ?
+              <OperationsSetupSummary setup={flow.operations_setup} schedule={flow.schedule} />
+            : null}
 
             {/* 1. بيانات مقدم الطلب */}
             <section className={sectionCard} aria-labelledby="requester-title">

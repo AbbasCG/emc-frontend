@@ -3,6 +3,9 @@ import { Check, Info, Loader2, XCircle } from 'lucide-react'
 import {
   approveWorkshopRequestStep,
   rejectWorkshopRequestStep,
+  saveWorkshopOperationsSetup,
+  setupFieldErrors,
+  type OperationsSetup,
   type WorkshopRequestFlow,
 } from '@/api/workshopRequestsApi'
 import { cn } from '@/lib/utils'
@@ -12,6 +15,8 @@ import { MarketingStepPanel } from './MarketingStepPanel'
 import { LinkedProgramCard, ProgramLinkPicker } from './ProgramLinkPanel'
 import { SavedSchedule, ScheduleChooser } from './ScheduleChooser'
 import { schedulePayload, type ScheduleChoice } from './flowLogic'
+import { OperationsSetupEditor, SetupMissingChecklist } from './OperationsSetupPanel'
+import { draftFromSetup, hasChanges, missingForApproval, setupChanges, timeProblem, type SetupDraft } from './operationsSetupLogic'
 
 const PROGRAM_LINK_REQUIRED_TEXT = 'أنشئ الورشة أو اربط الطلب بالسجل المرتبط قبل القبول'
 
@@ -51,6 +56,19 @@ export function CurrentStepPanel({
   const notesId = useId()
   const reasonId = useId()
   const reasonErrId = useId()
+  const missingId = useId()
+
+  // «متطلبات التجهيز»: the editable draft of what the server holds; a new server copy (after a save or a refresh) replaces it
+  // (react.dev "adjusting state when a prop changes")
+  const setupBase: OperationsSetup | null = flow.operations_setup
+  const [draft, setDraft] = useState<SetupDraft>(() => draftFromSetup(setupBase))
+  const [seenSetup, setSeenSetup] = useState(setupBase)
+  const [setupErrors, setSetupErrors] = useState<Record<string, string>>({})
+  const [setupMessage, setSetupMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  if (seenSetup !== setupBase) {
+    setSeenSetup(setupBase)
+    setDraft(draftFromSetup(setupBase))
+  }
 
   if (flow.is_closed) return null
 
@@ -60,8 +78,45 @@ export function CurrentStepPanel({
   // the approve button is shown disabled at the programs step to whoever could decide once a program is linked
   const showBlockedApprove = needsLink && !a.can_approve && (a.can_link_program || a.can_reject)
   const showSchedule = step === OPERATIONS_STEP && a.can_set_schedule
-  const anyAction = a.can_approve || a.can_reject || a.can_link_program || showBlockedApprove || atMarketing || Boolean(createDraftButton)
+  const editSetup = step === OPERATIONS_STEP && a.can_edit_operations_setup
+  const changes = editSetup ? setupChanges(setupBase, draft) : {}
+  const dirty = hasChanges(changes)
+  // what approval still needs (only at step 3, only when the server reports the setup): the approve button waits for it
+  const missing =
+    step === OPERATIONS_STEP && setupBase ?
+      editSetup ? missingForApproval(setupBase.missing_for_approval, draft) : setupBase.missing_for_approval
+    : []
+  const approveBlocked = missing.length > 0
+  const anyAction = a.can_approve || a.can_reject || a.can_link_program || showBlockedApprove || atMarketing || editSetup || Boolean(createDraftButton)
   if (!anyAction) return null
+
+  function changeDraft(next: SetupDraft) {
+    setDraft(next)
+    setSetupMessage(null)
+  }
+
+  /** The client-side check of the doors-open time (the server's own rule); true when the draft may be sent. */
+  function checkDraft(): boolean {
+    const problem = timeProblem(draft.venue.doors_open_time)
+    if (problem && changes.venue && 'doors_open_time' in changes.venue) {
+      setSetupErrors({ 'venue.doors_open_time': problem })
+      return false
+    }
+    return true
+  }
+
+  async function saveSetup() {
+    if (!dirty || !checkDraft()) return
+    setSetupErrors({})
+    setSetupMessage(null)
+    const err = await run(() => saveWorkshopOperationsSetup(requestId, { expectedStep: step, setup: changes }))
+    if (err) {
+      setSetupErrors(setupFieldErrors(err.body))
+      setSetupMessage({ tone: 'error', text: err.message })
+    } else {
+      setSetupMessage({ tone: 'success', text: 'تم حفظ متطلبات التجهيز' })
+    }
+  }
 
   const reset = () => {
     setMode('idle')
@@ -71,6 +126,7 @@ export function CurrentStepPanel({
 
   async function approve() {
     setError(null)
+    if (editSetup && !checkDraft()) return
     let payload = {}
     if (showSchedule) {
       const s = schedulePayload(schedule)
@@ -81,9 +137,14 @@ export function CurrentStepPanel({
       setScheduleError(null)
       payload = s.payload
     }
-    const err = await run(() => approveWorkshopRequestStep(requestId, { expectedStep: step, notes, ...payload }))
-    if (err) setError(err.message)
-    else {
+    const setup = editSetup && dirty ? changes : null
+    const err = await run(() => approveWorkshopRequestStep(requestId, { expectedStep: step, notes, ...payload, setup }))
+    if (err) {
+      setError(err.message)
+      // OPERATIONS_SETUP_INCOMPLETE (and a SCHEDULE_* refusal carrying the setup's missing fields): each one on its field
+      const fields = setupFieldErrors(err.body)
+      if (Object.keys(fields).length > 0) setSetupErrors(fields)
+    } else {
       setNotes('')
       reset()
     }
@@ -149,14 +210,34 @@ export function CurrentStepPanel({
           </div>
         : null}
 
+        {editSetup ?
+          <OperationsSetupEditor
+            setup={setupBase}
+            draft={draft}
+            onChange={changeDraft}
+            errors={setupErrors}
+            disabled={busy}
+            saving={busy}
+            dirty={dirty}
+            onSave={() => void saveSetup()}
+            message={setupMessage}
+          />
+        : null}
+
+        {step === OPERATIONS_STEP && a.can_approve ?
+          <div id={missingId}>
+            <SetupMissingChecklist missing={missing} />
+          </div>
+        : null}
+
         {!atMarketing && (a.can_approve || a.can_reject || showBlockedApprove) && mode === 'idle' ?
           <div className="flex flex-wrap items-center gap-2">
             {a.can_approve || showBlockedApprove ?
               <button
                 type="button"
                 className={BTN_APPROVE}
-                disabled={busy || !a.can_approve}
-                aria-describedby={!a.can_approve ? `${notesId}-blocked` : undefined}
+                disabled={busy || !a.can_approve || approveBlocked}
+                aria-describedby={!a.can_approve ? `${notesId}-blocked` : approveBlocked ? missingId : undefined}
                 onClick={() => {
                   setError(null)
                   setMode('approve')
@@ -194,7 +275,7 @@ export function CurrentStepPanel({
             <textarea id={notesId} rows={3} className={cn(FIELD, 'bg-white')} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} />
             {error ? <p className="text-[12px] font-bold text-red-700" role="alert">{error}</p> : null}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={BTN_APPROVE} disabled={busy} onClick={() => void approve()}>
+              <button type="button" className={BTN_APPROVE} disabled={busy || approveBlocked} onClick={() => void approve()}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
                 تأكيد {approveLabel(step) === 'قبول' ? 'القبول' : approveLabel(step)}
               </button>

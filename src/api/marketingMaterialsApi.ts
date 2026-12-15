@@ -46,6 +46,11 @@ export interface MaterialItem {
   date: { start_date: string | null; start_time: string | null; end_date: string | null; source: 'program' | 'workshop_request' } | null
   registration: { state: RegistrationState; label: string }
   public_url: string | null
+  /** The visitor page when the item is published with a public page; null for a draft / unpublished item (see the preview). */
+  public_page_url?: string | null
+  /** Any item may be seen through the protected preview (GET {preview_api_path}). */
+  preview_available?: boolean
+  preview_api_path?: string | null
   image_url: string | null
   presenter: { name: string | null; photo_url: string | null; photo_downloadable: boolean; photo_source: string | null }
   links: MaterialLink[]
@@ -152,12 +157,81 @@ export async function createMaterialLink(
   return { created: body.created === true, link: body.data }
 }
 
+/**
+ * Upload or replace the cover. The answer's top-level `image_url` carries a version (`?v=hash`), so the new cover replaces a cached
+ * one at once: it wins over `data.image_url`. A failure (422, or 500 IMAGE_UPLOAD_FAILED) leaves the previous cover on the server.
+ */
 export async function uploadMaterialImage(type: MaterialType, id: number, file: File): Promise<MaterialItem> {
   const form = new FormData()
   form.append('image', file)
   const res = await apiClient.post(`/marketing/materials/${type}/${id}/image`, form, silent)
+  const body = res.data as { data: MaterialItem; image_url?: string | null }
+  const versioned = typeof body.image_url === 'string' && body.image_url !== '' ? body.image_url : null
 
-  return (res.data as { data: MaterialItem }).data
+  return versioned ? { ...body.data, image_url: versioned } : body.data
+}
+
+/** The in-app (protected) address of an item's visitor-page preview. */
+export function materialPreviewHref(type: MaterialType, id: number): string {
+  return `/dashboard/marketing/materials/${type}/${id}/preview`
+}
+
+// ─── Visitor-page preview (drafts and unpublished items too) ─────────────────────────────────────────────────────────────────────────
+
+export type PreviewSection = 'workshops' | 'courses' | 'learning-paths'
+
+export interface MaterialPreview {
+  type: MaterialType
+  status: string
+  section: PreviewSection
+  registration: { enabled: false; reason: string; message: string }
+  public_page_url: string | null
+  /** The SAME shape as the public detail endpoint of its section (registration disabled, no meeting link). */
+  data: Record<string, unknown>
+}
+
+export type MaterialPreviewResult = { ok: true; preview: MaterialPreview } | { ok: false; status: number | null; message: string }
+
+const SECTIONS: readonly PreviewSection[] = ['workshops', 'courses', 'learning-paths']
+
+/** GET /marketing/materials/{type}/{id}/preview — never throws; 403 / 404 come back as an Arabic message. */
+export async function fetchMaterialPreview(type: MaterialType, id: number, signal?: AbortSignal): Promise<MaterialPreviewResult> {
+  try {
+    const res = await apiClient.get(`/marketing/materials/${type}/${id}/preview`, { ...silent, signal })
+    const body = (res.data ?? {}) as Record<string, unknown>
+    const data = body.data
+    const section = SECTIONS.includes(body.section as PreviewSection) ? (body.section as PreviewSection) : null
+    if (!section || !data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, status: null, message: 'تعذّر قراءة بيانات المعاينة.' }
+    }
+    const reg = (body.registration ?? {}) as Record<string, unknown>
+    return {
+      ok: true,
+      preview: {
+        type: (MATERIAL_TYPES.includes(body.type as MaterialType) ? body.type : type) as MaterialType,
+        status: typeof body.status === 'string' ? body.status : '',
+        section,
+        registration: {
+          enabled: false,
+          reason: typeof reg.reason === 'string' ? reg.reason : 'preview',
+          message: typeof reg.message === 'string' && reg.message.trim() ? reg.message : 'معاينة فقط — التسجيل غير متاح من صفحة المعاينة.',
+        },
+        public_page_url: typeof body.public_page_url === 'string' && body.public_page_url ? body.public_page_url : null,
+        data: data as Record<string, unknown>,
+      },
+    }
+  } catch (error) {
+    const status = axios.isAxiosError(error) ? (error.response?.status ?? null) : null
+    return {
+      ok: false,
+      status,
+      message:
+        status === 404 ? 'العنصر غير موجود أو حُذف.'
+        : status === 403 ? 'لا تملك صلاحية معاينة هذه الصفحة.'
+        : status === 401 ? 'انتهت الجلسة. سجّل الدخول مرة أخرى.'
+        : 'تعذّر تحميل المعاينة. حاول مرة أخرى.',
+    }
+  }
 }
 
 // ─── Image rules (the server's: jpg/jpeg/png/webp/gif, ≤ 4 MB) ─────────────────────────────────────────────────────────────────────────

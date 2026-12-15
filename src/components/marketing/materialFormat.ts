@@ -1,4 +1,4 @@
-import type { MaterialItem, MaterialType, RegistrationState } from '@/api/marketingMaterialsApi'
+import { materialPreviewHref, type MaterialItem, type MaterialType, type RegistrationState } from '@/api/marketingMaterialsApi'
 import { formatEnglishPercent } from '@/utils/formatEnglishNumber'
 
 export const TYPE_FILTERS: ReadonlyArray<{ value: MaterialType | ''; label: string }> = [
@@ -60,4 +60,19 @@ export function formatRate(rate: number | null | undefined): string {
 /** Whether new links can be made for this item (a public registration page exists). */
 export function linksAvailable(item: Pick<MaterialItem, 'registration' | 'can_have_links'>): boolean {
   return item.can_have_links && item.registration?.state !== 'none'
+}
+
+const UNPUBLISHED = new Set(['draft', 'pending', 'pending_review', 'unpublished', 'archived'])
+
+/**
+ * The button next to the cover: the visitor page itself when the item is published with a public page («عرض صفحة الزائر»), else the
+ * protected preview of what a visitor would see («معاينة صفحة الزائر»). Both open in a new tab.
+ */
+export function visitorPageAction(item: Pick<MaterialItem, 'type' | 'id' | 'status' | 'public_page_url' | 'preview_available'>):
+  | { kind: 'public' | 'preview'; href: string; label: string }
+  | null {
+  const published = !UNPUBLISHED.has((item.status ?? '').toLowerCase())
+  if (item.public_page_url && published) return { kind: 'public', href: item.public_page_url, label: 'عرض صفحة الزائر' }
+  if (item.preview_available) return { kind: 'preview', href: materialPreviewHref(item.type, item.id), label: 'معاينة صفحة الزائر' }
+  return null
 }
