@@ -194,6 +194,8 @@ export type CourseUpsertPayload = {
   whatsapp_community_url?: string | null
   requires_registration_code?: boolean
   registration_code?: string | null
+  /** Create only: the workshop request this program was drafted from (the server checks the user may view it). */
+  source_workshop_request_id?: number
 }
 
 function unwrapCourse(res: unknown): Course {

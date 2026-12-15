@@ -327,7 +327,12 @@ export default function ProgramsConsolePage() {
   // ── Modal / drawer state ─────────────────────────────────
   const [drawer,              setDrawer]              = useState<{ course: CourseVM; mode: CourseDrawerMode } | null>(null)
   // `?create=1` (the programs manager dashboard's «إنشاء برنامج») opens the same create form as the «+ إنشاء برنامج» button
-  const [formOpen,            setFormOpen]            = useState(() => searchParams.get('create') === '1')
+  // `?from_request={id}` («إنشاء مسودة ورشة من الطلب» on a workshop request) opens it as a NEW workshop filled from that request
+  const [sourceRequestId,     setSourceRequestId]     = useState<number | null>(() => {
+    const n = Number(searchParams.get('from_request') || '')
+    return Number.isInteger(n) && n > 0 ? n : null
+  })
+  const [formOpen,            setFormOpen]            = useState(() => searchParams.get('create') === '1' || sourceRequestId !== null)
   const [formCourse,          setFormCourse]          = useState<Course | null>(null)
   const [assignCourse,        setAssignCourse]        = useState<Course | null>(null)
   const [scheduleCourse,      setScheduleCourse]      = useState<Course | null>(null)
@@ -428,8 +433,8 @@ export default function ProgramsConsolePage() {
 
   // the create deep link is used once: drop it from the URL so a refresh or a back navigation does not open the form again
   useEffect(() => {
-    if (searchParams.get('create') !== '1') return
-    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('create'); return next }, { replace: true })
+    if (searchParams.get('create') !== '1' && !searchParams.has('from_request')) return
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('create'); next.delete('from_request'); return next }, { replace: true })
   }, [searchParams, setSearchParams])
 
   // ── Param helpers ────────────────────────────────────────
@@ -461,7 +466,7 @@ export default function ProgramsConsolePage() {
 
   // ── Course actions ───────────────────────────────────────
 
-  function openCreate() { setFormCourse(null); setFormOpen(true) }
+  function openCreate() { setFormCourse(null); setSourceRequestId(null); setFormOpen(true) }
   function openDetails(c: CourseVM) { setDrawer({ course: c, mode: 'details' }) }
   function openEdit(c: Course) {
     const vm = viewModels.find((r) => r.id === c.id) ?? vmFromCourse(c, instructorLookup)
@@ -954,11 +959,12 @@ export default function ProgramsConsolePage() {
           departments={departments}
           learningPaths={learningPaths}
           existingCourses={rows}
-          onClose={() => setFormOpen(false)}
+          sourceWorkshopRequestId={formCourse ? null : sourceRequestId}
+          onClose={() => { setFormOpen(false); setSourceRequestId(null) }}
           onSaved={() => void load()}
           onDraftCreated={() => void load()}
           onCourseSavedForInvitation={() => void load()}
-          onCreateAnother={() => setFormCourse(null)}
+          onCreateAnother={() => { setFormCourse(null); setSourceRequestId(null) }}
         />
       </Suspense>
 

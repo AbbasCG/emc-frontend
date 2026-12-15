@@ -38,6 +38,9 @@ import {
 } from '@/components/emc-form-wizard'
 import { FormStepper } from '@/components/emc-form-wizard/FormStepper'
 import { EMC_WIZARD_INPUT_BASE } from '@/components/emc-form-wizard/emcWizardTokens'
+import { useProgramAiAssist, type AssistBindings } from '@/components/programs/aiAssist/useProgramAiAssist'
+import { ProgramFieldAssist } from '@/components/programs/aiAssist/ProgramFieldAssist'
+import { ProgramAiAssistPanel } from '@/components/programs/aiAssist/ProgramAiAssistPanel'
 import type { Course, ProgramLearningFormat } from '@/types'
 import { getCourseInstructor } from '@/utils/courseInstructor'
 import { inferProgramKind, programSlugInputPreview, programSlugPreview, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
@@ -510,6 +513,8 @@ type Props = {
   onDraftCreated?: (course: Course) => void
   /** حُفظت بيانات دورة قائمة قبل إرسال دعوة مدرب (دون تغيير حالتها)؛ لتحديث القائمة دون إغلاق النموذج. */
   onCourseSavedForInvitation?: (course: Course) => void
+  /** «إنشاء مسودة ورشة من الطلب»: a NEW workshop filled from this workshop request (sent as `source_workshop_request_id` on create). */
+  sourceWorkshopRequestId?: number | null
 }
 
 export function CourseProgramFormModal({
@@ -527,6 +532,7 @@ export function CourseProgramFormModal({
   onCancelDrawer,
   onDraftCreated,
   onCourseSavedForInvitation,
+  sourceWorkshopRequestId = null,
 }: Props) {
   /** The form was opened on an existing course (as opposed to a draft this form saved itself for an instructor invitation). */
   const persistedEditing = initial != null
@@ -614,14 +620,16 @@ export function CourseProgramFormModal({
     open: boolean
     initial: Course | null
     editing: boolean
+    source: number | null
   } | null>(null)
   const resetTarget =
     seenTarget === null ||
     seenTarget.open !== open ||
     seenTarget.initial !== initial ||
-    seenTarget.editing !== persistedEditing
+    seenTarget.editing !== persistedEditing ||
+    seenTarget.source !== sourceWorkshopRequestId
   if (resetTarget) {
-    setSeenTarget({ open, initial, editing: persistedEditing })
+    setSeenTarget({ open, initial, editing: persistedEditing, source: sourceWorkshopRequestId })
   }
   if (resetTarget && open) {
     setCurrentStep(1)
@@ -637,7 +645,8 @@ export function CourseProgramFormModal({
     setDescription('')
     setShortDescription('')
     setCourseImage('')
-    setKind('course')
+    // a draft from a workshop request is always a workshop
+    setKind(sourceWorkshopRequestId ? 'workshop' : 'course')
     setTrackId('')
     setDepartmentId('')
     setInstructorId('')
@@ -1057,6 +1066,27 @@ export function CourseProgramFormModal({
 
   const isWorkshop = kind === 'workshop'
   const isOneSession = isWorkshop || sessionFormat === ONE_SESSION_WORKSHOP_UI
+
+  // «من طلب الورشة» + «اقتراح الذكاء الاصطناعي»: both only fill these fields; saving stays with the form's own buttons.
+  // A workshop shows «ماذا ستتعلم؟» (features) instead of the course-only outcomes / requirements fields.
+  const assistBindings: AssistBindings = {
+    title: { value: title, set: setTitle },
+    short_description: { value: shortDescription, set: setShortDescription },
+    description: { value: description, set: setDescription },
+    target_audience: { value: targetAudience, set: setTargetAudience },
+    learning_outcomes: isWorkshop ?
+      { value: learnText, set: (v) => setLearnText(normalizeBulletListText(v)) }
+    : { value: learningOutcomes, set: (v) => setLearningOutcomes(normalizeBulletListText(v)) },
+    requirements: { value: prerequisites, set: (v) => setPrerequisites(normalizeBulletListText(v)), available: !isWorkshop },
+    location_type: {
+      value: locationType,
+      set: (v) => {
+        setLocationType(v)
+        setIsOnline(v === 'online' || v === 'hybrid')
+      },
+    },
+  }
+  const ai = useProgramAiAssist({ open, creating: !editing, sourceWorkshopRequestId, bindings: assistBindings })
   /** Where the public page of this program will live (/workshops or /courses), by the same rule as the server. */
   const publicSection = sectionOfProgram({ program_type: programTypeForPayload(kind, sessionFormat), session_format: sessionFormatToApi(sessionFormat) })
 
@@ -1371,6 +1401,8 @@ export function CourseProgramFormModal({
       keywords: keywordLines,
       learning_path_id: learningPathId ? Number(learningPathId) : null,
       whatsapp_community_url: whatsappCommunityUrl.trim() || undefined,
+      // create only: the request this workshop was drafted from (never on an update)
+      ...(!activeCourse && ai.saveSourceRequestId ? { source_workshop_request_id: ai.saveSourceRequestId } : {}),
     }
   }
 
@@ -1609,6 +1641,7 @@ export function CourseProgramFormModal({
     if (currentStep === 1) {
       return (
         <FormSectionCard title="المحتوى الأساسي" eyebrow="الخطوة 1" icon={BookOpen}>
+          <ProgramAiAssistPanel assist={ai} />
           <div
             role="presentation"
             onDragOver={(e) => {
@@ -1685,6 +1718,7 @@ export function CourseProgramFormModal({
             />
           </label>
 
+          <ProgramFieldAssist assist={ai} field="title" value={title}>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             العنوان
             <input
@@ -1699,6 +1733,7 @@ export function CourseProgramFormModal({
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.title}</span>
             : null}
           </label>
+          </ProgramFieldAssist>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             المختصر (slug)
             <input
@@ -1729,6 +1764,7 @@ export function CourseProgramFormModal({
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.slug}</span>
             : null}
           </label>
+          <ProgramFieldAssist assist={ai} field="short_description" value={shortDescription}>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             الوصف المختصر
             <textarea
@@ -1744,6 +1780,8 @@ export function CourseProgramFormModal({
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.short_description}</span>
             : null}
           </label>
+          </ProgramFieldAssist>
+          <ProgramFieldAssist assist={ai} field="description" value={description}>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             الوصف الكامل
             <textarea
@@ -1759,6 +1797,7 @@ export function CourseProgramFormModal({
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.description}</span>
             : null}
           </label>
+          </ProgramFieldAssist>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-[11px] font-black text-[#0C2A4B]">
               نوع البرنامج
@@ -1863,6 +1902,7 @@ export function CourseProgramFormModal({
     if (currentStep === 2) {
       return (
         <FormSectionCard title="المدرب والجدولة" eyebrow="الخطوة 2" icon={CalendarDays}>
+          <ProgramFieldAssist assist={ai} field="location_type" value={locationType}>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             نوع التقديم (للزائر)
             <select
@@ -1889,6 +1929,7 @@ export function CourseProgramFormModal({
               </span>
             : null}
           </label>
+          </ProgramFieldAssist>
 
           {showLocationField ?
             <label className="block text-[11px] font-black text-[#0C2A4B]">
@@ -2238,10 +2279,12 @@ export function CourseProgramFormModal({
             )}
 
             {/* Target audience */}
+            <ProgramFieldAssist assist={ai} field="target_audience" value={targetAudience}>
             <label className="block text-[11px] font-black text-[#0C2A4B]">
               الفئة المستهدفة
               <input value={targetAudience} onChange={(e) => setTargetAudience(e.target.value)} className={EMC_WIZARD_INPUT_BASE} />
             </label>
+            </ProgramFieldAssist>
 
             {/* Certificate dropdown */}
             <label className="block text-[11px] font-black text-[#0C2A4B]">
@@ -2286,6 +2329,7 @@ export function CourseProgramFormModal({
           </div>
 
           {/* What you'll learn always shown */}
+          <ProgramFieldAssist assist={ai} field={isWorkshop ? 'learning_outcomes' : null} value={learnText}>
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             ماذا ستتعلم؟ (نقطة قصيرة لكل سطر)
             <textarea
@@ -2303,10 +2347,12 @@ export function CourseProgramFormModal({
               <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrorFor(fieldErrors, 'features')}</span>
             : null}
           </label>
+          </ProgramFieldAssist>
 
           {/* Course-only fields: hide for workshops */}
           {!isWorkshop && (
             <>
+              <ProgramFieldAssist assist={ai} field="requirements" value={prerequisites}>
               <label className="block text-[11px] font-black text-[#0C2A4B]">
                 المتطلبات المسبقة (نقطة قصيرة لكل سطر)
                 <textarea
@@ -2324,6 +2370,8 @@ export function CourseProgramFormModal({
                   <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrorFor(fieldErrors, 'requirements')}</span>
                 : null}
               </label>
+              </ProgramFieldAssist>
+              <ProgramFieldAssist assist={ai} field="learning_outcomes" value={learningOutcomes}>
               <label className="block text-[11px] font-black text-[#0C2A4B]">
                 المخرجات التعليمية (نقطة قصيرة لكل سطر)
                 <textarea
@@ -2344,6 +2392,7 @@ export function CourseProgramFormModal({
                   <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrorFor(fieldErrors, 'learning_outcomes')}</span>
                 : null}
               </label>
+              </ProgramFieldAssist>
               <label className="block text-[11px] font-black text-[#0C2A4B]">
                 محاور الدورة (نقطة قصيرة لكل سطر)
                 <textarea
@@ -2496,6 +2545,7 @@ export function CourseProgramFormModal({
       </FormSectionCard>
     )
   }, [
+    ai,
     currentStep,
     title,
     slug,
