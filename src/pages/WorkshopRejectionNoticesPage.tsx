@@ -34,20 +34,29 @@ type Load =
   | { state: 'forbidden'; code: string | null; message: string }
   | { state: 'error'; message: string }
 
-const SEND_REFUSED_FALLBACK = 'لا تملك صلاحية إرسال قرار الرفض لهذا الطلب الآن.'
-
 const FORBIDDEN_TITLE: Record<string, string> = {
   [REJECTION_QUEUE_FORBIDDEN]: 'لا تملك صلاحية عرض قائمة الرفض بانتظار الإبلاغ',
   // older servers refused the list itself with the send code
   [SEND_REJECTION_FORBIDDEN]: 'لا تملك صلاحية إبلاغ مقدمي الطلبات بالرفض',
 }
 
-function QueueItem({ item, pageCanSend, onSent }: { item: RejectionQueueItem; pageCanSend: boolean; onSent: (message: string) => void }) {
+function QueueItem({
+  item,
+  pageCanSend,
+  refused,
+  onSent,
+  onRefused,
+}: {
+  item: RejectionQueueItem
+  pageCanSend: boolean
+  /** The server refused a send for this row (403, e.g. the delegation was revoked meanwhile): kept by the page across the reload. */
+  refused: string | null
+  onSent: (message: string) => void
+  onRefused: (id: number, message: string) => void
+}) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [lastError, setLastError] = useState<string | null>(item.notice.status === 'failed' ? item.notice.error : null)
-  // the server refused the send (403, e.g. the delegation was revoked meanwhile): this row stays read-only
-  const [refused, setRefused] = useState<string | null>(null)
   const inFlight = useRef(false)
   const awaiting = item.notice.status === 'pending' || item.notice.status === 'failed'
   // both server flags must say yes (missing → false), and a refused send closes the row
@@ -65,7 +74,8 @@ function QueueItem({ item, pageCanSend, onSent }: { item: RejectionQueueItem; pa
       const err = e instanceof WorkshopFlowError ? e : null
       if (err && (err.status === 403 || err.code === SEND_REJECTION_FORBIDDEN)) {
         setEditing(false)
-        setRefused(err.message || SEND_REFUSED_FALLBACK)
+        // only the server's Arabic message, else the rule — then the page reloads so its own flags (or its 403) take over
+        onRefused(item.id, err.serverMessage ?? READ_ONLY_NOTICE)
         return null
       }
       // already sent / in progress elsewhere: the list is refreshed instead of repeating the send
@@ -132,7 +142,7 @@ function QueueItem({ item, pageCanSend, onSent }: { item: RejectionQueueItem; pa
       {!sendable && awaiting && lastError ? <p className="text-[12px] font-bold text-red-700">تعذّر الإرسال: {lastError}</p> : null}
       {refused ?
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800 ring-1 ring-amber-200" role="alert" data-testid="queue-send-refused">
-          {refused} {READ_ONLY_NOTICE}
+          {refused}
         </p>
       : pageCanSend && !item.can_send && awaiting ?
         <p className={HINT} data-testid="queue-row-read-only">الإرسال غير متاح لك في هذا الطلب حاليًا.</p>
@@ -163,6 +173,7 @@ export default function WorkshopRejectionNoticesPage() {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [flash, setFlash] = useState<string | null>(null)
+  const [refusedRows, setRefusedRows] = useState<Record<number, string>>({})
 
   // Re-arm the loading state during render when what is asked changes; the effect then only does I/O.
   const ask = `${tab}:${page}:${reloadKey}`
@@ -193,11 +204,20 @@ export default function WorkshopRejectionNoticesPage() {
     [reload],
   )
 
+  const onRefused = useCallback(
+    (id: number, message: string) => {
+      setRefusedRows((rows) => ({ ...rows, [id]: message }))
+      reload()
+    },
+    [reload],
+  )
+
   const switchTab = (next: Tab) => {
     if (next === tab) return
     setTab(next)
     setPage(1)
     setFlash(null)
+    setRefusedRows({})
   }
 
   return (
@@ -277,7 +297,14 @@ export default function WorkshopRejectionNoticesPage() {
             : null}
             <ul className="space-y-4" aria-label={tab === 'open' ? 'حالات بانتظار الإبلاغ' : 'حالات تم الإبلاغ عنها'}>
               {load.page.items.map((item) => (
-                <QueueItem key={`${item.id}-${item.notice.status}`} item={item} pageCanSend={load.page.can_send} onSent={onSent} />
+                <QueueItem
+                  key={`${item.id}-${item.notice.status}`}
+                  item={item}
+                  pageCanSend={load.page.can_send}
+                  refused={refusedRows[item.id] ?? null}
+                  onSent={onSent}
+                  onRefused={onRefused}
+                />
               ))}
             </ul>
             {load.page.meta.last_page > 1 ?

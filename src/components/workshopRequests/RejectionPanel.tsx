@@ -62,6 +62,14 @@ export function RejectionPanel({
 }) {
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
+  // a refusal belongs to this request and this permission answer: a new request or a changed flag starts clean (reset during render)
+  const refusalKey = `${requestId}:${canSend}`
+  const [seenRefusalKey, setSeenRefusalKey] = useState(refusalKey)
+  if (seenRefusalKey !== refusalKey) {
+    setSeenRefusalKey(refusalKey)
+    setRefused(null)
+    setEditing(false)
+  }
   const notice = rejection.notice
   const awaiting = notice.status === 'pending' || notice.status === 'failed'
   const sendable = canSend && refused === null && awaiting
@@ -114,7 +122,7 @@ export function RejectionPanel({
 
         {refused ?
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-bold text-amber-800 ring-1 ring-amber-200" role="alert" data-testid="rejection-send-refused">
-            {refused} {REJECTION_SEND_READ_ONLY_NOTICE}
+            {refused}
           </p>
         : !canSend && awaiting ?
           <p className="flex items-start gap-2 text-[12px] font-bold text-slate-600" data-testid="rejection-read-only">
@@ -140,7 +148,7 @@ export function RejectionPanel({
               const err = await run(() => sendWorkshopRejectionNotice(requestId, finalText))
               if (err && (err.status === 403 || err.code === SEND_REJECTION_FORBIDDEN)) {
                 setEditing(false)
-                setRefused(err.message || 'لا تملك صلاحية إرسال قرار الرفض لهذا الطلب الآن.')
+                setRefused(err.serverMessage ?? REJECTION_SEND_READ_ONLY_NOTICE)
                 return null
               }
               if (!err) setEditing(false)

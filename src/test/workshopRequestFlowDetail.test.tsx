@@ -25,6 +25,8 @@ vi.mock('@/components/ui/EmcTimePicker', () => ({
 }))
 
 import WorkshopRequestDetailPage from '@/pages/WorkshopRequestDetailPage'
+import { RejectionPanel } from '@/components/workshopRequests/RejectionPanel'
+import { WorkshopFlowError, type FlowRejection } from '@/api/workshopRequestsApi'
 
 const STEP_LABELS = [
   'إدارة الجودة والحوكمة',
@@ -468,7 +470,7 @@ describe('rejected request — notice to the requester', () => {
     mount()
     const panel = await screen.findByTestId('rejection-panel')
     expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
-    expect(within(panel).getByTestId('rejection-read-only')).toHaveTextContent('عرض فقط — إرسال قرار الرفض لمدير إدارة الجودة والحوكمة أو للعضو الذي فوّضه.')
+    expect(within(panel).getByTestId('rejection-read-only')).toHaveTextContent('عرض فقط — إرسال قرار الرفض لمقدم الطلب من صلاحية مدير إدارة الجودة والحوكمة أو العضو الذي فوّضه.')
     expect(within(panel).getByTestId('rejection-reason')).toHaveTextContent('لا توجد قاعة متاحة في المواعيد المقترحة')
   })
 
@@ -490,9 +492,56 @@ describe('rejected request — notice to the requester', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'إرسال إلى مقدم الطلب' }))
     fireEvent.click(within(screen.getByTestId('rejection-notice-editor')).getByRole('button', { name: 'إرسال' }))
 
-    expect(await screen.findByTestId('rejection-send-refused')).toHaveTextContent('أُلغي تفويضك بإرسال قرار الرفض.')
+    const refused = await screen.findByTestId('rejection-send-refused')
+    expect(refused).toHaveTextContent('أُلغي تفويضك بإرسال قرار الرفض.')
+    expect(refused).not.toHaveTextContent('عرض فقط')
     expect(screen.queryByTestId('rejection-notice-editor')).toBeNull()
     expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
     expect(screen.getByTestId('rejection-panel')).toBeInTheDocument()
+  })
+})
+
+describe('RejectionPanel — a refusal is reset by a new request or a changed permission', () => {
+  const rejection: FlowRejection = {
+    step: 3,
+    department_key: 'operations',
+    department_label: 'إدارة العمليات والتشغيل',
+    rejected_by: { id: 4, name: 'عمر' },
+    rejected_at: '2026-12-11T12:00:00Z',
+    reason: 'لا توجد قاعة متاحة',
+    status_label: null,
+    notice: { status: 'pending', status_label: null, text: null, sent_by: null, sent_at: null, error: null },
+  }
+  const refusal = () => new WorkshopFlowError('أُلغي تفويضك بإرسال قرار الرفض.', 403, 'SEND_REJECTION_FORBIDDEN', { message: 'أُلغي تفويضك بإرسال قرار الرفض.' }, null)
+
+  async function refuse(run: ReturnType<typeof vi.fn>) {
+    fireEvent.click(screen.getByRole('button', { name: 'إرسال إلى مقدم الطلب' }))
+    fireEvent.click(within(screen.getByTestId('rejection-notice-editor')).getByRole('button', { name: 'إرسال' }))
+    await screen.findByTestId('rejection-send-refused')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeNull()
+  }
+
+  it('canSend false → true clears the refusal and offers the send again', async () => {
+    const run = vi.fn().mockResolvedValue(refusal())
+    const view = render(<RejectionPanel requestId={41} rejection={rejection} canSend busy={false} run={run} />)
+    await refuse(run)
+
+    view.rerender(<RejectionPanel requestId={41} rejection={rejection} canSend={false} busy={false} run={run} />)
+    expect(screen.queryByTestId('rejection-send-refused')).toBeNull()
+    expect(screen.getByTestId('rejection-read-only')).toBeInTheDocument()
+
+    view.rerender(<RejectionPanel requestId={41} rejection={rejection} canSend busy={false} run={run} />)
+    expect(screen.getByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeInTheDocument()
+  })
+
+  it('another request id clears the refusal', async () => {
+    const run = vi.fn().mockResolvedValue(refusal())
+    const view = render(<RejectionPanel requestId={41} rejection={rejection} canSend busy={false} run={run} />)
+    await refuse(run)
+
+    view.rerender(<RejectionPanel requestId={42} rejection={rejection} canSend busy={false} run={run} />)
+    expect(screen.queryByTestId('rejection-send-refused')).toBeNull()
+    expect(screen.getByRole('button', { name: 'إرسال إلى مقدم الطلب' })).toBeInTheDocument()
   })
 })

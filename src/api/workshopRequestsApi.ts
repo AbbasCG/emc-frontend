@@ -749,6 +749,12 @@ export class WorkshopFlowError extends Error {
   get alreadyProcessed(): boolean {
     return this.status === 409 && this.code === STEP_ALREADY_PROCESSED
   }
+
+  /** The server's own message when it is Arabic (null when missing or not Arabic) — unlike `message`, never a client fallback. */
+  get serverMessage(): string | null {
+    const m = this.body.message
+    return typeof m === 'string' && HAS_ARABIC.test(m) ? m : null
+  }
 }
 
 function detailFrom(body: unknown): WorkshopRequestDetail | null {
