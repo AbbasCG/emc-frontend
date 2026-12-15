@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftCircle, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { isAxiosError } from 'axios'
 import type { BoardTask } from '@/api/operationsBoardApi'
 import type { DepartmentMember } from '@/api/operationsReportsApi'
 import {
@@ -17,6 +18,7 @@ import {
 import { taskApiMessage } from '@/api/taskErrors'
 import { fetchTaskScopeMembers } from '@/api/taskScopeApi'
 import TaskEvaluationModal from '@/components/operations/TaskEvaluationModal'
+import { useModalGuard } from '@/components/ui/modalGuard'
 import { ACTION_REASON_MIN, whoActsNext } from '@/lib/taskNextAction'
 import { cn } from '@/lib/utils'
 import type { OpsTask } from '@/types/operations'
@@ -59,7 +61,8 @@ type Props = {
  */
 export default function TaskNextActionCard({ task, actions, onDone, onStale }: Props) {
   const selfLoad = actions === undefined
-  const [loaded, setLoaded] = useState<{ key: string; actions: TaskAvailableAction[] } | null>(null)
+  /** The self-loaded actions for one view of the task; `error` = the read failed for a reason other than «not yours to see». */
+  const [loaded, setLoaded] = useState<{ key: string; actions: TaskAvailableAction[]; error: string | null } | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [pending, setPending] = useState<TaskAvailableAction | null>(null)
@@ -88,11 +91,18 @@ export default function TaskNextActionCard({ task, actions, onDone, onStale }: P
     let live = true
     fetchBoardTask(task.id)
       .then((d) => {
-        if (live) setLoaded({ key: viewKey, actions: d.actions })
+        if (live) setLoaded({ key: viewKey, actions: d.actions, error: null })
       })
-      .catch(() => {
-        // Not a card this viewer sees on the board: nothing is offered (the server would refuse it anyway).
-        if (live) setLoaded({ key: viewKey, actions: [] })
+      .catch((e: unknown) => {
+        if (!live) return
+        const status = isAxiosError(e) ? e.response?.status : undefined
+        // 403 / 404: not a card this viewer acts on: nothing is offered (the server would refuse it anyway). Anything else (network,
+        // 5xx) is NOT «nothing to do»: say the actions could not be read, with a retry, never «the next step is someone else's».
+        setLoaded(
+          status === 403 || status === 404
+            ? { key: viewKey, actions: [], error: null }
+            : { key: viewKey, actions: [], error: 'تعذّر تحميل الإجراءات المتاحة لهذه المهمة. تحقّق من الاتصال ثم أعد المحاولة.' },
+        )
       })
 
     return () => {
@@ -100,7 +110,12 @@ export default function TaskNextActionCard({ task, actions, onDone, onStale }: P
     }
   }, [selfLoad, task.id, viewKey, reloadTick])
 
-  const list = useMemo(() => (selfLoad ? (loaded?.key === viewKey ? loaded.actions : null) : actions), [selfLoad, loaded, viewKey, actions])
+  const current = selfLoad && loaded?.key === viewKey ? loaded : null
+  const loadError = current?.error ?? null
+  const list = useMemo(() => (selfLoad ? (current ? current.actions : null) : actions), [selfLoad, current, actions])
+
+  // Inside a window: closing it is blocked while an action is on its way, and a typed reason is not dropped without asking.
+  useModalGuard('task-next-action', { busy, dirty: pending !== null && reason.trim() !== '' })
 
   const departmentId = Number(task.department_id) > 0 ? Number(task.department_id) : null
   const needsMembers = pending?.requires_assignee === true
@@ -219,6 +234,25 @@ export default function TaskNextActionCard({ task, actions, onDone, onStale }: P
           <Loader2 size={13} className="animate-spin" aria-hidden="true" />
           جارٍ التحقق من الإجراءات المتاحة…
         </p>
+      </section>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 text-right" data-testid="next-action-card" aria-label="الإجراء التالي">
+        <h4 className="text-xs font-black text-deepBlue">الإجراء التالي</h4>
+        <p role="alert" className="mt-2 text-xs font-bold text-rose-700" data-testid="next-action-load-error">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoaded(null)
+            setReloadTick((n) => n + 1)
+          }}
+          className="mt-3 rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-black text-rose-700 transition hover:bg-rose-50"
+        >
+          إعادة المحاولة
+        </button>
       </section>
     )
   }

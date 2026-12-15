@@ -287,8 +287,11 @@ const AssigneeWorkspacePage: React.FC = () => {
       acceptance_status: next.acceptance_status ?? task.acceptance_status,
       ...(next.assignee_id !== undefined ? { assignee_id: next.assignee_id, assignee_name: next.assignee_name } : {}),
     });
-    setLiveMessage(result.message);
-    focusDetailHeading(task.id);
+    // the card in the list always follows; the announcement and the focus only while THIS task is still the one open
+    if (selectedTaskRef.current === task.id) {
+      setLiveMessage(result.message);
+      focusDetailHeading(task.id);
+    }
     void Promise.all([refresh(), loadTaskDetail(task.id)]);
   };
 

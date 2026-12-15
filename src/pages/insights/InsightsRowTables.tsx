@@ -1,6 +1,6 @@
 import type { ItemRow, RegistrationRow, RequestRow, StepRow } from '@/api/insightsApi'
 import { StatePill, focusRing } from '@/components/programs-manager/dashboard/dashboardUi'
-import { deliveryModeLabel, formatCount, formatHours, formatInstant, formatRatio } from './insightsFormat'
+import { deliveryModeLabel, formatCount, formatDay, formatHours, formatInstant, formatRatio } from './insightsFormat'
 import { GuardedLink, ScrollTable, td, th } from './InsightsParts'
 
 /** «غير متاح لك»: the server sends no reason to a viewer who may not read it (or there is none). */
@@ -138,7 +138,7 @@ export function RequestRowsTable({ rows, tz, withReason = false }: { rows: Reque
 }
 
 /** One row per counted participant: no identity, only the program, the source and whether they attended. */
-export function RegistrationRowsTable({ rows, tz }: { rows: RegistrationRow[]; tz: string }) {
+export function RegistrationRowsTable({ rows }: { rows: RegistrationRow[] }) {
   return (
     <ScrollTable label="التسجيلات" minWidth="min-w-[38rem]">
       <thead>
@@ -161,7 +161,7 @@ export function RegistrationRowsTable({ rows, tz }: { rows: RegistrationRow[]; t
             </td>
             <td className={td}>{r.source_label}</td>
             <td className={td}>{r.attended ? <StatePill tone="green">حضر</StatePill> : <StatePill tone="slate">لم يحضر</StatePill>}</td>
-            <td className={`${td} whitespace-nowrap`}>{formatInstant(r.registered_at, tz)}</td>
+            <td className={`${td} whitespace-nowrap`} data-testid={`registration-day-${r.row_id}`}>{formatDay(r.registered_at)}</td>
           </tr>
         ))}
       </tbody>

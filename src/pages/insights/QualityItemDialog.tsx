@@ -5,7 +5,7 @@ import LoadErrorState from '@/components/dashboard/LoadErrorState'
 import { EmptyNote, SectionSkeleton } from '@/components/programs-manager/dashboard/dashboardUi'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { describeLoadError } from '@/lib/describeLoadError'
-import { deliveryModeLabel, formatCount, formatHours, formatInstant, formatRatio } from './insightsFormat'
+import { BLOCK_MISSING, deliveryModeLabel, formatCount, formatHours, formatInstant, formatRatio } from './insightsFormat'
 import { GuardedLink, ScrollTable, SourcesTable, td, th } from './InsightsParts'
 import { useInsightsLoad } from './useInsightsLoad'
 
@@ -85,14 +85,16 @@ export default function QualityItemDialog({
 function Detail({ d, tz }: { d: QualityItemDetail; tz: string }) {
   const ev = d.evaluation
   const wr = d.workshop_request
+  const att = d.attendance
+  const missing = <EmptyNote message={BLOCK_MISSING} />
 
   return (
     <>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="البداية" value={formatInstant(d.item.starts_at, tz)} />
         <Stat label="النهاية" value={formatInstant(d.item.ends_at, tz)} />
-        <Stat label="السعة" value={d.occupancy.capacity === null ? '—' : formatCount(d.occupancy.capacity)} />
-        <Stat label="نسبة الإشغال" value={formatRatio(d.occupancy.occupancy_rate)} />
+        <Stat label="السعة" value={formatCount(d.occupancy?.capacity)} />
+        <Stat label="نسبة الإشغال" value={formatRatio(d.occupancy?.occupancy_rate)} />
       </dl>
       <p className="text-[12px] font-semibold text-navy/60">
         <GuardedLink to={d.item.links?.program?.details_path} can={d.item.can_open_program} testId="item-program-link">
@@ -144,26 +146,30 @@ function Detail({ d, tz }: { d: QualityItemDetail; tz: string }) {
       </Section>
 
       <Section title="مصادر التسجيل" testId="item-sources">
-        <SourcesTable sources={d.registrations.sources ?? []} testId="item-sources-table" />
+        {!d.registrations ? missing : <SourcesTable sources={d.registrations.sources} testId="item-sources-table" />}
       </Section>
 
       <Section title="الحضور" testId="item-attendance">
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Stat label="التسجيلات" value={formatCount(d.attendance.registrations)} />
-          <Stat label="الحضور" value={formatCount(d.attendance.attendees)} />
-          <Stat label="نسبة الحضور" value={formatRatio(d.attendance.attendance_rate)} testId="item-attendance-rate" />
-          <Stat label="لقاءات بدأت" value={formatCount(d.attendance.meetings_started)} />
-          <Stat label="كشوف معتمدة" value={formatCount(d.attendance.sheets_approved)} />
-          <Stat label="كشوف بانتظار الاعتماد" value={formatCount(d.attendance.sheets_pending)} />
-        </dl>
+        {!att ? missing : (
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Stat label="التسجيلات" value={formatCount(att.registrations)} />
+            <Stat label="الحضور" value={formatCount(att.attendees)} />
+            <Stat label="نسبة الحضور" value={formatRatio(att.attendance_rate)} testId="item-attendance-rate" />
+            <Stat label="لقاءات بدأت" value={formatCount(att.meetings_started)} />
+            <Stat label="كشوف معتمدة" value={formatCount(att.sheets_approved)} />
+            <Stat label="كشوف بانتظار الاعتماد" value={formatCount(att.sheets_pending)} />
+          </dl>
+        )}
       </Section>
 
       <Section title="نتائج التقييم" testId="item-evaluation">
+        {!ev ? missing : (
+        <>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="دعوات مرسلة" value={formatCount(ev.invitations_sent)} />
           <Stat label="عدد المقيّمين" value={formatCount(ev.evaluators)} testId="item-evaluators" />
           <Stat label="نسبة الاستجابة" value={formatRatio(ev.response_rate)} />
-          <Stat label="متوسط التقييم" value={ev.average_rating === null ? '—' : `${ev.average_rating.toFixed(2)} من 5`} />
+          <Stat label="متوسط التقييم" value={typeof ev.average_rating === 'number' ? `${ev.average_rating.toFixed(2)} من 5` : '—'} />
         </dl>
         {ev.responses === 0 ? (
           <EmptyNote message={NO_EVALUATIONS} />
@@ -184,11 +190,13 @@ function Detail({ d, tz }: { d: QualityItemDetail; tz: string }) {
             ))}
           </ul>
         ) : null}
-        {ev.legacy?.count > 0 ? (
+        {ev.legacy && (ev.legacy.count ?? 0) > 0 ? (
           <p className="text-[11px] font-semibold text-navy/55">
-            تقييمات النظام السابق: {formatCount(ev.legacy.count)} بمتوسط {ev.legacy.average_rating === null ? '—' : ev.legacy.average_rating.toFixed(2)}
+            تقييمات النظام السابق: {formatCount(ev.legacy.count)} بمتوسط {typeof ev.legacy.average_rating === 'number' ? ev.legacy.average_rating.toFixed(2) : '—'}
           </p>
         ) : null}
+        </>
+        )}
       </Section>
     </>
   )

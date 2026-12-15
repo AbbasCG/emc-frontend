@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import type { ItemRow, QualityItemDetail, QualitySummary } from '@/api/insightsApi'
+import { EXPORT_FAILED, InsightsExportError, type ItemRow, type QualityItemDetail, type QualitySummary } from '@/api/insightsApi'
+import { BLOCK_MISSING } from '@/pages/insights/insightsFormat'
 
 /**
  * «مؤشرات الجودة»: the period basis is stated, a null review time / rate is «—», a rejection reason the viewer may not read is
@@ -172,7 +173,35 @@ describe('«تصدير CSV»', () => {
     renderAt('/dashboard/quality/insights')
     await screen.findByTestId('qi-pending')
     fireEvent.click(screen.getByTestId('export-csv'))
-    await waitFor(() => expect(toasts.errorToast).toHaveBeenCalled())
+    await waitFor(() => expect(toasts.errorToast).toHaveBeenCalledWith(EXPORT_FAILED))
+  })
+
+  it('shows the server Arabic message of a refused export', async () => {
+    api.downloadQualityInsightsCsv.mockRejectedValue(new InsightsExportError('نطاق التصدير أكبر من المسموح (366 يومًا).', 422))
+    renderAt('/dashboard/quality/insights')
+    await screen.findByTestId('qi-pending')
+    fireEvent.click(screen.getByTestId('export-csv'))
+    await waitFor(() => expect(toasts.errorToast).toHaveBeenCalledWith('نطاق التصدير أكبر من المسموح (366 يومًا).'))
+  })
+})
+
+describe('a summary with omitted blocks', () => {
+  it('renders an empty state per missing block instead of crashing', async () => {
+    api.fetchQualityInsightsSummary.mockResolvedValue({
+      ...summary(),
+      pending: null,
+      workshop_requests: null,
+      review_time: [],
+      decisions: null,
+      rejections: null,
+      step_durations: [],
+      cycle: null,
+      completeness: null,
+    } satisfies QualitySummary)
+    renderAt('/dashboard/quality/insights')
+    for (const id of ['qi-pending', 'qi-review-time', 'qi-decisions', 'qi-rejections', 'qi-cycle', 'qi-stages', 'qi-attendance', 'qi-evaluation']) {
+      expect(within(await screen.findByTestId(id)).getByText(BLOCK_MISSING)).toBeInTheDocument()
+    }
   })
 })
 

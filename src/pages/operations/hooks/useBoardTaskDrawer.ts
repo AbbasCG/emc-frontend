@@ -78,9 +78,12 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     setOpen(true)
   }, [])
 
-  /** Put the server's answer to an action on screen (same payload as the read). */
+  /**
+   * Put the server's answer to an action on screen (same payload as the read) — only while THAT task is still the open one. A drawer
+   * closed (or switched to another card) while the action was on its way stays as the user left it: never reopened by the answer.
+   */
   const applyDetail = useCallback((d: BoardTaskDetail) => {
-    if (selectedRef.current && selectedRef.current.id !== d.task.id) return
+    if (selectedRef.current?.id !== d.task.id) return
     openSeq.current++
     show(d)
   }, [show])
@@ -163,6 +166,8 @@ export function useBoardTaskDrawer(onChanged: () => void) {
 
   const close = useCallback(() => {
     openSeq.current++
+    // at once, not after the next render: an answer arriving in between must already see the drawer as closed
+    selectedRef.current = null
     setOpen(false)
     setSelected(null)
     setActions([])

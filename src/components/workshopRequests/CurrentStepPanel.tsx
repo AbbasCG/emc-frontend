@@ -18,6 +18,12 @@ import { schedulePayload, type ScheduleChoice } from './flowLogic'
 import { OperationsSetupEditor, SetupMissingChecklist } from './OperationsSetupPanel'
 import { draftFromSetup, hasChanges, missingForApproval, setupChanges, timeProblem, type SetupDraft } from './operationsSetupLogic'
 
+/** What the draft is seeded from: the saved values (as the editor reads them), the status and the time of the last save. */
+function setupContentKey(setup: OperationsSetup | null): string {
+  return JSON.stringify([setup?.status ?? null, setup?.updated_at ?? null, draftFromSetup(setup)])
+}
+const sameDraft = (a: SetupDraft, b: SetupDraft): boolean => JSON.stringify(a) === JSON.stringify(b)
+
 const PROGRAM_LINK_REQUIRED_TEXT = 'أنشئ الورشة أو اربط الطلب بالسجل المرتبط قبل القبول'
 
 function approveLabel(step: number): string {
@@ -58,16 +64,22 @@ export function CurrentStepPanel({
   const reasonErrId = useId()
   const missingId = useId()
 
-  // «متطلبات التجهيز»: the editable draft of what the server holds; a new server copy (after a save or a refresh) replaces it
-  // (react.dev "adjusting state when a prop changes")
+  // «متطلبات التجهيز»: the editable draft of what the server holds (react.dev "adjusting state when a prop changes"). It is re-seeded
+  // only when the server copy's CONTENT changed (its saved values, status and time; never a mere new object, e.g. the detail a failed
+  // approve carries back), and never over the user's unsaved input — unless the save / approve that carried that input succeeded.
   const setupBase: OperationsSetup | null = flow.operations_setup
+  const baseKey = setupContentKey(setupBase)
   const [draft, setDraft] = useState<SetupDraft>(() => draftFromSetup(setupBase))
-  const [seenSetup, setSeenSetup] = useState(setupBase)
+  const [seeded, setSeeded] = useState<{ key: string; draft: SetupDraft }>(() => ({ key: baseKey, draft: draftFromSetup(setupBase) }))
+  const [resyncAfterSuccess, setResyncAfterSuccess] = useState(false)
   const [setupErrors, setSetupErrors] = useState<Record<string, string>>({})
   const [setupMessage, setSetupMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
-  if (seenSetup !== setupBase) {
-    setSeenSetup(setupBase)
-    setDraft(draftFromSetup(setupBase))
+  if (seeded.key !== baseKey || resyncAfterSuccess) {
+    const fresh = draftFromSetup(setupBase)
+    const untouched = sameDraft(draft, seeded.draft)
+    setSeeded({ key: baseKey, draft: fresh })
+    if (untouched || resyncAfterSuccess) setDraft(fresh)
+    if (resyncAfterSuccess) setResyncAfterSuccess(false)
   }
 
   if (flow.is_closed) return null
@@ -81,11 +93,12 @@ export function CurrentStepPanel({
   const editSetup = step === OPERATIONS_STEP && a.can_edit_operations_setup
   const changes = editSetup ? setupChanges(setupBase, draft) : {}
   const dirty = hasChanges(changes)
-  // what approval still needs (only at step 3, only when the server reports the setup): the approve button waits for it
+  // what approval still needs (only at step 3): the approve button waits for it. Whoever edits the setup gets the client rule on the
+  // draft even when the server sent no setup (an older request): a mode, and city / address / hall for in person or hybrid.
   const missing =
-    step === OPERATIONS_STEP && setupBase ?
-      editSetup ? missingForApproval(setupBase.missing_for_approval, draft) : setupBase.missing_for_approval
-    : []
+    step !== OPERATIONS_STEP ? []
+    : editSetup ? missingForApproval(setupBase?.missing_for_approval ?? [], draft)
+    : (setupBase?.missing_for_approval ?? [])
   const approveBlocked = missing.length > 0
   const anyAction = a.can_approve || a.can_reject || a.can_link_program || showBlockedApprove || atMarketing || editSetup || Boolean(createDraftButton)
   if (!anyAction) return null
@@ -115,6 +128,8 @@ export function CurrentStepPanel({
       setSetupMessage({ tone: 'error', text: err.message })
     } else {
       setSetupMessage({ tone: 'success', text: 'تم حفظ متطلبات التجهيز' })
+      // the saved input is the server's now: take its copy (normalised values) as the new draft
+      setResyncAfterSuccess(true)
     }
   }
 
@@ -146,6 +161,7 @@ export function CurrentStepPanel({
       if (Object.keys(fields).length > 0) setSetupErrors(fields)
     } else {
       setNotes('')
+      setResyncAfterSuccess(true)
       reset()
     }
   }

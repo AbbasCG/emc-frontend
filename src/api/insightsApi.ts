@@ -1,3 +1,4 @@
+import axios from 'axios'
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
 
@@ -62,22 +63,28 @@ export interface StageCount {
   count: number
 }
 
+/**
+ * A summary as the page reads it (see normalizeProgramsSummary): a block the server left out is null (its panel shows an empty
+ * state), a list it left out is [], so one omitted block never breaks the page.
+ */
 export interface ProgramsSummary {
-  range: { start_utc: string | null; end_utc: string | null }
-  now: string
-  programs: Record<ProgramState, number> & {
-    total: number
-    by_type: Record<InsightsType, Record<ProgramState | 'total', number>>
-  }
+  range: { start_utc: string | null; end_utc: string | null } | null
+  now: string | null
+  programs:
+    | (Record<ProgramState, number> & {
+        total: number
+        by_type: Partial<Record<InsightsType, Partial<Record<ProgramState | 'total', number>>>>
+      })
+    | null
   workshop_requests: {
     applicable: boolean
     total: number
     stages: StageCount[]
-    rejected: StageCount
-    final_approved: StageCount
-  }
-  registrations: { registrations: number; attendees: number; attendance_rate: number | null }
-  occupancy: { items_with_capacity: number; capacity: number; registrations: number; occupancy_rate: number | null }
+    rejected: StageCount | null
+    final_approved: StageCount | null
+  } | null
+  registrations: { registrations: number; attendees: number; attendance_rate: number | null } | null
+  occupancy: { items_with_capacity: number; capacity: number; registrations: number; occupancy_rate: number | null } | null
   sources: SourceRow[]
   definitions: Record<string, string>
 }
@@ -139,6 +146,7 @@ export interface RegistrationRow {
   source: string
   source_label: string
   attended: boolean
+  /** The registration DAY in the viewer's zone ("2026-12-15"), not an instant. */
   registered_at: string | null
   links: { program: ProgramLink }
   can_open_program: boolean
@@ -197,18 +205,19 @@ export interface DecisionByStep {
   skipped: number
 }
 
+/** Read like ProgramsSummary: an omitted block is null, an omitted list is [] (see normalizeQualitySummary). */
 export interface QualitySummary {
-  range: { start_utc: string | null; end_utc: string | null }
-  now: string
-  period_basis: { requests: string; decisions: string; programs: string }
-  pending: { first_review: StageCount; final_review: StageCount }
-  workshop_requests: { applicable: boolean; total: number; stages: StageCount[] }
+  range: { start_utc: string | null; end_utc: string | null } | null
+  now: string | null
+  period_basis: { requests: string; decisions: string; programs: string } | null
+  pending: { first_review: StageCount | null; final_review: StageCount | null } | null
+  workshop_requests: { applicable: boolean; total: number; stages: StageCount[] } | null
   review_time: DurationRow[]
-  decisions: { quality: { approved: number; rejected: number }; by_step: DecisionByStep[] }
-  rejections: { total: number; by_step: StageCount[]; latest: StepRow[] }
+  decisions: { quality: { approved: number; rejected: number } | null; by_step: DecisionByStep[] } | null
+  rejections: { total: number; by_step: StageCount[]; latest: StepRow[] } | null
   step_durations: DurationRow[]
-  cycle: { final_approvals: number; avg_hours: number | null; median_hours: number | null }
-  programs: { total: number; executed: number }
+  cycle: { final_approvals: number; avg_hours: number | null; median_hours: number | null } | null
+  programs: { total: number; executed: number } | null
   completeness: {
     attendance: {
       programs_executed: number
@@ -222,7 +231,7 @@ export interface QualitySummary {
       sheets_approved: number
       sheet_rate: number | null
       programs_with_pending_sheets: number
-    }
+    } | null
     evaluation: {
       programs_executed: number
       with_evaluation: number
@@ -234,8 +243,8 @@ export interface QualitySummary {
       evaluators: number
       response_rate: number | null
       coverage_rate: number | null
-    }
-  }
+    } | null
+  } | null
   definitions: Record<string, string>
 }
 
@@ -253,11 +262,12 @@ export interface QuestionResult {
   suppressed?: boolean
 }
 
+/** Read like the summaries: `item` is required (otherwise the read fails), every other block may be null (see normalizeQualityItem). */
 export interface QualityItemDetail {
   item: ItemRow
   workshop_request: (RequestRow & { steps: StepRow[] }) | null
-  registrations: { registrations: number; attendees: number; attendance_rate: number | null; sources: SourceRow[] }
-  occupancy: { capacity: number | null; occupied: number; occupancy_rate: number | null }
+  registrations: { registrations: number; attendees: number; attendance_rate: number | null; sources: SourceRow[] } | null
+  occupancy: { capacity: number | null; occupied: number; occupancy_rate: number | null } | null
   attendance: {
     registrations: number
     attendees: number
@@ -265,7 +275,7 @@ export interface QualityItemDetail {
     meetings_started: number
     sheets_approved: number
     sheets_pending: number
-  }
+  } | null
   evaluation: {
     invitations_sent: number
     responses: number
@@ -274,8 +284,8 @@ export interface QualityItemDetail {
     average_rating: number | null
     per_question: QuestionResult[]
     template_version?: number | null
-    legacy: { count: number; average_rating: number | null }
-  }
+    legacy: { count: number; average_rating: number | null } | null
+  } | null
 }
 
 export type ExportDataset = 'programs' | 'requests'
@@ -323,10 +333,86 @@ function records<T>(raw: unknown): RecordsPage<T> {
   }
 }
 
+/* ── defensive reading of the summaries and the item window ─────────────── */
+
+type Obj = Record<string, unknown>
+const obj = (v: unknown): Obj | null => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
+const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+const strings = (v: unknown): Record<string, string> => {
+  const o = obj(v)
+  const out: Record<string, string> = {}
+  for (const [k, t] of Object.entries(o ?? {})) if (typeof t === 'string') out[k] = t
+
+  return out
+}
+/** A block's own lists are read as [] too, so a present block with a missing list still renders. */
+function block<T>(v: unknown, lists: string[] = [], nested: string[] = []): T | null {
+  const o = obj(v)
+  if (!o) return null
+  const out: Obj = { ...o }
+  for (const k of lists) out[k] = list(o[k])
+  for (const k of nested) out[k] = obj(o[k])
+
+  return out as T
+}
+
+export function normalizeProgramsSummary(raw: unknown): ProgramsSummary {
+  const o = obj(raw) ?? {}
+  const programs = block<Obj>(o.programs)
+  const wr = block<Obj>(o.workshop_requests, ['stages'], ['rejected', 'final_approved'])
+
+  return {
+    range: block(o.range),
+    now: typeof o.now === 'string' ? o.now : null,
+    programs: programs ? ({ ...programs, by_type: obj(programs.by_type) ?? {} } as unknown as ProgramsSummary['programs']) : null,
+    workshop_requests: wr ? ({ ...wr, applicable: wr.applicable !== false } as unknown as ProgramsSummary['workshop_requests']) : null,
+    registrations: block(o.registrations),
+    occupancy: block(o.occupancy),
+    sources: list<SourceRow>(o.sources),
+    definitions: strings(o.definitions),
+  }
+}
+
+export function normalizeQualitySummary(raw: unknown): QualitySummary {
+  const o = obj(raw) ?? {}
+  const wr = block<Obj>(o.workshop_requests, ['stages'])
+
+  return {
+    range: block(o.range),
+    now: typeof o.now === 'string' ? o.now : null,
+    period_basis: block(o.period_basis),
+    pending: block(o.pending, [], ['first_review', 'final_review']),
+    workshop_requests: wr ? ({ ...wr, applicable: wr.applicable !== false } as unknown as QualitySummary['workshop_requests']) : null,
+    review_time: list<DurationRow>(o.review_time),
+    decisions: block(o.decisions, ['by_step'], ['quality']),
+    rejections: block(o.rejections, ['by_step', 'latest']),
+    step_durations: list<DurationRow>(o.step_durations),
+    cycle: block(o.cycle),
+    programs: block(o.programs),
+    completeness: block(o.completeness, [], ['attendance', 'evaluation']),
+    definitions: strings(o.definitions),
+  }
+}
+
+export function normalizeQualityItem(raw: unknown): QualityItemDetail {
+  const o = obj(raw) ?? {}
+  const item = obj(o.item)
+  if (!item) throw new Error('تعذّر قراءة تفاصيل هذا البرنامج. أعد المحاولة.')
+
+  return {
+    item: { ...item, links: obj(item.links) ?? {} } as unknown as ItemRow,
+    workshop_request: block(o.workshop_request, ['steps']),
+    registrations: block(o.registrations, ['sources']),
+    occupancy: block(o.occupancy),
+    attendance: block(o.attendance),
+    evaluation: block(o.evaluation, ['per_question'], ['legacy']),
+  }
+}
+
 export async function fetchProgramsInsightsSummary(filters: InsightsFilters, tz: string | null): Promise<ProgramsSummary> {
   const { data } = await apiClient.get<unknown>('/insights/programs/summary', { ...OWN_ERRORS, params: insightsParams({ ...filters, requestStatus: null }, tz) })
 
-  return payload<ProgramsSummary>(data)
+  return normalizeProgramsSummary(payload<unknown>(data))
 }
 
 export async function fetchProgramsInsightsRecords<T = unknown>(
@@ -347,7 +433,7 @@ export async function fetchProgramsInsightsRecords<T = unknown>(
 export async function fetchQualityInsightsSummary(filters: InsightsFilters, tz: string | null): Promise<QualitySummary> {
   const { data } = await apiClient.get<unknown>('/insights/quality/summary', { ...OWN_ERRORS, params: insightsParams(filters, tz) })
 
-  return payload<QualitySummary>(data)
+  return normalizeQualitySummary(payload<unknown>(data))
 }
 
 export async function fetchQualityInsightsRecords<T = unknown>(
@@ -368,23 +454,85 @@ export async function fetchQualityInsightsRecords<T = unknown>(
 export async function fetchQualityInsightsItem(type: InsightsType, id: number): Promise<QualityItemDetail> {
   const { data } = await apiClient.get<unknown>(`/insights/quality/items/${type}/${id}`, OWN_ERRORS)
 
-  return payload<QualityItemDetail>(data)
+  return normalizeQualityItem(payload<unknown>(data))
 }
 
-function filenameFrom(header: unknown, fallback: string): string {
+/** The file name from Content-Disposition; a malformed %-escape keeps the raw name, and no usable name falls back. */
+export function filenameFrom(header: unknown, fallback: string): string {
   if (typeof header !== 'string') return fallback
   const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header)
+  if (!match?.[1]) return fallback
+  let name = match[1]
+  try {
+    name = decodeURIComponent(name)
+  } catch {
+    // keep the name as sent
+  }
+  name = name.replace(/[\\/]/g, '_').trim()
 
-  return match?.[1] ? decodeURIComponent(match[1]) : fallback
+  return name || fallback
 }
 
-/** The report as a CSV file (UTF-8 BOM, Arabic headers), with the current filters, saved through the browser. */
-export async function downloadQualityInsightsCsv(filters: InsightsFilters, tz: string | null, dataset: ExportDataset): Promise<void> {
-  const res = await apiClient.get<Blob>('/insights/quality/export', {
-    ...OWN_ERRORS,
-    params: insightsParams(filters, tz, { dataset, format: 'csv' }),
-    responseType: 'blob',
+export const EXPORT_FAILED = 'تعذّر تصدير الملف. أعد المحاولة.'
+const HAS_ARABIC = /[\u0600-\u06FF]/
+
+/** An export the server refused; `message` is the server's Arabic text when it sent one, otherwise EXPORT_FAILED. */
+export class InsightsExportError extends Error {
+  readonly status: number | null
+
+  constructor(message: string, status: number | null) {
+    super(message)
+    this.name = 'InsightsExportError'
+    this.status = status
+  }
+}
+
+async function blobText(b: Blob): Promise<string> {
+  if (typeof b.text === 'function') return b.text()
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(b)
   })
+}
+
+/** A blob-typed error answer is JSON text: read its Arabic `message` (or the first Arabic field error). */
+async function exportError(e: unknown): Promise<InsightsExportError> {
+  const res = axios.isAxiosError(e) ? e.response : undefined
+  if (!res) return new InsightsExportError(EXPORT_FAILED, null)
+  let body: unknown = res.data
+  try {
+    if (typeof Blob !== 'undefined' && body instanceof Blob) body = JSON.parse(await blobText(body))
+    else if (typeof body === 'string') body = JSON.parse(body)
+  } catch {
+    body = null
+  }
+  const o = obj(body)
+  const message = typeof o?.message === 'string' && HAS_ARABIC.test(o.message) ? o.message : null
+  const field = Object.values(obj(o?.errors) ?? {})
+    .flatMap((v) => (Array.isArray(v) ? v : [v]))
+    .find((v): v is string => typeof v === 'string' && HAS_ARABIC.test(v))
+
+  return new InsightsExportError(message ?? field ?? EXPORT_FAILED, res.status)
+}
+
+/**
+ * The report as a CSV file (UTF-8 BOM, Arabic headers), with the current filters, saved through the browser. A refusal throws an
+ * InsightsExportError carrying the server's Arabic message.
+ */
+export async function downloadQualityInsightsCsv(filters: InsightsFilters, tz: string | null, dataset: ExportDataset): Promise<void> {
+  let res
+  try {
+    res = await apiClient.get<Blob>('/insights/quality/export', {
+      ...OWN_ERRORS,
+      params: insightsParams(filters, tz, { dataset, format: 'csv' }),
+      responseType: 'blob',
+    })
+  } catch (e) {
+    throw await exportError(e)
+  }
   const filename = filenameFrom(res.headers?.['content-disposition'], `quality-insights-${dataset}.csv`)
   const url = URL.createObjectURL(res.data)
   const a = document.createElement('a')
@@ -393,5 +541,6 @@ export async function downloadQualityInsightsCsv(filters: InsightsFilters, tz: s
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // revoked after the click has handed the URL to the download (an immediate revoke can cancel it in some browsers)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

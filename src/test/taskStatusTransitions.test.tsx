@@ -45,11 +45,12 @@ function mount(t: OpsTask, actions: TaskAvailableAction[] | 'self' = [], extra: 
   const onActionDone = vi.fn<(r: TaskActionResult) => void>()
   const onActionStale = vi.fn()
   const onComment = extra.onComment ?? vi.fn().mockResolvedValue(undefined)
+  const onClose = vi.fn()
   render(
-    <TaskDetailPanel task={t} open onClose={vi.fn()} onPatch={onPatch} onToggleChecklist={vi.fn()} onComment={onComment} actions={actions === 'self' ? undefined : actions} onActionDone={onActionDone} onActionStale={onActionStale} />,
+    <TaskDetailPanel task={t} open onClose={onClose} onPatch={onPatch} onToggleChecklist={vi.fn()} onComment={onComment} actions={actions === 'self' ? undefined : actions} onActionDone={onActionDone} onActionStale={onActionStale} />,
   )
 
-  return { onPatch, onActionDone, onActionStale, onComment, drawer: screen.getByTestId('task-detail-panel') }
+  return { onPatch, onActionDone, onActionStale, onComment, onClose, drawer: screen.getByTestId('task-detail-panel') }
 }
 
 const done = (status: string, message = 'تم.') => ({
@@ -188,6 +189,53 @@ describe('the task window: status badge + «الإجراء التالي»', () =
     expect(await within(drawer).findByRole('button', { name: 'تسليم للاعتماد والتقييم' })).toBeInTheDocument()
     expect(http.get).toHaveBeenCalledWith('/operations/work-board/tasks/12', { skipErrorToast: true })
     expect(http.post).not.toHaveBeenCalled()
+  })
+
+  it('a failed self-read (500 / network) says so with «إعادة المحاولة», never «the next step is someone else\'s»; the retry reads again', async () => {
+    http.get
+      .mockRejectedValueOnce(httpError(500, { success: false, message: 'Server Error' }))
+      .mockResolvedValueOnce({ data: { success: true, data: { id: 12, title: 'تصميم منشور', status: 'in_progress', priority: 'high', available_actions: [SUBMIT], capabilities: {} }, meta: { department_id: 3 } } })
+    const { drawer } = mount(task(), 'self')
+    expect(await within(drawer).findByTestId('next-action-load-error')).toHaveTextContent('تعذّر تحميل الإجراءات المتاحة لهذه المهمة')
+    expect(within(drawer).queryByTestId('next-action-waiting')).toBeNull()
+
+    await userEvent.click(within(drawer).getByRole('button', { name: 'إعادة المحاولة' }))
+    expect(await within(drawer).findByRole('button', { name: 'تسليم للاعتماد والتقييم' })).toBeInTheDocument()
+    expect(within(drawer).queryByTestId('next-action-load-error')).toBeNull()
+    expect(http.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('a 403 / 404 self-read is «nothing for you here», not an error', async () => {
+    http.get.mockRejectedValueOnce(httpError(404, { success: false }))
+    const { drawer } = mount(task(), 'self')
+    await waitFor(() => expect(http.get).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(within(drawer).queryByTestId('next-action-card')).not.toBeNull())
+    expect(within(drawer).queryByTestId('next-action-load-error')).toBeNull()
+  })
+
+  it('the window cannot be closed while an action is in flight', async () => {
+    let finish!: (v: unknown) => void
+    http.post.mockReturnValue(new Promise((res) => { finish = res }))
+    const { drawer, onClose } = mount(task(), [SUBMIT])
+    await userEvent.click(within(drawer).getByRole('button', { name: 'تسليم للاعتماد والتقييم' }))
+    const close = screen.getByRole('button', { name: 'إغلاق' })
+    await waitFor(() => expect(close).toBeDisabled())
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+
+    finish(done('needs_evaluation'))
+    await waitFor(() => expect(close).not.toBeDisabled())
+    await userEvent.click(close)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('a typed reason is not lost silently: closing asks first', async () => {
+    const { drawer, onClose } = mount(task({ status: 'needs_evaluation' }), [act('return_for_changes', 'إعادة للتعديل', { target_status: 'in_progress', requires_reason: true })])
+    await userEvent.click(within(drawer).getByRole('button', { name: 'إعادة للتعديل' }))
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'السبب' }), 'ينقص الشعار')
+    await userEvent.click(screen.getByRole('button', { name: 'إغلاق' }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(await screen.findByText('تجاهل التغييرات؟')).toBeInTheDocument()
   })
 
   it('comments keep their «إرسال» button and keep posting', async () => {

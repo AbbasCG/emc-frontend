@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import type { ItemRow, ProgramsSummary, RecordsPage } from '@/api/insightsApi'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
+import type { ItemRow, ProgramsSummary, RecordsPage, RegistrationRow } from '@/api/insightsApi'
+import { BLOCK_MISSING, formatInstant } from '@/pages/insights/insightsFormat'
 
 /**
  * «مؤشرات البرامج والمسارات»: the filters live in the URL and reach the API, a null rate reads «—» (never 0%), every number opens its
@@ -88,11 +89,18 @@ function LocationProbe() {
   return <output data-testid="location">{loc.search}</output>
 }
 
-function renderAt(url: string) {
+/** The browser's «رجوع». */
+function BackButton() {
+  const navigate = useNavigate()
+  return <button type="button" data-testid="history-back" onClick={() => navigate(-1)}>back</button>
+}
+
+function renderAt(url: string, before: string[] = []) {
   return render(
-    <MemoryRouter initialEntries={[url]}>
+    <MemoryRouter initialEntries={[...before, url]} initialIndex={before.length}>
       <Routes>
-        <Route path="/dashboard/programs/insights" element={<><ProgramsInsightsPage /><LocationProbe /></>} />
+        <Route path="/dashboard/programs/insights" element={<><ProgramsInsightsPage /><LocationProbe /><BackButton /></>} />
+        <Route path="/dashboard" element={<p data-testid="previous-page">لوحة</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -143,7 +151,7 @@ describe('numbers', () => {
   })
 
   it('workshop requests do not apply to a course / path filter', async () => {
-    api.fetchProgramsInsightsSummary.mockResolvedValue(summary({ workshop_requests: { ...summary().workshop_requests, applicable: false } }))
+    api.fetchProgramsInsightsSummary.mockResolvedValue(summary({ workshop_requests: { ...summary().workshop_requests!, applicable: false } }))
     renderAt('/dashboard/programs/insights?type=course')
     expect(await screen.findByText('طلبات الورش لا تنطبق على فلتر الدورات أو المسارات')).toBeInTheDocument()
   })
@@ -199,5 +207,92 @@ describe('drill-down', () => {
     expect(within(dialog).getByTestId('program-link-workshop-2-text')).toHaveTextContent('ورشة 2')
     // can_open_request false: the request number is plain text
     expect(within(dialog).queryByRole('link', { name: '#31' })).not.toBeInTheDocument()
+  })
+})
+
+describe('day-only dates', () => {
+  function registration(id: number, registeredAt: string | null): RegistrationRow {
+    return {
+      row_id: id,
+      row_kind: 'registration',
+      item: { type: 'workshop', id: 1, slug: 'w-1', title: 'ورشة 1' },
+      source: 'tiktok',
+      source_label: 'تيك توك',
+      attended: false,
+      registered_at: registeredAt,
+      links: { program: { type: 'workshop', id: 1, slug: 'w-1', details_path: null } },
+      can_open_program: false,
+    }
+  }
+
+  it('the registrations window shows registered_at ("2026-12-15") as that date only: no time, no zone shift', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue({
+      metric: 'registrations',
+      data: [registration(7, '2026-12-15'), registration(8, '2026-12-01'), registration(9, null)],
+      pagination: { page: 1, per_page: 20, total: 3, last_page: 1 },
+    })
+    renderAt('/dashboard/programs/insights?drill=registrations')
+    const cell = await screen.findByTestId('registration-day-7')
+    expect(cell.textContent).toBe('15 ديسمبر 2026')
+    expect(cell.textContent).not.toMatch(/\d:\d/)
+    // the first of a month stays the first (a UTC-midnight reading would slide to 30 November west of UTC)
+    expect(screen.getByTestId('registration-day-8').textContent).toBe('1 ديسمبر 2026')
+    expect(screen.getByTestId('registration-day-9').textContent).toBe('—')
+  })
+
+  it('a day-only value never gains a time in any zone, while a full timestamp keeps its time in the viewer zone', () => {
+    expect(formatInstant('2026-12-01', 'America/Los_Angeles')).toBe('1 ديسمبر 2026')
+    expect(formatInstant('2026-12-15', 'Pacific/Kiritimati')).toBe('15 ديسمبر 2026')
+    expect(formatInstant('2026-12-15T22:30:00Z', 'Asia/Riyadh')).toBe('16 ديسمبر 2026، 01:30')
+    expect(formatInstant('2026-02-30', 'Asia/Riyadh')).toBe('—')
+  })
+})
+
+describe('history: a window closes the way it opened', () => {
+  it('opened by a click: closing returns to the entry it came from, so «رجوع» then leaves the page instead of reopening it', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(1)], 1, 1, 1))
+    renderAt('/dashboard/programs/insights?type=workshop', ['/dashboard'])
+    fireEvent.click(await screen.findByTestId('tile-programs-total'))
+    await screen.findByTestId('records-dialog')
+    expect(screen.getByTestId('location').textContent).toContain('drill=programs')
+
+    fireEvent.click(within(screen.getByTestId('records-dialog')).getByRole('button', { name: 'إغلاق النافذة' }))
+    await waitFor(() => expect(screen.queryByTestId('records-dialog')).toBeNull())
+    expect(screen.getByTestId('location').textContent).toBe('?type=workshop')
+
+    fireEvent.click(screen.getByTestId('history-back'))
+    expect(await screen.findByTestId('previous-page')).toBeInTheDocument()
+  })
+
+  it('«رجوع» while the window is open closes it', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(1)], 1, 1, 1))
+    renderAt('/dashboard/programs/insights', ['/dashboard'])
+    fireEvent.click(await screen.findByTestId('tile-programs-total'))
+    await screen.findByTestId('records-dialog')
+    fireEvent.click(screen.getByTestId('history-back'))
+    await waitFor(() => expect(screen.queryByTestId('records-dialog')).toBeNull())
+    expect(screen.getByTestId('location').textContent).toBe('')
+  })
+
+  it('opened by the URL itself (a shared link): closing stays on the page', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(1)], 1, 1, 1))
+    renderAt('/dashboard/programs/insights?drill=programs', ['/dashboard'])
+    const dialog = await screen.findByTestId('records-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق النافذة' }))
+    await waitFor(() => expect(screen.queryByTestId('records-dialog')).toBeNull())
+    expect(screen.getByTestId('programs-insights-page')).toBeInTheDocument()
+    expect(screen.getByTestId('location').textContent).toBe('')
+  })
+})
+
+describe('a summary with omitted blocks', () => {
+  it('renders an empty state per missing block instead of crashing', async () => {
+    api.fetchProgramsInsightsSummary.mockResolvedValue(
+      summary({ programs: null, workshop_requests: null, registrations: null, occupancy: null, sources: [], definitions: {} }),
+    )
+    renderAt('/dashboard/programs/insights')
+    for (const id of ['pi-programs', 'pi-requests', 'pi-registrations', 'pi-occupancy']) {
+      expect(within(await screen.findByTestId(id)).getByText(BLOCK_MISSING)).toBeInTheDocument()
+    }
   })
 })

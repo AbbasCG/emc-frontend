@@ -1,10 +1,16 @@
 import type { DeliveryMode, DrillParams, InsightsFilters, InsightsType, RequestStatus } from '@/api/insightsApi'
-import { formatCount, formatRate, validYmd } from '@/components/programs-manager/attendanceOverviewFilters'
-import { formatInZone } from '@/utils/userTimezone'
+import { formatCount as formatCountBase, formatRate, validYmd } from '@/components/programs-manager/attendanceOverviewFilters'
+import { ARABIC_GREGORIAN_LOCALE, formatInZone } from '@/utils/userTimezone'
 
-export { formatCount }
+/** Shown in a panel whose block the server did not send (an omitted block never breaks the page). */
+export const BLOCK_MISSING = 'لا تتوفر بيانات هذا القسم حاليًا'
 
 /* ── numbers ──────────────────────────────────────────────────────────── */
+
+/** A whole count; a missing or unreadable value is «—», never a crash or a made-up 0. */
+export function formatCount(n: number | null | undefined): string {
+  return typeof n === 'number' && Number.isFinite(n) ? formatCountBase(n) : '—'
+}
 
 /** A 0..1 ratio as a percentage with one decimal; null (nothing to divide by) is «—», never 0%. */
 export function formatRatio(ratio: number | null | undefined): string {
@@ -19,9 +25,29 @@ export function formatHours(hours: number | null | undefined): string {
   return hours >= 24 ? `${h} (${(hours / 24).toFixed(1)} يوم)` : h
 }
 
-/** One instant in the viewer's zone, 24h: «12 ديسمبر 2026، 18:30»; «—» when missing or unreadable. */
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/**
+ * A calendar day the server already resolved in the viewer's zone ("2026-12-15"): the date only, «15 ديسمبر 2026», read as that day
+ * itself (never as UTC midnight shifted into a zone, which could show the day before or a made-up 01:00).
+ */
+export function formatDay(ymd: string | null | undefined): string {
+  const m = DAY_ONLY.exec(ymd ?? '')
+  if (!m) return '—'
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const at = new Date(Date.UTC(y, mo - 1, d))
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== mo - 1 || at.getUTCDate() !== d) return '—'
+
+  return new Intl.DateTimeFormat(ARABIC_GREGORIAN_LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(at)
+}
+
+/**
+ * One instant in the viewer's zone, 24h: «12 ديسمبر 2026، 18:30»; «—» when missing or unreadable. A day-only value (Y-m-d) is shown as
+ * that date alone (see formatDay), so a column the server sends as a day never gains a time or a zone shift.
+ */
 export function formatInstant(iso: string | null | undefined, tz: string): string {
   if (!iso) return '—'
+  if (DAY_ONLY.test(iso)) return formatDay(iso)
   const m = formatInZone(iso, tz)
 
   return m ? `${m.dateLabel}، ${m.startLabel}` : '—'

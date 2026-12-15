@@ -331,6 +331,86 @@ describe('approving step 3 with the setup', () => {
   })
 })
 
+describe('the draft survives a refused approval (only a success replaces it)', () => {
+  it('a refused approve carrying the request back (same setup, new object) keeps what was typed', async () => {
+    serve(atOperations(setup()))
+    mocks.post.mockRejectedValueOnce(
+      conflict(422, {
+        code: 'SCHEDULE_REQUIRED',
+        message: 'اختر موعدًا قبل القبول.',
+        data: atOperations(setup()),
+      }),
+    )
+    mount()
+    const chooser = await screen.findByTestId('schedule-chooser')
+    fireEvent.click(within(chooser).getByRole('radio', { name: /الخيار الأول/ }))
+    fireEvent.change(screen.getByLabelText('طريقة تسجيل الحضور'), { target: { value: 'QR عند الباب' } })
+    fireEvent.change(screen.getByLabelText('رابط الخريطة'), { target: { value: 'https://maps.example.com/typed' } })
+    fireEvent.click(approveButton())
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد اعتماد الموعد والقبول/ }))
+
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText('اختر موعدًا قبل القبول.')).toBeInTheDocument()
+    expect(screen.getByLabelText('طريقة تسجيل الحضور')).toHaveValue('QR عند الباب')
+    expect(screen.getByLabelText('رابط الخريطة')).toHaveValue('https://maps.example.com/typed')
+    expect(screen.getByTestId('save-operations-setup')).toBeEnabled()
+  })
+
+  it('a new server copy while the draft is dirty keeps the typed input; after a successful save the saved copy is the draft', async () => {
+    serve(atOperations(setup()))
+    // the save answers with the stored copy (another field changed elsewhere meanwhile, so the content and time differ)
+    mocks.put.mockResolvedValueOnce({
+      data: {
+        success: true,
+        message: 'تم حفظ متطلبات التجهيز',
+        data: atOperations(setup({ venue: { check_in_method: 'QR', notes: 'من الخادم' }, updated_at: '2026-12-15T10:00:00Z' })),
+      },
+    })
+    mount()
+    const editor = await screen.findByTestId('operations-setup-editor')
+    fireEvent.change(within(editor).getByLabelText('طريقة تسجيل الحضور'), { target: { value: 'QR' } })
+    fireEvent.click(within(editor).getByTestId('save-operations-setup'))
+
+    expect(await screen.findByTestId('setup-message')).toHaveTextContent('تم حفظ متطلبات التجهيز')
+    await waitFor(() => expect(within(editor).getByLabelText('ملاحظات التجهيز')).toHaveValue('من الخادم'))
+    expect(within(editor).getByLabelText('طريقة تسجيل الحضور')).toHaveValue('QR')
+    expect(within(editor).getByTestId('save-operations-setup')).toBeDisabled()
+  })
+})
+
+describe('an old request (no setup) edited at step 3', () => {
+  it('approval waits for the client rule: a mode, then city / address / hall for in person', async () => {
+    serve(atOperations(null))
+    mount()
+    const editor = await screen.findByTestId('operations-setup-editor')
+    const chooser = await screen.findByTestId('schedule-chooser')
+    fireEvent.click(within(chooser).getByRole('radio', { name: /الخيار الأول/ }))
+
+    expect(await screen.findByTestId('setup-missing')).toHaveTextContent('حدّد طريقة تنفيذ الورشة')
+    expect(approveButton()).toBeDisabled()
+
+    fireEvent.click(within(editor).getByRole('radio', { name: 'حضوري' }))
+    await waitFor(() => expect(screen.getByTestId('setup-missing')).toHaveTextContent('المدينة مطلوبة للتنفيذ الحضوري.'))
+    expect(screen.getByTestId('setup-missing')).toHaveTextContent('اسم القاعة مطلوب للتنفيذ الحضوري.')
+    expect(approveButton()).toBeDisabled()
+
+    fireEvent.change(within(editor).getByLabelText('المدينة (مطلوبة للاعتماد)'), { target: { value: 'أمستردام' } })
+    fireEvent.change(within(editor).getByLabelText('العنوان (مطلوب للاعتماد)'), { target: { value: 'Damrak 1' } })
+    fireEvent.change(within(editor).getByLabelText('اسم القاعة (مطلوب للاعتماد)'), { target: { value: 'القاعة الكبرى' } })
+    await waitFor(() => expect(screen.queryByTestId('setup-missing')).toBeNull())
+    expect(approveButton()).toBeEnabled()
+  })
+
+  it('a remote workshop needs only the mode (platform and join details stay optional)', async () => {
+    serve(atOperations(null))
+    mount()
+    const editor = await screen.findByTestId('operations-setup-editor')
+    fireEvent.click(within(editor).getByRole('radio', { name: 'عن بُعد' }))
+    await waitFor(() => expect(screen.queryByTestId('setup-missing')).toBeNull())
+    expect(approveButton()).toBeEnabled()
+  })
+})
+
 describe('internal fields and old requests', () => {
   it('renders internal fields only when the payload carries them', async () => {
     serve(atOperations(setup({ delivery_mode: 'hybrid', remote: { platform: 'Zoom' } })))

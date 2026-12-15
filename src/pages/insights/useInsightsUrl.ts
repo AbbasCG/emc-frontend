@@ -1,14 +1,30 @@
-import { useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { DrillParams, InsightsFilters, InsightsType } from '@/api/insightsApi'
 import { drillFromSearch, filtersFromSearch, filtersKey, itemFromSearch, writeDrill, writeFilters, type DrillState } from './insightsFormat'
 
+/** The history-state mark of an entry this page pushed to open a window (`drill` or `item`). */
+type Opened = 'drill' | 'item'
+const openedBy = (state: unknown): Opened | null => {
+  const v = state !== null && typeof state === 'object' ? (state as { insightsOpened?: unknown }).insightsOpened : null
+
+  return v === 'drill' || v === 'item' ? v : null
+}
+
 /**
  * The URL state of an insights page: the filters, the open drill-down (metric, its keys and page) and, on the quality page, the open
- * per-program window. Filter changes replace the history entry; opening a window pushes one, so «رجوع» closes it.
+ * per-program window. Filter changes replace the history entry. Opening a window pushes one (marked in its history state), and closing
+ * it is the same step undone: back to the entry it was opened from, so «رجوع» after a close never reopens it and «رجوع» while open
+ * closes it. A window that came in with the URL itself (a shared link, a reload) has no such entry behind it, so its close replaces.
  */
 export function useInsightsUrl() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const stateRef = useRef<unknown>(location.state)
+  useEffect(() => {
+    stateRef.current = location.state
+  }, [location.state])
   const search = searchParams.toString()
 
   const sp = useMemo(() => new URLSearchParams(search), [search])
@@ -26,7 +42,7 @@ export function useInsightsUrl() {
 
   const openDrill = useCallback(
     (metric: string, params: DrillParams = {}) => {
-      setSearchParams((prev) => writeDrill(prev, { metric, params, page: 1 }))
+      setSearchParams((prev) => writeDrill(prev, { metric, params, page: 1 }), { state: { insightsOpened: 'drill' satisfies Opened } })
     },
     [setSearchParams],
   )
@@ -37,14 +53,18 @@ export function useInsightsUrl() {
         const current = drillFromSearch(prev)
 
         return current ? writeDrill(prev, { ...current, page }) : prev
-      }, { replace: true })
+      }, { replace: true, state: stateRef.current })
     },
     [setSearchParams],
   )
 
   const closeDrill = useCallback(() => {
-    setSearchParams((prev) => writeDrill(prev, null), { replace: true })
-  }, [setSearchParams])
+    if (openedBy(stateRef.current) === 'drill') {
+      navigate(-1)
+      return
+    }
+    setSearchParams((prev) => writeDrill(prev, null), { replace: true, state: stateRef.current })
+  }, [navigate, setSearchParams])
 
   const openItem = useCallback(
     (type: InsightsType, id: number) => {
@@ -53,19 +73,23 @@ export function useInsightsUrl() {
         next.set('item', `${type}:${id}`)
 
         return next
-      })
+      }, { state: { insightsOpened: 'item' satisfies Opened } })
     },
     [setSearchParams],
   )
 
   const closeItem = useCallback(() => {
+    if (openedBy(stateRef.current) === 'item') {
+      navigate(-1)
+      return
+    }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.delete('item')
 
       return next
-    }, { replace: true })
-  }, [setSearchParams])
+    }, { replace: true, state: stateRef.current })
+  }, [navigate, setSearchParams])
 
   return { filters, filtersKey: key, drill, item, setFilters, openDrill, setDrillPage, closeDrill, openItem, closeItem }
 }

@@ -13,7 +13,7 @@ import { EmptyNote } from '@/components/programs-manager/dashboard/dashboardUi'
 import { resolveDashboardZone } from '@/components/programs-manager/dashboard/dashboardZone'
 import { useAuth } from '@/contexts/AuthContext'
 import InsightsFilterBar from './InsightsFilterBar'
-import { formatCount, formatRatio } from './insightsFormat'
+import { BLOCK_MISSING, formatCount, formatRatio } from './insightsFormat'
 import { Definitions, MetricTile, Panel, RecordsDialog, SourcesTable, SummaryGate } from './InsightsParts'
 import { ItemRowsTable, RegistrationRowsTable, RequestRowsTable } from './InsightsRowTables'
 import { useInsightsLoad } from './useInsightsLoad'
@@ -43,7 +43,7 @@ function drillTitle(drill: DrillState, summary: ProgramsSummary | null): string 
       return `طلبات الورش: ${stage?.label ?? p.stage}`
     }
     case 'registrations': {
-      const source = p.source ? summary?.sources.find((s) => s.source === p.source)?.label ?? p.source : null
+      const source = p.source ? summary?.sources?.find((s) => s.source === p.source)?.label ?? p.source : null
       const what = p.attended === '1' ? 'الحضور' : 'التسجيلات'
 
       return source ? `${what} من ${source}` : what
@@ -105,7 +105,7 @@ export default function ProgramsInsightsPage() {
           drill?.metric === 'workshop_requests' ? (
             <RequestRowsTable rows={rows as RequestRow[]} tz={tz} />
           ) : drill?.metric === 'registrations' ? (
-            <RegistrationRowsTable rows={rows as RegistrationRow[]} tz={tz} />
+            <RegistrationRowsTable rows={rows as RegistrationRow[]} />
           ) : (
             <ItemRowsTable rows={rows as ItemRow[]} tz={tz} />
           )
@@ -118,7 +118,10 @@ export default function ProgramsInsightsPage() {
 function SummaryBody({ s, open }: { s: ProgramsSummary; open: (metric: string, params?: Record<string, string>) => void }) {
   const p = s.programs
   const wr = s.workshop_requests
-  const byType = p.by_type ?? {}
+  const reg = s.registrations
+  const occ = s.occupancy
+  const byType = p?.by_type ?? {}
+  const missing = <EmptyNote message={BLOCK_MISSING} />
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5">
@@ -127,19 +130,21 @@ function SummaryBody({ s, open }: { s: ProgramsSummary; open: (metric: string, p
         eyebrow="البرامج"
         title="البرامج القادمة والمنفَّذة"
         testId="pi-programs"
-        note={`ورش ${formatCount(byType.workshop?.total ?? 0)} · دورات ${formatCount(byType.course?.total ?? 0)} · مسارات ${formatCount(byType.path?.total ?? 0)}`}
+        note={p ? `ورش ${formatCount(byType.workshop?.total ?? 0)} · دورات ${formatCount(byType.course?.total ?? 0)} · مسارات ${formatCount(byType.path?.total ?? 0)}` : undefined}
       >
-        <div className={grid}>
-          <MetricTile label="كل البرامج" value={formatCount(p.total)} onOpen={() => open('programs')} testId="tile-programs-total" />
-          <MetricTile label="القادمة" value={formatCount(p.upcoming)} onOpen={() => open('programs', { state: 'upcoming' })} testId="tile-programs-upcoming" />
-          <MetricTile label="قيد التنفيذ" value={formatCount(p.in_progress)} onOpen={() => open('programs', { state: 'in_progress' })} testId="tile-programs-in_progress" />
-          <MetricTile label="المنفَّذة" value={formatCount(p.executed)} onOpen={() => open('programs', { state: 'executed' })} testId="tile-programs-executed" />
-          <MetricTile label="غير المجدولة" value={formatCount(p.unscheduled)} onOpen={() => open('programs', { state: 'unscheduled' })} testId="tile-programs-unscheduled" />
-        </div>
+        {!p ? missing : (
+          <div className={grid}>
+            <MetricTile label="كل البرامج" value={formatCount(p.total)} onOpen={() => open('programs')} testId="tile-programs-total" />
+            <MetricTile label="القادمة" value={formatCount(p.upcoming)} onOpen={() => open('programs', { state: 'upcoming' })} testId="tile-programs-upcoming" />
+            <MetricTile label="قيد التنفيذ" value={formatCount(p.in_progress)} onOpen={() => open('programs', { state: 'in_progress' })} testId="tile-programs-in_progress" />
+            <MetricTile label="المنفَّذة" value={formatCount(p.executed)} onOpen={() => open('programs', { state: 'executed' })} testId="tile-programs-executed" />
+            <MetricTile label="غير المجدولة" value={formatCount(p.unscheduled)} onOpen={() => open('programs', { state: 'unscheduled' })} testId="tile-programs-unscheduled" />
+          </div>
+        )}
       </Panel>
 
       <Panel id="pi-requests" eyebrow="طلبات الورش" title="طلبات الورش حسب المرحلة" testId="pi-requests" note="الطلبات المقدَّمة داخل الفترة بمرحلتها الحالية.">
-        {!wr.applicable ? (
+        {!wr ? missing : !wr.applicable ? (
           <EmptyNote message="طلبات الورش لا تنطبق على فلتر الدورات أو المسارات" hint="اختر «الكل» أو «ورش» من نوع البرنامج لعرضها." />
         ) : (
           <div className="space-y-3">
@@ -155,8 +160,12 @@ function SummaryBody({ s, open }: { s: ProgramsSummary; open: (metric: string, p
               ))}
             </div>
             <div className={grid}>
-              <MetricTile label={wr.final_approved.label || 'معتمد نهائيًا'} value={formatCount(wr.final_approved.count)} onOpen={() => open('workshop_requests', { stage: 'final_approved' })} testId="tile-stage-final_approved" />
-              <MetricTile label={wr.rejected.label || 'مرفوض'} value={formatCount(wr.rejected.count)} onOpen={() => open('workshop_requests', { stage: 'rejected' })} testId="tile-stage-rejected" tone="attention" />
+              {wr.final_approved ? (
+                <MetricTile label={wr.final_approved.label || 'معتمد نهائيًا'} value={formatCount(wr.final_approved.count)} onOpen={() => open('workshop_requests', { stage: 'final_approved' })} testId="tile-stage-final_approved" />
+              ) : null}
+              {wr.rejected ? (
+                <MetricTile label={wr.rejected.label || 'مرفوض'} value={formatCount(wr.rejected.count)} onOpen={() => open('workshop_requests', { stage: 'rejected' })} testId="tile-stage-rejected" tone="attention" />
+              ) : null}
               <MetricTile label="كل الطلبات" value={formatCount(wr.total)} onOpen={() => open('workshop_requests')} testId="tile-requests-total" />
             </div>
           </div>
@@ -165,22 +174,24 @@ function SummaryBody({ s, open }: { s: ProgramsSummary; open: (metric: string, p
 
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
         <Panel id="pi-registrations" eyebrow="المشاركون" title="التسجيلات والحضور" testId="pi-registrations">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <MetricTile label="التسجيلات" value={formatCount(s.registrations.registrations)} onOpen={() => open('registrations')} testId="tile-registrations" />
-            <MetricTile label="الحضور" value={formatCount(s.registrations.attendees)} onOpen={() => open('registrations', { attended: '1' })} testId="tile-attendees" />
-            <MetricTile label="نسبة الحضور" value={formatRatio(s.registrations.attendance_rate)} testId="tile-attendance-rate" />
-          </div>
+          {!reg ? missing : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <MetricTile label="التسجيلات" value={formatCount(reg.registrations)} onOpen={() => open('registrations')} testId="tile-registrations" />
+              <MetricTile label="الحضور" value={formatCount(reg.attendees)} onOpen={() => open('registrations', { attended: '1' })} testId="tile-attendees" />
+              <MetricTile label="نسبة الحضور" value={formatRatio(reg.attendance_rate)} testId="tile-attendance-rate" />
+            </div>
+          )}
         </Panel>
 
         <Panel id="pi-occupancy" eyebrow="المقاعد" title="إشغال المقاعد" testId="pi-occupancy" note="للبرامج التي لها سعة معتمدة فقط.">
-          {s.occupancy.items_with_capacity === 0 ? (
+          {!occ ? missing : occ.items_with_capacity === 0 ? (
             <EmptyNote message="لا توجد برامج بسعة معتمدة ضمن الفلاتر" />
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <MetricTile label="برامج لها سعة" value={formatCount(s.occupancy.items_with_capacity)} onOpen={() => open('occupancy')} testId="tile-occupancy-items" />
-              <MetricTile label="نسبة الإشغال" value={formatRatio(s.occupancy.occupancy_rate)} testId="tile-occupancy-rate" />
-              <MetricTile label="السعة" value={formatCount(s.occupancy.capacity)} />
-              <MetricTile label="المسجّلون فيها" value={formatCount(s.occupancy.registrations)} />
+              <MetricTile label="برامج لها سعة" value={formatCount(occ.items_with_capacity)} onOpen={() => open('occupancy')} testId="tile-occupancy-items" />
+              <MetricTile label="نسبة الإشغال" value={formatRatio(occ.occupancy_rate)} testId="tile-occupancy-rate" />
+              <MetricTile label="السعة" value={formatCount(occ.capacity)} />
+              <MetricTile label="المسجّلون فيها" value={formatCount(occ.registrations)} />
             </div>
           )}
         </Panel>

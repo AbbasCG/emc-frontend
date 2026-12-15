@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import {
   downloadQualityInsightsCsv,
+  EXPORT_FAILED,
+  InsightsExportError,
   fetchQualityInsightsRecords,
   fetchQualityInsightsSummary,
   type ExportDataset,
@@ -17,7 +19,7 @@ import { resolveDashboardZone } from '@/components/programs-manager/dashboard/da
 import { useAuth } from '@/contexts/AuthContext'
 import { errorToast } from '@/lib/toast'
 import InsightsFilterBar from './InsightsFilterBar'
-import { formatCount, formatHours, formatInstant, formatRatio, periodBasisLabel } from './insightsFormat'
+import { BLOCK_MISSING, formatCount, formatHours, formatInstant, formatRatio, periodBasisLabel } from './insightsFormat'
 import { CountButton, Definitions, GuardedLink, MetricTile, Panel, RecordsDialog, ScrollTable, SummaryGate, td, th } from './InsightsParts'
 import { ItemRowsTable, REASON_UNAVAILABLE, RequestRowsTable, StepRowsTable } from './InsightsRowTables'
 import QualityItemDialog from './QualityItemDialog'
@@ -42,7 +44,7 @@ function stepLabel(summary: QualitySummary | null, step: string | undefined): st
   if (!step) return ''
   const n = Number(step)
 
-  return summary?.decisions.by_step.find((r) => r.step === n)?.label ?? `المرحلة ${step}`
+  return summary?.decisions?.by_step.find((r) => r.step === n)?.label ?? `المرحلة ${step}`
 }
 
 function drillTitle(drill: DrillState, s: QualitySummary | null): string {
@@ -50,7 +52,7 @@ function drillTitle(drill: DrillState, s: QualitySummary | null): string {
   switch (drill.metric) {
     case 'requests': {
       if (!p.stage) return 'كل الطلبات المقدَّمة'
-      const st = s?.workshop_requests.stages.find((x) => x.stage === p.stage)
+      const st = s?.workshop_requests?.stages.find((x) => x.stage === p.stage)
 
       return `الطلبات: ${st?.label ?? p.stage}`
     }
@@ -101,8 +103,8 @@ export default function QualityInsightsPage() {
     setExporting(true)
     try {
       await downloadQualityInsightsCsv(filters, tz, dataset)
-    } catch {
-      errorToast('تعذّر تصدير الملف. أعد المحاولة.')
+    } catch (e) {
+      errorToast(e instanceof InsightsExportError ? e.message : EXPORT_FAILED)
     } finally {
       setExporting(false)
     }
@@ -192,34 +194,41 @@ export default function QualityInsightsPage() {
 }
 
 function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (metric: string, params?: Record<string, string>) => void }) {
-  const att = s.completeness.attendance
-  const ev = s.completeness.evaluation
-  const durations = s.step_durations.filter((d) => d.measured > 0)
+  const att = s.completeness?.attendance ?? null
+  const ev = s.completeness?.evaluation ?? null
+  const durations = s.step_durations.filter((d) => (d.measured ?? 0) > 0)
   const decisionsBasis = periodBasisLabel(s.period_basis?.decisions)
+  const pending = s.pending
+  const decisions = s.decisions
+  const rejections = s.rejections
+  const missing = <EmptyNote message={BLOCK_MISSING} />
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5">
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
         <Panel id="qi-pending" eyebrow="بانتظار المراجعة" title="طلبات تنتظر قرار الجودة" testId="qi-pending" note={`الطلبات المقدَّمة داخل الفترة (حسب ${periodBasisLabel(s.period_basis?.requests)}).`}>
-          <div className="grid grid-cols-2 gap-2">
-            <MetricTile
-              label={`المراجعة الأولى${s.pending.first_review.label ? ` (${s.pending.first_review.label})` : ''}`}
-              value={formatCount(s.pending.first_review.count)}
-              onOpen={() => open('pending', { step: '1' })}
-              testId="tile-pending-first"
-              tone={s.pending.first_review.count > 0 ? 'attention' : 'plain'}
-            />
-            <MetricTile
-              label={`المراجعة النهائية${s.pending.final_review.label ? ` (${s.pending.final_review.label})` : ''}`}
-              value={formatCount(s.pending.final_review.count)}
-              onOpen={() => open('pending', { step: '6' })}
-              testId="tile-pending-final"
-              tone={s.pending.final_review.count > 0 ? 'attention' : 'plain'}
-            />
-          </div>
+          {!pending ? missing : (
+            <div className="grid grid-cols-2 gap-2">
+              <MetricTile
+                label={`المراجعة الأولى${pending.first_review?.label ? ` (${pending.first_review.label})` : ''}`}
+                value={formatCount(pending.first_review?.count)}
+                onOpen={pending.first_review ? () => open('pending', { step: '1' }) : undefined}
+                testId="tile-pending-first"
+                tone={(pending.first_review?.count ?? 0) > 0 ? 'attention' : 'plain'}
+              />
+              <MetricTile
+                label={`المراجعة النهائية${pending.final_review?.label ? ` (${pending.final_review.label})` : ''}`}
+                value={formatCount(pending.final_review?.count)}
+                onOpen={pending.final_review ? () => open('pending', { step: '6' }) : undefined}
+                testId="tile-pending-final"
+                tone={(pending.final_review?.count ?? 0) > 0 ? 'attention' : 'plain'}
+              />
+            </div>
+          )}
         </Panel>
 
         <Panel id="qi-review-time" eyebrow="زمن المراجعة" title="متوسط ووسيط زمن المراجعة" testId="qi-review-time" note={`من دخول الطلب المرحلة حتى قرارها، للقرارات داخل الفترة حسب ${decisionsBasis}.`}>
+          {s.review_time.length === 0 ? missing : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {s.review_time.map((r) => (
               <div key={r.step} className="min-w-0 rounded-xl border border-navy/8 bg-slate-50/70 p-3" data-testid={`review-time-${r.step}`}>
@@ -236,16 +245,19 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
               </div>
             ))}
           </div>
+          )}
         </Panel>
       </div>
 
       <Panel id="qi-decisions" eyebrow="القرارات" title="الموافقات والرفض" testId="qi-decisions" note={`قرارات المراحل داخل الفترة حسب ${decisionsBasis}.`}>
+        {!decisions && !rejections ? missing : (
         <div className="space-y-3">
           <div className={grid}>
-            <MetricTile label="موافقات الجودة" value={formatCount(s.decisions.quality.approved)} hint="المراجعة الأولى والنهائية" testId="tile-quality-approved" />
-            <MetricTile label="رفض الجودة" value={formatCount(s.decisions.quality.rejected)} hint="المراجعة الأولى والنهائية" testId="tile-quality-rejected" />
-            <MetricTile label="كل قرارات الرفض" value={formatCount(s.rejections.total)} onOpen={() => open('rejections')} testId="tile-rejections-total" />
+            <MetricTile label="موافقات الجودة" value={formatCount(decisions?.quality?.approved)} hint="المراجعة الأولى والنهائية" testId="tile-quality-approved" />
+            <MetricTile label="رفض الجودة" value={formatCount(decisions?.quality?.rejected)} hint="المراجعة الأولى والنهائية" testId="tile-quality-rejected" />
+            <MetricTile label="كل قرارات الرفض" value={formatCount(rejections?.total)} onOpen={rejections ? () => open('rejections') : undefined} testId="tile-rejections-total" />
           </div>
+          {decisions && decisions.by_step.length > 0 ? (
           <ScrollTable label="القرارات حسب المرحلة" minWidth="min-w-[34rem]">
             <thead>
               <tr>
@@ -254,12 +266,12 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
               </tr>
             </thead>
             <tbody>
-              {s.decisions.by_step.map((row) => (
+              {decisions.by_step.map((row) => (
                 <tr key={row.step}>
                   <th scope="row" className={`${td} font-black text-navy`}>{`${formatCount(row.step)}. ${row.label}`}</th>
                   {(['approved', 'rejected', 'acknowledged', 'skipped'] as const).map((k) => (
                     <td key={k} className={`${td} tabular-nums`}>
-                      {row[k] > 0 ? (
+                      {(row[k] ?? 0) > 0 ? (
                         <CountButton value={row[k]} label={`${DECISION_LABELS[k]} — ${row.label}`} onOpen={() => open('decisions', { step: String(row.step), decision: k })} testId={`decision-${row.step}-${k}`} />
                       ) : formatCount(row[k])}
                     </td>
@@ -268,15 +280,17 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
               ))}
             </tbody>
           </ScrollTable>
+          ) : null}
         </div>
+        )}
       </Panel>
 
       <Panel id="qi-rejections" eyebrow="الرفض" title="أحدث أسباب الرفض" testId="qi-rejections">
-        {s.rejections.latest.length === 0 ? (
+        {!rejections ? missing : rejections.latest.length === 0 ? (
           <EmptyNote message="لا توجد قرارات رفض في الفترة" />
         ) : (
           <ul className="space-y-2" data-testid="latest-rejections">
-            {s.rejections.latest.map((r, i) => (
+            {rejections.latest.map((r, i) => (
               <li key={`${r.workshop_request_id}:${r.step}:${i}`} className="min-w-0 rounded-xl border border-navy/8 px-3 py-2.5 text-[12px]" data-testid={`rejection-${r.workshop_request_id}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <GuardedLink to={r.links?.workshop_request?.path} can={r.can_open_request} testId={`rejection-link-${r.workshop_request_id}`}>
@@ -322,16 +336,18 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
         </Panel>
 
         <Panel id="qi-cycle" eyebrow="الدورة كاملة" title="من التقديم حتى الاعتماد النهائي" testId="qi-cycle" note={`للاعتمادات النهائية داخل الفترة حسب ${decisionsBasis}.`}>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <MetricTile label="اعتمادات نهائية" value={formatCount(s.cycle.final_approvals)} onOpen={() => open('cycle')} testId="tile-cycle-count" />
-            <MetricTile label="المتوسط" value={formatHours(s.cycle.avg_hours)} testId="tile-cycle-avg" />
-            <MetricTile label="الوسيط" value={formatHours(s.cycle.median_hours)} testId="tile-cycle-median" />
-          </div>
+          {!s.cycle ? missing : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <MetricTile label="اعتمادات نهائية" value={formatCount(s.cycle.final_approvals)} onOpen={() => open('cycle')} testId="tile-cycle-count" />
+              <MetricTile label="المتوسط" value={formatHours(s.cycle.avg_hours)} testId="tile-cycle-avg" />
+              <MetricTile label="الوسيط" value={formatHours(s.cycle.median_hours)} testId="tile-cycle-median" />
+            </div>
+          )}
         </Panel>
       </div>
 
       <Panel id="qi-stages" eyebrow="الطلبات" title="الطلبات حسب المرحلة" testId="qi-stages" note={`الطلبات المقدَّمة داخل الفترة (حسب ${periodBasisLabel(s.period_basis?.requests)}).`}>
-        {!s.workshop_requests.applicable ? (
+        {!s.workshop_requests ? missing : !s.workshop_requests.applicable ? (
           <EmptyNote message="طلبات الورش لا تنطبق على فلتر الدورات أو المسارات" />
         ) : (
           <div className={grid}>
@@ -345,24 +361,28 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
 
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
         <Panel id="qi-attendance" eyebrow="اكتمال الحضور" title="اكتمال الحضور في البرامج المنفَّذة" testId="qi-attendance" note={`البرامج المنفَّذة ضمن الفترة (حسب ${periodBasisLabel(s.period_basis?.programs)}).`}>
+          {!att ? missing : (
           <div className="grid grid-cols-2 gap-2">
             <MetricTile label="برامج منفَّذة" value={formatCount(att.programs_executed)} onOpen={() => open('executed_programs')} testId="tile-executed" />
-            <MetricTile label="بلا حضور مثبت" value={formatCount(att.without_attendance)} onOpen={() => open('executed_programs', { missing: 'attendance' })} testId="tile-missing-attendance" tone={att.without_attendance > 0 ? 'attention' : 'plain'} />
+            <MetricTile label="بلا حضور مثبت" value={formatCount(att.without_attendance)} onOpen={() => open('executed_programs', { missing: 'attendance' })} testId="tile-missing-attendance" tone={(att.without_attendance ?? 0) > 0 ? 'attention' : 'plain'} />
             <MetricTile label="نسبة البرامج ذات الحضور" value={formatRatio(att.rate)} testId="tile-attendance-coverage" />
             <MetricTile label="نسبة الحضور" value={formatRatio(att.attendance_rate)} hint={`${formatCount(att.attendees)} من ${formatCount(att.registrations)}`} testId="tile-attendance-rate" />
             <MetricTile label="كشوف معتمدة" value={formatRatio(att.sheet_rate)} hint={`${formatCount(att.sheets_approved)} من ${formatCount(att.meetings_started)} لقاء`} testId="tile-sheet-rate" />
             <MetricTile label="بكشوف غير معتمدة" value={formatCount(att.programs_with_pending_sheets)} onOpen={() => open('executed_programs', { missing: 'sheets' })} testId="tile-missing-sheets" />
           </div>
+          )}
         </Panel>
 
         <Panel id="qi-evaluation" eyebrow="اكتمال التقييم" title="اكتمال التقييم في البرامج المنفَّذة" testId="qi-evaluation" note="عدد المقيّمين = عدد الردود المستلمة.">
+          {!ev ? missing : (
           <div className="grid grid-cols-2 gap-2">
             <MetricTile label="بدعوات تقييم" value={formatCount(ev.with_evaluation)} hint={`التغطية ${formatRatio(ev.coverage_rate)}`} testId="tile-with-evaluation" />
-            <MetricTile label="بلا دعوات تقييم" value={formatCount(ev.without_evaluation)} onOpen={() => open('executed_programs', { missing: 'evaluation' })} testId="tile-missing-evaluation" tone={ev.without_evaluation > 0 ? 'attention' : 'plain'} />
+            <MetricTile label="بلا دعوات تقييم" value={formatCount(ev.without_evaluation)} onOpen={() => open('executed_programs', { missing: 'evaluation' })} testId="tile-missing-evaluation" tone={(ev.without_evaluation ?? 0) > 0 ? 'attention' : 'plain'} />
             <MetricTile label="بلا ردود" value={formatCount(ev.without_responses)} onOpen={() => open('executed_programs', { missing: 'responses' })} testId="tile-missing-responses" />
             <MetricTile label="عدد المقيّمين" value={formatCount(ev.evaluators)} hint={`من ${formatCount(ev.invitations_sent)} دعوة`} testId="tile-evaluators" />
             <MetricTile label="نسبة الاستجابة" value={formatRatio(ev.response_rate)} testId="tile-response-rate" />
           </div>
+          )}
         </Panel>
       </div>
 
