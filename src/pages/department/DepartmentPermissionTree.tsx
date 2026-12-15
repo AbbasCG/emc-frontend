@@ -1,236 +1,193 @@
-import { useEffect, useState } from 'react';
-import apiClient from '../../api/axios';
-import { Shield, ShieldOff, Check, X, Users, ChevronRight, Lock } from 'lucide-react';
-import { permissionNoteAr } from '@/utils/permissionLabels';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { Building2, RefreshCw } from 'lucide-react'
+import { fetchDelegationDepartments, type DelegationDepartmentsResult } from '@/api/departmentDelegationApi'
+import { getApiErrorMessage, getApiMessageOr } from '@/api/apiErrors'
+import DepartmentMembersPanel from '@/components/department/DepartmentMembersPanel'
+import { DashboardPageShell } from '@/components/ui'
+import { useOptionalAuth } from '@/contexts/AuthContext'
+import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/pages/super-admin/crud/shared/States'
+import { normalizeRole } from '@/utils/dashboardAccess'
+import { cn } from '@/lib/utils'
 
-interface Employee {
-  id: number;
-  name: string;
-  email: string;
-  role: string;
-}
+/**
+ * «صلاحيات أعضاء الإدارة» — /dashboard/department/permissions.
+ *
+ * A department manager (departments.leader_id of an ACTIVE department) grants or revokes the department's catalog permissions
+ * to its active members. Which departments, which permissions and which actions are allowed all come from the server
+ * (/api/department-delegation/*); this page only renders them.
+ *
+ * super_admin / tech_admin also keep the previous per-employee tree (/api/department/employees/*) in a second tab, since its
+ * global scope is still served by the backend. A leader always lands on the members view.
+ */
 
-interface PermissionNode {
-  id: number;
-  parent_id: number | null;
-  node_type: string;
-  key: string;
-  label_ar: string;
-  label_en: string | null;
-  permission_name: string | null;
-  has_permission: boolean;
-  can_delegate: boolean;
-  assignment_state?: 'inherited' | 'granted' | 'denied' | 'none';
-  is_system: boolean;
+const LegacyPermissionTree = lazy(() => import('@/components/department/LegacyPermissionTree'))
+
+type Tab = 'members' | 'legacy'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'members', label: 'أعضاء الإدارة' },
+  { id: 'legacy', label: 'شجرة الصلاحيات (الإدارة المركزية)' },
+]
+
+type DepartmentsState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: DelegationDepartmentsResult }
+
+function departmentName(d: { name_ar: string; name: string }): string {
+  return d.name_ar || d.name
 }
 
 export default function DepartmentPermissionTree() {
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
-  const [tree, setTree] = useState<PermissionNode[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const auth = useOptionalAuth()
+  const role = normalizeRole(auth?.user?.role ?? null)
+  const isRoot = role === 'super_admin' || role === 'tech_admin'
 
-  const fetchEmployees = async () => {
+  const [state, setState] = useState<DepartmentsState>({ status: 'loading' })
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [chosenTab, setChosenTab] = useState<Tab | null>(null)
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ members: null, legacy: null })
+
+  const load = useCallback(async () => {
+    setState({ status: 'loading' })
     try {
-      const response = await apiClient.get('/department/employees');
-      if (response.data.success) {
-        setEmployees(response.data.employees);
-      }
-    } catch {
-      setError('فشل في جلب قائمة الموظفين');
+      const data = await fetchDelegationDepartments()
+      setState({ status: 'ready', data })
+    } catch (e) {
+      setState({ status: 'error', message: getApiMessageOr(e, getApiErrorMessage(e)) })
     }
-  };
+  }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the loading flag must flip before the request starts, whenever its inputs change
-    void fetchEmployees();
-  }, []);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the loading state must be set before the request starts
+    void load()
+  }, [load])
 
-  const fetchTree = async (employee: Employee) => {
-    setIsLoading(true);
-    setSelectedEmployee(employee);
-    try {
-      const response = await apiClient.get(`/department/employees/${employee.id}/permission-tree`);
-      if (response.data.success) {
-        setTree(response.data.tree);
-      }
-    } catch {
-      setError('فشل في جلب شجرة الصلاحيات للموظف');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const managesAny = state.status === 'ready' && state.data.manages_any_department && state.data.departments.length > 0
+  // A root account that manages no department starts on the tree it can actually use; everyone else on the members view.
+  const tab: Tab = !isRoot ? 'members' : (chosenTab ?? (state.status === 'ready' && !managesAny ? 'legacy' : 'members'))
 
-  const togglePermission = async (node: PermissionNode) => {
-    if (!node.can_delegate || !selectedEmployee || node.is_system) return;
+  const departments = state.status === 'ready' ? state.data.departments : []
+  const selected = departments.find((d) => d.id === selectedId) ?? departments[0] ?? null
 
-    const action = node.has_permission ? 'revoke' : 'grant';
-    const oldHasPermission = node.has_permission;
-    const oldState = node.assignment_state;
-    
-    // Optimistic UI update
-    setTree(prev => prev.map(n => n.id === node.id ? { 
-      ...n, 
-      has_permission: !oldHasPermission,
-      assignment_state: oldHasPermission ? 'denied' : 'granted'
-    } : n));
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    const index = TABS.findIndex((t) => t.id === tab)
+    // RTL: the arrow pointing at the reading direction (left) moves forward.
+    const next =
+      e.key === 'Home' ? 0
+      : e.key === 'End' ? TABS.length - 1
+      : (index + (e.key === 'ArrowLeft' ? 1 : -1) + TABS.length) % TABS.length
+    const id = TABS[next].id
+    setChosenTab(id)
+    tabRefs.current[id]?.focus()
+  }
 
-    try {
-      await apiClient.post(`/department/employees/${selectedEmployee.id}/permissions/${action}`, {
-        permission_name: node.permission_name
-      });
-    } catch (err: unknown) {
-      // Revert on error
-      setTree(prev => prev.map(n => n.id === node.id ? { 
-        ...n, 
-        has_permission: oldHasPermission,
-        assignment_state: oldState
-      } : n));
-      setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || 'حدث خطأ أثناء تعديل الصلاحية');
-    }
-  };
-
-  const getButtonStyles = (node: PermissionNode) => {
-    if (node.is_system) {
-      return {
-        className: 'bg-red-50 text-red-600 border border-red-200 cursor-not-allowed',
-        icon: <ShieldOff className="w-4 h-4" />,
-        text: 'مقفلة للنظام'
-      };
-    }
-
-    if (!node.can_delegate) {
-      return {
-        className: 'bg-gray-50 text-gray-400 border border-gray-200 cursor-not-allowed',
-        icon: <Lock className="w-4 h-4" />,
-        text: 'ممنوعة/خارج النطاق'
-      };
-    }
-
-    if (node.assignment_state === 'inherited') {
-      return {
-        className: 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100',
-        icon: <Check className="w-4 h-4" />,
-        text: 'موروثة (سحب)'
-      };
-    }
-
-    if (node.has_permission) {
-      return {
-        className: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200',
-        icon: <Check className="w-4 h-4" />,
-        text: 'ممنوحة من المدير'
-      };
-    }
-
-    return {
-      className: 'bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50',
-      icon: <ChevronRight className="w-4 h-4" />,
-      text: 'قابلة للتفويض (منح)'
-    };
-  };
-
-  const renderNode = (node: PermissionNode) => {
-    const btnStyle = getButtonStyles(node);
-
-    return (
-      <div key={node.id} className="flex items-center justify-between p-3 border-b border-gray-100 hover:bg-gray-50 transition-colors">
-        <div className="flex items-center gap-3">
-          {node.node_type === 'section' ? <Shield className="w-5 h-5 text-indigo-500" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
-          <div>
-            <p className={`text-sm ${node.node_type === 'section' ? 'font-bold text-gray-900' : 'text-gray-700'}`}>
-              {node.label_ar}
-            </p>
-            {node.is_system && <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full mt-1 inline-block">صلاحية نظام مقفلة</span>}
-            {permissionNoteAr(node.permission_name ?? '') ? <p data-testid="permission-note" className="mt-1 max-w-md rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium leading-relaxed text-amber-800">{permissionNoteAr(node.permission_name ?? '')}</p> : null}
-          </div>
-        </div>
-        
-        {node.permission_name && (
-          <button
-            onClick={() => togglePermission(node)}
-            disabled={!node.can_delegate || node.is_system}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${btnStyle.className}`}
-          >
-            {btnStyle.icon}
-            {btnStyle.text}
-          </button>
-        )}
+  const tabs =
+    isRoot ?
+      <div role="tablist" aria-label="طريقة العرض" className="flex flex-wrap gap-2">
+        {TABS.map((t) => {
+          const active = tab === t.id
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el
+              }}
+              id={`dmp-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`dmp-panel-${t.id}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setChosenTab(t.id)}
+              onKeyDown={onTabKeyDown}
+              className={cn(
+                'min-h-[38px] rounded-xl px-4 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue focus-visible:ring-offset-2',
+                active ? 'bg-deepBlue text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+              )}
+            >
+              {t.label}
+            </button>
+          )
+        })}
       </div>
-    );
-  };
+    : undefined
+
+  const membersView =
+    state.status === 'loading' ? <LoadingPanel label="جارٍ تحميل إداراتك…" />
+    : state.status === 'error' ?
+      <div className="space-y-2">
+        <ErrorPanel title="تعذّر تحميل الإدارات" hint={state.message} />
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          إعادة المحاولة
+        </button>
+      </div>
+    : !managesAny || !selected ?
+      <EmptyPanel
+        title="لا تدير أي إدارة نشطة حاليًا"
+        subtitle="هذه الصفحة لمدير الإدارة: يمنح أعضاء إدارته صلاحياتها أو يسحبها منهم. إن كنت مديرًا لإدارة ولا تظهر هنا، تواصل مع الإدارة المركزية."
+      />
+    : <div className="space-y-5">
+        <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          {departments.length > 1 ?
+            <div className="flex w-full flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <label htmlFor="dmp-department" className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                <Building2 className="h-4 w-4 text-slate-400" aria-hidden />
+                الإدارة
+              </label>
+              <select
+                id="dmp-department"
+                value={selected.id}
+                onChange={(e) => setSelectedId(Number(e.target.value))}
+                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-navy outline-none transition focus:border-customBlue focus:ring-2 focus:ring-customBlue/20 sm:max-w-sm"
+              >
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {departmentName(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          : <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-navy">
+              <Building2 className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              <span className="text-xs text-slate-500">الإدارة:</span>
+              <span className="min-w-0 break-words">{departmentName(selected)}</span>
+            </p>
+          }
+          <span className="shrink-0 text-xs font-bold text-slate-500">
+            صلاحيات قابلة للتفويض: {selected.catalog_count}
+          </span>
+        </div>
+
+        <DepartmentMembersPanel key={selected.id} department={selected} />
+      </div>
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 font-readex">إدارة تفويض الصلاحيات</h1>
-        <p className="text-gray-600 mt-2">قم بمنح أو سحب الصلاحيات من موظفي الإدارات التابعة لك.</p>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 text-red-700 p-4 rounded-xl mb-6 flex justify-between items-center">
-          <p>{error}</p>
-          <button onClick={() => setError(null)}><X className="w-5 h-5" /></button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Employees List */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-4 border-b border-gray-100 bg-gray-50/50">
-            <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-              <Users className="w-5 h-5 text-indigo-500" />
-              الموظفون التابعون
-            </h2>
+    <div dir="rtl" className="mx-auto max-w-5xl space-y-6 p-4 text-right font-readex sm:p-6">
+      <DashboardPageShell
+        title="صلاحيات أعضاء الإدارة"
+        description="امنح أعضاء إدارتك صلاحياتها أو اسحبها منهم. ما يأتي من الإدارة المركزية أو من إدارة أخرى يظهر للعرض فقط."
+        tabs={tabs}
+      >
+        {isRoot ?
+          <div id={`dmp-panel-${tab}`} role="tabpanel" aria-labelledby={`dmp-tab-${tab}`}>
+            {tab === 'members' ?
+              membersView
+            : <Suspense fallback={<LoadingPanel label="جارٍ تحميل شجرة الصلاحيات…" />}>
+                <LegacyPermissionTree />
+              </Suspense>
+            }
           </div>
-          <div className="divide-y divide-gray-100 max-h-[600px] overflow-y-auto">
-            {employees.length === 0 ? (
-              <div className="p-6 text-center text-gray-500">لا يوجد موظفين في نطاقك.</div>
-            ) : (
-              employees.map(emp => (
-                <button
-                  key={emp.id}
-                  onClick={() => fetchTree(emp)}
-                  className={`w-full text-right p-4 transition-colors hover:bg-gray-50 flex flex-col gap-1 ${selectedEmployee?.id === emp.id ? 'bg-indigo-50/50 border-r-4 border-indigo-500' : ''}`}
-                >
-                  <span className="font-medium text-gray-900">{emp.name}</span>
-                  <span className="text-xs text-gray-500">{emp.email} • {emp.role}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Permission Tree */}
-        <div className="md:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          {!selectedEmployee ? (
-            <div className="h-[400px] flex flex-col items-center justify-center text-gray-400 gap-4">
-              <Shield className="w-12 h-12 opacity-20" />
-              <p>اختر موظفاً لاستعراض شجرة الصلاحيات الخاصة به</p>
-            </div>
-          ) : isLoading ? (
-            <div className="h-[400px] flex items-center justify-center">
-              <div className="animate-spin w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div>
-            </div>
-          ) : (
-            <>
-              <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
-                <div>
-                  <h2 className="font-semibold text-gray-900">صلاحيات: {selectedEmployee.name}</h2>
-                  <p className="text-sm text-gray-500">يمكنك تعديل الصلاحيات المفوضة لك فقط.</p>
-                </div>
-              </div>
-              <div className="p-4 max-h-[600px] overflow-y-auto">
-                {/* Render sections and their children recursively or linearly since they are ordered */}
-                <div className="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
-                  {tree.map(node => renderNode(node))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+        : membersView}
+      </DashboardPageShell>
     </div>
-  );
+  )
 }

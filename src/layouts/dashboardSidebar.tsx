@@ -1035,7 +1035,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
           defaultOpen: false,
           items: [
             { label: 'الهيكلة والتسكين الإداري', href: '/dashboard/department/structure', icon: FolderTree },
-            { label: 'تفويض الصلاحيات', href: '/dashboard/department/permissions', icon: ShieldCheck },
+            { label: 'صلاحيات أعضاء الإدارة', href: '/dashboard/department/permissions', icon: ShieldCheck },
             { label: 'صالة الاجتماعات', href: '/dashboard/department/meeting-lounge', icon: Presentation },
             membersNavItem(),
           ],
@@ -1073,7 +1073,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         title: 'إدارة الفريق والهيكلة',
         items: [
           { label: 'الهيكلة والتسكين الإداري', href: '/dashboard/department/structure', icon: FolderTree },
-          { label: 'تفويض الصلاحيات', href: '/dashboard/department/permissions', icon: ShieldCheck },
+          { label: 'صلاحيات أعضاء الإدارة', href: '/dashboard/department/permissions', icon: ShieldCheck },
           { label: 'التقارير الأسبوعية', href: '/dashboard/operations/weekly-reports', icon: FileBarChart },
           { label: 'تقارير الاجتماعات', href: '/dashboard/operations/meeting-reports', icon: Calendar },
           membersNavItem(),
