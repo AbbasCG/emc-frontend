@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, PauseCircle } from 'lucide-react'
+import { AlertTriangle, Check, Clock3, PauseCircle } from 'lucide-react'
 import {
   PLATFORM_CODES,
   PLATFORM_LABELS,
@@ -12,7 +12,7 @@ import {
   type VersionStatus,
 } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { PLATFORM_MARK, PLATFORM_ORDER, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+import { isPast, PLATFORM_MARK, PLATFORM_ORDER, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
 
 /** Small presentational pieces shared by the planner and the content card. */
 
@@ -164,5 +164,17 @@ export function PlatformPicker({
         )
       })}
     </div>
+  )
+}
+
+/** «الموعد مضى»: a proposed / due time already behind us. A warning only, never a block. */
+export function PastChip({ at, label = 'الموعد مضى' }: { at: string | null | undefined; label?: string }) {
+  if (!isPast(at)) return null
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200" data-testid="past-chip">
+      <Clock3 size={12} aria-hidden="true" />
+      {label}
+    </span>
   )
 }

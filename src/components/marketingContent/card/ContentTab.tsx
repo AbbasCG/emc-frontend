@@ -50,9 +50,14 @@ function PlanningFacts({ piece }: { piece: Piece }) {
       {piece.import_notes.length > 0 && (
         <details>
           <summary className="cursor-pointer text-[12px] font-black text-navy emc-focus-ring">ملاحظات الاستيراد ({piece.import_notes.length})</summary>
-          <ul className="mt-1.5 space-y-1">
-            {piece.import_notes.map((n, i) => <li key={i} className="whitespace-pre-wrap text-[12px] font-semibold text-ink-600">{n}</li>)}
-          </ul>
+          <dl className="mt-1.5 space-y-1 text-[12px]">
+            {piece.import_notes.map((n) => (
+              <div key={n.key} className="flex flex-wrap gap-x-1.5">
+                {n.label && <dt className="font-black text-ink-500">{n.label}:</dt>}
+                <dd className="whitespace-pre-wrap font-semibold text-ink-600">{n.value}</dd>
+              </div>
+            ))}
+          </dl>
         </details>
       )}
     </section>

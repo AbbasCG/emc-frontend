@@ -16,6 +16,8 @@ export interface AddDraft {
   title: string
   slot: PlanSlot
   platforms: Platform[]
+  /** Platforms picked by hand: a suggestion never overwrites them. */
+  manualPlatforms: boolean
   audience: string
   message: string
   caption: string
@@ -37,6 +39,7 @@ export function emptyAdd(campaignId: number | null): AddDraft {
     title: '',
     slot: 'announcement',
     platforms: [],
+    manualPlatforms: false,
     audience: '',
     message: '',
     caption: '',
@@ -72,11 +75,16 @@ export const FORMAT_HINTS: Record<PlanSlot, string> = {
   other: 'حسب القطعة',
 }
 
-/** Takes the server's proposal for the draft's slot: platforms always (a new slot = its usual platforms), times unless typed by hand. */
+const NO_TIMES = { publishAt: '', contentDueAt: '', designDueAt: '' } as const
+
+/**
+ * Takes the server's proposal for the draft's slot: its platforms unless the user picked platforms by hand, its times unless
+ * the user typed times by hand. Without a proposal for the slot the suggested times are cleared (never another slot's).
+ */
 export function withSuggestion(draft: AddDraft, items: PlanItem[]): AddDraft {
   const item = items.find((i) => i.slot === draft.slot)
-  if (!item) return draft.manualTimes ? draft : { ...draft, publishAt: '', contentDueAt: '', designDueAt: '' }
-  const next = { ...draft, platforms: item.platforms.length > 0 ? [...item.platforms] : draft.platforms }
+  if (!item) return draft.manualTimes ? draft : { ...draft, ...NO_TIMES }
+  const next = { ...draft, platforms: !draft.manualPlatforms && item.platforms.length > 0 ? [...item.platforms] : draft.platforms }
   if (draft.manualTimes) return next
 
   return {
@@ -85,6 +93,16 @@ export function withSuggestion(draft: AddDraft, items: PlanItem[]): AddDraft {
     contentDueAt: utcIsoToLocalInput(item.content_due_at),
     designDueAt: utcIsoToLocalInput(item.design_due_at ?? item.content_due_at),
   }
+}
+
+/**
+ * Another campaign: its suggestions are not known yet, so times suggested for the previous one are cleared (times typed by
+ * hand stay). `followsSuggestions` is false where times are always typed (no planning rights: due dates only).
+ */
+export function withCampaign(draft: AddDraft, campaignId: number | '', followsSuggestions: boolean): AddDraft {
+  const next = { ...draft, campaignId }
+
+  return followsSuggestions && !draft.manualTimes ? { ...next, ...NO_TIMES } : next
 }
 
 const iso = (local: string) => (local ? localInputToUtcIso(local) : null)

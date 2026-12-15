@@ -20,10 +20,10 @@ import {
 import { successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
-import { PlatformPicker } from '../ContentBits'
-import { meccaNlAt } from '../contentDisplay'
+import { PastChip, PlatformPicker } from '../ContentBits'
+import { countLabel, meccaNlAt, NOUNS } from '../contentDisplay'
 import ProgramFacts from '../ProgramFacts'
-import { addErrors, addPayload, emptyAdd, FORMAT_HINTS, pieceTitle, withSuggestion, type AddDraft } from './addContentModel'
+import { addErrors, addPayload, emptyAdd, FORMAT_HINTS, pieceTitle, withCampaign, withSuggestion, type AddDraft } from './addContentModel'
 
 const inputClass =
   'min-h-[40px] w-full rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
@@ -88,8 +88,11 @@ export default function AddContentDialog({
   const [showErrors, setShowErrors] = useState(false)
   const [created, setCreated] = useState<Piece | null>(null)
 
-  // The chosen campaign: its program block + `can`, and the server's proposal per slot (best effort: without it, times are typed).
+  // The chosen campaign: its program block + `can`, and — for whoever may plan pieces on a campaign that offers a workshop
+  // plan — the server's proposal per slot (best effort: without it, times are typed). Members never ask for it (it is the
+  // manager's), so no 403 is provoked.
   const campaignId = draft.campaignId
+  const planPieces = can.planPieces
   useEffect(() => {
     if (campaignId === '') return
     const ctrl = new AbortController()
@@ -97,7 +100,7 @@ export default function AddContentDialog({
     fetchCampaign(id, ctrl.signal).then(
       ({ campaign }) => {
         setInfo((i) => (i && i.id === id ? { ...i, campaign, loading: false } : i))
-        if (!campaign.program) return
+        if (!planPieces || !campaign.can.workshopPlan || !campaign.program) return
         fetchWorkshopPlan(id, ctrl.signal).then(
           (plan) => {
             setInfo((i) => (i && i.id === id ? { ...i, suggestions: plan.items } : i))
@@ -110,7 +113,7 @@ export default function AddContentDialog({
     )
 
     return () => ctrl.abort()
-  }, [campaignId])
+  }, [campaignId, planPieces])
 
   const [seenCampaign, setSeenCampaign] = useState<number | ''>('')
   if (seenCampaign !== campaignId) {
@@ -121,6 +124,10 @@ export default function AddContentDialog({
   const change = (patch: Partial<AddDraft>) => {
     setTouched(true)
     setDraft((d) => ({ ...d, ...patch }))
+  }
+  const chooseCampaign = (id: number | '') => {
+    setTouched(true)
+    setDraft((d) => withCampaign(d, id, can.planPieces))
   }
   const chooseSlot = (slot: AddDraft['slot']) => {
     setTouched(true)
@@ -202,7 +209,7 @@ export default function AddContentDialog({
           <CheckCircle2 size={40} className="mx-auto text-success" aria-hidden="true" />
           <h3 className="text-lg font-black text-navy">أُنشئت البطاقة: {created.title}</h3>
           <p className="text-[13px] font-bold text-ink-500">
-            حملة «{campaignTitle}» · {created.versions.length || draft.platforms.length} منصات. أُضيفت إلى عمود «{created.stage_label}» في مخطط المحتوى.
+            حملة «{campaignTitle}» · {countLabel(created.versions.length || draft.platforms.length, NOUNS.platform)}. أُضيفت إلى عمود «{created.stage_label}» في مخطط المحتوى.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <EmcButton variant="dark" onClick={() => onOpenPiece(created.id)}>فتح البطاقة</EmcButton>
@@ -223,7 +230,7 @@ export default function AddContentDialog({
                     id={`${uid}-camp`}
                     className={inputClass}
                     value={draft.campaignId}
-                    onChange={(e) => change({ campaignId: e.target.value ? Number(e.target.value) : '' })}
+                    onChange={(e) => chooseCampaign(e.target.value ? Number(e.target.value) : '')}
                     aria-invalid={Boolean(visibleErrors.campaign_id)}
                     aria-describedby={describedBy('campaign_id')}
                   >
@@ -264,7 +271,7 @@ export default function AddContentDialog({
             </Section>
 
             <Section n={2} title="المنصات والمقاسات">
-              <PlatformPicker value={draft.platforms} onChange={(platforms) => change({ platforms })} />
+              <PlatformPicker value={draft.platforms} onChange={(platforms) => change({ platforms, manualPlatforms: true })} />
               <FieldError id={`${uid}-platforms-e`} message={visibleErrors.platforms} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
                 <span className="text-ink-600"><span className="text-ink-400">المقاسات المقترحة: </span>{FORMAT_HINTS[draft.slot]}</span>
@@ -311,9 +318,9 @@ export default function AddContentDialog({
               {!can.planPieces && <p className="text-[12px] font-bold text-ink-500">موعد النشر والمرحلة يحدّدهما مدير الإعلام والتسويق؛ تُنشأ البطاقة بحالة «فكرة».</p>}
               {can.planPieces && draft.manualTimes ? (
                 <div className="grid gap-3 md:grid-cols-3">
-                  <EmcDateTimePicker label="موعد النشر (بتوقيت جهازك)" value={draft.publishAt} onChange={(v: string) => change({ publishAt: v })} showDatePresets={false} error={visibleErrors.planned_publish_at} />
-                  <EmcDateTimePicker label="تسليم النص" value={draft.contentDueAt} onChange={(v: string) => change({ contentDueAt: v })} showDatePresets={false} error={visibleErrors.content_due_at} />
-                  <EmcDateTimePicker label="تسليم التصميم" value={draft.designDueAt} onChange={(v: string) => change({ designDueAt: v })} showDatePresets={false} error={visibleErrors.design_due_at} />
+                  <TimeField label="موعد النشر (بتوقيت جهازك)" value={draft.publishAt} onChange={(v) => change({ publishAt: v })} error={visibleErrors.planned_publish_at} />
+                  <TimeField label="تسليم النص" value={draft.contentDueAt} onChange={(v) => change({ contentDueAt: v })} error={visibleErrors.content_due_at} />
+                  <TimeField label="تسليم التصميم" value={draft.designDueAt} onChange={(v) => change({ designDueAt: v })} error={visibleErrors.design_due_at} />
                 </div>
               ) : can.planPieces ? (
                 <dl className="grid gap-3 md:grid-cols-3" data-testid="add-times">
@@ -323,8 +330,8 @@ export default function AddContentDialog({
                 </dl>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
-                  <EmcDateTimePicker label="تسليم النص" value={draft.contentDueAt} onChange={(v: string) => change({ contentDueAt: v })} showDatePresets={false} error={visibleErrors.content_due_at} />
-                  <EmcDateTimePicker label="تسليم التصميم" value={draft.designDueAt} onChange={(v: string) => change({ designDueAt: v })} showDatePresets={false} error={visibleErrors.design_due_at} />
+                  <TimeField label="تسليم النص" value={draft.contentDueAt} onChange={(v) => change({ contentDueAt: v })} error={visibleErrors.content_due_at} />
+                  <TimeField label="تسليم التصميم" value={draft.designDueAt} onChange={(v) => change({ designDueAt: v })} error={visibleErrors.design_due_at} />
                 </div>
               )}
               <div className="grid gap-3 md:grid-cols-3">
@@ -364,7 +371,7 @@ export default function AddContentDialog({
             <dl className="grid grid-cols-2 gap-2 text-[12px]">
               <div><dt className="font-bold text-ink-400">النوع</dt><dd className="font-black text-navy">{PLAN_SLOT_LABELS[draft.slot]}</dd></div>
               <div><dt className="font-bold text-ink-400">الحملة</dt><dd className="font-black text-navy">{campaignTitle || '—'}</dd></div>
-              <div><dt className="font-bold text-ink-400">المنصات</dt><dd className="font-black text-navy">{draft.platforms.length} منصات</dd></div>
+              <div><dt className="font-bold text-ink-400">المنصات</dt><dd className="font-black text-navy">{countLabel(draft.platforms.length, NOUNS.platform)}</dd></div>
               <div><dt className="font-bold text-ink-400">النشر</dt><dd className="font-black text-navy">{can.planPieces && publishIso ? meccaNlAt(publishIso) : 'يُحدَّد لاحقًا'}</dd></div>
             </dl>
             <div className="space-y-1.5">
@@ -392,6 +399,17 @@ function TimeFact({ label, local }: { label: string; local: string }) {
     <div className="rounded-xl bg-ink-50 px-3 py-2">
       <dt className="text-[11px] font-bold text-ink-400">{label}</dt>
       <dd className="text-[13px] font-black text-navy">{at ? meccaNlAt(at) : 'حدّد يدويًا'}</dd>
+      {at && <dd className="mt-1"><PastChip at={at} /></dd>}
+    </div>
+  )
+}
+
+/** A picker in the viewer's zone, with «الموعد مضى» under it when the chosen time has passed (a warning, never a block). */
+function TimeField({ label, value, onChange, error }: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
+  return (
+    <div className="grid gap-1">
+      <EmcDateTimePicker label={label} value={value} onChange={onChange} showDatePresets={false} error={error} />
+      <PastChip at={value ? localInputToUtcIso(value) : null} />
     </div>
   )
 }

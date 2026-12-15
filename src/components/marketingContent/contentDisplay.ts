@@ -141,3 +141,41 @@ export function priceLabel(program: { is_free: boolean; price: string | null; cu
 
   return program.price ? [program.price, program.currency].filter(Boolean).join(' ') : 'مدفوع'
 }
+
+/** Arabic forms of a counted noun: 1, 2, 3–10 and 11+ (also 0). */
+export interface CountForms {
+  one: string
+  two: string
+  few: string
+  many: string
+}
+
+export const NOUNS = {
+  piece: { one: 'قطعة', two: 'قطعتان', few: 'قطع', many: 'قطعة' },
+  platform: { one: 'منصة', two: 'منصتان', few: 'منصات', many: 'منصة' },
+  draft: { one: 'مسودة', two: 'مسودتان', few: 'مسودات', many: 'مسودة' },
+  version: { one: 'نسخة', two: 'نسختان', few: 'نسخ', many: 'نسخة' },
+  row: { one: 'صف', two: 'صفان', few: 'صفوف', many: 'صفًا' },
+  campaign: { one: 'حملة', two: 'حملتان', few: 'حملات', many: 'حملة' },
+} satisfies Record<string, CountForms>
+
+/** «1 قطعة», «2 قطعتان», «5 قطع», «12 قطعة» (the number agrees with the noun). */
+export function countLabel(n: number, forms: CountForms): string {
+  const tail = n % 100
+  const form = n === 1 ? forms.one : n === 2 ? forms.two : tail >= 3 && tail <= 10 ? forms.few : forms.many
+
+  return `${n} ${form}`
+}
+
+/** «منشور 2 من 5 نسخ» — a campaign's published versions out of its active ones. */
+export function publishedOfLabel(published: number, active: number): string {
+  return `منشور ${published} من ${countLabel(active, NOUNS.version)}`
+}
+
+/** An instant already behind us (a proposed time or a due date that has passed); false for empty / unparsable. */
+export function isPast(iso: string | null | undefined, now: number = Date.now()): boolean {
+  if (!iso) return false
+  const t = Date.parse(iso)
+
+  return Number.isFinite(t) && t < now
+}
