@@ -1,0 +1,203 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import type { ItemRow, ProgramsSummary, RecordsPage } from '@/api/insightsApi'
+
+/**
+ * «مؤشرات البرامج والمسارات»: the filters live in the URL and reach the API, a null rate reads «—» (never 0%), every number opens its
+ * rows in a paginated window, and a row links to the program only when the server says the viewer may open it.
+ */
+
+const api = vi.hoisted(() => ({
+  fetchProgramsInsightsSummary: vi.fn(),
+  fetchProgramsInsightsRecords: vi.fn(),
+}))
+vi.mock('@/api/insightsApi', async (orig) => ({ ...(await orig<object>()), ...api }))
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, name: 'x', role: 'programs_manager', timezone: 'Asia/Riyadh' } }) }))
+
+import ProgramsInsightsPage from '@/pages/insights/ProgramsInsightsPage'
+
+const SOURCES = [
+  ['whatsapp', 'واتساب'],
+  ['instagram', 'إنستغرام'],
+  ['telegram', 'تيليجرام'],
+  ['linkedin', 'لينكدإن'],
+  ['tiktok', 'تيك توك'],
+  ['public', 'الرابط العام'],
+  ['unknown', 'غير معروف'],
+] as const
+
+function summary(over: Partial<ProgramsSummary> = {}): ProgramsSummary {
+  const zero = { total: 0, upcoming: 0, in_progress: 0, executed: 0, unscheduled: 0 }
+  return {
+    range: { start_utc: null, end_utc: null },
+    now: '2026-12-15T10:00:00Z',
+    programs: { total: 5, upcoming: 2, in_progress: 1, executed: 2, unscheduled: 0, by_type: { workshop: { ...zero, total: 3 }, course: { ...zero, total: 2 }, path: zero } },
+    workshop_requests: {
+      applicable: true,
+      total: 4,
+      stages: Array.from({ length: 7 }, (_, i) => ({ stage: `step_${i + 1}`, step: i + 1, label: `مرحلة ${i + 1}`, count: i === 0 ? 2 : 0 })),
+      rejected: { stage: 'rejected', label: 'مرفوض', count: 1 },
+      final_approved: { stage: 'final_approved', label: 'معتمد نهائيًا', count: 1 },
+    },
+    registrations: { registrations: 10, attendees: 0, attendance_rate: 0 },
+    occupancy: { items_with_capacity: 0, capacity: 0, registrations: 0, occupancy_rate: null },
+    sources: SOURCES.map(([source, label]) => ({
+      source,
+      label,
+      registrations: source === 'tiktok' ? 4 : 0,
+      attendees: source === 'tiktok' ? 1 : 0,
+      attendance_rate: source === 'tiktok' ? 0.25 : null,
+    })),
+    definitions: { rates: 'النسب كسور بين 0 و1.' },
+    ...over,
+  }
+}
+
+function item(id: number, over: Partial<ItemRow> = {}): ItemRow {
+  return {
+    type: 'workshop',
+    type_label: 'ورشة',
+    id,
+    slug: `w-${id}`,
+    title: `ورشة ${id}`,
+    state: 'upcoming',
+    state_label: 'قادم',
+    starts_at: '2026-12-20T15:00:00Z',
+    ends_at: '2026-12-20T17:00:00Z',
+    delivery_mode: 'remote',
+    capacity: null,
+    registrations: 0,
+    attendees: 0,
+    attendance_rate: null,
+    occupancy_rate: null,
+    workshop_request_id: 31,
+    links: { program: { type: 'workshop', id, slug: `w-${id}`, details_path: `/dashboard/admin/programs/${id}` }, workshop_request: { id: 31, path: '/dashboard/admin/workshop-requests/31' } },
+    can_open_program: true,
+    can_open_request: false,
+    ...over,
+  }
+}
+
+function page(rows: ItemRow[], p: number, last: number, total: number): RecordsPage<ItemRow> {
+  return { metric: 'programs', data: rows, pagination: { page: p, per_page: 20, total, last_page: last } }
+}
+
+function LocationProbe() {
+  const loc = useLocation()
+  return <output data-testid="location">{loc.search}</output>
+}
+
+function renderAt(url: string) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/dashboard/programs/insights" element={<><ProgramsInsightsPage /><LocationProbe /></>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  api.fetchProgramsInsightsSummary.mockReset().mockResolvedValue(summary())
+  api.fetchProgramsInsightsRecords.mockReset()
+})
+
+describe('filters', () => {
+  it('reads the filters from the URL and sends them with the viewer zone', async () => {
+    renderAt('/dashboard/programs/insights?from=2026-12-01&to=2026-12-31&type=course&delivery_mode=hybrid')
+    await screen.findByTestId('pi-programs')
+    expect(api.fetchProgramsInsightsSummary).toHaveBeenCalledWith(
+      { from: '2026-12-01', to: '2026-12-31', type: 'course', deliveryMode: 'hybrid', requestStatus: null },
+      'Asia/Riyadh',
+    )
+  })
+
+  it('a filter chip writes the URL and reloads with it', async () => {
+    renderAt('/dashboard/programs/insights')
+    await screen.findByTestId('pi-programs')
+    fireEvent.click(within(screen.getByTestId('filter-mode')).getByRole('button', { name: 'عن بُعد' }))
+    fireEvent.click(within(screen.getByTestId('filter-type')).getByRole('button', { name: 'مسارات' }))
+    await waitFor(() =>
+      expect(api.fetchProgramsInsightsSummary).toHaveBeenLastCalledWith(
+        { from: null, to: null, type: 'path', deliveryMode: 'remote', requestStatus: null },
+        'Asia/Riyadh',
+      ),
+    )
+    expect(screen.getByTestId('location').textContent).toContain('delivery_mode=remote')
+    expect(screen.getByTestId('location').textContent).toContain('type=path')
+  })
+})
+
+describe('numbers', () => {
+  it('a null rate reads «—», a zero rate 0.0%, and the 7 sources are listed with TikTok, public and unknown', async () => {
+    renderAt('/dashboard/programs/insights')
+    await screen.findByTestId('pi-sources')
+    expect(screen.getByTestId('tile-attendance-rate-value')).toHaveTextContent('0.0%')
+    expect(screen.getByTestId('source-unknown-rate')).toHaveTextContent('—')
+    expect(screen.getByTestId('source-unknown-rate')).not.toHaveTextContent('0')
+    expect(screen.getByTestId('source-tiktok-rate')).toHaveTextContent('25.0%')
+    for (const [, label] of SOURCES) expect(within(screen.getByTestId('sources-table')).getByText(label)).toBeInTheDocument()
+    // no capacity anywhere: the occupancy card says so instead of a 0%
+    expect(within(screen.getByTestId('pi-occupancy')).getByText('لا توجد برامج بسعة معتمدة ضمن الفلاتر')).toBeInTheDocument()
+  })
+
+  it('workshop requests do not apply to a course / path filter', async () => {
+    api.fetchProgramsInsightsSummary.mockResolvedValue(summary({ workshop_requests: { ...summary().workshop_requests, applicable: false } }))
+    renderAt('/dashboard/programs/insights?type=course')
+    expect(await screen.findByText('طلبات الورش لا تنطبق على فلتر الدورات أو المسارات')).toBeInTheDocument()
+  })
+
+  it('a 403 shows the no-access state, without a retry', async () => {
+    api.fetchProgramsInsightsSummary.mockRejectedValue(Object.assign(new Error('403'), { isAxiosError: true, response: { status: 403 } }))
+    renderAt('/dashboard/programs/insights')
+    expect(await screen.findByText('لا تملك صلاحية العرض')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /إعادة المحاولة/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('drill-down', () => {
+  it('a number opens its rows with the same filters, and the window paginates', async () => {
+    api.fetchProgramsInsightsRecords.mockImplementation((_f, _tz, _metric, _params, p: number) =>
+      Promise.resolve(p === 1 ? page([item(1), item(2)], 1, 2, 3) : page([item(3)], 2, 2, 3)),
+    )
+    renderAt('/dashboard/programs/insights?delivery_mode=remote')
+    fireEvent.click(await screen.findByTestId('tile-programs-upcoming'))
+
+    const dialog = await screen.findByTestId('records-dialog')
+    expect(await within(dialog).findByText('ورشة 1')).toBeInTheDocument()
+    expect(api.fetchProgramsInsightsRecords).toHaveBeenLastCalledWith(
+      expect.objectContaining({ deliveryMode: 'remote' }), 'Asia/Riyadh', 'programs', { state: 'upcoming' }, 1,
+    )
+    expect(within(dialog).getByTestId('records-page-info')).toHaveTextContent('صفحة 1 من 2 · 3 سجل')
+    expect(screen.getByTestId('location').textContent).toContain('drill=programs')
+
+    fireEvent.click(within(dialog).getByTestId('records-next'))
+    expect(await within(screen.getByTestId('records-dialog')).findByText('ورشة 3')).toBeInTheDocument()
+    expect(api.fetchProgramsInsightsRecords).toHaveBeenLastCalledWith(expect.anything(), 'Asia/Riyadh', 'programs', { state: 'upcoming' }, 2)
+    expect(screen.getByTestId('records-next')).toBeDisabled()
+  })
+
+  it('a source count opens the registrations of that source (attendees only for the attendance column)', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue({ metric: 'registrations', data: [], pagination: { page: 1, per_page: 20, total: 0, last_page: 1 } })
+    renderAt('/dashboard/programs/insights')
+    fireEvent.click(await screen.findByTestId('source-tiktok-attendees'))
+    await waitFor(() =>
+      expect(api.fetchProgramsInsightsRecords).toHaveBeenLastCalledWith(expect.anything(), 'Asia/Riyadh', 'registrations', { source: 'tiktok', attended: '1' }, 1),
+    )
+    expect(await screen.findByText('لا توجد سجلات لهذا المؤشر')).toBeInTheDocument()
+  })
+
+  it('links to the program / the request only when can_open_* is true', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(1), item(2, { can_open_program: false, can_open_request: false })], 1, 1, 2))
+    renderAt('/dashboard/programs/insights?drill=programs')
+    const dialog = await screen.findByTestId('records-dialog')
+    const link = await within(dialog).findByTestId('program-link-workshop-1')
+    expect(link.tagName).toBe('A')
+    expect(link).toHaveAttribute('href', '/dashboard/admin/programs/1')
+    expect(within(dialog).queryByTestId('program-link-workshop-2')).not.toBeInTheDocument()
+    expect(within(dialog).getByTestId('program-link-workshop-2-text')).toHaveTextContent('ورشة 2')
+    // can_open_request false: the request number is plain text
+    expect(within(dialog).queryByRole('link', { name: '#31' })).not.toBeInTheDocument()
+  })
+})

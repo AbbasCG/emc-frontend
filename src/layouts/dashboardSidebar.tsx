@@ -418,6 +418,7 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'المالية',                 href: '/dashboard/finance',             icon: Wallet          },
         { label: 'الموارد البشرية',         href: '/dashboard/hr',                  icon: Briefcase       },
         { label: 'الجودة والحوكمة',         href: '/dashboard/quality',             icon: ClipboardCheck  },
+        { label: 'مؤشرات الجودة',           href: '/dashboard/quality/insights',    icon: BarChart3       },
         { label: 'الإعلام والتسويق',        href: '/dashboard/marketing',           icon: Megaphone       },
         { label: 'مواد النشر والروابط',     href: '/dashboard/marketing/materials', icon: Share2          },
         { label: 'الدعم الفني',             href: '/dashboard/support',             icon: ShieldQuestion  },
@@ -428,6 +429,7 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'مساحة الإدارات',          href: '/dashboard/department',          icon: Building2       },
         { label: 'اللوحة التنفيذية',        href: '/dashboard/executive',           icon: PieChart        },
         { label: 'مدير البرامج',            href: '/dashboard/admin/programs',      icon: BookMarked      },
+        { label: 'مؤشرات البرامج والمسارات', href: '/dashboard/programs/insights', icon: PieChart        },
         { label: 'مدير العمليات',           href: '/dashboard/admin/operations',    icon: Sparkles        },
         { label: 'مدير الشراكات',          href: '/dashboard/admin/partners',      icon: HeartHandshake  },
         { label: 'مدير المجتمع',           href: '/dashboard/admin/volunteers',    icon: Users           },
@@ -785,6 +787,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
       {
         items: [
           { label: 'لوحة الجودة', href: '/dashboard/quality', icon: LayoutDashboard },
+          { label: 'مؤشرات الجودة', href: '/dashboard/quality/insights', icon: BarChart3 },
         ],
       },
       {
@@ -1159,6 +1162,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         items: [
           { label: 'لوحة التحكم',     href: '/dashboard/programs-manager', icon: LayoutDashboard },
           { label: 'مؤشرات البرامج',  href: '/dashboard/admin/kpi',        icon: PieChart        },
+          { label: 'مؤشرات البرامج والمسارات', href: '/dashboard/programs/insights', icon: BarChart3 },
           { label: 'التقارير',         href: '/dashboard/admin/reports',    icon: FileBarChart    },
         ],
       },
