@@ -80,6 +80,7 @@ export type ProgramShare = {
   viewer: { authenticated: boolean; timezone: string | null; registrationStatus: string | null; needsTimezone: boolean }
   action: ShareAction
   registration: { isOpen: boolean; seatsLeft: number | null }
+  /** `shareUrl`: the joining page `/programs/{slug}` to share (never the public `/workshops` or `/courses` page). */
   links: { shareUrl: string | null; sessionUrl: string | null }
 }
 
@@ -102,6 +103,22 @@ function normalizeOccurrence(raw: unknown): ProgramOccurrence | null {
     scheduleTimezone: str(o.schedule_timezone) ?? 'Europe/Amsterdam',
     status: o.status === 'cancelled' ? 'cancelled' : 'scheduled',
     revision: num(o.revision) ?? 0,
+  }
+}
+
+/**
+ * The link to share for a program is its joining page `/programs/{slug}` on the host of the server's link (the server's `share_url`
+ * names the public `/workshops` or `/courses` page). Without a usable slug or a readable server link there is none.
+ */
+function joinPageUrl(serverUrl: string | null, slug: string | null): string | null {
+  if (serverUrl === null || slug === null || slug === '.' || slug === '..') return null
+  try {
+    const base = new URL(serverUrl)
+    if (base.protocol !== 'https:' && base.protocol !== 'http:') return null
+
+    return new URL(programPath(slug), base).href
+  } catch {
+    return null
   }
 }
 
@@ -145,7 +162,7 @@ function normalizeShare(body: unknown): ProgramShare {
       targetCode: str(a.target_code),
     },
     registration: { isOpen: r.is_open === true, seatsLeft: num(r.seats_left) },
-    links: { shareUrl: str(l.share_url), sessionUrl: str(l.session_url) },
+    links: { shareUrl: joinPageUrl(str(l.share_url), str(d.canonical_slug) ?? str(p.canonical_slug) ?? str(p.slug)), sessionUrl: str(l.session_url) },
   }
 }
 

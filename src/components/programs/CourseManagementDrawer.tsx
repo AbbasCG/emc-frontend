@@ -38,7 +38,9 @@ import type { CatalogTrackRow } from '@/api/superAdminCatalogApi'
 import type { OpsDepartmentOption } from '@/api/adminCoursesApi'
 import { initialsFromName } from '@/pages/super-admin/crud/shared/initials'
 import { adminRoleLabelAr } from '@/pages/super-admin/users/assignableRoles'
-import { programPublicPath } from '@/utils/programLinks'
+import { absolutePublicUrl, programPath } from '@/utils/programLinks'
+import { copyText } from '@/components/operations/formAdmin/shareUrl'
+import toast from '@/lib/toast'
 import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
 
 const CourseProgramFormModal = lazy(() =>
@@ -397,6 +399,15 @@ export function CourseManagementDrawer({
   if (!course) return null
 
   const d = detail ?? (course as AdminCourseDetail)
+  // the program's joining page /programs/{slug} (register → join → attendance); never the public /workshops or /courses page
+  const joinSlug = (d.slug ?? '').trim()
+  const joinPath = joinSlug ? programPath(joinSlug) : null
+  const copyJoinLink = async () => {
+    if (!joinPath) return
+    const ok = await copyText(absolutePublicUrl(joinPath))
+    if (ok) toast.success('تم نسخ رابط الانضمام')
+    else toast.error('تعذّر النسخ تلقائيًا. افتح صفحة الانضمام وانسخ الرابط من شريط العنوان.')
+  }
   // only the admin detail carries it, and only for a viewer allowed to see that request
   const sourceRequest = sourceWorkshopRequestOf(detail)
   const kind = inferProgramKind(d)
@@ -664,9 +675,16 @@ export function CourseManagementDrawer({
             <Link to={contentPath} className="rounded-xl border border-[#0077B6]/30 bg-[#0077B6]/8 px-4 py-2 text-[11px] font-black text-[#0077B6]">
               محتوى LMS
             </Link>
-            <a href={programPublicPath(d)} target="_blank" rel="noreferrer" className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
-              صفحة الزائر
-            </a>
+            {joinPath ? (
+              <>
+                <a href={joinPath} target="_blank" rel="noreferrer" className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
+                  صفحة الانضمام
+                </a>
+                <button type="button" onClick={() => void copyJoinLink()} className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
+                  نسخ الرابط
+                </button>
+              </>
+            ) : null}
           </div>
         </EntityDetailSection>
       ),
@@ -736,10 +754,18 @@ export function CourseManagementDrawer({
       footerSlot={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => window.open(programPublicPath(d), '_blank')}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-black text-deepBlue hover:bg-slate-50">
-              صفحة الزائر
-            </button>
+            {joinPath ? (
+              <>
+                <button type="button" onClick={() => window.open(joinPath, '_blank', 'noopener')}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-black text-deepBlue hover:bg-slate-50">
+                  صفحة الانضمام
+                </button>
+                <button type="button" onClick={() => void copyJoinLink()}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-black text-deepBlue hover:bg-slate-50">
+                  نسخ الرابط
+                </button>
+              </>
+            ) : null}
             <Link to={contentPath} className="rounded-xl border border-customBlue/30 bg-customBlue/[0.08] px-4 py-2 text-xs font-black text-deepBlue">
               محتوى LMS
             </Link>

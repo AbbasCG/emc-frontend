@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import ProgramSharePage from '@/pages/public/ProgramSharePage'
+import { fetchProgramShare } from '@/api/programJourneyApi'
 import apiClient from '@/api/axios'
 import { AFTER_VERIFY_KEY } from '@/utils/afterVerifyReturn'
 
@@ -454,6 +455,28 @@ describe('a course', () => {
     await user.click(screen.getByTestId('copy-AAA111'))
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/programs/design-course/sessions/AAA111`)
     expect(await screen.findByText('تم النسخ')).toBeInTheDocument()
+  })
+
+  it('«نسخ رابط الصفحة» copies this joining page itself, never the public /workshops page', async () => {
+    get.mockResolvedValueOnce(payload({ kind: 'workshop' }))
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    renderAt('/programs/ws-1')
+
+    await user.click(await screen.findByTestId('copy-program-link'))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/programs/ws-1`)
+  })
+
+  it('the share answer\'s public page link is read as the joining page on the same host', async () => {
+    const body = payload({ kind: 'workshop' })
+    body.data.links = { share_url: 'https://emc.test/workshops/ws-1?x=1', session_url: null }
+    get.mockResolvedValueOnce(body)
+    const share = await fetchProgramShare('ws-1')
+    expect(share.links.shareUrl).toBe('https://emc.test/programs/ws-1')
+    const bad = payload({ kind: 'workshop' })
+    bad.data.links = { share_url: 'javascript:alert(1)', session_url: null }
+    get.mockResolvedValueOnce(bad)
+    expect((await fetchProgramShare('ws-1')).links.shareUrl).toBeNull()
   })
 
   it('joins THIS meeting through its own route', async () => {
