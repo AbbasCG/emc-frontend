@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   rejectTask: vi.fn(),
   fetchMyTask: vi.fn(),
   fetchTask: vi.fn(),
+  /** The task the board read (GET /operations/work-board/tasks/{id}) answers with, per test. */
+  taskRead: vi.fn(),
+  boardTask: vi.fn(),
+  taskActions: { current: [] as unknown[] },
   departments: vi.fn(),
   members: vi.fn(),
   scopeDepartments: vi.fn(),
@@ -38,9 +42,19 @@ vi.mock('@/api/tasksApi', () => ({
   setMyTaskStatus: vi.fn(),
   toggleMyChecklist: vi.fn(),
 }))
-// The evaluation form itself is not under test here: only that finishing it refreshes the open drawer.
+// The evaluation form itself is not under test here: only that finishing it sends the scores (as the `approve` action when the
+// «الإجراء التالي» card opened it) and refreshes the open drawer.
+const SCORES = { delivered_on_time: 5, quality_of_outputs: 4, autonomy: 4, responsiveness: 5, collaboration: null, collaboration_na: true }
 vi.mock('@/components/operations/TaskEvaluationModal', () => ({
-  default: ({ open, onEvaluated }: { open: boolean; onEvaluated: () => void }) => (open ? <button type="button" onClick={onEvaluated}>إنهاء التقييم</button> : null),
+  default: ({ open, onEvaluated, submit }: { open: boolean; onEvaluated: () => void; submit?: (p: typeof SCORES) => Promise<boolean> }) =>
+    open ?
+      <button type="button" onClick={() => void (submit ? submit(SCORES).then((ok) => ok && onEvaluated()) : onEvaluated())}>إنهاء التقييم</button>
+    : null,
+}))
+// The board read of one task: whatever the test put in `mocks.taskRead`, with the actions of `mocks.taskActions`.
+vi.mock('@/api/taskActionsApi', async (orig) => ({
+  ...(await orig<typeof import('@/api/taskActionsApi')>()),
+  fetchBoardTask: mocks.boardTask,
 }))
 vi.mock('@/api/jobTitlesApi', () => ({ fetchDepartmentOptions: mocks.departments }))
 // The task-scope READS are the form's data source; the write (PATCH) stays the real function over the mocked HTTP client.
@@ -71,7 +85,7 @@ function card(over: Partial<WorkBoardCard> = {}): WorkBoardCard {
     key: 'task:1', kind: 'task', id: 1, reference: null, title: 'تصميم منشور', masked: false, column: 'planning', status: 'planning', acceptance: 'accepted',
     stage: null, stage_badge: null, next_step: null, priority: 'medium', due_at: null, is_overdue: false, assignee: { id: 9, name: 'منى' }, department: { id: 3, name: 'الإعلام' },
     scope: 'medium', points: 100, hours: 2, estimate_hidden: false, is_locked: false, group_id: null, is_mine: false, updated_at: '2026-11-20T10:00:00Z',
-    capabilities: { ...NO_CAPS }, ...over,
+    capabilities: { ...NO_CAPS }, available_actions: [], ...over,
   }
 }
 const ticketCard = (id: number, over: Partial<WorkBoardCard> = {}): WorkBoardCard =>
@@ -137,6 +151,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   setNarrow(false)
   mocks.role.current = 'operations_manager'
+  mocks.taskActions.current = []
+  mocks.boardTask.mockImplementation(async (id: number) => ({
+    task: await mocks.taskRead(id),
+    departmentId: 3,
+    actions: mocks.taskActions.current,
+    capabilities: { is_mine: false, can_edit: false, can_reassign: false },
+  }))
   mocks.get.mockResolvedValue(payload({}))
   mocks.post.mockResolvedValue({ data: { success: true } })
   mocks.members.mockResolvedValue([{ id: 21, name: 'عضو' }])
@@ -188,7 +209,7 @@ describe('the global board: the same columns as «مهامي ومسؤوليات�
     mount()
     await screen.findByText('فكرة')
 
-    expect(keysIn('أفكار')).toEqual(['task:1'])
+    expect(keysIn('جديدة')).toEqual(['task:1'])
     expect(keysIn('بانتظار الاستلام')).toEqual(['ticket:10'])
     expect(keysIn('قيد التنفيذ')).toEqual(['task:3', 'ticket:11'])
     expect(keysIn('مكتملة')).toEqual(['ticket:12'])
@@ -345,19 +366,20 @@ describe('what a card lets the viewer do', () => {
     expect(toast.success).toHaveBeenCalled()
   })
 
-  it('opens a task through the authorised endpoint, the own-only one for the viewer\'s own task', async () => {
-    mocks.fetchMyTask.mockResolvedValue({ id: 1, title: 'مهمتي', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+  it('opens the viewer\'s own task through the board read (GET work-board/tasks/{id}), not the legacy reads', async () => {
+    mocks.taskRead.mockResolvedValue({ id: 1, title: 'مهمتي', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(payload({ planning: [card({ is_mine: true, title: 'مهمتي', capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /مهمتي/ }))
 
-    await waitFor(() => expect(mocks.fetchMyTask).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(mocks.boardTask).toHaveBeenCalledWith(1))
+    expect(mocks.fetchMyTask).not.toHaveBeenCalled()
     expect(mocks.fetchTask).not.toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: 'مهمتي', level: 2 })).toBeInTheDocument()
   })
 
-  it('a task of someone else is opened through the management endpoint (the server decides), and a task that cannot be opened has no button', async () => {
-    mocks.fetchTask.mockResolvedValue({ id: 2, title: 'مهمة منى', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+  it('a task of someone else is opened through the same board read (the server decides), and a task that cannot be opened has no button', async () => {
+    mocks.taskRead.mockResolvedValue({ id: 2, title: 'مهمة منى', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(
       payload({
         planning: [
@@ -371,24 +393,27 @@ describe('what a card lets the viewer do', () => {
     expect(screen.queryByRole('button', { name: /مهمة مغلقة عليّ/ })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: /مهمة منى/ }))
-    await waitFor(() => expect(mocks.fetchTask).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(mocks.boardTask).toHaveBeenCalledWith(2))
+    expect(mocks.fetchTask).not.toHaveBeenCalled()
     expect(mocks.fetchMyTask).not.toHaveBeenCalled()
   })
 
-  it('the management actions of a task live in its drawer (managers only), never on the card', async () => {
-    mocks.fetchTask.mockResolvedValue({ id: 2, title: 'تنتظر التقييم', department_id: '3', status: 'needs_evaluation', priority: 'medium', comments: [], checklist: [] })
+  it('the management actions of a task live in its drawer (managers only), never on the card; the evaluation is the «الإجراء التالي» action', async () => {
+    mocks.taskActions.current = [{ key: 'approve', label: 'تقييم واعتماد', target_status: 'waiting_approval', requires_reason: false, requires_assignee: false, requires_evaluation: true }]
+    mocks.taskRead.mockResolvedValue({ id: 2, title: 'تنتظر التقييم', department_id: '3', status: 'needs_evaluation', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(payload({ review: [card({ key: 'task:2', id: 2, title: 'تنتظر التقييم', column: 'review', status: 'needs_evaluation', capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /تنتظر التقييم/ }))
 
     const mgmt = await screen.findByTestId('board-task-management')
-    expect(within(mgmt).getByRole('button', { name: /تقييم واعتماد المهمة/ })).toBeInTheDocument()
+    expect(within(mgmt).queryByRole('button', { name: /تقييم/ })).toBeNull()
     expect(within(mgmt).getByRole('button', { name: /قفل المهمة/ })).toBeInTheDocument()
+    expect(within(screen.getByTestId('next-action-card')).getByRole('button', { name: 'تقييم واعتماد' })).toBeInTheDocument()
   })
 
   it('a viewer without a management role gets no management actions in the drawer and no quick views', async () => {
     mocks.role.current = 'volunteer'
-    mocks.fetchTask.mockResolvedValue({ id: 2, title: 'مهمة', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+    mocks.taskRead.mockResolvedValue({ id: 2, title: 'مهمة', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(payload({ planning: [card({ key: 'task:2', id: 2, title: 'مهمة', capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /مهمة/ }))
@@ -443,9 +468,10 @@ describe('counters, filters and «load more»', () => {
   })
 
   it('the kind, scope and department filters go to the server and start from the first page', async () => {
+    mocks.get.mockResolvedValue(payload({}, {}, undefined, { departments: [{ id: 3, name: 'الإعلام' }, { id: 4, name: 'التقنية' }], all_allowed: true, applied_department_id: 3, default_department_id: 3, default_department_source: 'single' }))
     mount()
     await screen.findByTestId('operations-board')
-    expect(lastParams()).toMatchObject({ scope: 'all', kind: 'all', per_column: 30 })
+    expect(lastParams()).toMatchObject({ scope: 'all', kind: 'all', per_column: 30, department_id: 'default' })
     expect(lastParams()).not.toHaveProperty('column')
     expect(lastParams()).not.toHaveProperty('page')
 
@@ -744,7 +770,7 @@ describe('management controls only for the roles that can really open a task', (
 
 describe('the reassign dialog still gets the decline reason', () => {
   it('shows the member\'s reason, read from the task the drawer loaded (a public card never carries it)', async () => {
-    mocks.fetchTask.mockResolvedValue({
+    mocks.taskRead.mockResolvedValue({
       id: 2, title: 'مهمة مرفوضة', department_id: '3', status: 'planning', priority: 'medium', acceptance_status: 'rejected', rejection_reason: 'ظروف شخصية طارئة', comments: [], checklist: [],
     })
     mocks.get.mockResolvedValue(
@@ -815,8 +841,8 @@ describe('the task drawer', () => {
   it('shows the task of the LAST card pressed, not the slow answer of an earlier one', async () => {
     let finishFirst!: (t: unknown) => void
     const first = new Promise((res) => { finishFirst = res })
-    mocks.fetchTask.mockReturnValueOnce(first)
-    mocks.fetchTask.mockResolvedValueOnce({ id: 3, title: 'الثانية', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+    mocks.taskRead.mockReturnValueOnce(first)
+    mocks.taskRead.mockResolvedValueOnce({ id: 3, title: 'الثانية', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(
       payload({
         planning: [
@@ -847,7 +873,7 @@ describe('the open drawer follows what management actions change', () => {
   }
 
   it('after «استلام المهمة لنفسي» the drawer shows the new assignee, not the old «—»', async () => {
-    mocks.fetchTask.mockResolvedValueOnce(task()).mockResolvedValue(task({ assignee_name: 'سلمى' }))
+    mocks.taskRead.mockResolvedValueOnce(task()).mockResolvedValue(task({ assignee_name: 'سلمى' }))
     mocks.get.mockResolvedValue(payload({ planning: [card({ key: 'task:2', id: 2, title: 'مهمة للإدارة', assignee: null, capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     const mgmt = await openIt()
@@ -857,31 +883,35 @@ describe('the open drawer follows what management actions change', () => {
 
     expect(await screen.findByText('المسؤول: سلمى')).toBeInTheDocument()
     expect(mocks.post).toHaveBeenCalledWith('/admin/tasks/2/claim')
-    expect(mocks.fetchTask).toHaveBeenCalledTimes(2)
+    expect(mocks.taskRead).toHaveBeenCalledTimes(2)
   })
 
-  it('after the evaluation is done the drawer shows the new status of the task', async () => {
-    mocks.fetchTask.mockResolvedValueOnce(task({ status: 'needs_evaluation' })).mockResolvedValue(task({ status: 'completed' }))
+  it('after the evaluation (the «الإجراء التالي» approve action) the drawer shows the new status of the task', async () => {
+    mocks.taskActions.current = [{ key: 'approve', label: 'تقييم واعتماد', target_status: 'completed', requires_reason: false, requires_assignee: false, requires_evaluation: true }]
+    mocks.taskRead.mockResolvedValue(task({ status: 'needs_evaluation' }))
+    mocks.post.mockResolvedValueOnce({
+      data: { success: true, message: 'تم اعتماد المهمة.', data: { id: 2, title: 'مهمة للإدارة', status: 'completed', priority: 'medium', department: { id: 3, name: 'الإعلام' }, available_actions: [], capabilities: {} }, meta: { action: 'approve', from_status: 'needs_evaluation', to_status: 'completed' } },
+    })
     mocks.get.mockResolvedValue(payload({ review: [card({ key: 'task:2', id: 2, title: 'مهمة للإدارة', column: 'review', status: 'needs_evaluation', capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
-    const mgmt = await openIt()
-    const statusSelect = () => within(screen.getByTestId('task-detail-panel')).getAllByRole('combobox')[0] as HTMLSelectElement
-    await waitFor(() => expect(statusSelect().value).toBe('needs_evaluation'))
+    await openIt()
+    const drawer = screen.getByTestId('task-detail-panel')
+    await waitFor(() => expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('بحاجة لتقييم'))
 
-    await userEvent.click(within(mgmt).getByRole('button', { name: /تقييم واعتماد المهمة/ }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'تقييم واعتماد' }))
     await userEvent.click(await screen.findByRole('button', { name: 'إنهاء التقييم' }))
 
-    await waitFor(() => expect(mocks.fetchTask).toHaveBeenCalledTimes(2))
-    // the evaluated task now shows its new status, and a completed task is read-only (no status control re-opens it)
-    const drawer = screen.getByTestId('task-detail-panel')
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/operations/tasks/2/actions', { action: 'approve', expected_status: 'needs_evaluation', evaluation: SCORES }, { skipErrorToast: true }))
+    // the evaluated task now shows its new status; nothing in the window picks a status
     await waitFor(() => expect(within(drawer).getByTestId('status-readonly')).toHaveTextContent('مكتملة'))
     expect(within(drawer).queryByRole('combobox', { name: 'الحالة' })).not.toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledWith('تم اعتماد المهمة.')
   })
 
   it('a stale re-read can never overwrite a newer answer', async () => {
     let finishOld!: (t: unknown) => void
     const old = new Promise((res) => { finishOld = res })
-    mocks.fetchTask.mockResolvedValueOnce(task()).mockReturnValueOnce(old).mockResolvedValueOnce(task({ assignee_name: 'الأحدث' }))
+    mocks.taskRead.mockResolvedValueOnce(task()).mockReturnValueOnce(old).mockResolvedValueOnce(task({ assignee_name: 'الأحدث' }))
     mocks.get.mockResolvedValue(payload({ planning: [card({ key: 'task:2', id: 2, title: 'مهمة للإدارة', assignee: null, capabilities: { ...NO_CAPS, can_open: true } })] }))
     mount()
     const mgmt = await openIt()
@@ -1095,7 +1125,7 @@ describe('creating, editing and assigning a task follow what the server says (me
 
   it.each(['admin', 'super_admin', 'tech_admin'])('%s keeps the old drawer actions (lock) and also gets «تعديل المهمة» there when the server says so', async (role) => {
     mocks.role.current = role
-    mocks.fetchTask.mockResolvedValue({ id: 2, title: 'تقرير الأسبوع', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+    mocks.taskRead.mockResolvedValue({ id: 2, title: 'تقرير الأسبوع', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.editable.mockResolvedValue(editableOf())
     mocks.get.mockResolvedValue(board([taskCard({ capabilities: { ...NO_CAPS, can_open: true, can_edit: true, can_reassign: true } })], ALL_ACTIONS))
     mount()
@@ -1111,9 +1141,8 @@ describe('creating, editing and assigning a task follow what the server says (me
 
   it('without can_edit / can_reassign the drawer of a non-manager has no management section at all', async () => {
     mocks.role.current = 'hr_manager'
-    mocks.fetchTask.mockResolvedValue({ id: 2, title: 'تقرير الأسبوع', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
+    mocks.taskRead.mockResolvedValue({ id: 2, title: 'تقرير الأسبوع', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mocks.get.mockResolvedValue(board([taskCard({ is_mine: true, capabilities: { ...NO_CAPS, can_open: true } })], NOTHING))
-    mocks.fetchMyTask.mockResolvedValue({ id: 2, title: 'تقرير الأسبوع', department_id: '3', status: 'planning', priority: 'medium', comments: [], checklist: [] })
     mount()
     await userEvent.click(await screen.findByRole('button', { name: 'تقرير الأسبوع' }))
     await screen.findByRole('heading', { level: 2, name: 'تقرير الأسبوع' })

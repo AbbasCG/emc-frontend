@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { fetchMyTasks, fetchTasks } from '@/api/tasksApi'
 import { taskApiMessage } from '@/api/taskErrors'
 import { MANAGEMENT_ENDPOINTS, type TaskEndpoints } from '@/api/taskEndpoints'
+import type { TaskActionResult } from '@/api/taskActionsApi'
 import { useAuth } from '@/contexts/AuthContext'
 import type { OpsTask } from '@/types/operations'
 
@@ -192,7 +193,35 @@ export function useTasksWorkspace(scope: TasksScope, endpoints: TaskEndpoints = 
     [selected, endpoints],
   )
 
-  /** May the drawer's user edit priority / title / description (a management view), or only the stage (a member)? */
+  /**
+   * A «الإجراء التالي» action went through (the only way a status changes): the drawer and the row show the returned task at once,
+   * then the list is read again (a task may leave this list, e.g. «مهامي» after it is reassigned).
+   */
+  const onActionDone = useCallback(
+    (r: TaskActionResult) => {
+      const full = r.detail.task
+      setSelected((prev) => (prev && prev.id === full.id ? full : prev))
+      setRows((list) => list.map((x) => (x.id === full.id ? { ...x, ...full } : x)))
+      void read(false)
+    },
+    [read],
+  )
+
+  /** 409: the task changed under the user; the open task and the list are read again (the card already said so). */
+  const onActionStale = useCallback(() => {
+    const id = selected?.id
+    if (id !== undefined) {
+      void endpoints
+        .fetchOne(id)
+        .then((full) => setSelected((prev) => (prev && prev.id === id ? full : prev)))
+        .catch(() => {
+          /* the list re-read below says whether it is still there */
+        })
+    }
+    void read(false)
+  }, [selected, endpoints, read])
+
+  /** May the drawer's user edit priority / title / description (a management view)? The status moves through actions only. */
   const canEditDetails = endpoints.canEditDetails
 
   return {
@@ -210,6 +239,8 @@ export function useTasksWorkspace(scope: TasksScope, endpoints: TaskEndpoints = 
     onPatch,
     onToggleChecklist,
     onComment,
+    onActionDone,
+    onActionStale,
     canEditDetails,
   }
 }

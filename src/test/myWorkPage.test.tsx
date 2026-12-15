@@ -105,7 +105,7 @@ describe('«مهامي ومسؤولياتي»: one board for tasks and tickets',
   it('renders every column even with nothing assigned', async () => {
     mount()
     await screen.findByTestId('my-work-board')
-    for (const label of ['أفكار', 'بانتظار الاستلام', 'قيد المراجعة والتخطيط', 'قيد التنفيذ', 'بانتظار الاعتماد والتقييم', 'مكتملة', 'مؤجلة / ملغاة', 'متعذّر / معتذر عنه']) {
+    for (const label of ['جديدة', 'بانتظار الاستلام', 'قيد المراجعة والتخطيط', 'قيد التنفيذ', 'بانتظار الاعتماد والتقييم', 'مكتملة', 'مؤجلة / ملغاة', 'متعذّر / معتذر عنه']) {
       expect(column(label)).toBeInTheDocument()
     }
     expect(await screen.findByTestId('nothing-assigned')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('«مهامي ومسؤولياتي»: one board for tasks and tickets',
     mount()
     await screen.findByText('تذكرة جديدة')
 
-    expect(itemsIn('أفكار').map((e) => e.getAttribute('data-key'))).toEqual(['task:1'])
+    expect(itemsIn('جديدة').map((e) => e.getAttribute('data-key'))).toEqual(['task:1'])
     expect(itemsIn('بانتظار الاستلام').map((e) => e.getAttribute('data-key')).sort()).toEqual(['task:2', 'ticket:10'])
     expect(itemsIn('قيد التنفيذ').map((e) => e.getAttribute('data-key')).sort()).toEqual(['task:3', 'ticket:11'])
     expect(itemsIn('مكتملة').map((e) => e.getAttribute('data-key'))).toEqual(['ticket:12'])
@@ -430,15 +430,15 @@ describe('narrow screens (768px and below)', () => {
     const byName = (n: string) => tabs.find((t) => t.textContent?.startsWith(n)) as HTMLElement
     expect(byName('بانتظار الاستلام')).toHaveTextContent('1')
     expect(byName('قيد التنفيذ')).toHaveTextContent('1')
-    expect(byName('أفكار')).toHaveTextContent('0')
+    expect(byName('جديدة')).toHaveTextContent('0')
 
     // opens on the first status that has something; the others are one tap away
     expect(screen.getByRole('tabpanel')).toHaveTextContent('الشبكة لا تعمل')
     await userEvent.click(byName('مكتملة'))
     expect(screen.getByRole('tabpanel')).toHaveTextContent('محلولة')
     expect(screen.queryByText('الشبكة لا تعمل')).not.toBeInTheDocument()
-    await userEvent.click(byName('أفكار'))
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('لا أفكار بعد')
+    await userEvent.click(byName('جديدة'))
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('لا مهام جديدة')
   })
 
   it('the wide layout is a wrapping grid, not a fixed-width strip', async () => {

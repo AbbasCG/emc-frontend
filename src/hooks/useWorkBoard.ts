@@ -1,14 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fetchWorkBoard, type WorkBoardKindFilter, type WorkBoardMeta, type WorkBoardParams, type WorkBoardScope } from '@/api/operationsWorkBoardApi'
+import axios from 'axios'
+import { fetchWorkBoard, type WorkBoardCard, type WorkBoardKindFilter, type WorkBoardMeta, type WorkBoardParams, type WorkBoardScope } from '@/api/operationsWorkBoardApi'
 import { httpStatus, isCancelled } from '@/services/ticketOpsService'
 import type { MyWorkColumnKey } from '@/lib/myWorkColumns'
-import { WORK_BOARD_MAX_REFRESH, WORK_BOARD_PAGE_SIZE, appendColumnPage, columnsFromRead, dedupeBoard, emptyColumns, refreshSize, type BoardColumns } from '@/lib/workBoard'
+import { WORK_BOARD_MAX_REFRESH, WORK_BOARD_PAGE_SIZE, appendColumnPage, columnsFromRead, dedupeBoard, emptyColumns, moveCard, refreshSize, type BoardColumns } from '@/lib/workBoard'
 
 export interface WorkBoardQuery {
   scope: WorkBoardScope
   kind: WorkBoardKindFilter
-  departmentId: number | null
+  /** `default` = the viewer's own department (the server resolves it); a number = that department; null = every department. */
+  departmentId: number | 'default' | null
   search: string
+}
+
+/** A failed read: the HTTP status, and the server's code / Arabic message when it sent them (e.g. 403 DEPARTMENT_NOT_ALLOWED). */
+export interface WorkBoardError {
+  status: number | null
+  code: string | null
+  message: string | null
+}
+
+function boardError(e: unknown): WorkBoardError {
+  const data = axios.isAxiosError(e) && e.response?.data && typeof e.response.data === 'object' ? (e.response.data as Record<string, unknown>) : {}
+
+  return {
+    status: httpStatus(e),
+    code: typeof data.code === 'string' ? data.code : null,
+    message: typeof data.message === 'string' ? data.message : null,
+  }
 }
 
 /**
@@ -26,7 +45,7 @@ export function useWorkBoard(query: WorkBoardQuery) {
   const [columns, setColumns] = useState<BoardColumns>(emptyColumns)
   const [meta, setMeta] = useState<WorkBoardMeta | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<{ status: number | null } | null>(null)
+  const [error, setError] = useState<WorkBoardError | null>(null)
   const [loadingMore, setLoadingMore] = useState<MyWorkColumnKey | null>(null)
   const seq = useRef(0)
   const columnsRef = useRef(columns)
@@ -40,7 +59,7 @@ export function useWorkBoard(query: WorkBoardQuery) {
     () => ({
       scope: query.scope,
       kind: query.kind,
-      ...(query.departmentId ? { department_id: query.departmentId } : {}),
+      ...(query.departmentId === 'default' || (typeof query.departmentId === 'number' && query.departmentId > 0) ? { department_id: query.departmentId } : {}),
       ...(query.search.trim() ? { search: query.search.trim().slice(0, 100) } : {}),
     }),
     [query.scope, query.kind, query.departmentId, query.search],
@@ -69,7 +88,7 @@ export function useWorkBoard(query: WorkBoardQuery) {
         setError(null)
       } catch (e) {
         if (id !== seq.current || isCancelled(e)) return
-        setError({ status: httpStatus(e) })
+        setError(boardError(e))
       } finally {
         if (id === seq.current) setLoading(false)
       }
@@ -105,7 +124,7 @@ export function useWorkBoard(query: WorkBoardQuery) {
         setError(null)
       } catch (e) {
         // A failure of a page that no longer belongs to this query says nothing about the current one.
-        if (id === seq.current && !isCancelled(e)) setError({ status: httpStatus(e) })
+        if (id === seq.current && !isCancelled(e)) setError(boardError(e))
       } finally {
         setLoadingMore((c) => (c === column ? null : c))
       }
@@ -113,7 +132,15 @@ export function useWorkBoard(query: WorkBoardQuery) {
     [params, loadingMore],
   )
 
+  /**
+   * Put a card the user just changed (an action answered 200) in its new place at once, before the quiet re-read confirms it:
+   * `update` returns the new card (its `column` decides where it goes), or null when it is not on the board.
+   */
+  const patchCard = useCallback((key: string, update: (card: WorkBoardCard) => WorkBoardCard | null) => {
+    setColumns((cols) => moveCard(cols, key, update))
+  }, [])
+
   const board = useMemo(() => dedupeBoard(columns), [columns])
 
-  return { columns: board, meta, loading, error, loadingMore, refresh, reload, loadMore, params }
+  return { columns: board, meta, loading, error, loadingMore, refresh, reload, loadMore, patchCard, params }
 }

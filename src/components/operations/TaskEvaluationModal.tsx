@@ -3,16 +3,22 @@ import { Award, CheckCircle2, Info, ShieldCheck, Star } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getApiMessageOr } from '@/api/apiErrors'
 import { CenteredModal } from '@/components/ui/CenteredModal'
-import { evaluateTask, type BoardTask } from '@/api/operationsBoardApi'
+import { evaluateTask, type BoardTask, type TaskEvaluationPayload } from '@/api/operationsBoardApi'
 
 type Props = {
   task: BoardTask | null
   open: boolean
   onClose: () => void
   onEvaluated: () => void
+  /**
+   * Where the scores go instead of the legacy evaluate endpoint: the «الإجراء التالي» card sends them as the `approve` action
+   * (POST /operations/tasks/{id}/actions). It says the outcome itself (toast, refresh on a conflict) and resolves to whether the
+   * evaluation was recorded: true closes the window, false keeps it open with what was typed.
+   */
+  submit?: (payload: TaskEvaluationPayload) => Promise<boolean>
 }
 
-export default function TaskEvaluationModal({ task, open, onClose, onEvaluated }: Props) {
+export default function TaskEvaluationModal({ task, open, onClose, onEvaluated, submit }: Props) {
   const [deliveredOnTime, setDeliveredOnTime] = useState<number>(5)
   const [qualityOfOutputs, setQualityOfOutputs] = useState<number>(5)
   const [autonomy, setAutonomy] = useState<number>(5)
@@ -46,17 +52,32 @@ export default function TaskEvaluationModal({ task, open, onClose, onEvaluated }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    const payload: TaskEvaluationPayload = {
+      delivered_on_time: deliveredOnTime,
+      quality_of_outputs: qualityOfOutputs,
+      autonomy,
+      responsiveness,
+      collaboration: collaborationNa ? null : collaboration,
+      collaboration_na: collaborationNa,
+      feedback: feedback.trim() || undefined,
+    }
+    if (submit) {
+      if (submitting) return
+      setSubmitting(true)
+      try {
+        if (await submit(payload)) {
+          onEvaluated()
+          onClose()
+        }
+      } finally {
+        setSubmitting(false)
+      }
+
+      return
+    }
     try {
       setSubmitting(true)
-      await evaluateTask(task.id, {
-        delivered_on_time: deliveredOnTime,
-        quality_of_outputs: qualityOfOutputs,
-        autonomy,
-        responsiveness,
-        collaboration: collaborationNa ? null : collaboration,
-        collaboration_na: collaborationNa,
-        feedback: feedback.trim() || undefined,
-      })
+      await evaluateTask(task.id, payload)
 
       if (isSimple) {
         toast.success('تم التقييم والاعتماد الفوري وإضافة النقاط وساعات التطوع لرصيد المتطوع!')

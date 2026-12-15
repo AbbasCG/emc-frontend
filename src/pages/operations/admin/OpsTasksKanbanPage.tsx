@@ -6,7 +6,7 @@ import TaskDetailPanel from '@/components/operations/TaskDetailPanel'
 import { useTasksWorkspace } from '../hooks/useTasksWorkspace'
 
 export default function OpsTasksKanbanPage() {
-  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment } =
+  const { tasks, loading, error, reload, selected, panelOpen, openTask, closePanel, onPatch, onToggleChecklist, onComment, onActionDone, onActionStale } =
     useTasksWorkspace('kanban')
 
   if (loading) return <OpsPageSkeleton />
@@ -34,6 +34,8 @@ export default function OpsTasksKanbanPage() {
         onPatch={onPatch}
         onToggleChecklist={onToggleChecklist}
         onComment={onComment}
+        onActionDone={onActionDone}
+        onActionStale={onActionStale}
       />
     </div>
   )

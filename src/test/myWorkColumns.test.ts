@@ -89,3 +89,12 @@ describe('MY_WORK_COLUMNS', () => {
     expect(label('closed')).toBe('متعذّر / معتذر عنه')
   })
 })
+describe('the column labels', () => {
+  it('the `ideas` column reads «جديدة» (the key and the status `idea` are unchanged); postponed / cancelled and declined / unable stay', () => {
+    const label = Object.fromEntries(MY_WORK_COLUMNS.map((c) => [c.key, c.label]))
+    expect(label.ideas).toBe('جديدة')
+    expect(columnForTask('idea', 'accepted')).toBe('ideas')
+    expect(label.on_hold).toBe('مؤجلة / ملغاة')
+    expect(label.closed).toBe('متعذّر / معتذر عنه')
+  })
+})

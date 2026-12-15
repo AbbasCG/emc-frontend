@@ -2,6 +2,7 @@ import apiClient from './axios'
 import type { MyWorkColumnKey } from '@/lib/myWorkColumns'
 import { MY_WORK_COLUMNS } from '@/lib/myWorkColumns'
 import type { TaskPriority, TaskScope } from '@/types/operations'
+import { normalizeAvailableActions, type TaskAvailableAction } from './taskActionsApi'
 
 /**
  * GET /operations/work-board: the GLOBAL board. Every operational task and every assigned ticket of every assignee, in the
@@ -19,7 +20,11 @@ export type WorkBoardScope = 'all' | 'mine'
 export interface WorkBoardParams {
   scope?: WorkBoardScope
   kind?: WorkBoardKindFilter
-  department_id?: number
+  /**
+   * `default` = the viewer's own default department, resolved by the server in the same request (meta.default_department_id);
+   * a positive id = that department (403 DEPARTMENT_NOT_ALLOWED when it is not one the viewer may view); absent = no filter.
+   */
+  department_id?: number | 'default'
   /** At most 100 characters; matches the title (and a ticket's number) of the items the viewer may open. */
   search?: string
   per_column?: number
@@ -71,6 +76,8 @@ export interface WorkBoardCard {
   is_mine: boolean
   updated_at: string | null
   capabilities: WorkBoardCardCapabilities
+  /** TASK cards: what the viewer may do NOW (the «الإجراء التالي» actions). Always empty on a ticket card. */
+  available_actions: TaskAvailableAction[]
 }
 
 export interface WorkBoardColumnData {
@@ -97,6 +104,9 @@ export interface WorkBoardTaskActions {
 /** No permission at all: what an answer without `task_actions` (or no answer yet) means. */
 export const NO_TASK_ACTIONS: WorkBoardTaskActions = { can_create: false, can_assign: false, can_update: false, manageable_department_ids: [] }
 
+/** How the server picked the viewer's default department (BoardTaskVisibility::defaultDepartment). */
+export type DefaultDepartmentSource = 'primary' | 'single' | 'first_sorted' | 'none'
+
 export interface WorkBoardMeta {
   scope: WorkBoardScope
   kind: WorkBoardKindFilter
@@ -107,6 +117,15 @@ export interface WorkBoardMeta {
   counts: { all: number; tasks: number; tickets: number }
   task_actions: WorkBoardTaskActions
   generated_at: string | null
+  /** The department filter the server APPLIED (null = every department within the viewer's scope). */
+  applied_department_id: number | null
+  default_department_id: number | null
+  default_department_source: DefaultDepartmentSource
+  /** The departments the viewer may pick, in the server's order. */
+  departments: Array<{ id: number; name: string }>
+  /** Whether «كل الإدارات» may be offered. */
+  all_allowed: boolean
+  visibility: 'all' | 'all_departments' | 'departments'
 }
 
 export interface WorkBoardResult {
@@ -174,6 +193,7 @@ export function normalizeWorkBoardCard(raw: unknown): WorkBoardCard | null {
       can_edit: caps.can_edit === true,
       can_reassign: caps.can_reassign === true,
     },
+    available_actions: kind === 'task' ? normalizeAvailableActions(c.available_actions) : [],
   }
 }
 
@@ -188,6 +208,32 @@ export function normalizeTaskActions(raw: unknown): WorkBoardTaskActions {
     can_assign: a.can_assign === true,
     can_update: a.can_update === true,
     manageable_department_ids: manageable,
+  }
+}
+
+const SOURCES: readonly DefaultDepartmentSource[] = ['primary', 'single', 'first_sorted', 'none']
+const positiveOrNull = (v: unknown): number | null => {
+  const n = numOrNull(v)
+
+  return n !== null && n > 0 ? n : null
+}
+
+/** The department part of `meta`: a missing block is «no filter, nothing to pick», never a guess. */
+export function normalizeDepartmentMeta(meta: Record<string, unknown>): Pick<WorkBoardMeta, 'applied_department_id' | 'default_department_id' | 'default_department_source' | 'departments' | 'all_allowed' | 'visibility'> {
+  return {
+    applied_department_id: positiveOrNull(meta.applied_department_id),
+    default_department_id: positiveOrNull(meta.default_department_id),
+    default_department_source: SOURCES.find((x) => x === meta.default_department_source) ?? 'none',
+    departments: arr(meta.departments)
+      .map((d) => {
+        const o = rec(d)
+        const id = positiveOrNull(o.id)
+
+        return id === null ? null : { id, name: typeof o.name === 'string' && o.name !== '' ? o.name : String(id) }
+      })
+      .filter((d): d is { id: number; name: string } => d !== null),
+    all_allowed: meta.all_allowed === true,
+    visibility: meta.visibility === 'all' || meta.visibility === 'all_departments' ? meta.visibility : 'departments',
   }
 }
 
@@ -227,6 +273,7 @@ export async function fetchWorkBoard(params: WorkBoardParams = {}, { signal }: {
       counts: { all: num(counts.all), tasks: num(counts.tasks), tickets: num(counts.tickets) },
       task_actions: normalizeTaskActions(meta.task_actions),
       generated_at: strOrNull(meta.generated_at),
+      ...normalizeDepartmentMeta(meta),
     },
   }
 }

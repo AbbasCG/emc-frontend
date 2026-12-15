@@ -6,25 +6,25 @@ import { unwrapLms } from '@/api/lmsApi'
 import { normalizeOpsTask } from '@/api/normalizers/opsTask'
 import { TaskApiError, taskApiMessage } from '@/api/taskErrors'
 import { MANAGEMENT_ENDPOINTS, MEMBER_ENDPOINTS, type TaskEndpoints } from '@/api/taskEndpoints'
+import { fetchBoardTask, knownTaskMessage, taskActionMessage, type BoardTaskCapabilities, type BoardTaskDetail, type TaskAvailableAction } from '@/api/taskActionsApi'
 import type { OpsTask } from '@/types/operations'
 
-/** The answer to a deep link (`?task=`): opened, or why not, in words the page can show as is. */
-export type DeepLinkOpenResult = { ok: true } | { ok: false; status: number | null; message: string }
+/**
+ * The answer to a deep link (`?task=`): opened (with the task's department, so the board can switch its filter to it), or why not,
+ * in words the page can show as is.
+ */
+export type DeepLinkOpenResult =
+  | { ok: true; departmentId: number | null; readOnly: boolean }
+  | { ok: false; status: number | null; message: string }
 
 function statusOf(e: unknown): number | null {
   if (e instanceof TaskApiError) return e.status
   return axios.isAxiosError(e) ? (e.response?.status ?? null) : null
 }
 
-/** The management read of one task, without the global error toast: the deep link explains its own failure. */
-async function fetchManagedTaskQuietly(id: number): Promise<OpsTask> {
-  const res = await apiClient.get<unknown>(`/operations/tasks/${id}`, { skipErrorToast: true })
-  return normalizeOpsTask(unwrapLms<unknown>(res.data))
-}
-
 /**
  * The read-only read of a workshop request's marketing task (GET /marketing/tasks/{id}): for the media & marketing members the
- * request page offers «فتح مهمة التسويق» to, who are neither its assignee nor a manager. The server has no write route behind it,
+ * request page offers «فتح مهمة التسويق» to when the board does not show them the card. The server has no write route behind it,
  * so whatever it answers is shown read-only. 404 = not such a task, 403 = not a viewer of it.
  */
 async function fetchMarketingTaskQuietly(id: number): Promise<OpsTask> {
@@ -33,135 +33,162 @@ async function fetchMarketingTaskQuietly(id: number): Promise<OpsTask> {
 }
 
 function deepLinkMessage(e: unknown, status: number | null): string {
-  if (status === 403) return 'لا يمكنك فتح هذه المهمة: ليست مسندة إليك، ولا تملك صلاحية عرض مهام الآخرين على اللوحة.'
-  if (status === 404) return 'المهمة المطلوبة غير موجودة أو لم تعد متاحة لك.'
+  // TASK_NOT_VISIBLE / TASK_NOT_FOUND carry their own Arabic sentence; the fallbacks cover an answer without one.
+  if (status === 403) return knownTaskMessage(e) ?? 'هذه المهمة خارج الإدارات التي تتابعها، فلا يمكنك فتحها.'
+  if (status === 404) return knownTaskMessage(e) ?? 'المهمة المطلوبة غير موجودة أو لم تعد متاحة لك.'
   return taskApiMessage(e, 'تعذّر فتح المهمة المطلوبة.')
 }
 
+const NO_CAPABILITIES: BoardTaskCapabilities = { is_mine: false, can_edit: false, can_reassign: false }
+
 /**
- * The task drawer of the global board. A card only says WHICH task and whether the viewer may open it; the task itself is read
- * through the existing authorised endpoints: the own-only set for the viewer's own assignment, the management set (role-gated
- * by the server, which answers 403 to anyone else) for another person's task. Nothing from the card is trusted for the content.
+ * The task drawer of the global board. Every task card the viewer sees opens through ONE read, GET /operations/work-board/tasks/{id}
+ * (the server's visibility rule: their departments, their own and the tasks they created, or every task for the central roles), which
+ * also says what the viewer may do now (`available_actions`) and `capabilities`. Opening changes nothing.
+ *
+ * The writes keep their own authorised endpoints: comments and checklist on the viewer's OWN task go through the own-only set, on
+ * another person's task through the management set (the server answers 403 to whoever may not); the priority only with `can_edit`.
+ * The status is never written here: it moves through the «الإجراء التالي» actions only.
  *
  * `onChanged` is called after anything the drawer saved, so the board re-reads the server's columns.
  */
 export function useBoardTaskDrawer(onChanged: () => void) {
   const [selected, setSelected] = useState<OpsTask | null>(null)
-  const [endpoints, setEndpoints] = useState<TaskEndpoints>(MEMBER_ENDPOINTS)
+  const [actions, setActions] = useState<TaskAvailableAction[]>([])
+  const [capabilities, setCapabilities] = useState<BoardTaskCapabilities>(NO_CAPABILITIES)
   const [open, setOpen] = useState(false)
-  /** The task was opened through the marketing read: shown, never edited (no status, checklist, comment or assignment). */
+  /** The task was opened through the marketing read: shown, never edited (no action, checklist, comment or assignment). */
   const [readOnly, setReadOnly] = useState(false)
   const readOnlyRef = useRef(false)
   const openSeq = useRef(0)
   const selectedRef = useRef<OpsTask | null>(null)
-  const endpointsRef = useRef<TaskEndpoints>(MEMBER_ENDPOINTS)
   useEffect(() => {
     selectedRef.current = selected
-    endpointsRef.current = endpoints
     readOnlyRef.current = readOnly
   })
 
+  // Comments and checklist: the own-only endpoints on the viewer's own task, the management ones otherwise.
+  const endpoints: TaskEndpoints = capabilities.is_mine ? MEMBER_ENDPOINTS : MANAGEMENT_ENDPOINTS
+
+  const show = useCallback((d: BoardTaskDetail) => {
+    setReadOnly(false)
+    setSelected(d.task)
+    setActions(d.actions)
+    setCapabilities(d.capabilities)
+    setOpen(true)
+  }, [])
+
+  /** Put the server's answer to an action on screen (same payload as the read). */
+  const applyDetail = useCallback((d: BoardTaskDetail) => {
+    if (selectedRef.current && selectedRef.current.id !== d.task.id) return
+    openSeq.current++
+    show(d)
+  }, [show])
+
   /**
-   * Re-read the OPEN task after something outside the drawer changed it (claim, evaluate, reassign, lock): the drawer must not
-   * keep showing the old assignee or status. Same sequence as `openTask`, so a stale answer can never overwrite a newer task.
+   * Re-read the OPEN task after something outside the drawer changed it (claim, evaluate, reassign, lock, a 409): the drawer must not
+   * keep showing the old assignee, status or actions. Same sequence as `openTask`, so a stale answer can never overwrite a newer task.
    */
   const reloadSelected = useCallback(async () => {
     const current = selectedRef.current
     if (!current) return
     const mine = ++openSeq.current
     try {
-      const full = readOnlyRef.current ? await fetchMarketingTaskQuietly(current.id) : await endpointsRef.current.fetchOne(current.id)
+      if (readOnlyRef.current) {
+        const full = await fetchMarketingTaskQuietly(current.id)
+        if (mine === openSeq.current) setSelected(full)
+        return
+      }
+      const d = await fetchBoardTask(current.id)
       if (mine !== openSeq.current) return
-      setSelected(full)
+      setSelected(d.task)
+      setActions(d.actions)
+      setCapabilities(d.capabilities)
     } catch {
       // The drawer keeps what it shows; the board re-read already says whether the task is still there.
     }
   }, [])
 
-  const openTask = useCallback(async (id: number, own: boolean) => {
-    const ep = own ? MEMBER_ENDPOINTS : MANAGEMENT_ENDPOINTS
+  /** A card was opened: the same read as a deep link; a refusal is a toast, never a blank drawer. */
+  const openTask = useCallback(async (id: number) => {
     const mine = ++openSeq.current
     try {
-      const full = await ep.fetchOne(id)
+      const d = await fetchBoardTask(id)
       // Another card was opened (or the drawer closed) while this one loaded: its answer must not take the drawer over.
       if (mine !== openSeq.current) return
-      setEndpoints(ep)
-      setReadOnly(false)
-      setSelected(full)
-      setOpen(true)
+      show(d)
     } catch (e) {
       if (mine !== openSeq.current) return
-      // The reason is said (a 403 for a task the viewer may not open is a 403), never a blank drawer.
-      toast.error(taskApiMessage(e, 'تعذّر تحميل تفاصيل المهمة.'))
+      toast.error(taskActionMessage(e, 'تعذّر تحميل تفاصيل المهمة.'))
     }
-  }, [])
+  }, [show])
 
   /**
-   * Open a task named by a link (`/dashboard/operations/board?task={id}`), not by a card: the viewer's role picks the authorised
-   * read (the management one for the roles the server lets open any task, the own-only one otherwise), the server still decides,
-   * and a refusal is returned as a sentence instead of a toast, so the page can show it where the link landed.
+   * Open a task named by a link (`/dashboard/operations/board?task={id}`), not by a card. The board read decides; when it refuses
+   * (403 TASK_NOT_VISIBLE / 404) the task may still be a workshop request's marketing task this viewer may SEE (the read-only
+   * marketing read). A refusal is returned as a sentence instead of a toast, so the page can show it where the link landed.
    */
-  const openTaskById = useCallback(async (id: number, canOpenAnyTask: boolean): Promise<DeepLinkOpenResult> => {
-    const ep = canOpenAnyTask ? MANAGEMENT_ENDPOINTS : MEMBER_ENDPOINTS
-    const fetchOne = canOpenAnyTask ? fetchManagedTaskQuietly : MEMBER_ENDPOINTS.fetchOne
+  const openTaskById = useCallback(async (id: number): Promise<DeepLinkOpenResult> => {
     const mine = ++openSeq.current
     try {
-      const full = await fetchOne(id)
-      if (mine !== openSeq.current) return { ok: true }
-      setEndpoints(ep)
-      setReadOnly(false)
-      setSelected(full)
-      setOpen(true)
-      return { ok: true }
+      const d = await fetchBoardTask(id)
+      if (mine !== openSeq.current) return { ok: true, departmentId: null, readOnly: false }
+      show(d)
+      return { ok: true, departmentId: d.departmentId, readOnly: false }
     } catch (e) {
       // superseded by another open (or a close): nothing to say about this one
-      if (mine !== openSeq.current) return { ok: true }
+      if (mine !== openSeq.current) return { ok: true, departmentId: null, readOnly: false }
       const status = statusOf(e)
-      // Not the viewer's own task and not one they manage: it may still be a workshop request's marketing task they may see.
       if (status === 403 || status === 404) {
         try {
           const full = await fetchMarketingTaskQuietly(id)
-          if (mine !== openSeq.current) return { ok: true }
-          setEndpoints(MEMBER_ENDPOINTS)
+          if (mine !== openSeq.current) return { ok: true, departmentId: null, readOnly: true }
           setReadOnly(true)
           setSelected(full)
+          setActions([])
+          setCapabilities(NO_CAPABILITIES)
           setOpen(true)
-          return { ok: true }
+          return { ok: true, departmentId: null, readOnly: true }
         } catch (me) {
-          if (mine !== openSeq.current) return { ok: true }
+          if (mine !== openSeq.current) return { ok: true, departmentId: null, readOnly: false }
           const mStatus = statusOf(me)
-          // A marketing task this viewer may not see is a refusal; «not a marketing task» keeps the first answer; any other
-          // failure (server or network) is reported as such, never as «not yours / not found».
-          if (mStatus === 403) return { ok: false, status: 403, message: deepLinkMessage(me, 403) }
-          if (mStatus !== 404) return { ok: false, status: mStatus, message: deepLinkMessage(me, mStatus) }
+          // «Not a marketing task» or «not a viewer of it» keeps the board's own answer (TASK_NOT_VISIBLE / TASK_NOT_FOUND); any
+          // other failure (server or network) is reported as such, never as «not yours / not found».
+          if (mStatus !== 403 && mStatus !== 404) return { ok: false, status: mStatus, message: deepLinkMessage(me, mStatus) }
         }
       }
       return { ok: false, status, message: deepLinkMessage(e, status) }
     }
-  }, [])
+  }, [show])
 
   const close = useCallback(() => {
     openSeq.current++
     setOpen(false)
     setSelected(null)
+    setActions([])
+    setCapabilities(NO_CAPABILITIES)
     setReadOnly(false)
   }, [])
 
+  /** Priority (and the other details) only: a status in the patch is dropped, never sent. */
   const onPatch = useCallback(
     async (patch: Partial<OpsTask>) => {
-      if (!selected || readOnly) return
+      if (!selected || readOnly || !capabilities.can_edit) return
+      const { status: _ignored, ...rest } = patch
+      void _ignored
+      if (Object.keys(rest).length === 0) return
       const before = selected
-      setSelected({ ...selected, ...patch })
+      setSelected({ ...selected, ...rest })
       try {
-        await endpoints.patch(selected.id, patch)
+        await MANAGEMENT_ENDPOINTS.patch(selected.id, rest)
         onChanged()
       } catch (e) {
-        toast.error(taskApiMessage(e, 'تعذّر حفظ التغيير.'))
+        toast.error(taskActionMessage(e, 'تعذّر حفظ التغيير.'))
         setSelected((prev) => (prev && prev.id === before.id ? before : prev))
         onChanged()
       }
     },
-    [selected, endpoints, readOnly, onChanged],
+    [selected, readOnly, capabilities.can_edit, onChanged],
   )
 
   const onToggleChecklist = useCallback(
@@ -185,13 +212,38 @@ export function useBoardTaskDrawer(onChanged: () => void) {
       if (!selected || readOnly) return
       try {
         await endpoints.comment(selected.id, text)
-        setSelected(await endpoints.fetchOne(selected.id))
       } catch (e) {
         toast.error(taskApiMessage(e, 'تعذّر إضافة التعليق.'))
+        return
+      }
+      // The thread as the server has it now (the actions with it): a failed re-read keeps what is shown.
+      try {
+        const d = await fetchBoardTask(selected.id)
+        if (selectedRef.current?.id !== d.task.id) return
+        setSelected(d.task)
+        setActions(d.actions)
+        setCapabilities(d.capabilities)
+      } catch {
+        /* the comment is saved; the next read shows it */
       }
     },
     [selected, endpoints, readOnly],
   )
 
-  return { selected, open, openTask, openTaskById, reloadSelected, close, onPatch, onToggleChecklist, onComment, memberView: !endpoints.canEditDetails, readOnly }
+  return {
+    selected,
+    actions,
+    capabilities,
+    open,
+    openTask,
+    openTaskById,
+    reloadSelected,
+    applyDetail,
+    close,
+    onPatch,
+    onToggleChecklist,
+    onComment,
+    memberView: !capabilities.can_edit,
+    readOnly,
+  }
 }

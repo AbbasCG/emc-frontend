@@ -215,6 +215,8 @@ export default function OpsTasksMyPage() {
         memberView={!ws.canEditDetails}
         onToggleChecklist={ws.onToggleChecklist}
         onComment={ws.onComment}
+        onActionDone={ws.onActionDone}
+        onActionStale={ws.onActionStale}
       />
 
       <TaskRejectModal
