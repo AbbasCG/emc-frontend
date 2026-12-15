@@ -1,4 +1,5 @@
-import type { PublicProgramSchedule, PublicScheduleMoment } from '@/types'
+import type { ProgramLearningFormat, PublicProgramSchedule, PublicScheduleMoment } from '@/types'
+import { sectionOfProgram, type ProgramLinkSubject } from '@/utils/programLinks'
 import { participantTimezone, resolveViewerZone } from '@/utils/programTime'
 import { ARABIC_GREGORIAN_LOCALE, SCHEDULE_TIMEZONE, formatInZone, timezoneLabelAr } from '@/utils/userTimezone'
 
@@ -20,7 +21,7 @@ export type ScheduleWhen = {
 }
 
 export type ScheduleLine =
-  /** Nothing to say (an older API without `public_schedule`, a self-paced path). */
+  /** Nothing to say (an older API without `public_schedule`, a path without dates). */
   | { state: 'hidden' }
   /** «الموعد لم يُحدد بعد» */
   | { state: 'unset' }
@@ -30,6 +31,27 @@ export type ScheduleLine =
   | { state: 'range'; fromDate: string; toDate: string; next: ScheduleWhen | null; zoneLabel: string; nextReference: ScheduleWhen | null }
   /** A path with its own dates (date-only, no time zone). */
   | { state: 'dates'; fromDate: string; toDate: string | null }
+  /** Recorded and self-paced: no date under the title; the card says «التعلّم حسب وقتك». */
+  | { state: 'selfPaced' }
+  /** Recorded content with live meetings: the next live meeting, or the one under way (`inProgress`). */
+  | { state: 'liveNext'; when: ScheduleWhen; zoneLabel: string; reference: ScheduleWhen | null; inProgress: boolean }
+  /** Recorded content with live meetings, when the meeting the API named as next is already over on this clock: their period. */
+  | { state: 'livePeriod'; fromDate: string; toDate: string; zoneLabel: string }
+  /** Recorded content with live meetings, every live meeting over: the recorded content stays. */
+  | { state: 'liveEnded' }
+  /** Recorded content with live meetings, none confirmed yet (none planned, or pending confirmation). */
+  | { state: 'liveUnset' }
+
+/**
+ * How a program is taught, as the page must speak of it: a workshop is always live; a course says what the API sends, and a missing value
+ * (an older API) is live. Only `self_paced` makes a course self-paced: a course without a confirmed date is not.
+ */
+export function programLearningFormat(program: ProgramLinkSubject & { learning_format?: string | null }): ProgramLearningFormat {
+  if (sectionOfProgram(program) === 'workshops') return 'live'
+  const sent = (program.learning_format ?? '').trim().toLowerCase()
+
+  return sent === 'self_paced' || sent === 'blended' ? sent : 'live'
+}
 
 /** The Intl locale for the interface language: Gregorian calendar and Latin digits in Arabic, as everywhere else on EMC. */
 export function scheduleLocale(language: string | null | undefined): string {
@@ -78,15 +100,56 @@ function referenceFor(moment: PublicScheduleMoment, viewer: ScheduleWhen & { dat
   return nl && nl.dateKey !== viewer.dateKey ? strip(nl) : null
 }
 
+function instant(at: string | null | undefined): number {
+  return at ? Date.parse(at) : Number.NaN
+}
+
+/**
+ * Recorded content with live meetings: the NEXT live meeting (`next` = the first one not ended yet), called «under way» rather than
+ * «upcoming» once it has begun. A meeting already over on this clock is never named as the next one.
+ */
+function liveMeetingsLine(schedule: PublicProgramSchedule, opts: { timezone: string; language: string | null | undefined; now?: Date }): ScheduleLine {
+  if (!schedule.confirmed || !schedule.first) return { state: 'liveUnset' }
+
+  const now = (opts.now ?? new Date()).getTime()
+  const locale = scheduleLocale(opts.language)
+  const zoneLabel = scheduleZoneLabel(opts.timezone, opts.language)
+  const next = schedule.next
+  if (!next) return { state: 'liveEnded' }
+
+  const nextEnd = instant(next.ends_at_utc ?? next.starts_at_utc)
+  const nextWhen = whenIn(next, opts.timezone, locale)
+  if (nextWhen && !(nextEnd <= now)) {
+    return {
+      state: 'liveNext',
+      when: strip(nextWhen) as ScheduleWhen,
+      zoneLabel,
+      reference: referenceFor(next, nextWhen, opts.timezone, locale),
+      inProgress: instant(next.starts_at_utc) <= now,
+    }
+  }
+
+  // the meeting named as next is over (a page kept open, a cached answer): over altogether, or the period of the live meetings
+  const last = schedule.last ?? schedule.first
+  if (instant(last.ends_at_utc ?? last.starts_at_utc) <= now) return { state: 'liveEnded' }
+  const from = whenIn(schedule.first, opts.timezone, locale)
+  if (!from) return { state: 'liveUnset' }
+
+  return { state: 'livePeriod', fromDate: from.date, toDate: whenIn(last, opts.timezone, locale)?.date ?? from.date, zoneLabel }
+}
+
 /**
  * The line of a course or a workshop. `schedule` undefined = the API did not send one (an older backend): the line is hidden rather than
- * claiming «not set». A course with one meeting reads like a workshop.
+ * claiming «not set». A course with one meeting reads like a workshop. `format` (programLearningFormat, default live): a self-paced course
+ * has no date to show; a blended one shows its next live meeting. `now`: the clock deciding «next» against «under way» or «over».
  */
 export function programScheduleLine(
   schedule: PublicProgramSchedule | null | undefined,
-  opts: { timezone: string; language: string | null | undefined },
+  opts: { timezone: string; language: string | null | undefined; format?: ProgramLearningFormat; now?: Date },
 ): ScheduleLine {
+  if (opts.format === 'self_paced') return { state: 'selfPaced' }
   if (schedule === undefined || schedule === null) return { state: 'hidden' }
+  if (opts.format === 'blended') return liveMeetingsLine(schedule, opts)
   if (!schedule.confirmed || !schedule.first) return { state: 'unset' }
 
   const locale = scheduleLocale(opts.language)
@@ -153,7 +216,7 @@ export function programStartLabel(
   return whenIn(schedule.first, opts.timezone, scheduleLocale(opts.language))?.date ?? null
 }
 
-export type ScheduleRow = { key: 'when' | 'reference' | 'period' | 'next'; label: string; value: string }
+export type ScheduleRow = { key: 'when' | 'reference' | 'period' | 'next' | 'recorded'; label: string; value: string }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -175,6 +238,8 @@ export function whenText(when: ScheduleWhen, t: Translate, zoneLabel?: string): 
  */
 export function scheduleRows(line: ScheduleLine, t: Translate): ScheduleRow[] {
   const L = (k: string) => t(`courseDetailsPage.scheduleLine.${k}`)
+  // a blended program: whatever the live meetings say, the recorded part is followed at the learner's own pace
+  const recorded: ScheduleRow = { key: 'recorded', label: L('recordedLabel'), value: L('recordedSelfPaced') }
   switch (line.state) {
     case 'hidden':
       return []
@@ -197,5 +262,22 @@ export function scheduleRows(line: ScheduleLine, t: Translate): ScheduleRow[] {
         label: L('label'),
         value: line.toDate ? t('courseDetailsPage.scheduleLine.fromTo', { from: line.fromDate, to: line.toDate }) : t('courseDetailsPage.scheduleLine.starts', { date: line.fromDate }),
       }]
+    case 'selfPaced':
+      return [{ key: 'when', label: L('label'), value: L('selfPaced') }]
+    case 'liveNext':
+      return [
+        { key: 'next', label: L(line.inProgress ? 'liveNow' : 'liveNext'), value: whenText(line.when, t, line.zoneLabel) },
+        ...(line.reference ? [{ key: 'reference' as const, label: L('reference'), value: whenText(line.reference, t) }] : []),
+        recorded,
+      ]
+    case 'livePeriod':
+      return [
+        { key: 'period', label: L('liveLabel'), value: `${t('courseDetailsPage.scheduleLine.fromTo', { from: line.fromDate, to: line.toDate })} · \u2068${line.zoneLabel}\u2069` },
+        recorded,
+      ]
+    case 'liveEnded':
+      return [{ key: 'when', label: L('liveLabel'), value: L('liveEnded') }, recorded]
+    case 'liveUnset':
+      return [{ key: 'when', label: L('liveLabel'), value: L('liveUnset') }, recorded]
   }
 }

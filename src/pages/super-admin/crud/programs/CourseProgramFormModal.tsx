@@ -38,7 +38,7 @@ import {
 } from '@/components/emc-form-wizard'
 import { FormStepper } from '@/components/emc-form-wizard/FormStepper'
 import { EMC_WIZARD_INPUT_BASE } from '@/components/emc-form-wizard/emcWizardTokens'
-import type { Course } from '@/types'
+import type { Course, ProgramLearningFormat } from '@/types'
 import { getCourseInstructor } from '@/utils/courseInstructor'
 import { inferProgramKind, programSlugInputPreview, programSlugPreview, type ProgramKind } from '@/pages/super-admin/crud/programs/programConsoleUtils'
 import { programPublicPath, publicProgramPath, sectionOfProgram } from '@/utils/programLinks'
@@ -77,6 +77,17 @@ const LOC_TYPES = [
   { v: 'offline', label: 'حضوري' },
   { v: 'hybrid', label: 'هجين' },
 ]
+
+/** How the program is taught (the public page speaks of it). A workshop / one-session program is always live. */
+const LEARNING_FORMATS: { v: ProgramLearningFormat; label: string }[] = [
+  { v: 'live', label: 'مباشر' },
+  { v: 'self_paced', label: 'مسجّل ذاتي الوتيرة' },
+  { v: 'blended', label: 'مسجّل مع لقاءات مباشرة' },
+]
+
+function learningFormatOf(v: unknown): ProgramLearningFormat {
+  return v === 'self_paced' || v === 'blended' ? v : 'live'
+}
 
 const SESSION_FORMAT_OPTIONS = [
   { v: 'دورة متعددة الأيام', label: 'دورة متعددة الأيام' },
@@ -568,6 +579,7 @@ export function CourseProgramFormModal({
   const [isOnline, setIsOnline] = useState(true)
   const [locationType, setLocationType] = useState('online')
   const [locationText, setLocationText] = useState('')
+  const [learningFormat, setLearningFormat] = useState<ProgramLearningFormat>('live')
   const [startDate, setStartDate] = useState('')
   const [startTime, setStartTime] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -639,6 +651,7 @@ export function CourseProgramFormModal({
     setIsOnline(true)
     setLocationType('online')
     setLocationText('')
+    setLearningFormat('live')
     setStartDate('')
     setStartTime('')
     setEndDate('')
@@ -700,6 +713,7 @@ export function CourseProgramFormModal({
     setIsOnline(Boolean(initial.is_online))
     setLocationType((initial.location_type as string) || (initial.delivery_type as string) || (initial.is_online ? 'online' : 'offline'))
     setLocationText(initial.location ?? '')
+    setLearningFormat(learningFormatOf(initial.learning_format))
     setStartDate(initial.start_date ? String(initial.start_date).slice(0, 10) : '')
     setStartTime(initial.start_time ? String(initial.start_time).slice(0, 5) : initial.study_time ? String(initial.study_time).slice(0, 5) : '')
     setEndDate(initial.end_date ? String(initial.end_date).slice(0, 10) : '')
@@ -815,6 +829,7 @@ export function CourseProgramFormModal({
       isOnline,
       locationType,
       locationText,
+      learningFormat,
       startDate,
       startTime,
       endDate,
@@ -868,6 +883,7 @@ export function CourseProgramFormModal({
     isOnline,
     locationType,
     locationText,
+    learningFormat,
     startDate,
     startTime,
     endDate,
@@ -925,6 +941,7 @@ export function CourseProgramFormModal({
       if (bool(p.isOnline) !== undefined) setIsOnline(bool(p.isOnline)!)
       if (str(p.locationType)) setLocationType(str(p.locationType))
       if (str(p.locationText)) setLocationText(str(p.locationText))
+      if (str(p.learningFormat)) setLearningFormat(learningFormatOf(str(p.learningFormat)))
       if (str(p.startDate)) setStartDate(str(p.startDate))
       if (str(p.startTime)) setStartTime(str(p.startTime))
       if (str(p.endDate)) setEndDate(str(p.endDate))
@@ -1315,6 +1332,7 @@ export function CourseProgramFormModal({
           : {}),
       program_type: programTypeForPayload(kind, sessionFormat),
       ...(apiSessionFormat ? { session_format: apiSessionFormat } : {}),
+      learning_format: isOneSession ? 'live' : learningFormat,
       type: priceFree ? 'free' : 'paid',
       is_free: priceFree,
       price: priceFree ? 0 : Number(price) || 0,
@@ -1782,6 +1800,29 @@ export function CourseProgramFormModal({
                 ))}
               </select>
             </label>
+            {/* a workshop / one-session program is always live: no choice to offer (sent as live) */}
+            {!isOneSession && (
+              <label className="block text-[11px] font-black text-navy">
+                طريقة التعلّم
+                <select
+                  value={learningFormat}
+                  onChange={(e) => {
+                    setLearningFormat(learningFormatOf(e.target.value))
+                    clearField('learning_format')
+                  }}
+                  className={EMC_WIZARD_INPUT_BASE}
+                >
+                  {LEARNING_FORMATS.map((f) => (
+                    <option key={f.v} value={f.v}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.learning_format ?
+                  <span className="mt-1 block text-[11px] font-bold text-rose-600">{fieldErrors.learning_format}</span>
+                : null}
+              </label>
+            )}
             <label className="block text-[11px] font-black text-[#0C2A4B]">
               الإدارة
               <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={EMC_WIZARD_INPUT_BASE}>
@@ -2484,6 +2525,7 @@ export function CourseProgramFormModal({
     selectExistingInstructor,
     locationText,
     locationType,
+    learningFormat,
     startDate,
     startTime,
     endDate,

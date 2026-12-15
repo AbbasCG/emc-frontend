@@ -18,7 +18,8 @@ export default function PremiumSchedule({ course, derived, scheduleLine }: Props
   const x = course as Record<string, unknown>
   const rows: { label: string; value: string; link?: boolean; key?: string }[] = []
   const confirmedRows = scheduleLine ? scheduleRows(scheduleLine, t) : []
-  // With a schedule from the API the free-text days/time (Amsterdam wall clock, possibly stale) would be a second, different time.
+  // With a schedule from the API the free-text days/time (Amsterdam wall clock, possibly stale) would be a second, different time; a
+  // self-paced course («التعلّم حسب وقتك») has no fixed time for them to state.
   const scheduleOwnsTime = confirmedRows.length > 0
 
   const studyDays = safeTrimUnknown(course.study_days ?? x.study_days)

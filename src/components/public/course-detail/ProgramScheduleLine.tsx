@@ -33,12 +33,12 @@ function When({ when, zoneLabel }: { when: ScheduleWhen; zoneLabel?: string }) {
 
 /**
  * «متى؟» under the title of a public program page, before the enroll button: the confirmed meeting (workshop), the first and last day
- * plus the next meeting (course), or the path's own dates. «الموعد لم يُحدد بعد» when nothing is confirmed; nothing at all when there is
- * nothing to say (self-paced path, older API).
+ * plus the next meeting (course), the next live meeting (recorded content with live meetings), or the path's own dates. «الموعد لم يُحدد
+ * بعد» when nothing is confirmed; nothing at all when there is no date to give (self-paced course or path, older API).
  */
 export default function ProgramScheduleLine({ line, className }: Props) {
   const { t } = useTranslation()
-  if (line.state === 'hidden') return null
+  if (line.state === 'hidden' || line.state === 'selfPaced') return null
 
   return (
     <div
@@ -90,6 +90,35 @@ export default function ProgramScheduleLine({ line, className }: Props) {
             )}
           </>
         )}
+
+        {line.state === 'liveNext' && (
+          <>
+            <p className="flex flex-wrap items-center gap-x-1.5">
+              <span className="text-sand">{t(`courseDetailsPage.scheduleLine.${line.inProgress ? 'liveNow' : 'liveNext'}`)}:</span>
+              <When when={line.when} zoneLabel={line.zoneLabel} />
+            </p>
+            {line.reference && (
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] font-semibold text-ice/80">
+                <span>{t('courseDetailsPage.scheduleLine.reference')}:</span>
+                <When when={line.reference} />
+              </p>
+            )}
+          </>
+        )}
+
+        {line.state === 'livePeriod' && (
+          <p className="flex flex-wrap items-center gap-x-1.5">
+            <span className="text-sand">{t('courseDetailsPage.scheduleLine.liveLabel')}:</span>
+            <span>{t('courseDetailsPage.scheduleLine.fromTo', { from: line.fromDate, to: line.toDate })}</span>
+            <span className="whitespace-nowrap">
+              <Dot />
+              <bdi className="text-ice/85">{line.zoneLabel}</bdi>
+            </span>
+          </p>
+        )}
+
+        {line.state === 'liveEnded' && <p>{t('courseDetailsPage.scheduleLine.liveEnded')}</p>}
+        {line.state === 'liveUnset' && <p>{t('courseDetailsPage.scheduleLine.liveUnset')}</p>}
 
         {line.state === 'dates' && (
           <p>

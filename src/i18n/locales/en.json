@@ -1881,6 +1881,8 @@
         "dated": "The course starts {{date}}",
         "openStarted": "The course started {{date}}; registration is still open",
         "started": "The course started {{date}}",
+        "openSelfPaced": "Registration is open; start whenever you like and learn at your own pace",
+        "selfPaced": "Start whenever you like and learn at your own pace",
         "openUndated": "Registration is open; the date has not been set yet",
         "undated": "The date has not been set yet"
       },
@@ -1898,6 +1900,7 @@
       "workshopMany": "Attend the workshop's meetings ({{count}})",
       "course": "Attend the course meetings and complete the work between them",
       "courseSessions": "Attend {{sessions}}",
+      "courseSelfPaced": "Follow the recorded lessons of the course at your own pace",
       "total": "{{hours}} in total",
       "path": "Move through the path's courses in order and follow your progress in each",
       "pathCounted": "Move through the path's courses ({{count}}) in order and follow your progress in each"
@@ -1906,6 +1909,7 @@
       "workshop": "The workshop ends with the meeting",
       "workshopMany": "The workshop ends with its last meeting",
       "course": "The course ends with its last meeting",
+      "courseSelfPaced": "The course is complete once you finish its lessons",
       "path": "The path is complete once its courses are"
     },
     "certificate": "Certificate",
@@ -1933,6 +1937,14 @@
       "starts": "Starts {{date}}",
       "next": "Next meeting",
       "reference": "Netherlands time",
+      "selfPaced": "Learn at your own pace",
+      "liveNext": "Next live meeting",
+      "liveNow": "Live meeting in progress",
+      "liveLabel": "Live meetings",
+      "liveEnded": "The live meetings have ended; the recorded content is available",
+      "liveUnset": "The live meeting dates have not been set yet",
+      "recordedLabel": "Recorded content",
+      "recordedSelfPaced": "Available to learn at your own pace",
       "endsNextDay": "(ends the next day)"
     },
     "linkCopied": "Link copied",

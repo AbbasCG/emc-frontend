@@ -63,6 +63,9 @@ export type PublicProgramSchedule = {
   next: PublicScheduleMoment | null
 }
 
+/** live = live meetings; self_paced = recorded, at the learner's own pace; blended = recorded content plus live meetings. */
+export type ProgramLearningFormat = 'live' | 'self_paced' | 'blended'
+
 export type Course = {
   id: number
   title: string
@@ -78,6 +81,8 @@ export type Course = {
   end_date?: string | null
   /** The CONFIRMED schedule (detail answer only, GET /courses/{slug}); absent from lists and from an older API. */
   public_schedule?: PublicProgramSchedule | null
+  /** How it is taught (see ProgramLearningFormat). Missing (older API) = live; a workshop is always live. */
+  learning_format?: ProgramLearningFormat | null
   capacity?: number | null
   /** Canonical seat count from the backend: registrations that grant access plus pending-payment reservations (cancelled excluded). */
   seats_taken?: number | null

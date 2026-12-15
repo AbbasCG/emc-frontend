@@ -10,6 +10,8 @@ export type JourneyInput = {
   /** The start is already behind us (the first confirmed meeting has begun): «بدأت…», not «تبدأ…». */
   started?: boolean
   registrationOpen: boolean
+  /** A self-paced course (learning_format self_paced): no start date to wait for, no meetings to attend. */
+  selfPaced?: boolean
   /** Confirmed meetings; a workshop with more than one is not «one meeting». */
   meetingsCount?: number | null
   /** «8 جلسات» (course) */
@@ -36,6 +38,7 @@ const P = 'programJourney'
 
 function before(input: JourneyInput, t: TFunction): string {
   const k = input.kind
+  if (k === 'course' && input.selfPaced) return t(`${P}.before.course.${input.registrationOpen ? 'openSelfPaced' : 'selfPaced'}`)
   if (input.startLabel) {
     const when = input.started ? (input.registrationOpen ? 'openStarted' : 'started') : input.registrationOpen ? 'openDated' : 'dated'
     return t(`${P}.before.${k}.${when}`, { date: input.startLabel })
@@ -64,6 +67,7 @@ function during(input: JourneyInput, t: TFunction): string {
       ? t(`${P}.during.pathCounted`, { count: input.coursesCount })
       : t(`${P}.during.path`)
   }
+  if (input.selfPaced) return [t(`${P}.during.courseSelfPaced`), extras].filter(Boolean).join(' ')
   const lead = input.sessionsLabel ? t(`${P}.during.courseSessions`, { sessions: input.sessionsLabel }) : t(`${P}.during.course`)
 
   return [lead, extras].filter(Boolean).join(' ')
@@ -79,7 +83,7 @@ export function buildJourneySteps(input: JourneyInput, t: TFunction): JourneySte
     {
       key: 'complete',
       phase: t(`${P}.phase.${k}.complete`),
-      desc: hint || t(`${P}.complete.${k === 'workshop' && multiMeeting(input) ? 'workshopMany' : k}`),
+      desc: hint || t(`${P}.complete.${k === 'workshop' && multiMeeting(input) ? 'workshopMany' : k === 'course' && input.selfPaced ? 'courseSelfPaced' : k}`),
       tone: 'blue',
     },
   ]

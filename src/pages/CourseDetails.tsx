@@ -61,7 +61,7 @@ import PremiumDescription from '@/components/public/course-detail/premium/Premiu
 import PremiumSchedule from '@/components/public/course-detail/premium/PremiumSchedule'
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
 import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
-import { programHasStarted, programScheduleLine, programStartLabel, viewerScheduleZone } from '@/utils/publicProgramSchedule'
+import { programHasStarted, programLearningFormat, programScheduleLine, programStartLabel, viewerScheduleZone } from '@/utils/publicProgramSchedule'
 import { buildJourneySteps } from '@/utils/programJourneySteps'
 import { hasProgramCertificate } from '@/utils/programCertificateAvailability'
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
@@ -351,19 +351,23 @@ export default function CourseDetails() {
   const viewerZone = viewerScheduleZone(user?.timezone)
   const uiLanguage = i18n.language
   const arabicUi = !/^(en|nl)/iu.test(uiLanguage ?? '')
+  // live (every workshop), self-paced (no date: «التعلّم حسب وقتك») or recorded with live meetings (the next live meeting)
+  const learningFormat = course ? programLearningFormat(course) : 'live'
   const scheduleLine = useMemo(
-    () => programScheduleLine(course?.public_schedule, { timezone: viewerZone, language: uiLanguage }),
-    [course?.public_schedule, viewerZone, uiLanguage],
+    () => programScheduleLine(course?.public_schedule, { timezone: viewerZone, language: uiLanguage, format: learningFormat }),
+    [course?.public_schedule, viewerZone, uiLanguage, learningFormat],
   )
   const journeySteps = useMemo(() => {
     if (!course || !derived) return []
+    const selfPaced = learningFormat === 'self_paced'
     return buildJourneySteps(
       {
         kind: sectionOfProgram(course) === 'workshops' ? 'workshop' : 'course',
-        startLabel: programStartLabel(course.public_schedule, course.start_date, { timezone: viewerZone, language: uiLanguage }),
-        started: programHasStarted(course.public_schedule),
+        startLabel: selfPaced ? null : programStartLabel(course.public_schedule, course.start_date, { timezone: viewerZone, language: uiLanguage }),
+        started: !selfPaced && programHasStarted(course.public_schedule),
         registrationOpen: derived.registration.open && !derived.seatsFull,
-        meetingsCount: course.public_schedule?.confirmed ? course.public_schedule.meetings_count : null,
+        selfPaced,
+        meetingsCount: !selfPaced && course.public_schedule?.confirmed ? course.public_schedule.meetings_count : null,
         // these labels are Arabic-only today: an English or Dutch sentence gets none rather than a mixed one
         sessionsLabel: arabicUi ? derived.sessionsLabel : null,
         hoursLabel: arabicUi ? derived.hoursLabel : null,
@@ -373,7 +377,7 @@ export default function CourseDetails() {
       },
       t,
     )
-  }, [course, derived, viewerZone, uiLanguage, arabicUi, t])
+  }, [course, derived, viewerZone, uiLanguage, arabicUi, learningFormat, t])
 
   const learningItems = useMemo(() => {
     if (!derived) return []

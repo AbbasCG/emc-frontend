@@ -162,6 +162,8 @@ export type CourseUpsertPayload = {
   study_days?: string | null
   meeting_link?: string | null
   location_type?: string | null
+  /** live | self_paced | blended; a workshop / one-session program is always sent as live. */
+  learning_format?: 'live' | 'self_paced' | 'blended' | null
   instructor_id?: number | null
   track_id?: number | null
   department_id?: number | null
