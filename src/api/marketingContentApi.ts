@@ -145,6 +145,12 @@ export interface ModuleCan {
   assign: boolean
   review: boolean
   managePlatformOwners: boolean
+  /** May upload an Excel plan (preview → confirm). */
+  import: boolean
+  /** May download the plan as Excel. */
+  export: boolean
+  /** May set a new piece's slot, proposed publish time and starting stage (marketing manager). */
+  planPieces: boolean
   readOnly: boolean
 }
 
@@ -154,6 +160,9 @@ export const NO_MODULE_CAN: ModuleCan = {
   assign: false,
   review: false,
   managePlatformOwners: false,
+  import: false,
+  export: false,
+  planPieces: false,
   readOnly: true,
 }
 
@@ -290,6 +299,11 @@ export interface Piece {
   cancelled_by: Person | null
   created_by: Person | null
   created_at: string | null
+  /** «إضافة محتوى» / workshop plan: the slot and the publish time proposed at creation. */
+  slot: PlanSlot | null
+  proposed_publish_at: string | null
+  /** Notes kept from the Excel import (detail only). */
+  import_notes: string[]
 }
 
 export interface CampaignItem {
@@ -297,6 +311,28 @@ export interface CampaignItem {
   id: number
   title: string | null
   kind: string | null
+}
+
+/** The EMC program a campaign is tied to, read-only (dates, price and link always come from the program record). */
+export interface ProgramBlock {
+  title: string
+  /** ISO instant (UTC); null while the program has no start time. */
+  starts_at: string | null
+  /** YYYY-MM-DD, set even when the time is not (campaign detail only). */
+  start_date: string | null
+  /** The start is confirmed in the program record (the workshop plan needs it). */
+  start_confirmed: boolean
+  duration_minutes: number | null
+  is_free: boolean
+  price: string | null
+  currency: string | null
+  trainer: string | null
+  link_available: boolean
+}
+
+export interface CampaignCan {
+  createPieces: boolean
+  workshopPlan: boolean
 }
 
 export interface Campaign {
@@ -312,6 +348,9 @@ export interface Campaign {
   pieces_count: number | null
   /** Summed over the campaign's non-cancelled pieces; null while the server does not send it. */
   progress: Progress | null
+  /** Read-only program block (detail read, and list rows when the server sends it). */
+  program: ProgramBlock | null
+  can: CampaignCan
   created_by: Person | null
   created_at: string | null
 }
@@ -426,6 +465,10 @@ export function normalizeModuleCan(v: unknown): ModuleCan {
     assign: bool(r.assign),
     review: bool(r.review),
     managePlatformOwners: bool(r.managePlatformOwners),
+    import: bool(r.import),
+    export: bool(r.export),
+    // Until the server sends `planPieces`, the manager-only `import` flag stands for it (both are «مدير الإعلام والتسويق»).
+    planPieces: r.planPieces === undefined ? bool(r.import) : bool(r.planPieces),
     readOnly: r.readOnly === undefined ? true : bool(r.readOnly),
   }
 }
@@ -585,6 +628,27 @@ export function normalizePiece(v: unknown): Piece {
     cancelled_by: normalizePerson(r.cancelled_by),
     created_by: normalizePerson(r.created_by),
     created_at: strOrNull(r.created_at),
+    slot: oneOf(PLAN_SLOTS, r.slot),
+    proposed_publish_at: strOrNull(r.proposed_publish_at),
+    import_notes: arr(r.import_notes).filter((n): n is string => typeof n === 'string' && n.trim() !== ''),
+  }
+}
+
+export function normalizeProgram(v: unknown): ProgramBlock | null {
+  if (!isObj(v)) return null
+  const minutes = intOrNull(v.duration_minutes)
+
+  return {
+    title: str(v.title),
+    starts_at: strOrNull(v.starts_at),
+    start_date: strOrNull(v.start_date),
+    start_confirmed: bool(v.start_confirmed),
+    duration_minutes: minutes !== null && minutes > 0 ? minutes : null,
+    is_free: bool(v.is_free),
+    price: strOrNull(v.price),
+    currency: strOrNull(v.currency),
+    trainer: strOrNull(v.trainer),
+    link_available: bool(v.link_available),
   }
 }
 
@@ -604,6 +668,8 @@ export function normalizeCampaign(v: unknown): Campaign {
     on_hold_reasons: normalizeLabelled(r.on_hold_reasons),
     pieces_count: intOrNull(r.pieces_count),
     progress: isObj(r.progress) ? normalizeProgress(r.progress, []) : null,
+    program: normalizeProgram(r.program),
+    can: { createPieces: bool(obj(r.can).createPieces), workshopPlan: bool(obj(r.can).workshopPlan) },
     created_by: normalizePerson(r.created_by),
     created_at: strOrNull(r.created_at),
   }
@@ -676,8 +742,23 @@ const STATUS_FALLBACK: Record<number, string> = {
   403: 'لا تملك صلاحية تنفيذ هذا الإجراء.',
   404: 'العنصر المطلوب غير موجود أو لا تملك صلاحية عرضه.',
   409: 'تغيّرت حالة العنصر؛ حدّث الصفحة ثم أعد المحاولة.',
+  410: 'انتهت صلاحية هذه المعاينة؛ ارفع الملف مرة أخرى.',
   422: 'البيانات المرسلة غير صالحة.',
   429: 'طلبات كثيرة في وقت قصير؛ انتظر قليلًا ثم أعد المحاولة.',
+}
+
+/** Arabic wording per server code, used only when the server sent no message of its own. */
+const CODE_FALLBACK: Record<string, string> = {
+  IMPORT_FORMULAS: 'الملف يحتوي صيغًا؛ احفظ القيم فقط ثم أعد الرفع.',
+  IMPORT_HEADERS_MISSING: 'أعمدة خطة المحتوى المطلوبة غير موجودة في الملف.',
+  IMPORT_TOO_MANY_ROWS: 'عدد الصفوف أكبر من المسموح في ملف واحد.',
+  IMPORT_EMPTY: 'الملف لا يحتوي صفوفًا.',
+  IMPORT_UNREADABLE: 'تعذّرت قراءة الملف؛ تأكد أنه ملف Excel سليم.',
+  IMPORT_CELL_TOO_LONG: 'في الملف خلية أطول من المسموح.',
+  IMPORT_PREVIEW_TOO_LARGE: 'المعاينة أكبر من المسموح؛ قسّم الملف إلى أجزاء.',
+  IMPORT_DISCARDED: 'أُلغيت هذه المعاينة؛ ارفع الملف مرة أخرى.',
+  IMPORT_EXPIRED: 'انتهت صلاحية هذه المعاينة؛ ارفع الملف مرة أخرى.',
+  PLANNING_FIELDS_FORBIDDEN: 'تحديد موعد النشر والمرحلة لمدير الإعلام والتسويق.',
 }
 
 const NETWORK_MESSAGE = 'تعذّر الاتصال بالخادم. تحقق من الاتصال وأعد المحاولة.'
@@ -690,8 +771,18 @@ export class ContentApiError extends Error {
   readonly fieldErrors: Record<string, string>
   readonly currentLockVersion: number | null
   readonly allowedHosts: string[]
+  /** Cells the server pointed at (IMPORT_FORMULAS / IMPORT_CELL_TOO_LONG), e.g. «C7». */
+  readonly cells: string[]
 
-  constructor(init: { status: number | null; code: string; message: string; fieldErrors?: Record<string, string>; currentLockVersion?: number | null; allowedHosts?: string[] }) {
+  constructor(init: {
+    status: number | null
+    code: string
+    message: string
+    fieldErrors?: Record<string, string>
+    currentLockVersion?: number | null
+    allowedHosts?: string[]
+    cells?: string[]
+  }) {
     super(init.message)
     this.name = 'ContentApiError'
     this.status = init.status
@@ -699,6 +790,7 @@ export class ContentApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {}
     this.currentLockVersion = init.currentLockVersion ?? null
     this.allowedHosts = init.allowedHosts ?? []
+    this.cells = init.cells ?? []
   }
 
   /** Someone else changed the record first: the UI offers «تحديث» and re-reads it. */
@@ -725,7 +817,9 @@ export function toContentError(error: unknown): ContentApiError {
   const serverMessage = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : null
   const firstField = Object.values(fieldErrors)[0]
   const message =
-    status === 422 && data.code === 'VALIDATION_FAILED' && firstField ? firstField : (serverMessage ?? STATUS_FALLBACK[status] ?? UNKNOWN_MESSAGE)
+    status === 422 && data.code === 'VALIDATION_FAILED' && firstField ?
+      firstField
+    : (serverMessage ?? (typeof data.code === 'string' ? CODE_FALLBACK[data.code] : undefined) ?? STATUS_FALLBACK[status] ?? UNKNOWN_MESSAGE)
 
   return new ContentApiError({
     status,
@@ -734,6 +828,7 @@ export function toContentError(error: unknown): ContentApiError {
     fieldErrors,
     currentLockVersion: intOrNull(data.current_lock_version),
     allowedHosts: arr(data.allowed_hosts).filter((h): h is string => typeof h === 'string'),
+    cells: arr(data.cells).filter((c): c is string => typeof c === 'string' && c !== ''),
   })
 }
 
@@ -802,6 +897,14 @@ export function fetchPiece(id: number, signal?: AbortSignal): Promise<Piece> {
   return call(() => apiClient.get(`${BASE}/pieces/${id}`, { signal, ...silent }), readPiece)
 }
 
+/** One campaign with its program block and `can` (GET /campaigns/{id}; the pieces it also sends are not used here). */
+export function fetchCampaign(id: number, signal?: AbortSignal): Promise<{ campaign: Campaign; can: ModuleCan }> {
+  return call(
+    () => apiClient.get(`${BASE}/campaigns/${id}`, { signal, ...silent }),
+    (body) => ({ campaign: normalizeCampaign(body.data), can: normalizeModuleCan(obj(body.meta).can) }),
+  )
+}
+
 export function fetchCampaigns(params: { search?: string; status?: 'active' | 'archived'; page?: number; per_page?: number } = {}, signal?: AbortSignal): Promise<CampaignsPage> {
   const q: Record<string, string | number> = {}
   if (params.search?.trim()) q.search = params.search.trim()
@@ -868,6 +971,21 @@ export interface NewPieceInput {
   type?: PieceType | null
   requires_design?: boolean
   platforms?: Platform[]
+  /** «إضافة محتوى»: which piece of the workshop sequence this is. */
+  slot?: PlanSlot
+  /** ISO instant (UTC), applied to every platform version created. */
+  planned_publish_at?: string | null
+  /** The stage the card starts in (فكرة by default). */
+  stage?: 'idea' | 'writing'
+  audience?: string | null
+  message?: string | null
+  caption?: string | null
+  cta?: string | null
+  design_text?: string | null
+  content_due_at?: string | null
+  design_due_at?: string | null
+  content_owner_id?: number | null
+  designer_id?: number | null
 }
 
 export function createPiece(input: NewPieceInput): Promise<Piece> {
@@ -986,6 +1104,426 @@ export function updatePlatformOwner(platform: Platform, input: PlatformOwnerInpu
       canManage: bool(obj(body.meta).can_manage),
     }),
   )
+}
+
+// ── workshop plan + «إضافة محتوى» slots ───────────────────────────────────────
+
+/** A cancelled piece is never brought back by the plan or by an import. */
+export const CANCELLED_NOTE = 'القطعة ملغاة — لن تُعاد'
+
+/** The five pieces of a workshop's sequence, plus a free one. */
+export const PLAN_SLOTS = ['announcement', 'carousel', 'morning_reminder', 'reminder_30m', 'live_now', 'other'] as const
+export type PlanSlot = (typeof PLAN_SLOTS)[number]
+
+export const PLAN_SLOT_LABELS: Record<PlanSlot, string> = {
+  announcement: 'الإعلان الرئيسي',
+  carousel: 'كاروسيل تعليمي',
+  morning_reminder: 'تذكير صباح الورشة',
+  reminder_30m: 'تنبيه قبل البدء بـ30 دقيقة',
+  live_now: 'بدأت الآن',
+  other: 'قطعة أخرى',
+}
+
+/** One proposed draft of the workshop plan; times are computed by the server from the program's confirmed start. */
+export interface PlanItem {
+  slot: PlanSlot
+  label: string
+  type: PieceType | null
+  title: string
+  platforms: Platform[]
+  planned_publish_at: string | null
+  content_due_at: string | null
+  design_due_at: string | null
+  preview_text: string | null
+  /** A piece of this slot already exists in the campaign. */
+  exists: boolean
+  existing_piece_id: number | null
+  /** The slot's piece was cancelled: it is not created again. */
+  cancelled: boolean
+  /** The server's note on this slot (e.g. «القطعة ملغاة — لن تُعاد»). */
+  note: string | null
+}
+
+export interface WorkshopPlan {
+  program: ProgramBlock | null
+  items: PlanItem[]
+}
+
+const platformList = (v: unknown): Platform[] => {
+  const out: Platform[] = []
+  for (const x of arr(v)) {
+    const p = oneOf(PLATFORMS, x)
+    if (p && !out.includes(p)) out.push(p)
+  }
+
+  return out
+}
+
+export function normalizePlanItem(v: unknown): PlanItem | null {
+  const r = obj(v)
+  const slot = oneOf(PLAN_SLOTS, r.slot)
+  if (!slot) return null
+
+  return {
+    slot,
+    label: str(r.label, PLAN_SLOT_LABELS[slot]),
+    type: oneOf(PIECE_TYPES, r.type),
+    title: str(r.title, PLAN_SLOT_LABELS[slot]),
+    platforms: platformList(r.platforms),
+    planned_publish_at: strOrNull(r.planned_publish_at),
+    content_due_at: strOrNull(r.content_due_at),
+    design_due_at: strOrNull(r.design_due_at),
+    preview_text: strOrNull(r.preview_text),
+    exists: bool(r.exists),
+    existing_piece_id: intOrNull(r.existing_piece_id),
+    cancelled: bool(r.cancelled),
+    note: strOrNull(r.note) ?? (bool(r.cancelled) ? CANCELLED_NOTE : null),
+  }
+}
+
+export function fetchWorkshopPlan(campaignId: number, signal?: AbortSignal): Promise<WorkshopPlan> {
+  return call(
+    () => apiClient.get(`${BASE}/campaigns/${campaignId}/workshop-plan`, { signal, ...silent }),
+    (body) => {
+      const data = obj(body.data)
+
+      return {
+        program: normalizeProgram(data.program),
+        items: arr(data.items).map(normalizePlanItem).filter((x): x is PlanItem => x !== null),
+      }
+    },
+  )
+}
+
+export interface PlanItemInput {
+  slot: PlanSlot
+  title: string
+  platforms: Platform[]
+  /** ISO instant (UTC). */
+  planned_publish_at: string | null
+  content_due_at?: string | null
+  design_due_at?: string | null
+}
+
+export interface WorkshopPlanResult {
+  created: Piece[]
+  skipped: { slot: PlanSlot | null; message: string; existing_piece_id: number | null }[]
+}
+
+/** Creates the checked drafts (stage «فكرة»). 422 PROGRAM_START_UNCONFIRMED when the program has no confirmed start. */
+export function createWorkshopPlan(campaignId: number, items: PlanItemInput[]): Promise<WorkshopPlanResult> {
+  return call(
+    () => apiClient.post(`${BASE}/campaigns/${campaignId}/workshop-plan`, { items }, silent),
+    (body) => {
+      const data = obj(body.data)
+
+      return {
+        created: arr(data.created).map(normalizePiece),
+        skipped: arr(data.skipped).filter(isObj).map((x) => ({ slot: oneOf(PLAN_SLOTS, x.slot), message: str(x.message), existing_piece_id: intOrNull(x.existing_piece_id) })),
+      }
+    },
+  )
+}
+
+// ── Excel import (preview → decisions → confirm) and export ───────────────────
+
+export const IMPORT_GROUPS = ['new', 'update', 'unchanged', 'conflict', 'skipped'] as const
+export type ImportGroup = (typeof IMPORT_GROUPS)[number]
+
+export const IMPORT_GROUP_LABELS: Record<ImportGroup, string> = {
+  new: 'قطع جديدة',
+  update: 'قطع ستُحدَّث',
+  unchanged: 'بلا تغيير',
+  conflict: 'تحتاج قرارًا',
+  skipped: 'لن تُستورد',
+}
+
+/** Fallback wording per conflict code (the server's own message wins). */
+export const IMPORT_CONFLICT_LABELS: Record<string, string> = {
+  duplicate_in_file: 'المعرّف مكرر في الملف',
+  ref_other_campaign: 'المعرّف يخص قطعة في حملة أخرى',
+  missing_workshop_id: 'لا معرّف ورشة في الصف',
+  piece_cancelled: 'القطعة ملغاة',
+  campaign_closed: 'الحملة مؤرشفة',
+  edited_in_app: 'عُدّل الحقل في التطبيق وفي الملف معًا',
+  unknown_ref: 'المعرّف غير معروف',
+  other_without_ref: '«قطعة أخرى» بلا معرّف',
+  campaign_unresolved: 'لم تُعرف الحملة',
+  campaign_multiple: 'تطابق أكثر من حملة',
+}
+
+export interface ImportDiff {
+  field: string
+  label: string
+  from: string | null
+  to: string | null
+}
+
+export interface ImportConflict {
+  code: string
+  message: string
+  campaign_options: { id: number; title: string }[]
+  can_create_campaign: boolean
+}
+
+export interface ImportRow {
+  row: number
+  group: ImportGroup
+  piece_id: number | null
+  piece_ref: string | null
+  title: string
+  type: PieceType | null
+  platforms: Platform[]
+  campaign: { id: number; title: string } | null
+  diffs: ImportDiff[]
+  conflict: ImportConflict | null
+  notes: string[]
+  /** An approved / published / pending piece, or an edit made in both places: applied only when the user confirms it (confirm_pieces). */
+  needs_confirmation: boolean
+  /** Why it needs confirmation (decides the note shown). */
+  confirmation_reason: ConfirmationReason | null
+  /** Informational skip (a cancelled piece): no decision. */
+  skip_message: string | null
+  piece_stage: Stage | null
+  published: boolean
+  /** The workshop the row belongs to, as named in the file. */
+  workshop_name: string | null
+  /** The row has no publish date (its workshop is not dated yet). */
+  undated: boolean
+}
+
+export type ConfirmationReason = 'published' | 'approved' | 'pending' | 'edited_in_app'
+
+export interface ImportSummary {
+  rows: number
+  new: number
+  updates: number
+  unchanged: number
+  conflicts: number
+  skipped: number
+  not_in_file: number
+}
+
+export interface ImportBatch {
+  id: number
+  status: 'preview' | 'applied' | 'discarded' | 'expired'
+  file_name: string
+  /** The file changes nothing (every row is unchanged). */
+  identical: boolean
+  summary: ImportSummary
+  rows: ImportRow[]
+  not_in_file: { piece_id: number; public_ref: string | null; title: string; campaign_title: string | null; stage: Stage | null }[]
+}
+
+export interface ImportDecision {
+  row: number
+  action: 'apply' | 'skip'
+  campaign_id?: number
+  create_campaign?: boolean
+}
+
+export interface ImportResultRow {
+  row: number
+  piece_id: number | null
+  /** created | updated | skipped | unchanged | stale (changed since the preview) | failed */
+  result: string
+  message: string | null
+}
+
+export interface ImportResult {
+  created: number
+  updated: number
+  skipped: number
+  revisions: number
+  unchanged: number
+  campaigns_created: number
+  rows: ImportResultRow[]
+}
+
+const idTitle = (v: unknown): { id: number; title: string } | null => (isObj(v) && int(v.id) > 0 ? { id: int(v.id), title: str(v.title) } : null)
+
+function confirmationReason(r: Raw, code: string, needs: boolean): ConfirmationReason | null {
+  const given = oneOf(['published', 'approved', 'pending', 'edited_in_app'] as const, r.confirmation_reason)
+  if (given) return given
+  if (code === 'edited_in_app') return 'edited_in_app'
+  if (!needs) return null
+  if (bool(r.published)) return 'published'
+  const stage = oneOf(STAGES, r.piece_stage)
+
+  return stage === 'approved' || stage === 'scheduled' ? 'approved' : 'pending'
+}
+
+export function normalizeImportRow(v: unknown): ImportRow {
+  const r = obj(v)
+  const rawConflict = isObj(r.conflict) ? r.conflict : null
+  const code = rawConflict ? str(rawConflict.code, 'unknown') : ''
+  // A cancelled piece is an informational skip, never a decision.
+  const cancelled = code === 'piece_cancelled'
+  const c = cancelled ? null : rawConflict
+  const group = cancelled ? 'skipped' : (oneOf(IMPORT_GROUPS, r.group) ?? (c ? 'conflict' : 'unchanged'))
+  const needs = bool(r.needs_confirmation) || code === 'edited_in_app'
+
+  return {
+    row: int(r.row),
+    group,
+    piece_id: intOrNull(r.piece_id),
+    piece_ref: strOrNull(r.piece_ref),
+    title: str(r.title),
+    type: oneOf(PIECE_TYPES, r.type),
+    platforms: platformList(r.platforms),
+    campaign: idTitle(r.campaign),
+    diffs: arr(r.diffs)
+      .filter(isObj)
+      .map((d) => ({ field: str(d.field), label: str(d.label, str(d.field)), from: strOrNull(d.from), to: strOrNull(d.to) })),
+    conflict: c
+      ? {
+          code,
+          message: str(c.message, IMPORT_CONFLICT_LABELS[code] ?? 'يحتاج هذا الصف قرارًا.'),
+          campaign_options: arr(c.campaign_options).map(idTitle).filter((x): x is { id: number; title: string } => x !== null),
+          can_create_campaign: bool(c.can_create_campaign),
+        }
+      : null,
+    notes: arr(r.notes).filter((n): n is string => typeof n === 'string' && n.trim() !== ''),
+    needs_confirmation: needs,
+    confirmation_reason: confirmationReason(r, code, needs),
+    skip_message: group === 'skipped' ? (strOrNull(r.skip_message) ?? strOrNull(rawConflict?.message) ?? CANCELLED_NOTE) : null,
+    piece_stage: oneOf(STAGES, r.piece_stage),
+    published: bool(r.published),
+    workshop_name: strOrNull(r.workshop_name),
+    undated: bool(r.undated),
+  }
+}
+
+export function normalizeImportBatch(v: unknown): ImportBatch {
+  const r = obj(v)
+  const rows = arr(r.rows).map(normalizeImportRow)
+  const s = obj(r.summary)
+  const count = (g: ImportGroup) => rows.filter((x) => x.group === g).length
+  const notInFile = arr(r.not_in_file)
+    .filter(isObj)
+    .map((x) => ({ piece_id: int(x.piece_id), public_ref: strOrNull(x.public_ref), title: str(x.title), campaign_title: strOrNull(x.campaign_title), stage: oneOf(STAGES, x.stage) }))
+    .filter((x) => x.piece_id > 0)
+  const summary: ImportSummary = {
+    rows: int(s.rows, rows.length),
+    new: int(s.new, count('new')),
+    updates: int(s.updates, count('update')),
+    unchanged: int(s.unchanged, count('unchanged')),
+    conflicts: int(s.conflicts, count('conflict')),
+    skipped: int(s.skipped, count('skipped')),
+    not_in_file: int(s.not_in_file, notInFile.length),
+  }
+
+  return {
+    id: int(r.id),
+    status: oneOf(['preview', 'applied', 'discarded', 'expired'] as const, r.status) ?? 'preview',
+    file_name: str(r.file_name),
+    identical: r.identical === undefined ? summary.new + summary.updates + summary.conflicts === 0 : bool(r.identical),
+    summary,
+    rows,
+    not_in_file: notInFile,
+  }
+}
+
+const readBatch = (body: Raw): ImportBatch => normalizeImportBatch(body.data)
+
+/** Upload the sheet (multipart `file`); the answer is the preview batch. Nothing is written before confirm. */
+export function uploadImport(file: File, onProgress?: (percent: number) => void): Promise<ImportBatch> {
+  const form = new FormData()
+  form.append('file', file)
+
+  return call(
+    () =>
+      apiClient.post(`${BASE}/imports`, form, {
+        ...silent,
+        onUploadProgress: onProgress ? (e: { loaded: number; total?: number }) => e.total && onProgress(Math.round((e.loaded / e.total) * 100)) : undefined,
+      }),
+    readBatch,
+  )
+}
+
+export function fetchImport(id: number, signal?: AbortSignal): Promise<ImportBatch> {
+  return call(() => apiClient.get(`${BASE}/imports/${id}`, { signal, ...silent }), readBatch)
+}
+
+export function confirmImport(id: number, decisions: ImportDecision[], confirmPieces: number[]): Promise<ImportResult> {
+  return call(
+    () => apiClient.post(`${BASE}/imports/${id}/confirm`, { decisions, confirm_pieces: confirmPieces }, silent),
+    (body) => {
+      const d = obj(body.data)
+
+      return {
+        created: int(d.created),
+        updated: int(d.updated),
+        skipped: int(d.skipped),
+        revisions: int(d.revisions),
+        unchanged: int(d.unchanged),
+        campaigns_created: int(d.campaigns_created),
+        rows: arr(d.rows)
+          .filter(isObj)
+          .map((x) => ({ row: int(x.row), piece_id: intOrNull(x.piece_id), result: str(x.result), message: strOrNull(x.message) })),
+      }
+    },
+  )
+}
+
+export function discardImport(id: number): Promise<void> {
+  return call(() => apiClient.post(`${BASE}/imports/${id}/discard`, {}, silent), () => undefined)
+}
+
+export interface ExportFilters {
+  campaign_id?: number | null
+  /** YYYY-MM-DD */
+  from?: string | null
+  to?: string | null
+}
+
+export function exportQuery(f: ExportFilters): Record<string, string | number> {
+  const q: Record<string, string | number> = {}
+  if (f.campaign_id) q.campaign_id = f.campaign_id
+  if (f.from) q.from = f.from
+  if (f.to) q.to = f.to
+
+  return q
+}
+
+/** `filename="…"` / `filename*=UTF-8''…` of a Content-Disposition header, or the fallback. */
+export function dispositionFilename(header: unknown, fallback: string): string {
+  if (typeof header !== 'string') return fallback
+  const star = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(header)
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''))
+    } catch {
+      /* fall through to the plain name */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+
+  return plain ? plain[1].trim() : fallback
+}
+
+/** A refusal of a blob request arrives as a Blob: read its JSON so the server's Arabic message is shown. */
+async function blobError(e: unknown): Promise<ContentApiError> {
+  if (axios.isAxiosError(e) && e.response && typeof Blob !== 'undefined' && e.response.data instanceof Blob) {
+    try {
+      e.response.data = JSON.parse(await e.response.data.text())
+    } catch {
+      e.response.data = {}
+    }
+  }
+
+  return toContentError(e)
+}
+
+/** The plan as an Excel file (authenticated download). */
+export async function exportPlan(filters: ExportFilters): Promise<{ blob: Blob; filename: string }> {
+  try {
+    const res = await apiClient.get(`${BASE}/export.xlsx`, { params: exportQuery(filters), responseType: 'blob', ...silent })
+
+    return { blob: res.data as Blob, filename: dispositionFilename(res.headers?.['content-disposition'], `content-plan-${new Date().toISOString().slice(0, 10)}.xlsx`) }
+  } catch (e) {
+    throw await blobError(e)
+  }
 }
 
 // ── pure helpers shared by the screens ────────────────────────────────────────
