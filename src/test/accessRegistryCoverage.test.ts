@@ -208,6 +208,12 @@ const PREFIX_OWNED: Record<string, string> = {
   '/dashboard/super-admin/crud/programs/:courseId/content': 'CourseContentManagerPage mount under lms.programs (registry cleanup)',
   '/dashboard/marketing/materials/:type/:id/preview':
     'the visitor preview of one item of «مواد النشر والروابط»: same audience as organizational_departments.marketing_materials; its API (GET /marketing/materials/{type}/{id}/preview) sits behind the same MarketingMaterialsGate (marketing_materials.view) as the list',
+  '/dashboard/marketing/planner/new':
+    '«إضافة محتوى» is a window over the content planner (same audience as organizational_departments.marketing_content); POST /marketing/content/pieces decides who may create and who may send planning fields (can.createPiece / can.planPieces)',
+  '/dashboard/marketing/planner/import':
+    '«استيراد Excel» is a window over the content planner (same audience as organizational_departments.marketing_content); the import API is marketing-manager only (can.import) and the window shows a read-only notice to anyone else',
+  '/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan':
+    '«إنشاء خطة الورشة» is a window over the content planner (same audience as organizational_departments.marketing_content); GET/POST /marketing/content/campaigns/{id}/workshop-plan are marketing-manager only (campaign can.workshopPlan)',
 }
 
 /** Catalog URLs no router path serves (historic aliases). */
