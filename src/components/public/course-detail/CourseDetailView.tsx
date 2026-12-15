@@ -119,7 +119,11 @@ export type CourseDetailViewProps = {
   enrollCta: PublicEnrollCta
   /** The viewer's own time zone (signed in), for the schedule line. */
   viewerTimezone?: string | null
-  /** Replaces «الموعد لم يُحدد بعد» when the schedule is not confirmed (the staff preview: a date known without its time). */
+  /**
+   * Visitor-style words that replace «الموعد لم يُحدد بعد» (and the blended «no live meeting yet») when nothing is drawable — the staff
+   * preview's date known without its time (dateOnlyScheduleNote). Reaches the line under the title and the schedule rows alike. Never
+   * staff text: the public pages pass nothing.
+   */
   scheduleUnsetNote?: string | null
   wishlisted?: boolean
   /** Absent → no wishlist button (the preview). */
@@ -165,7 +169,7 @@ export default function CourseDetailView({
   const learningFormat = programLearningFormat(course)
   const scheduleLine = useMemo(() => {
     const line = programScheduleLine(course.public_schedule, { timezone: viewerZone, language: uiLanguage, format: learningFormat })
-    return line.state === 'unset' && scheduleUnsetNote ? { ...line, note: scheduleUnsetNote } : line
+    return (line.state === 'unset' || line.state === 'liveUnset') && scheduleUnsetNote ? { ...line, note: scheduleUnsetNote } : line
   }, [course.public_schedule, viewerZone, uiLanguage, learningFormat, scheduleUnsetNote])
   const journeySteps = useMemo(() => {
     const selfPaced = learningFormat === 'self_paced'

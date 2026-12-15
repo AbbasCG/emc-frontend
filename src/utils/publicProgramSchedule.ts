@@ -23,7 +23,7 @@ export type ScheduleWhen = {
 export type ScheduleLine =
   /** Nothing to say (an older API without `public_schedule`, a path without dates). */
   | { state: 'hidden' }
-  /** «الموعد لم يُحدد بعد»; `note` replaces those words (the staff preview: the date known only without a time, from its source). */
+  /** «الموعد لم يُحدد بعد»; `note` replaces those words (the staff preview: a date known without its time, see dateOnlyScheduleNote). */
   | { state: 'unset'; note?: string }
   /** One meeting (a workshop, or a course with a single meeting). */
   | { state: 'meeting'; when: ScheduleWhen; zoneLabel: string; reference: ScheduleWhen | null }
@@ -40,7 +40,7 @@ export type ScheduleLine =
   /** Recorded content with live meetings, every live meeting over: the recorded content stays. */
   | { state: 'liveEnded' }
   /** Recorded content with live meetings, none confirmed yet (none planned, or pending confirmation). */
-  | { state: 'liveUnset' }
+  | { state: 'liveUnset'; note?: string }
 
 /**
  * How a program is taught, as the page must speak of it: a workshop is always live; a course says what the API sends, and a missing value
@@ -184,6 +184,17 @@ export function formatCalendarDate(ymd: string | null | undefined, language: str
   return new Intl.DateTimeFormat(scheduleLocale(language), { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(d)
 }
 
+/**
+ * The visitor-style words for a date known without a drawable time (the staff preview of an approved request date with no time, or a
+ * wall-clock time that does not exist in Amsterdam): «12 يناير 2027 — يُعلن الوقت لاحقًا». The day is the Amsterdam calendar day the
+ * server sent (YYYY-MM-DD), never shifted into another zone; a time is never named. null when the date is unreadable.
+ */
+export function dateOnlyScheduleNote(ymd: string | null | undefined): string | null {
+  const date = formatCalendarDate(ymd, 'ar')
+
+  return date ? `${date} — يُعلن الوقت لاحقًا` : null
+}
+
 /** A learning path: its own dates when it has them; hidden when it is self-paced (no start date). */
 export function pathScheduleLine(startDate: string | null | undefined, endDate: string | null | undefined, language: string | null | undefined): ScheduleLine {
   const from = formatCalendarDate(startDate, language)
@@ -278,6 +289,6 @@ export function scheduleRows(line: ScheduleLine, t: Translate): ScheduleRow[] {
     case 'liveEnded':
       return [{ key: 'when', label: L('liveLabel'), value: L('liveEnded') }, recorded]
     case 'liveUnset':
-      return [{ key: 'when', label: L('liveLabel'), value: L('liveUnset') }, recorded]
+      return [{ key: 'when', label: L('liveLabel'), value: line.note || L('liveUnset') }, recorded]
   }
 }

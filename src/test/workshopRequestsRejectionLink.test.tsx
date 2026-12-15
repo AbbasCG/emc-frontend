@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { EffectivePageAccessRow, PageAccessSource } from '@/api/accessControlApi'
+import type { PageAccessCategoryKey, PageAccessRiskLevel } from '@/api/pageAccessCatalogApi'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
 
 /**
@@ -31,14 +32,26 @@ const ROLES = ['quality_manager', 'department_member', 'programs_manager', 'oper
 
 type Fixture = { key: string; primary_route: string; route_patterns: string[]; label_ar: string; category: string }
 
+const CATEGORIES: readonly PageAccessCategoryKey[] = [
+  'operations', 'finance', 'hr', 'quality', 'lms', 'organizational_departments', 'administration', 'technical_system', 'personal',
+]
+const RISK: PageAccessRiskLevel = 'SAFE_DELEGATABLE'
+
+/** The fixture's category, typed: an unknown one fails the test rather than being cast through. */
+function categoryOf(raw: string): PageAccessCategoryKey {
+  const found = CATEGORIES.find((c) => c === raw)
+  if (!found) throw new Error(`unknown category ${raw}`)
+  return found
+}
+
 /** The whole catalog (real route patterns); `only` lists the allowed keys, the rest are denied. */
 function manifest(only: string[] | 'all-but-key', source: PageAccessSource = 'role') {
   const pages = (baseline.catalog as Fixture[]).map((c): EffectivePageAccessRow => {
     const allowed = only === 'all-but-key' ? c.key !== KEY : only.includes(c.key)
     return {
       key: c.key, allowed, primarySource: allowed ? source : 'none', primarySourceLabelAr: '', sources: allowed ? [source] : [],
-      overrideState: null, protected: false, reason: '', labelAr: c.label_ar, category: c.category as never, categoryLabelAr: '',
-      riskLevel: 'SAFE_DELEGATABLE' as never, primaryRoute: c.primary_route, routePatterns: c.route_patterns,
+      overrideState: null, protected: false, reason: '', labelAr: c.label_ar, category: categoryOf(c.category), categoryLabelAr: '',
+      riskLevel: RISK, primaryRoute: c.primary_route, routePatterns: c.route_patterns,
     }
   })
   return { user: { id: auth.current.user.id, name: '', email: '', role: auth.current.user.role }, allowedKeys: [], pages, actionPermissions: [] }
@@ -102,28 +115,13 @@ describe('«الرفض بانتظار الإبلاغ» on the requests page equa
     }
   })
 
-  it('hidden while the manifest is loading', async () => {
-    access.fetch.mockReturnValue(new Promise(() => {}))
-    mount()
-    await pageSettled()
-    expect(screen.queryByRole('link', { name: LINK_NAME })).toBeNull()
-  })
-
-  it('hidden when the manifest failed to load', async () => {
-    access.fetch.mockRejectedValue(new Error('network'))
-    mount()
-    await pageSettled()
-    await act(async () => {})
-    expect(screen.queryByRole('link', { name: LINK_NAME })).toBeNull()
-  })
-
-  it('hidden while another account\'s manifest is loading, even though the previous account had the key', async () => {
+  /** Account 1 holds the key and sees the link; then account 2 signs in, its manifest answered by `next`. */
+  async function switchFromGrantingAccount(next: () => Promise<unknown>) {
     access.fetch.mockResolvedValueOnce(manifest([KEY]))
     const view = mount()
     await screen.findByRole('link', { name: LINK_NAME })
 
-    // another account signs in: its manifest is still on the way
-    access.fetch.mockReturnValueOnce(new Promise(() => {}))
+    access.fetch.mockImplementationOnce(next)
     asRole('department_member', 2)
     view.rerender(
       <MemoryRouter initialEntries={['/dashboard/admin/workshop-requests']}>
@@ -133,6 +131,16 @@ describe('«الرفض بانتظار الإبلاغ» on the requests page equa
       </MemoryRouter>,
     )
     await waitFor(() => expect(access.fetch).toHaveBeenCalledTimes(2))
+  }
+
+  it('hidden while the next account\'s manifest is loading, though the provider still holds the previous account\'s granting pages', async () => {
+    await switchFromGrantingAccount(() => new Promise(() => {}))
+    expect(screen.queryByRole('link', { name: LINK_NAME })).toBeNull()
+  })
+
+  it('hidden when the next account\'s manifest fails, after an account that had the key', async () => {
+    await switchFromGrantingAccount(() => Promise.reject(new Error('network')))
+    await act(async () => {})
     expect(screen.queryByRole('link', { name: LINK_NAME })).toBeNull()
   })
 })

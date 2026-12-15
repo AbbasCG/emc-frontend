@@ -108,3 +108,25 @@ describe('one function builds the public address of a program everywhere', () =>
     expect(programPublicPath({ slug: '', public_section: 'workshops' })).toBe('/workshops')
   })
 })
+
+describe('CourseDetails: an unconfirmed schedule on the public page (the preview note never leaks here)', () => {
+  /** «الموعد لم يُحدد بعد», or its key (the Arabic bundle is not loaded in this file). */
+  const NOT_SET = /الموعد لم يُحدد بعد|courseDetailsPage\.scheduleLine\.unset/
+
+  it('the line under the title and the schedule card both say «not set», with no date-only note', async () => {
+    get.mockResolvedValue({
+      data: program('altsoyk-alrkmy', {
+        program_type: 'course',
+        start_date: '2027-01-12',
+        public_schedule: { confirmed: false, timezone: 'Europe/Amsterdam', meetings_count: 0, first: null, last: null, next: null },
+      }),
+    })
+    renderAt('/courses/altsoyk-alrkmy')
+
+    const line = await screen.findByTestId('program-schedule-line')
+    expect(line).toHaveAttribute('data-state', 'unset')
+    expect(line).toHaveTextContent(NOT_SET)
+    expect(screen.getByTestId('schedule-when')).toHaveTextContent(NOT_SET)
+    expect(document.body.textContent).not.toContain('يُعلن الوقت لاحقًا')
+  })
+})

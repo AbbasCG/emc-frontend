@@ -118,7 +118,7 @@ export default function ProgramScheduleLine({ line, className }: Props) {
         )}
 
         {line.state === 'liveEnded' && <p>{t('courseDetailsPage.scheduleLine.liveEnded')}</p>}
-        {line.state === 'liveUnset' && <p>{t('courseDetailsPage.scheduleLine.liveUnset')}</p>}
+        {line.state === 'liveUnset' && <p>{line.note || t('courseDetailsPage.scheduleLine.liveUnset')}</p>}
 
         {line.state === 'dates' && (
           <p>

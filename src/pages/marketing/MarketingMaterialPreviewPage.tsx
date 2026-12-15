@@ -23,6 +23,7 @@ import type { PublicEnrollCta } from '@/utils/publicCourseDetailCta'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
 import { workshopOpensProgramPage } from '@/utils/programLinks'
+import { dateOnlyScheduleNote } from '@/utils/publicProgramSchedule'
 import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 
@@ -44,62 +45,71 @@ function parseTarget(type: string | undefined, id: string | undefined): { type: 
 
 export const SCHEDULE_SOURCE_TITLE = 'مصدر الموعد'
 
-/** The neutral chips of a source: where the date comes from, and what is still missing for the public page. */
-function scheduleSourceChips(s: PreviewScheduleSource): string[] {
+/** The ONE neutral chip of a source: where the date comes from (a learning path's own dates read «من جدول المسار»). */
+function scheduleSourceChip(s: PreviewScheduleSource, type: MaterialType): string {
   switch (s.source) {
     case 'approved_request':
-      return ['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد']
+      return 'من طلب الورشة المعتمد'
     case 'program':
-      return s.program_confirmed === false ? ['من جدول البرنامج', 'غير منشور بعد'] : ['من جدول البرنامج']
+      return type === 'path' && s.program_confirmed === null ? 'من جدول المسار' : 'من جدول البرنامج'
     case 'none':
-      return ['لا يوجد موعد بعد']
+      return 'لا يوجد موعد بعد'
   }
 }
 
 const WORKSHOP_REQUESTS_PATH = '/dashboard/admin/workshop-requests'
 
 /**
- * «مصدر الموعد» (staff only, inside the preview banner, never in the visitor layout): where the date the preview draws comes from, the
- * approved workshop request it was taken from, and the server's warning when the program's date differs from that request.
+ * «مصدر الموعد» — a staff strip right under the banner: not sticky (it scrolls away, so a phone screen is never pinned), not inside the
+ * banner's live region, and outside the visitor layout. Where the date the preview draws comes from, the workshop request it was taken
+ * from (a link only for a viewer who may open it: the server sends request_status to them alone), and the server's warning when the
+ * program's date differs from that request.
  */
-function ScheduleSourceNote({ source }: { source: PreviewScheduleSource }) {
-  const chip = 'inline-flex items-center rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-black text-slate-700'
+function ScheduleSourceStrip({ source, type }: { source: PreviewScheduleSource; type: MaterialType }) {
   return (
-    <div data-testid="preview-schedule-source" data-source={source.source} className="mx-auto mt-2 max-w-[88rem] space-y-1.5 border-t border-amber-200 pt-2">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-bold text-amber-900">
-        <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="font-black">{SCHEDULE_SOURCE_TITLE}:</span>
-        {source.label_ar ? <span data-testid="schedule-source-label">{source.label_ar}</span> : null}
-        {scheduleSourceChips(source).map((text) => (
-          <span key={text} className={chip} data-testid="schedule-source-chip">
-            {text}
-          </span>
-        ))}
-        {source.request_id && source.request_status !== null ?
-          <Link
-            to={`${WORKSHOP_REQUESTS_PATH}/${source.request_id}`}
-            data-testid="schedule-source-request"
-            className="rounded text-[12px] font-black text-deepBlue underline underline-offset-2 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+    <aside
+      aria-label={SCHEDULE_SOURCE_TITLE}
+      data-testid="preview-schedule-source"
+      data-source={source.source}
+      className="border-b border-amber-200 bg-amber-50/70 px-4 py-2 text-amber-900 sm:px-6"
+    >
+      <div className="mx-auto max-w-[88rem] space-y-1.5">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-bold">
+          <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-black">{SCHEDULE_SOURCE_TITLE}:</span>
+          {source.label_ar ? <span data-testid="schedule-source-label">{source.label_ar}</span> : null}
+          <span
+            data-testid="schedule-source-chip"
+            className="inline-flex items-center rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-black text-slate-700"
           >
-            طلب الورشة <bdi>#{source.request_id}</bdi>
-          </Link>
-        : source.request_id ?
-          // the server sends request_status only to a viewer who may open the request: anyone else gets the number, not a link
-          <span data-testid="schedule-source-request-text" className="text-[12px] font-black text-amber-900">
-            طلب الورشة <bdi>#{source.request_id}</bdi>
+            {scheduleSourceChip(source, type)}
           </span>
-        : null}
-      </p>
-      {source.differs_from_request && source.warning_ar ?
-        <p
-          data-testid="schedule-source-warning"
-          className="flex items-start gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[12px] font-black text-orange-900"
-        >
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>{source.warning_ar}</span>
+          {source.request_id && source.request_status !== null ?
+            <Link
+              to={`${WORKSHOP_REQUESTS_PATH}/${source.request_id}`}
+              data-testid="schedule-source-request"
+              className="rounded text-[12px] font-black text-deepBlue underline underline-offset-2 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+            >
+              طلب الورشة <bdi>#{source.request_id}</bdi>
+            </Link>
+          : source.request_id ?
+            <span data-testid="schedule-source-request-text" className="text-[12px] font-black">
+              طلب الورشة <bdi>#{source.request_id}</bdi>
+            </span>
+          : null}
         </p>
-      : null}
-    </div>
+        {source.differs_from_request && source.warning_ar ?
+          <p
+            role="note"
+            data-testid="schedule-source-warning"
+            className="flex items-start gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[12px] font-black text-orange-900"
+          >
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>{source.warning_ar}</span>
+          </p>
+        : null}
+      </div>
+    </aside>
   )
 }
 
@@ -142,7 +152,6 @@ function PreviewBanner({ preview }: { preview: MaterialPreview | null }) {
           </Link>
         </div>
       </div>
-      {preview?.schedule_source ? <ScheduleSourceNote source={preview.schedule_source} /> : null}
     </div>
   )
 }
@@ -184,9 +193,9 @@ function PreviewBody({ preview }: { preview: MaterialPreview }) {
   }
 
   if (course && derived) {
-    // a date known without its time (public_schedule not confirmed): the «when» line names that date's source instead of «not set»
-    const source = preview.schedule_source
-    const unsetNote = source && source.source !== 'none' && source.label_ar ? source.label_ar : null
+    // nothing drawable (no time, or a wall-clock time Amsterdam skips) but a date is known: visitor-style words from that date, never the
+    // staff label (that stays in the strip above the page)
+    const unsetNote = dateOnlyScheduleNote(preview.schedule_source?.displayed_date)
     return <CourseDetailView course={course} derived={derived} enrollCta={PREVIEW_CTA} scheduleUnsetNote={unsetNote} />
   }
 
@@ -267,6 +276,7 @@ export default function MarketingMaterialPreviewPage() {
     <div dir="rtl" className="min-h-screen bg-detail-canvas" data-testid="material-preview-page">
       <PublicSeo title={`معاينة: ${title}`} path={location.pathname} noIndex />
       <PreviewBanner preview={preview} />
+      {preview?.schedule_source ? <ScheduleSourceStrip source={preview.schedule_source} type={preview.type} /> : null}
 
       {load.status === 'loading' ?
         <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm font-bold text-slate-500" role="status">

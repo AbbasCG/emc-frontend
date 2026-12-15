@@ -302,34 +302,58 @@ describe('parseScheduleSource (the preview normalizer)', () => {
   })
 })
 
-describe('the preview banner: «مصدر الموعد»', () => {
+/** The blended «no live meeting confirmed yet» words, or their key (the Arabic bundle is not loaded here). */
+const LIVE_NOT_SET = /courseDetailsPage\.scheduleLine\.liveUnset|لم يُحدد/
+
+/** The visitor-style words for 2027-01-12 without a time. */
+const DATE_ONLY = /12 يناير 2027 — يُعلن الوقت لاحقًا/
+
+/** The staff strip: right under the banner, outside it (not sticky, not in its live region) and outside the visitor body. */
+async function strip() {
+  const el = await screen.findByTestId('preview-schedule-source')
+  const banner = screen.getByTestId('preview-banner')
+  expect(banner.contains(el)).toBe(false)
+  expect(banner.nextElementSibling).toBe(el)
+  expect(el.closest('[role="status"]')).toBeNull()
+  expect(el.className).not.toMatch(/\bsticky\b|\bfixed\b/)
+  return el
+}
+
+/** Text drawn in the visitor body (everything on the page but the staff banner and strip). */
+function visitorText(): string {
+  const page = screen.getByTestId('material-preview-page').cloneNode(true) as HTMLElement
+  page.querySelector('[data-testid="preview-banner"]')?.remove()
+  page.querySelector('[data-testid="preview-schedule-source"]')?.remove()
+  return page.textContent ?? ''
+}
+
+describe('the staff strip «مصدر الموعد»', () => {
   it('an older API (no schedule_source): nothing new, no crash', async () => {
     previewCourse(undefined)
     expect((await screen.findAllByText('دورة تحليل البيانات')).length).toBeGreaterThan(0)
     expect(screen.queryByTestId('preview-schedule-source')).toBeNull()
-    expect(screen.getByTestId('preview-banner')).not.toHaveTextContent(SCHEDULE_SOURCE_TITLE)
+    expect(screen.getByTestId('material-preview-page')).not.toHaveTextContent(SCHEDULE_SOURCE_TITLE)
   })
 
-  it('approved_request: the label, its neutral chips and the request link, inside the staff banner only', async () => {
+  it('approved_request: the label, ONE neutral chip and the request link, in a staff strip under the banner (label never in the body)', async () => {
     previewCourse(sourceOf())
-    const note = await screen.findByTestId('preview-schedule-source')
-    expect(within(screen.getByTestId('preview-banner')).getByTestId('preview-schedule-source')).toBe(note)
-    expect(note).toHaveTextContent(SCHEDULE_SOURCE_TITLE)
+    const note = await strip()
+    expect(note.tagName).toBe('ASIDE')
+    expect(note).toHaveAccessibleName(SCHEDULE_SOURCE_TITLE)
     expect(within(note).getByTestId('schedule-source-label')).toHaveTextContent('الموعد من طلب الورشة المعتمد')
-    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد'])
+    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد'])
     expect(within(note).getByTestId('schedule-source-request')).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
-    expect(within(note).getByTestId('schedule-source-request')).toHaveTextContent('طلب الورشة #31')
     expect(screen.queryByTestId('schedule-source-warning')).toBeNull()
     // the confirmed schedule is drawn by the visitor's «when» line, not replaced
     expect(screen.getByTestId('program-schedule-line')).toHaveAttribute('data-state', 'meeting')
+    expect(visitorText()).not.toContain('الموعد من طلب الورشة المعتمد')
     expectNothingRegisters()
   })
 
-  it('request_status null (a viewer who may not open the request): «طلب الورشة #id» as plain text, no link; the note reads the same', async () => {
+  it('request_status null (a viewer who may not open the request): «طلب الورشة #id» as plain text, no link', async () => {
     previewCourse(sourceOf({ request_status: null }))
-    const note = await screen.findByTestId('preview-schedule-source')
-    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد', 'لم يُضبط في البرنامج بعد'])
-    expect(within(note).getByTestId('schedule-source-label')).toHaveTextContent('الموعد من طلب الورشة المعتمد')
+    const note = await strip()
+    expect(chipTexts()).toEqual(['من طلب الورشة المعتمد'])
     expect(within(note).getByTestId('schedule-source-request-text')).toHaveTextContent('طلب الورشة #31')
     expect(within(note).queryByTestId('schedule-source-request')).toBeNull()
     expect(within(note).queryByRole('link')).toBeNull()
@@ -338,36 +362,38 @@ describe('the preview banner: «مصدر الموعد»', () => {
 
   it('request_status sent (a viewer who may open the request): «طلب الورشة #id» is a link, never plain text', async () => {
     previewCourse(sourceOf({ request_status: 'final_approved' }))
-    const note = await screen.findByTestId('preview-schedule-source')
+    const note = await strip()
     expect(within(note).getByRole('link', { name: 'طلب الورشة #31' })).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
     expect(within(note).queryByTestId('schedule-source-request-text')).toBeNull()
   })
 
   it('no request_id: neither a link nor plain text', async () => {
     previewCourse(sourceOf({ source: 'program', program_confirmed: true, request_id: null, request_status: 'final_approved' }))
-    const note = await screen.findByTestId('preview-schedule-source')
+    const note = await strip()
     expect(within(note).queryByTestId('schedule-source-request')).toBeNull()
     expect(within(note).queryByTestId('schedule-source-request-text')).toBeNull()
   })
 
-  it('the published state comes from program_confirmed, not from public_schedule.confirmed (which only means «a date is shown»)', async () => {
-    // a date shown in the preview (confirmed: true) that the program does not publish yet
-    previewCourse(sourceOf({ source: 'program', program_confirmed: false, request_id: null }), courseData({ public_schedule: CONFIRMED }))
-    await screen.findByTestId('preview-schedule-source')
-    expect(screen.getByTestId('program-schedule-line')).toHaveAttribute('data-state', 'meeting')
-    expect(chipTexts()).toContain('غير منشور بعد')
+  it('program: one chip «من جدول البرنامج», published or not (the label says the rest)', async () => {
+    for (const program_confirmed of [false, true]) {
+      const { unmount } = previewCourse(sourceOf({ source: 'program', program_confirmed, request_id: null, label_ar: 'الموعد من جدول البرنامج' }))
+      await strip()
+      expect(chipTexts(), String(program_confirmed)).toEqual(['من جدول البرنامج'])
+      unmount()
+    }
   })
 
-  it('program: «من جدول البرنامج», plus «غير منشور بعد» only when the program does not publish it yet', async () => {
-    const { unmount } = previewCourse(sourceOf({ source: 'program', program_confirmed: false, request_id: null, label_ar: 'الموعد من جدول البرنامج' }))
-    await screen.findByTestId('preview-schedule-source')
-    expect(chipTexts()).toEqual(['من جدول البرنامج', 'غير منشور بعد'])
-    expect(screen.queryByTestId('schedule-source-request')).toBeNull()
-    unmount()
-
-    previewCourse(sourceOf({ source: 'program', program_confirmed: true, request_id: null, label_ar: 'الموعد من جدول البرنامج' }))
-    await screen.findByTestId('preview-schedule-source')
-    expect(chipTexts()).toEqual(['من جدول البرنامج'])
+  it('a learning path (program_confirmed null): the chip reads «من جدول المسار»', async () => {
+    answer({
+      type: 'path',
+      status: 'draft',
+      section: 'learning-paths',
+      data: { id: 5, title: 'مسار البيانات', slug: 'masar', description: 'وصف', price: 300, enrollment_open: false, courses: [], preview: true },
+      schedule_source: sourceOf({ source: 'program', program_confirmed: null, request_id: null, label_ar: 'الموعد من تواريخ المسار' }),
+    })
+    mount('/dashboard/marketing/materials/path/5/preview')
+    await strip()
+    expect(chipTexts()).toEqual(['من جدول المسار'])
   })
 
   it('none: «لا يوجد موعد بعد», and the «when» line keeps «الموعد لم يُحدد بعد»', async () => {
@@ -375,37 +401,80 @@ describe('the preview banner: «مصدر الموعد»', () => {
       sourceOf({ source: 'none', request_id: null, displayed_date: null, displayed_time: null, label_ar: 'لا يوجد موعد لهذا البرنامج بعد' }),
       courseData({ public_schedule: UNCONFIRMED }),
     )
-    await screen.findByTestId('preview-schedule-source')
+    await strip()
     expect(chipTexts()).toEqual(['لا يوجد موعد بعد'])
     const line = screen.getByTestId('program-schedule-line')
     expect(line).toHaveAttribute('data-state', 'unset')
     expect(line).toHaveTextContent(NOT_SET)
+    expect(screen.getByTestId('schedule-when')).toHaveTextContent(NOT_SET)
   })
 
-  it('differs_from_request: the server warning, in a warning style; without the flag the warning stays hidden', async () => {
+  it('differs_from_request: the server warning as a note (role="note"), in a warning style; hidden without the flag', async () => {
     const warning = 'موعد البرنامج (14 يناير) يختلف عن الموعد المعتمد في الطلب (12 يناير).'
     const { unmount } = previewCourse(sourceOf({ source: 'program', program_confirmed: true, differs_from_request: true, warning_ar: warning }))
-    const shown = await screen.findByTestId('schedule-source-warning')
+    const note = await strip()
+    const shown = within(note).getByRole('note')
+    expect(shown).toHaveAttribute('data-testid', 'schedule-source-warning')
     expect(shown).toHaveTextContent(warning)
     expect(shown.className).toMatch(/orange/)
-    expect(within(screen.getByTestId('preview-banner')).getByTestId('schedule-source-warning')).toBe(shown)
-    // a request it differs from is still linked
-    expect(screen.getByTestId('schedule-source-request')).toHaveAttribute('href', '/dashboard/admin/workshop-requests/31')
+    expect(visitorText()).not.toContain(warning)
     unmount()
 
     previewCourse(sourceOf({ source: 'program', program_confirmed: true, differs_from_request: false, warning_ar: warning }))
-    await screen.findByTestId('preview-schedule-source')
+    await strip()
     expect(screen.queryByTestId('schedule-source-warning')).toBeNull()
   })
+})
 
-  it('an approved date without a time (schedule not confirmed): the «when» line shows the source label instead of «not set»', async () => {
-    const label = 'الموعد من طلب الورشة المعتمد: 12 يناير 2027 (الوقت لم يُحدد بعد)'
-    previewCourse(sourceOf({ displayed_time: null, approved_time: null, label_ar: label }), courseData({ public_schedule: UNCONFIRMED }))
-    await screen.findByTestId('preview-schedule-source')
+describe('the visitor body: a date known without its time', () => {
+  const STAFF_LABEL = 'الموعد من طلب الورشة المعتمد: 12 يناير 2027 (الوقت لم يُحدد بعد)'
+
+  it('the hero «when» line shows the visitor-style date, never the staff label nor «not set»', async () => {
+    previewCourse(sourceOf({ displayed_time: null, approved_time: null, label_ar: STAFF_LABEL }), courseData({ public_schedule: UNCONFIRMED }))
+    await strip()
     const line = screen.getByTestId('program-schedule-line')
     expect(line).toHaveAttribute('data-state', 'unset')
-    expect(line).toHaveTextContent(label)
+    expect(line).toHaveTextContent(DATE_ONLY)
     expect(line).not.toHaveTextContent(NOT_SET)
-    expect(screen.queryAllByText(NOT_SET)).toEqual([])
+    expect(visitorText()).not.toContain(STAFF_LABEL)
+    expect(within(screen.getByTestId('preview-schedule-source')).getByTestId('schedule-source-label')).toHaveTextContent(STAFF_LABEL)
+  })
+
+  it('the schedule card («الجدول والتفاصيل») row shows the same visitor-style date', async () => {
+    previewCourse(sourceOf({ displayed_time: null, approved_time: null, label_ar: STAFF_LABEL }), courseData({ public_schedule: UNCONFIRMED }))
+    await strip()
+    const row = screen.getByTestId('schedule-when')
+    expect(row).toHaveTextContent(DATE_ONLY)
+    expect(row).not.toHaveTextContent(NOT_SET)
+    expect(row).not.toHaveTextContent(STAFF_LABEL)
+  })
+
+  it('a time that has no instant (a DST gap): still the date and «يُعلن الوقت لاحقًا» only, no time named', async () => {
+    previewCourse(sourceOf({ displayed_date: '2027-03-28', displayed_time: '02:30', label_ar: STAFF_LABEL }), courseData({ public_schedule: UNCONFIRMED }))
+    await strip()
+    const line = screen.getByTestId('program-schedule-line')
+    expect(line).toHaveTextContent(/28 مارس 2027 — يُعلن الوقت لاحقًا/)
+    expect(line).not.toHaveTextContent('02:30')
+    expect(screen.getByTestId('schedule-when')).toHaveTextContent(/28 مارس 2027 — يُعلن الوقت لاحقًا/)
+  })
+
+  it('a blended program with no live meeting confirmed (liveUnset) gets the same note, in the line and the card', async () => {
+    previewCourse(
+      sourceOf({ displayed_time: null, approved_time: null, label_ar: STAFF_LABEL }),
+      courseData({ learning_format: 'blended', public_schedule: UNCONFIRMED }),
+    )
+    await strip()
+    const line = screen.getByTestId('program-schedule-line')
+    expect(line).toHaveAttribute('data-state', 'liveUnset')
+    expect(line).toHaveTextContent(DATE_ONLY)
+    expect(line).not.toHaveTextContent(LIVE_NOT_SET)
+    expect(screen.getByTestId('schedule-when')).toHaveTextContent(DATE_ONLY)
+    expect(visitorText()).not.toContain(STAFF_LABEL)
+  })
+
+  it('no displayed_date: «not set» stays', async () => {
+    previewCourse(sourceOf({ displayed_date: null, displayed_time: null }), courseData({ public_schedule: UNCONFIRMED }))
+    await strip()
+    expect(screen.getByTestId('program-schedule-line')).toHaveTextContent(NOT_SET)
   })
 })
