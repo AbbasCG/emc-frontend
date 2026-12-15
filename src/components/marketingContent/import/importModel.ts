@@ -1,4 +1,5 @@
-import type { ImportBatch, ImportDecision, ImportRow } from '@/api/marketingContentApi'
+import { PLATFORM_LABELS, PLATFORMS, type ConfirmationReason, type ImportBatch, type ImportDecision, type ImportDiffValue, type ImportResultRow, type ImportRow } from '@/api/marketingContentApi'
+import { meccaNlAt } from '../contentDisplay'
 
 /**
  * Decisions of the import preview (pure). A row's choice:
@@ -48,13 +49,24 @@ export function isApplied(row: ImportRow, choice: RowChoice | undefined): boolea
   return row.group === 'conflict' ? choice === 'create' || choice.startsWith('campaign:') : choice === 'apply'
 }
 
-/** The confirm body: ONLY the rows being applied, and the approved / published pieces the user confirmed. */
+/** Rows the confirm body speaks about (unchanged and informational skips need no decision). */
+const decidable = (r: ImportRow) => r.group === 'new' || r.group === 'update' || r.group === 'conflict'
+
+/**
+ * The confirm body: an explicit decision for EVERY decidable row — 'apply' for the ticked ones (with the campaign choice of a
+ * conflict), 'skip' for the rest (the server applies only rows with action 'apply'; a row without a decision comes back
+ * «لم يُختر للتطبيق») — and the approved / published / pending / edited-in-app pieces the user confirmed.
+ */
 export function confirmPayload(batch: ImportBatch, choices: Choices): { decisions: ImportDecision[]; confirmPieces: number[] } {
   const decisions: ImportDecision[] = []
   const confirmPieces: number[] = []
   for (const r of batch.rows) {
+    if (!decidable(r)) continue
     const choice = choices[r.row]
-    if (!isApplied(r, choice)) continue
+    if (!isApplied(r, choice)) {
+      decisions.push({ row: r.row, action: 'skip' })
+      continue
+    }
     const d: ImportDecision = { row: r.row, action: 'apply' }
     if (choice === 'create') d.create_campaign = true
     else if (choice?.startsWith('campaign:')) d.campaign_id = Number(choice.slice('campaign:'.length))
@@ -72,7 +84,7 @@ export function confirmCounts(batch: ImportBatch, choices: Choices): { create: n
   let confirmed = 0
   let skipped = 0
   for (const r of batch.rows) {
-    if (r.group === 'unchanged') continue
+    if (!decidable(r)) continue
     const choice = choices[r.row]
     if (!isApplied(r, choice)) {
       skipped++
@@ -105,7 +117,41 @@ export function confirmationLabel(row: ImportRow): string {
   return row.confirmation_reason === 'edited_in_app' ? 'أؤكد استبدال قيم التطبيق بقيم الملف' : 'أؤكد تحديث هذه القطعة'
 }
 
-/** Result rows the user must look at: changed since the preview (stale) or failed. */
+/** Short chip of why a row needs confirmation (the same wording as the confirmation note). */
+export const CONFIRMATION_CHIPS: Record<ConfirmationReason, string> = {
+  published: 'القطعة منشورة',
+  approved: 'القطعة معتمدة',
+  pending: 'بانتظار الموافقة أو التعديل',
+  edited_in_app: 'عُدّلت في التطبيق والملف',
+}
+
+/** Results the user must look at, with how each is named in the result step. */
+export const ATTENTION_RESULTS: Record<string, string> = {
+  stale: 'تغيّرت القطعة منذ المعاينة',
+  failed: 'تعذّر التطبيق',
+  needs_confirmation: 'يحتاج تأكيد القطعة',
+  conflict: 'يحتاج قرارًا',
+}
+
+export function attentionList(result: { rows: ImportResultRow[] }): ImportResultRow[] {
+  return result.rows.filter((r) => r.result in ATTENTION_RESULTS)
+}
+
+/** How many result rows were not applied and need a new preview (stale, failed, unconfirmed, undecided). */
 export function attentionRows(result: { rows: { result: string }[] }): number {
-  return result.rows.filter((r) => r.result === 'stale' || r.result === 'failed').length
+  return result.rows.filter((r) => r.result in ATTENTION_RESULTS).length
+}
+
+/**
+ * One side of a diff as text: platform lists with their Arabic names, times (`*_at`) in Mecca | Netherlands, the rest as is;
+ * '—' for nothing.
+ */
+export function diffText(field: string, value: ImportDiffValue): string {
+  if (value === null || (Array.isArray(value) && value.length === 0) || value === '') return '—'
+  if (Array.isArray(value)) {
+    return value.map((v) => ((PLATFORMS as readonly string[]).includes(v) ? PLATFORM_LABELS[v as keyof typeof PLATFORM_LABELS] : v)).join('، ')
+  }
+  if (field.endsWith('_at')) return meccaNlAt(value) || value
+
+  return value
 }

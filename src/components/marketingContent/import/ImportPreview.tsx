@@ -1,9 +1,12 @@
-import { useId, type ReactNode } from 'react'
-import { AlertTriangle, Info } from 'lucide-react'
-import { IMPORT_GROUP_LABELS, STAGE_LABELS, type ImportBatch, type ImportRow } from '@/api/marketingContentApi'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { AlertTriangle, Info, PenLine } from 'lucide-react'
+import { IMPORT_GROUP_LABELS, type ImportBatch, type ImportRow } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { PlatformMark, StageChip } from '../ContentBits'
-import { confirmationLabel, confirmationText, conflictOptions, isEditConflict, type Choices, type RowChoice } from './importModel'
+import { CONFIRMATION_CHIPS, confirmationLabel, confirmationText, conflictOptions, diffText, isEditConflict, type Choices, type RowChoice } from './importModel'
+
+/** The id of the row's title, so each per-row control is described by the row it acts on. */
+const RowTitle = createContext<string | undefined>(undefined)
 
 /** Step 2 of the import: totals, then the rows grouped (need a decision → updates → new → unchanged → not in the file). */
 export default function ImportPreview({ batch, choices, onChoice }: { batch: ImportBatch; choices: Choices; onChoice: (row: number, choice: RowChoice) => void }) {
@@ -105,15 +108,19 @@ function Group({ title, count, tone, children }: { title: string; count: number;
 }
 
 function RowShell({ row, children }: { row: ImportRow; children?: ReactNode }) {
+  const titleId = useId()
+
   return (
     <li className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-ink-100" data-testid={`import-row-${row.row}`}>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="rounded-md bg-ink-50 px-1.5 py-0.5 text-[11px] font-black text-ink-500">الصف {row.row}</span>
-        <span className="font-black text-navy">{row.title || 'بلا عنوان'}</span>
+        <span id={titleId} className="contents">
+          <span className="rounded-md bg-ink-50 px-1.5 py-0.5 text-[11px] font-black text-ink-500">الصف {row.row}</span>
+          <span className="font-black text-navy">{row.title || 'بلا عنوان'}</span>
+        </span>
         {row.piece_ref && <span className="font-latin text-[11px] font-bold text-ink-400">{row.piece_ref}</span>}
         {row.campaign && <span className="text-[12px] font-bold text-ink-500">· {row.campaign.title}</span>}
         {!row.campaign && row.workshop_name && <span className="text-[12px] font-bold text-ink-500">· {row.workshop_name}</span>}
-        {row.undated && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">بلا تاريخ نشر</span>}
+        {row.undated && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">تاريخ الورشة غير محدد</span>}
         {row.platforms.map((p) => <PlatformMark key={p} platform={p} />)}
       </div>
       {row.notes.length > 0 && (
@@ -126,17 +133,18 @@ function RowShell({ row, children }: { row: ImportRow; children?: ReactNode }) {
           ))}
         </ul>
       )}
-      {children}
+      <RowTitle.Provider value={titleId}>{children}</RowTitle.Provider>
     </li>
   )
 }
 
 function ApplyBox({ row, checked, onChoice, label }: { row: ImportRow; checked: boolean; onChoice: (row: number, c: RowChoice) => void; label: string }) {
   const id = useId()
+  const titleId = useContext(RowTitle)
 
   return (
     <label htmlFor={id} className="inline-flex items-center gap-2 text-[13px] font-bold text-navy">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChoice(row.row, e.target.checked ? 'apply' : 'skip')} className="h-4 w-4 accent-navy" />
+      <input id={id} type="checkbox" aria-describedby={titleId} checked={checked} onChange={(e) => onChoice(row.row, e.target.checked ? 'apply' : 'skip')} className="h-4 w-4 accent-navy" />
       {label}
     </label>
   )
@@ -158,10 +166,18 @@ function DiffTable({ row, before = 'الحالي', after = 'من الملف' }: 
         </thead>
         <tbody>
           {row.diffs.map((d) => (
-            <tr key={d.field} className="border-t border-ink-100">
-              <th scope="row" className="px-2 py-1.5 font-black text-navy">{d.label}</th>
-              <td className="px-2 py-1.5 font-bold text-ink-500 line-through decoration-ink-300">{d.from ?? '—'}</td>
-              <td className="px-2 py-1.5 font-bold text-navy">{d.to ?? '—'}</td>
+            <tr key={d.field} className={cn('border-t border-ink-100', d.edited_in_app && 'bg-accent-50')} data-edited={d.edited_in_app || undefined}>
+              <th scope="row" className="px-2 py-1.5 font-black text-navy">
+                {d.label}
+                {d.edited_in_app && (
+                  <span className="ms-1.5 inline-flex items-center gap-1 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-black text-accent-900 ring-1 ring-accent-200">
+                    <PenLine size={11} aria-hidden="true" />
+                    عُدّل في التطبيق
+                  </span>
+                )}
+              </th>
+              <td className="px-2 py-1.5 font-bold text-ink-500 line-through decoration-ink-300">{diffText(d.field, d.from)}</td>
+              <td className="px-2 py-1.5 font-bold text-navy">{diffText(d.field, d.to)}</td>
             </tr>
           ))}
         </tbody>
@@ -175,7 +191,9 @@ function ConfirmBox({ row, choice, onChoice }: { row: ImportRow; choice: RowChoi
   return (
     <div className="space-y-1 rounded-xl bg-accent-50 px-3 py-2 ring-1 ring-accent-200">
       <p className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-accent-900">
-        {row.piece_stage && <StageChip stage={row.piece_stage} label={STAGE_LABELS[row.piece_stage]} />}
+        {row.confirmation_reason && (
+          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">{CONFIRMATION_CHIPS[row.confirmation_reason]}</span>
+        )}
         {confirmationText(row)}
       </p>
       <ApplyBox row={row} checked={choice === 'apply'} onChoice={onChoice} label={confirmationLabel(row)} />
@@ -193,14 +211,10 @@ function UpdateRow({ row, choice, onChoice }: { row: ImportRow; choice: RowChoic
 }
 
 function ConflictRow({ row, choice, onChoice }: { row: ImportRow; choice: RowChoice | undefined; onChoice: (row: number, c: RowChoice) => void }) {
-  const id = useId()
   if (isEditConflict(row)) {
     return (
       <RowShell row={row}>
-        <p className="flex items-start gap-1.5 text-[12px] font-bold text-accent-900">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {row.conflict?.message}
-        </p>
+        <ConflictMessage row={row} />
         <DiffTable row={row} before="في التطبيق" after="في الملف" />
         <ConfirmBox row={row} choice={choice} onChoice={onChoice} />
       </RowShell>
@@ -209,23 +223,42 @@ function ConflictRow({ row, choice, onChoice }: { row: ImportRow; choice: RowCho
 
   return (
     <RowShell row={row}>
-      <p className="flex items-start gap-1.5 text-[12px] font-bold text-accent-900">
-        <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-        {row.conflict?.message}
-      </p>
-      <label htmlFor={id} className="grid gap-1 text-[12px] font-black text-ink-500 sm:max-w-sm">
-        القرار
-        <select
-          id={id}
-          value={choice ?? ''}
-          onChange={(e) => e.target.value && onChoice(row.row, e.target.value as RowChoice)}
-          aria-invalid={choice === undefined}
-          className="min-h-[40px] rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200"
-        >
-          <option value="">اختر قرارًا…</option>
-          {conflictOptions(row).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </label>
+      <ConflictMessage row={row} />
+      <DecisionSelect row={row} choice={choice} onChoice={onChoice} />
     </RowShell>
+  )
+}
+
+function ConflictMessage({ row }: { row: ImportRow }) {
+  return (
+    <p className="flex items-start gap-1.5 text-[12px] font-bold text-accent-900">
+      <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+      {row.conflict?.message}
+    </p>
+  )
+}
+
+function DecisionSelect({ row, choice, onChoice }: { row: ImportRow; choice: RowChoice | undefined; onChoice: (row: number, c: RowChoice) => void }) {
+  const id = useId()
+  const titleId = useContext(RowTitle)
+  // Marked invalid only once the user has been to the control and left it undecided.
+  const [touched, setTouched] = useState(false)
+
+  return (
+    <label htmlFor={id} className="grid gap-1 text-[12px] font-black text-ink-500 sm:max-w-sm">
+      القرار
+      <select
+        id={id}
+        value={choice ?? ''}
+        onChange={(e) => e.target.value && onChoice(row.row, e.target.value as RowChoice)}
+        onBlur={() => setTouched(true)}
+        aria-invalid={touched && choice === undefined}
+        aria-describedby={titleId}
+        className="min-h-[40px] rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200"
+      >
+        <option value="">اختر قرارًا…</option>
+        {conflictOptions(row).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
   )
 }

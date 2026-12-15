@@ -1,13 +1,14 @@
-import { useId, useState, type DragEvent } from 'react'
-import { CheckCircle2, FileSpreadsheet, Info, UploadCloud } from 'lucide-react'
+import { useId, useRef, useState, type DragEvent } from 'react'
+import { CheckCircle2, FileSpreadsheet, Info, Lock, UploadCloud } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import EmcButton from '@/components/ui/EmcButton'
 import { confirmImport, discardImport, toContentError, uploadImport, type ImportBatch, type ImportResult } from '@/api/marketingContentApi'
 import { successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
+import { countLabel, NOUNS } from '../contentDisplay'
 import ImportPreview from './ImportPreview'
-import { attentionRows, confirmCounts, confirmPayload, initialChoices, undecidedRows, type Choices, type RowChoice } from './importModel'
+import { ATTENTION_RESULTS, attentionList, confirmCounts, confirmPayload, initialChoices, undecidedRows, type Choices, type RowChoice } from './importModel'
 
 const STEPS = ['رفع الملف', 'معاينة ومطابقة', 'تأكيد الاستيراد'] as const
 const ACCEPT = '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
@@ -23,11 +24,14 @@ const MAX_BYTES = 2 * 1024 * 1024
  * published pieces are updated only when the user confirms each one. Leaving before confirm discards the batch.
  */
 export default function ImportDialog({
+  canImport = true,
   onClose,
   onImported,
   onGuardChange,
   closeSignal = 0,
 }: {
+  /** The module's `can.import`; null while it is not known yet (the dropzone shows; the server still refuses with 403). */
+  canImport?: boolean | null
   onClose: () => void
   onImported: (result: ImportResult) => void
   onGuardChange?: (state: { busy: boolean; dirty: boolean }) => void
@@ -50,9 +54,11 @@ export default function ImportDialog({
   }
   const [result, setResult] = useState<ImportResult | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  // Each upload gets a number: an answer to an older upload (a second file picked meanwhile) is discarded, never shown.
+  const uploadSeq = useRef(0)
 
   const pick = async (f: File | undefined) => {
-    if (!f) return
+    if (!f || uploading) return
     setError(null)
     if (!/\.(xlsx|xls)$/i.test(f.name)) {
       setError('اختر ملف Excel (‎.xlsx أو ‎.xls).')
@@ -77,15 +83,26 @@ export default function ImportDialog({
     setStep(1)
     setUploading(true)
     setProgress(0)
+    const seq = ++uploadSeq.current
     try {
-      const b = await uploadImport(f, setProgress)
+      const b = await uploadImport(f, (p) => seq === uploadSeq.current && setProgress(p))
+      if (seq !== uploadSeq.current) {
+        if (b.status === 'preview') void discardImport(b.id).catch(() => undefined)
+
+        return
+      }
+      if (b.status === 'failed') {
+        setError('تعذّر تجهيز المعاينة لهذا الملف؛ أعد رفعه أو راجع أعمدته.')
+
+        return
+      }
       setBatch(b)
       setChoices(initialChoices(b))
       setAck(false)
     } catch (e) {
-      fail(e)
+      if (seq === uploadSeq.current) fail(e)
     } finally {
-      setUploading(false)
+      if (seq === uploadSeq.current) setUploading(false)
     }
   }
 
@@ -102,6 +119,7 @@ export default function ImportDialog({
   const onDrop = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault()
     setDragOver(false)
+    if (uploading) return
     void pick(e.dataTransfer.files?.[0])
   }
 
@@ -129,9 +147,11 @@ export default function ImportDialog({
     }
   }
 
-  const dirty = (file !== null || batch !== null) && result === null
-  const attention = result ? attentionRows(result) : 0
   const identical = batch?.identical === true
+  // Only a preview with something to import is worth a «تجاهل التغييرات؟»: a failed upload or «لا تغييرات» closes at once.
+  const dirty = batch !== null && !identical && result === null
+  const attention = result ? attentionList(result) : []
+  const readOnly = canImport === false
 
   return (
     <CenteredDialog
@@ -172,7 +192,7 @@ export default function ImportDialog({
           <CloseRequest signal={closeSignal} requestClose={requestClose} />
           {result ? (
             <div className="flex flex-wrap justify-end gap-2">
-              {attention > 0 && file && <EmcButton variant="secondary" onClick={rePreview}>إعادة المعاينة</EmcButton>}
+              {attention.length > 0 && file && <EmcButton variant="secondary" onClick={rePreview}>إعادة المعاينة</EmcButton>}
               <EmcButton variant="dark" onClick={onClose}>فتح مخطط المحتوى</EmcButton>
             </div>
           ) : (
@@ -180,12 +200,12 @@ export default function ImportDialog({
               <span className="truncate text-[12px] font-bold text-ink-400">{file?.name ?? ''}</span>
               <div className="flex flex-wrap gap-2">
                 {step > 1 && !identical && <EmcButton variant="secondary" onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))} disabled={busy}>رجوع</EmcButton>}
-                {(step === 1 || identical) && <EmcButton variant="secondary" onClick={requestClose} disabled={busy || uploading}>{identical && step === 2 ? 'إغلاق' : 'إلغاء'}</EmcButton>}
-                {step === 1 && <EmcButton variant="dark" onClick={() => setStep(2)} disabled={!batch || uploading}>التالي: معاينة ومطابقة</EmcButton>}
+                {(step === 1 || identical) && <EmcButton variant="secondary" onClick={requestClose} disabled={busy || uploading}>{(identical && step === 2) || readOnly ? 'إغلاق' : 'إلغاء'}</EmcButton>}
+                {step === 1 && !readOnly && <EmcButton variant="dark" onClick={() => setStep(2)} disabled={!batch || uploading}>التالي: معاينة ومطابقة</EmcButton>}
                 {step === 2 && !identical && <EmcButton variant="dark" onClick={() => setStep(3)} disabled={undecided.length > 0}>التالي: تأكيد الاستيراد</EmcButton>}
                 {step === 3 && (
                   <EmcButton variant="dark" onClick={() => void confirm()} loading={busy} disabled={!ack || total === 0}>
-                    {`استيراد ${total} ${total === 1 ? 'مسودة' : 'مسودات'}`}
+                    {`استيراد ${countLabel(total, NOUNS.draft)}`}
                   </EmcButton>
                 )}
               </div>
@@ -211,30 +231,35 @@ export default function ImportDialog({
           <CheckCircle2 size={40} className="mx-auto text-success" aria-hidden="true" />
           <h3 className="text-lg font-black text-navy">تم الاستيراد</h3>
           <p className="text-[13px] font-bold text-ink-500">
-            أُنشئت {result.created} وحُدِّثت {result.updated}
-            {result.revisions > 0 ? ` · ${result.revisions} مسودات تعديل لقطع منشورة` : ''}
-            {result.campaigns_created > 0 ? ` · ${result.campaigns_created} حملات جديدة` : ''}
-            {result.skipped > 0 ? ` · تُخطّي ${result.skipped}` : ''}. كل ما استُورد محفوظ كمسودات.
+            أُنشئت {countLabel(result.created, NOUNS.piece)} وحُدِّثت {countLabel(result.updated, NOUNS.piece)}
+            {result.revisions > 0 ? ` · مسودات تعديل لقطع منشورة: ${result.revisions}` : ''}
+            {result.campaigns_created > 0 ? ` · حملات جديدة: ${result.campaigns_created}` : ''}
+            {result.skipped > 0 ? ` · صفوف تُخطّيت: ${result.skipped}` : ''}. كل ما استُورد محفوظ كمسودات.
           </p>
-          {attention > 0 && (
+          {attention.length > 0 && (
             <div className="mx-auto max-w-xl space-y-2 rounded-2xl bg-accent-50 p-3 text-right ring-1 ring-accent-200" data-testid="import-attention">
-              <p className="text-[13px] font-black text-accent-900">{attention} صفوف لم تُطبَّق؛ أعد المعاينة لتراها بحالتها الحالية.</p>
+              <p className="text-[13px] font-black text-accent-900">صفوف لم تُطبَّق: {attention.length}. أعد المعاينة لتراها بحالتها الحالية.</p>
               <ul className="space-y-1 text-[12px] font-bold text-accent-900">
-                {result.rows
-                  .filter((r) => r.result === 'stale' || r.result === 'failed')
-                  .map((r) => (
-                    <li key={r.row}>
-                      الصف {r.row} · {r.result === 'stale' ? 'تغيّرت القطعة منذ المعاينة' : 'تعذّر التطبيق'}
-                      {r.message ? `: ${r.message}` : ''}
-                    </li>
-                  ))}
+                {attention.map((r) => (
+                  <li key={r.row}>
+                    الصف {r.row} · {ATTENTION_RESULTS[r.result]}
+                    {r.message ? `: ${r.message}` : ''}
+                  </li>
+                ))}
               </ul>
             </div>
           )}
         </div>
       )}
 
-      {!result && step === 1 && (
+      {!result && step === 1 && readOnly && (
+        <p className="flex items-start gap-2 rounded-xl bg-ink-50 px-3 py-3 text-[13px] font-bold text-ink-600 ring-1 ring-ink-100" data-testid="import-read-only">
+          <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          الاستيراد لمدير الإعلام والتسويق؛ يمكنك الاطلاع على المخطط وتصديره إن كان متاحًا لك.
+        </p>
+      )}
+
+      {!result && step === 1 && !readOnly && (
         <div className="space-y-4">
           <label
             htmlFor={`${uid}-file`}
@@ -245,7 +270,8 @@ export default function ImportDialog({
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
             className={cn(
-              'flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-10 text-center transition emc-focus-ring',
+              'flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-4 py-10 text-center transition focus-within:ring-2 focus-within:ring-brand-600 focus-within:ring-offset-2',
+              uploading && 'cursor-wait opacity-70',
               dragOver ? 'border-brand-600 bg-brand-50' : 'border-ink-200 bg-ink-50 hover:border-brand-300',
             )}
           >
@@ -271,7 +297,7 @@ export default function ImportDialog({
               <div className="min-w-0 flex-1">
                 <p className="truncate font-latin text-[13px] font-black text-navy">{file.name}</p>
                 <p className="text-[12px] font-bold text-ink-400" role="status">
-                  {uploading ? `جارٍ الرفع والقراءة… ${progress}%` : batch ? `${batch.summary.rows} صفًا` : 'تعذّرت القراءة'}
+                  {uploading ? `جارٍ الرفع والقراءة… ${progress}%` : batch ? countLabel(batch.summary.rows, NOUNS.row) : 'تعذّرت القراءة'}
                 </p>
               </div>
               {batch && <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-black text-success ring-1 ring-success/30">تمت القراءة</span>}
@@ -296,7 +322,7 @@ export default function ImportDialog({
         <div className="space-y-3">
           {undecided.length > 0 && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-50 px-3 py-2 ring-1 ring-accent-200">
-              <p className="text-[13px] font-bold text-accent-900">{undecided.length} صفوف تحتاج قرارًا قبل المتابعة.</p>
+              <p className="text-[13px] font-bold text-accent-900">صفوف تحتاج قرارًا قبل المتابعة: {undecided.length}</p>
               <EmcButton size="sm" variant="secondary" onClick={skipUndecided}>تخطّي الصفوف غير المحسومة</EmcButton>
             </div>
           )}
@@ -309,9 +335,9 @@ export default function ImportDialog({
           <dl className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-ink-100 text-[13px]">
             <div className="flex justify-between gap-2"><dt className="font-bold text-ink-500">قطع جديدة ستُنشأ كمسودات</dt><dd className="font-black text-navy">{counts.create}</dd></div>
             <div className="flex justify-between gap-2"><dt className="font-bold text-ink-500">قطع موجودة ستُحدَّث كمسودات</dt><dd className="font-black text-navy">{counts.update}</dd></div>
-            {counts.confirmed > 0 && <div className="flex justify-between gap-2"><dt className="font-bold text-ink-500">منها قطع معتمدة أو منشورة أكّدت تحديثها</dt><dd className="font-black text-navy">{counts.confirmed}</dd></div>}
+            {counts.confirmed > 0 && <div className="flex justify-between gap-2"><dt className="font-bold text-ink-500">منها قطع أكّدت تحديثها (معتمدة أو منشورة أو قيد المراجعة)</dt><dd className="font-black text-navy">{counts.confirmed}</dd></div>}
             <div className="flex justify-between gap-2"><dt className="font-bold text-ink-500">صفوف تُتخطّى</dt><dd className="font-black text-navy">{counts.skipped}</dd></div>
-            <div className="flex justify-between gap-2 border-t border-ink-100 pt-2"><dt className="font-black text-navy">الإجمالي</dt><dd className="font-black text-navy">{total} مسودة</dd></div>
+            <div className="flex justify-between gap-2 border-t border-ink-100 pt-2"><dt className="font-black text-navy">الإجمالي</dt><dd className="font-black text-navy">{countLabel(total, NOUNS.draft)}</dd></div>
           </dl>
           <label htmlFor={`${uid}-ack`} className="flex items-start gap-2 text-[13px] font-bold text-navy">
             <input id={`${uid}-ack`} type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1 h-4 w-4 accent-navy" />
