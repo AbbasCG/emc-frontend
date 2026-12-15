@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { ProgressLabel } from '../ContentBits'
+import { formatAt, MECCA_TIMEZONE } from '../contentDisplay'
 import { activeFilterCount, PLANNER_VIEWS, type PlannerState, type PlannerView } from './plannerQuery'
 
 const selectClass =
@@ -33,16 +34,21 @@ export function ViewSwitch({ view, onChange }: { view: PlannerView; onChange: (v
   )
 }
 
-/** The campaigns of the module as a strip: a click filters the planner by that campaign (a second click clears it). */
+/**
+ * The campaigns of the module as a strip: a click filters the planner by that campaign (a second click clears it). A campaign
+ * tied to a program shows its date in Mecca; «إنشاء خطة الورشة» appears only where the server's `can.workshopPlan` is true.
+ */
 export function CampaignStrip({
   campaigns,
   selected,
   onSelect,
+  onWorkshopPlan,
   loading,
 }: {
   campaigns: Campaign[]
   selected: number | null
   onSelect: (id: number | null) => void
+  onWorkshopPlan: (id: number) => void
   loading: boolean
 }) {
   if (!loading && campaigns.length === 0) return null
@@ -52,25 +58,32 @@ export function CampaignStrip({
       <ul className="flex w-max gap-2">
         {campaigns.map((c) => {
           const on = c.id === selected
+          const when = c.program?.starts_at ? formatAt(c.program.starts_at, MECCA_TIMEZONE) : ''
 
           return (
-            <li key={c.id}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onSelect(on ? null : c.id)}
-                className={cn(
-                  'flex min-h-[64px] w-60 flex-col justify-between gap-1.5 rounded-2xl p-3 text-right ring-1 transition emc-focus-ring',
-                  on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-ink-100 hover:ring-brand-200',
-                )}
-              >
+            <li key={c.id} className={cn('flex w-60 flex-col gap-2 rounded-2xl p-3 ring-1 transition', on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-ink-100 hover:ring-brand-200')}>
+              <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : c.id)} className="flex flex-1 flex-col gap-1.5 rounded-xl text-right emc-focus-ring">
                 <span className="line-clamp-1 text-[13px] font-black text-navy">{c.title}</span>
+                {when && <span className="text-[11px] font-bold text-ink-500">{when} مكة</span>}
                 <span className="flex items-center justify-between gap-2 text-[11px] font-bold text-ink-400">
                   <span>{c.pieces_count ?? 0} قطعة{c.on_hold ? ' · معلّقة' : ''}</span>
-                  {c.item?.title ? <span className="truncate">{c.item.title}</span> : null}
+                  {c.item?.title && !c.program ? <span className="truncate">{c.item.title}</span> : null}
                 </span>
                 {c.progress && <ProgressLabel {...c.progress} />}
               </button>
+              {c.can.workshopPlan && (
+                <button
+                  type="button"
+                  onClick={() => onWorkshopPlan(c.id)}
+                  aria-label={`إنشاء خطة الورشة: ${c.title}`}
+                  className={cn(
+                    'min-h-[34px] rounded-xl px-3 text-[12px] font-black emc-focus-ring',
+                    (c.pieces_count ?? 0) === 0 ? 'bg-navy text-white hover:bg-night' : 'bg-white text-navy ring-1 ring-ink-200 hover:bg-ink-50',
+                  )}
+                >
+                  إنشاء خطة الورشة
+                </button>
+              )}
             </li>
           )
         })}
