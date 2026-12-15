@@ -52,9 +52,11 @@ const persona = (scenario: Record<string, BaselinePersona>, id: string): Baselin
 /* ── Fixture integrity ─────────────────────────────────────────────────── */
 
 describe('baseline fixture', () => {
-  it('carries the full 142-entry catalog and both scenarios', () => {
-    expect(baseline.catalog_count).toBe(142)
-    expect(CATALOG).toHaveLength(142)
+  // 146 since the workshop request flow round: + operations.workshop_rejection_notices, organizational_departments.marketing_materials,
+  // organizational_departments.programs_insights, quality.insights (backend AccessDiffBaselineTest at d0571c06).
+  it('carries the full 146-entry catalog and both scenarios', () => {
+    expect(baseline.catalog_count).toBe(146)
+    expect(CATALOG).toHaveLength(146)
     expect(Object.keys(UNSEEDED).length).toBeGreaterThan(30)
     expect(Object.keys(SEEDED).length).toBeGreaterThan(10)
   })
@@ -266,25 +268,36 @@ describe('AI Department vs Technical AI Platform separation', () => {
   })
 })
 
-/* ── Phase 2G.2 review — the 34 NEWLY_ALLOWED rows ─────────────────────── */
+/* ── NEWLY_ALLOWED review: two explained groups, nothing else ──────────── */
 
 /**
- * Every NEWLY_ALLOWED row after Phase 2G.2 is `hr.my_requests`, and each one is
- * a HARNESS MODEL DIFFERENCE rather than new access.
+ * The unseeded NEWLY_ALLOWED rows fall in exactly TWO groups, each pinned down below so neither can quietly grow into
+ * something else:
  *
- * The capability owns two routes that render the SAME self-service page:
- *   /dashboard/hr/my-requests          legacy rule: ['hr_manager']   (primary)
- *   /dashboard/department/hr-requests  legacy rule: 'authenticated'
+ * 1. `hr.my_requests` (Phase 2G.2): a HARNESS MODEL DIFFERENCE rather than new access. The capability owns two routes that
+ *    render the SAME self-service page:
+ *      /dashboard/hr/my-requests          legacy rule: ['hr_manager']   (primary)
+ *      /dashboard/department/hr-requests  legacy rule: 'authenticated'
+ *    diffPersona() samples `primary_route`, so the legacy side reads "denied" for every non-hr_manager persona even though
+ *    the legacy system already exposed that page to them through the second route.
  *
- * diffPersona() samples `primary_route`, so the legacy side reads "denied" for
- * every non-hr_manager persona even though the legacy system already exposed
- * that page to them through the second route. These assertions pin that down so
- * the 34 can never quietly become genuine new access.
+ * 2. `organizational_departments.permissions_delegation` («صلاحيات أعضاء الإدارة», round 1 of the workshop request flow):
+ *    GENUINE new access, on purpose. The page lets a department's appointed leader delegate that department's keys to its
+ *    active members; the catalog marks it leader-only (like `organizational_departments.structure`), so the backend grants it
+ *    to the canonical `departments.leader_id` leader of an active department (`department_leader`), whatever the role slug.
+ *    The legacy rule only knew the `department_manager` slug, so the other leaders read NEWLY_ALLOWED. It is never granted
+ *    to a plain member or to a role slug without leadership (asserted below).
  */
-describe('NEWLY_ALLOWED rows are a harness model difference, not new access', () => {
+describe('NEWLY_ALLOWED rows are explained: hr.my_requests (model difference) and the leader-only delegation page', () => {
   const newlyAllowed = diffScenario(UNSEEDED, CATALOG).flatMap((d) =>
-    d.rows.filter((r) => r.status === 'NEWLY_ALLOWED').map((r) => ({ ...r, personaId: d.personaId, role: d.role })),
+    d.rows.filter((r) => r.status === 'NEWLY_ALLOWED').map((r) => ({ ...r, personaId: d.personaId, role: d.role, context: UNSEEDED[d.personaId]?.context })),
   )
+  const hrRows = newlyAllowed.filter((r) => r.key === 'hr.my_requests')
+  const delegationRows = newlyAllowed.filter((r) => r.key === 'organizational_departments.permissions_delegation')
+
+  it('no other capability is NEWLY_ALLOWED', () => {
+    expect([...new Set(newlyAllowed.map((r) => r.key))].sort()).toEqual(['hr.my_requests', 'organizational_departments.permissions_delegation'])
+  })
 
   it('hr.my_requests owns both self-service routes', () => {
     const e = entry('hr.my_requests')
@@ -306,26 +319,63 @@ describe('NEWLY_ALLOWED rows are a harness model difference, not new access', ()
     expect(denied).toEqual([])
   })
 
-  it('every NEWLY_ALLOWED row is hr.my_requests sourced from the baseline', () => {
-    expect(newlyAllowed.length).toBeGreaterThan(0)
-    expect([...new Set(newlyAllowed.map((r) => r.key))]).toEqual(['hr.my_requests'])
-    expect([...new Set(newlyAllowed.map((r) => r.effectivePrimarySource))]).toEqual(['authenticated_baseline'])
+  it('every hr.my_requests row is sourced from the authenticated baseline', () => {
+    expect(hrRows.length).toBeGreaterThan(0)
+    expect([...new Set(hrRows.map((r) => r.effectivePrimarySource))]).toEqual(['authenticated_baseline'])
   })
 
-  it('NONE of them represents access the legacy system actually denied', () => {
-    for (const row of newlyAllowed) {
+  it('NONE of the hr.my_requests rows represents access the legacy system actually denied', () => {
+    for (const row of hrRows) {
       const owned = entry(row.key).route_patterns
       const legacyAllowsSomeRoute = owned.some((rt) => canAccessDashboardPath(row.role, rt))
       expect(legacyAllowsSomeRoute, `${row.personaId} was genuinely denied ${row.key}`).toBe(true)
     }
   })
 
-  it('no NEWLY_ALLOWED row is protected, admin-only, or a security regression', () => {
-    for (const row of newlyAllowed) {
+  it('no hr.my_requests row is protected, admin-only, or a security regression', () => {
+    for (const row of hrRows) {
       expect(row.riskLevelOfPage).toBe('SAFE_DELEGATABLE')
       expect(entry(row.key).protected).toBe(false)
       expect(row.risk).not.toBe('CRITICAL')
       expect(row.risk).not.toBe('HIGH')
+    }
+  })
+
+  it('the delegation page is leader-only in the catalog and was legacy-reachable by the department_manager slug only', () => {
+    const e = entry('organizational_departments.permissions_delegation')
+    expect(e.primary_route).toBe('/dashboard/department/permissions')
+    expect(e.protected).toBe(false)
+    expect(e.delegatable).toBe(false)
+    expect(e.authenticated_baseline).toBe(false)
+    expect(getAllowedRolesForPath('/dashboard/department/permissions')).toEqual(['department_manager'])
+  })
+
+  it('every delegation row is a canonical department LEADER, sourced from that leadership, never HIGH or CRITICAL', () => {
+    expect(delegationRows.map((r) => r.personaId).sort()).toEqual([
+      'ai_manager__leader',
+      'operations_manager__leader',
+      'programs_manager__leader',
+      'quality_manager__leader',
+      'strategy_planning_manager__leader',
+      'volunteer__leader',
+    ])
+    for (const row of delegationRows) {
+      expect(row.context, row.personaId).toBe('leader')
+      expect(row.effectivePrimarySource, row.personaId).toBe('department_leader')
+      expect(row.risk).not.toBe('CRITICAL')
+      expect(row.risk).not.toBe('HIGH')
+    }
+  })
+
+  it('no plain member and no role slug without leadership reaches the delegation page, in either scenario', () => {
+    for (const scenario of [UNSEEDED, SEEDED]) {
+      for (const [id, p] of Object.entries(scenario)) {
+        if (p.role === 'super_admin' || p.role === 'tech_admin') continue
+        if (p.allowed.includes('organizational_departments.permissions_delegation')) {
+          expect(p.context, `${id} reaches the leader-only delegation page`).toBe('leader')
+          expect(p.provenance['organizational_departments.permissions_delegation']).toBe('department_leader')
+        }
+      }
     }
   })
 
@@ -344,6 +394,52 @@ describe('NEWLY_ALLOWED rows are a harness model difference, not new access', ()
       if (p.role === 'super_admin' || p.role === 'tech_admin') continue
       expect(p.allowed, `${id} must not gain HR management`).not.toContain('hr.incoming_requests')
       expect(p.allowed).not.toContain('hr.dashboard')
+    }
+  })
+})
+
+/* ── The four pages of the workshop request flow round ─────────────────── */
+
+/**
+ * The catalog's four new pages are ADMIN_ONLY and non-delegatable. Outside root authority, the ONLY persona that reaches one
+ * of them is the platform `admin` role on «الرفض بانتظار الإبلاغ» (operations.workshop_rejection_notices): the page's holder
+ * check (WorkshopFlowAccess::canSendRejections) answers yes for a platform admin (super_admin or the `admin` role) by design,
+ * and the legacy route rule already lists `admin`, so the row is MATCH_ALLOWED, not new access.
+ */
+describe('the workshop request flow pages', () => {
+  const NEW_KEYS = [
+    'operations.workshop_rejection_notices',
+    'organizational_departments.marketing_materials',
+    'organizational_departments.programs_insights',
+    'quality.insights',
+  ]
+
+  it('are in the catalog, ADMIN_ONLY, not protected, not delegatable', () => {
+    for (const key of NEW_KEYS) {
+      const e = entry(key)
+      expect(e.risk_level, key).toBe('ADMIN_ONLY')
+      expect(e.protected, key).toBe(false)
+      expect(e.delegatable, key).toBe(false)
+      expect(e.authenticated_baseline, key).toBe(false)
+    }
+  })
+
+  it('reach no persona outside root authority, except the platform admin on the rejection notices (a permission holder)', () => {
+    for (const scenario of [UNSEEDED, SEEDED]) {
+      for (const [id, p] of Object.entries(scenario)) {
+        if (p.role === 'super_admin' || p.role === 'tech_admin') {
+          for (const key of NEW_KEYS) expect(p.provenance[key], `${id} ${key}`).toBe('root_authority')
+          continue
+        }
+        const reached = NEW_KEYS.filter((k) => p.allowed.includes(k))
+        if (p.role === 'admin') {
+          expect(reached, id).toEqual(['operations.workshop_rejection_notices'])
+          expect(p.provenance['operations.workshop_rejection_notices']).toBe('permission_holder')
+          expect(canAccessDashboardPath('admin', '/dashboard/admin/workshop-requests/rejection-notices')).toBe(true)
+        } else {
+          expect(reached, `${id} must not reach a new page`).toEqual([])
+        }
+      }
     }
   })
 })
@@ -395,8 +491,8 @@ describe('route guard comparison', () => {
   it('compares canAccessDashboardPath against effective access for every capability', () => {
     const d = diffPersona('finance_manager__none', persona(UNSEEDED, 'finance_manager__none'), CATALOG)
 
-    expect(d.rows).toHaveLength(142)
-    expect(d.counts.MATCH_ALLOWED + d.counts.MATCH_DENIED + d.counts.NEWLY_ALLOWED + d.counts.NEWLY_DENIED).toBe(142)
+    expect(d.rows).toHaveLength(146)
+    expect(d.counts.MATCH_ALLOWED + d.counts.MATCH_DENIED + d.counts.NEWLY_ALLOWED + d.counts.NEWLY_DENIED).toBe(146)
   })
 })
 
@@ -437,7 +533,7 @@ describe('BASELINE DIFF REPORT', () => {
       byRisk: summary.byRisk,
     }).toMatchSnapshot('unseeded-summary')
 
-    expect(summary.totalComparisons).toBe(diffs.length * 142)
+    expect(summary.totalComparisons).toBe(diffs.length * 146)
   })
 
   it('seeded scenario — deterministic counts', () => {

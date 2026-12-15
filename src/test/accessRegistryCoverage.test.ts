@@ -206,6 +206,8 @@ const PREFIX_OWNED: Record<string, string> = {
   '/dashboard/admin/users': 'AdminComingSoonPage placeholder under administration.admin_overview',
   '/dashboard/admin/lms/courses/:courseId/content': 'CourseContentManagerPage mount under administration.admin_overview (registry cleanup)',
   '/dashboard/super-admin/crud/programs/:courseId/content': 'CourseContentManagerPage mount under lms.programs (registry cleanup)',
+  '/dashboard/marketing/materials/:type/:id/preview':
+    'the visitor preview of one item of «مواد النشر والروابط»: same audience as organizational_departments.marketing_materials; its API (GET /marketing/materials/{type}/{id}/preview) sits behind the same MarketingMaterialsGate (marketing_materials.view) as the list',
 }
 
 /** Catalog URLs no router path serves (historic aliases). */

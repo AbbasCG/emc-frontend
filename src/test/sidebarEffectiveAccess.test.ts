@@ -145,6 +145,32 @@ describe('grants of every kind reach the menu', () => {
   })
 })
 
+describe('the pages added by the workshop request flow round (catalog 146)', () => {
+  const FLOW_PAGES: Record<string, string> = {
+    'operations.workshop_rejection_notices': '/dashboard/admin/workshop-requests/rejection-notices',
+    'organizational_departments.marketing_materials': '/dashboard/marketing/materials',
+    'organizational_departments.programs_insights': '/dashboard/programs/insights',
+    'quality.insights': '/dashboard/quality/insights',
+    'organizational_departments.permissions_delegation': '/dashboard/department/permissions',
+  }
+
+  it('each one is a menu item once the manifest grants it, whatever the role, and is gone when it does not', () => {
+    for (const [key, href] of Object.entries(FLOW_PAGES)) {
+      expect(hrefs(resolve('volunteer', manifest({ only: [key] })).groups), key).toContain(href)
+      expect(hrefs(resolve('volunteer', manifest({ only: [] })).groups), key).not.toContain(href)
+      expect(isPathAllowed(manifest({ only: [] }), href), key).toBe(false)
+    }
+  })
+
+  it('the material preview sub-route rides on the materials entry and is never a menu item of its own', () => {
+    const granted = manifest({ only: ['organizational_departments.marketing_materials'] })
+    expect(findPageForPath(granted, '/dashboard/marketing/materials/workshop/7/preview')?.key).toBe('organizational_departments.marketing_materials')
+    expect(isPathAllowed(granted, '/dashboard/marketing/materials/workshop/7/preview')).toBe(true)
+    expect(isPathAllowed(manifest({ only: [] }), '/dashboard/marketing/materials/workshop/7/preview')).toBe(false)
+    expect(hrefs(resolve('volunteer', granted).groups).filter((h) => h.includes('/preview'))).toEqual([])
+  })
+})
+
 describe('groups', () => {
   it('a group appears only when it has a visible child, and empty groups are dropped', () => {
     const allDenied = manifest({ only: [] })
