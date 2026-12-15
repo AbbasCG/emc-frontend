@@ -1362,7 +1362,12 @@ export function CourseProgramFormModal({
           : {}),
       program_type: programTypeForPayload(kind, sessionFormat),
       ...(apiSessionFormat ? { session_format: apiSessionFormat } : {}),
-      learning_format: isOneSession ? 'live' : learningFormat,
+      // Editing a course whose record came without learning_format (e.g. the learning-path stub) must not reset the saved value
+      // to live: send it when the form did not open on an existing record (create, incl. the invitation draft), for workshops
+      // (always live), or when the loaded record carries the field.
+      ...(initial == null || isOneSession || 'learning_format' in initial ?
+        { learning_format: isOneSession ? 'live' : learningFormat }
+      : {}),
       type: priceFree ? 'free' : 'paid',
       is_free: priceFree,
       price: priceFree ? 0 : Number(price) || 0,
