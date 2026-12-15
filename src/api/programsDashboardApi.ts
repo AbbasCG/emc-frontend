@@ -1,6 +1,7 @@
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
 import { overviewFiltersToParams, type OverviewFilters, type ProgramKind } from '@/api/programsAttendanceOverviewApi'
+import { programPath } from '@/utils/programLinks'
 
 /**
  * Programs manager dashboard (round PMD-1):
@@ -40,7 +41,10 @@ export type NowNextItem = {
   occurrence: DashOccurrence
   registered: number
   readiness: { ready: boolean; checks: ReadinessCheck[] }
-  /** The public EMC page (http/https only); never the external meeting link. */
+  /**
+   * The program's joining page `/programs/{slug}` (http/https only) — the link staff copy and share; never the external meeting link
+   * and never the public `/workshops` or `/courses` page. Null when the server offers no link (an unpublished program).
+   */
   shareUrl: string | null
   detailsPath: string
 }
@@ -231,6 +235,17 @@ function shareUrl(v: unknown): string | null {
   }
 }
 
+/**
+ * The joining page of a program, on the host the server's link is on. The server's `share_url` (the public `/workshops` or `/courses`
+ * page) only tells that the program has a page to share (it is published); what is handed out is `/programs/{slug}`, the same page
+ * the program details screen copies. Without a slug the server's link is kept as it is.
+ */
+function joinPageUrl(serverUrl: string | null, slug: string | null): string | null {
+  if (serverUrl === null || slug === null) return serverUrl
+
+  return new URL(programPath(slug), serverUrl).href
+}
+
 const READINESS_KEYS: readonly ReadinessKey[] = ['join_link', 'instructor', 'published', 'registration']
 
 const READINESS_FALLBACK_AR: Record<ReadinessKey, string> = {
@@ -278,17 +293,18 @@ export function normalizeNowNextItem(v: unknown): NowNextItem | null {
   const cid = id(r.course_id)
   const occ = occurrence(r.occurrence)
   if (cid === null || occ === null) return null
+  const slug = text(r.slug)
 
   return {
     courseId: cid,
-    slug: text(r.slug),
+    slug,
     title: text(r.title) ?? `برنامج #${cid}`,
     kind: kind(r.kind),
     instructor: instructor(r.instructor),
     occurrence: occ,
     registered: count(r.registered),
     readiness: readiness(r.readiness),
-    shareUrl: shareUrl(r.share_url),
+    shareUrl: joinPageUrl(shareUrl(r.share_url), slug),
     detailsPath: safeDetailsPath(r.details_path, cid),
   }
 }
