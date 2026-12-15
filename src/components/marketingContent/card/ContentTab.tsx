@@ -1,0 +1,157 @@
+import { useId, useState } from 'react'
+import EmcButton from '@/components/ui/EmcButton'
+import EmcDateTimePicker from '@/components/ui/EmcDateTimePicker'
+import { useModalGuard } from '@/components/ui/modalGuard'
+import {
+  PIECE_TYPES,
+  PIECE_TYPE_LABELS,
+  PLATFORMS,
+  PLATFORM_LABELS,
+  updatePiece,
+  type Piece,
+  type PieceType,
+} from '@/api/marketingContentApi'
+import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './cardModel'
+import type { PieceDetail } from './usePieceDetail'
+
+/**
+ * «المحتوى»: the brief (title, audience, message, caption, call to action), the design text, and the planning fields (type, design
+ * needed, due dates, platforms). Each group is editable only when the server's `can` says so (editBase / editDesignText /
+ * editPlanning); otherwise it is shown read-only. Only changed fields are sent.
+ */
+
+const areaClass =
+  'min-h-[88px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold leading-relaxed text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 read-only:bg-ink-50 read-only:text-ink-500'
+const inputClass =
+  'min-h-[44px] w-full rounded-xl border border-ink-200 bg-white px-3 text-sm font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:bg-ink-50 read-only:bg-ink-50'
+
+function ReadValue({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <p className="text-[12px] font-black text-ink-400">{label}</p>
+      <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-navy">{value || <span className="text-ink-300">—</span>}</p>
+    </div>
+  )
+}
+
+export default function ContentTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
+  const uid = useId()
+  const [draft, setDraft] = useState<Draft>(() => draftOf(piece))
+  const [seen, setSeen] = useState(piece)
+  const patch = contentPatch(piece, draft)
+  const titleMissing = titleError(piece, draft)
+  const dirty = Object.keys(patch).length > 0 || (titleMissing !== null && draft.title !== piece.title)
+  // A fresh piece (after a write or a «تحديث القطعة» re-read) re-seeds the form field by field: untouched fields take the fresh
+  // value (a colleague's change is never sent back over), fields the user changed keep the user's value.
+  if (seen !== piece) {
+    setSeen(piece)
+    setDraft(rebaseDraft(seen, piece, draft))
+  }
+  const busy = detail.busy === 'content'
+  useModalGuard('mkt-content', { dirty, busy })
+
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
+  const save = async () => {
+    if (titleMissing) return
+    const fresh = await detail.run('content', () => updatePiece(piece.id, patch, piece.lock_version), 'حُفظ المحتوى.')
+    if (fresh) setDraft(draftOf(fresh))
+  }
+  const missing = PLATFORMS.filter((p) => !piece.versions.some((v) => v.platform === p))
+  const field = (k: 'audience' | 'message' | 'caption' | 'cta', label: string) =>
+    piece.can.editBase ?
+      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-${k}`}>
+        {label}
+        <textarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
+      </label>
+    : <ReadValue label={label} value={piece[k]} />
+
+  return (
+    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}>
+      <section aria-labelledby={`${uid}-base`} className="space-y-3">
+        <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>
+        {!piece.can.editBase && <p className="text-[12px] font-bold text-ink-400">للقراءة فقط: يعدّل النص الأساسي مدير الإعلام والتسويق، ومسؤول المحتوى في مرحلتي الفكرة والكتابة.</p>}
+        {piece.can.editBase ?
+          <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-title`}>
+            العنوان
+            <input
+              id={`${uid}-title`}
+              className={inputClass}
+              value={draft.title}
+              maxLength={255}
+              required
+              aria-invalid={titleMissing !== null}
+              aria-describedby={titleMissing ? `${uid}-title-e` : undefined}
+              onChange={(e) => set('title', e.target.value)}
+            />
+            {titleMissing && <span id={`${uid}-title-e`} className="text-[12px] font-bold text-danger">{titleMissing}</span>}
+          </label>
+        : <ReadValue label="العنوان" value={piece.title} />}
+        <div className="grid gap-3 md:grid-cols-2">
+          {field('audience', 'الجمهور')}
+          {field('message', 'الرسالة')}
+          {field('caption', 'النص المرافق (الكابشن)')}
+          {field('cta', 'الدعوة إلى الإجراء')}
+        </div>
+      </section>
+
+      <section aria-labelledby={`${uid}-design`} className="space-y-3">
+        <h3 id={`${uid}-design`} className="text-sm font-black text-navy">نص التصميم</h3>
+        {piece.can.editDesignText || piece.can.editBase ?
+          <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-dt`}>
+            <span className="sr-only">نص التصميم</span>
+            <textarea id={`${uid}-dt`} className={areaClass} value={draft.design_text} maxLength={10000} onChange={(e) => set('design_text', e.target.value)} />
+          </label>
+        : <ReadValue label="النص الذي يظهر على التصميم" value={piece.design_text} />}
+      </section>
+
+      <section aria-labelledby={`${uid}-plan`} className="space-y-3">
+        <h3 id={`${uid}-plan`} className="text-sm font-black text-navy">التخطيط</h3>
+        {!piece.can.editPlanning && <p className="text-[12px] font-bold text-ink-400">نوع القطعة والمواعيد والمنصات يحددها مدير الإعلام والتسويق.</p>}
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-type`}>
+            نوع القطعة
+            <select id={`${uid}-type`} className={inputClass} disabled={!piece.can.editPlanning} value={draft.type} onChange={(e) => set('type', e.target.value as PieceType)}>
+              {draft.type === '' && <option value="">—</option>}
+              {PIECE_TYPES.map((t) => <option key={t} value={t}>{PIECE_TYPE_LABELS[t]}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-[13px] font-bold text-navy">
+            <input type="checkbox" disabled={!piece.can.changeRequiresDesign} checked={draft.requires_design} onChange={(e) => set('requires_design', e.target.checked)} className="h-4 w-4 accent-navy" />
+            تحتاج تصميمًا
+          </label>
+          {piece.can.editPlanning ?
+            <>
+              <EmcDateTimePicker label="موعد تسليم المحتوى (بتوقيت جهازك)" value={draft.content_due} onChange={(v) => set('content_due', v)} showDatePresets={false} />
+              <EmcDateTimePicker label="موعد تسليم التصميم (بتوقيت جهازك)" value={draft.design_due} onChange={(v) => set('design_due', v)} showDatePresets={false} />
+            </>
+          : null}
+        </div>
+        {piece.can.addPlatforms && missing.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-[13px] font-black text-navy">إضافة منصة</legend>
+            <div className="flex flex-wrap gap-2">
+              {missing.map((p) => (
+                <label key={p} className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl bg-ink-50 px-3 text-[13px] font-bold text-navy ring-1 ring-ink-100 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-600">
+                  <input
+                    type="checkbox"
+                    checked={draft.addPlatforms.includes(p)}
+                    onChange={() => set('addPlatforms', draft.addPlatforms.includes(p) ? draft.addPlatforms.filter((x) => x !== p) : [...draft.addPlatforms, p])}
+                    className="h-4 w-4 accent-navy"
+                  />
+                  {PLATFORM_LABELS[p]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </section>
+
+      {(piece.can.editBase || piece.can.editDesignText || piece.can.editPlanning || piece.can.changeRequiresDesign || piece.can.addPlatforms) && (
+        <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 bg-white/95 px-1 py-2">
+          {dirty && <EmcButton variant="ghost" disabled={busy} onClick={() => setDraft(draftOf(piece))}>تجاهل التعديلات</EmcButton>}
+          <EmcButton type="submit" variant="dark" disabled={!dirty || titleMissing !== null} loading={busy}>حفظ المحتوى</EmcButton>
+        </div>
+      )}
+    </form>
+  )
+}
