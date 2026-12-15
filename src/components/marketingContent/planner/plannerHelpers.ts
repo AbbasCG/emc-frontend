@@ -4,9 +4,48 @@ import { dayKeyIn, viewerTimezone } from '../contentDisplay'
 
 /** Pure helpers of the planner views (kept apart from the components for fast refresh and unit tests). */
 
+export const PLANNER_PATH = '/dashboard/marketing/planner'
+
 /** The address of a piece's card, keeping the planner's filters so closing returns to the same view. */
 export function pieceHref(id: number, search: string): string {
-  return `/dashboard/marketing/planner/pieces/${id}${search}`
+  return `${PLANNER_PATH}/pieces/${id}${search}`
+}
+
+/** «إضافة محتوى», «استيراد Excel» and the workshop plan are routed windows over the planner, like the card. */
+export const addContentHref = (search: string) => `${PLANNER_PATH}/new${search}`
+export const importHref = (search: string) => `${PLANNER_PATH}/import${search}`
+export const workshopPlanHref = (campaignId: number, search: string) => `${PLANNER_PATH}/campaigns/${campaignId}/workshop-plan${search}`
+
+export type PlannerWindow = { kind: 'piece'; id: number } | { kind: 'new' } | { kind: 'import' } | { kind: 'plan'; id: number }
+
+/** Which window a planner address opens (null = the planner alone). Ids are digits only. */
+export function plannerWindowOf(pathname: string): PlannerWindow | null {
+  const rest = pathname.replace(/\/+$/, '').slice(PLANNER_PATH.length)
+  if (!pathname.startsWith(PLANNER_PATH) || rest === '') return null
+  if (rest === '/new') return { kind: 'new' }
+  if (rest === '/import') return { kind: 'import' }
+  let m = /^\/pieces\/(\d{1,10})$/.exec(rest)
+  if (m) return { kind: 'piece', id: Number(m[1]) }
+  m = /^\/campaigns\/(\d{1,10})\/workshop-plan$/.exec(rest)
+  if (m) return { kind: 'plan', id: Number(m[1]) }
+
+  return null
+}
+
+/** A stable key of a window (to keep / re-open the same one). */
+export function windowKey(w: PlannerWindow | null): string | null {
+  if (!w) return null
+
+  return w.kind === 'piece' || w.kind === 'plan' ? `${w.kind}:${w.id}` : w.kind
+}
+
+export function parseWindowKey(key: string | null): PlannerWindow | null {
+  if (!key) return null
+  const [kind, id] = key.split(':')
+  if (kind === 'new' || kind === 'import') return { kind }
+  if ((kind === 'piece' || kind === 'plan') && /^\d+$/.test(id ?? '')) return { kind, id: Number(id) }
+
+  return null
 }
 
 export interface CalendarEntry {

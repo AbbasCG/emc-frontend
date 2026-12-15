@@ -911,6 +911,10 @@ function App() {
                   {/* «مخطط المحتوى»: the card of a piece is a routed window over the planner (deep link /dashboard/marketing/planner/pieces/:id). */}
                   <Route path="/dashboard/marketing/planner" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/pieces/:id" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  {/* «إضافة محتوى», «استيراد Excel» and «إنشاء خطة الورشة»: routed windows over the planner, under its path (same page access). */}
+                  <Route path="/dashboard/marketing/planner/new" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/import" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/programs/insights" element={<Suspense fallback={<RouteFallback />}><ProgramsInsightsPage /></Suspense>} />
                   <Route path="/dashboard/quality/insights" element={<Suspense fallback={<RouteFallback />}><QualityInsightsPage /></Suspense>} />
                   </Route>
