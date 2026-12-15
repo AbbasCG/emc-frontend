@@ -68,7 +68,13 @@ import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumL
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
 import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram, learningPathPublicPath } from '@/utils/programLinks'
-import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
+import {
+  enteredOnProgramPage,
+  forgetViaCode,
+  rememberRegistrationSourceFromVisit,
+  rememberViaFromVisit,
+  sourceFromPublicPageVisit,
+} from '@/utils/registrationSource'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -271,7 +277,14 @@ export default function CourseDetails() {
     if (!settledCourse || typeof settledCourse.id !== 'number') return
     const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, settledCourse.slug]))
     if (source) rememberRegistrationSourceFromVisit(settledCourse.id, source)
+    // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) is remembered for THIS course; its register / checkout sends it as `source_code`
+    rememberViaFromVisit('course', settledCourse.id, locationSearch)
   }, [settledCourse, slug, locationSearch])
+  // back from a completed enrolment (`?enrolled=1`): the registration is active, the code has nothing left to do
+  const settledCourseId = settledCourse?.id
+  useEffect(() => {
+    if (justEnrolled && typeof settledCourseId === 'number') forgetViaCode('course', settledCourseId)
+  }, [justEnrolled, settledCourseId])
 
   // Errors intentionally ignored (as before): the carousel simply stays empty.
   const { data: relatedCoursesData } = useFetch(() => fetchCoursesFromApi(), [])

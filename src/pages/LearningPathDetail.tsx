@@ -59,6 +59,7 @@ import {
 import { absolutePublicUrl, learningPathPublicPath } from '@/utils/programLinks'
 import toast from '@/lib/toast'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
+import { forgetViaCode, rememberViaFromVisit } from '@/utils/registrationSource'
 
 /**
  * EMC-WEB-001 §6.2 — the track detail template.
@@ -295,6 +296,18 @@ export default function LearningPathDetail() {
     })
   }, [path])
 
+  // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) opened on this path is remembered for THIS path (by id), so the enrolment or
+  // checkout started here — also after the login / sign-up detour or a cancelled payment — sends it as `source_code`.
+  const pathId = path?.id
+  const locationSearch = location.search
+  useEffect(() => {
+    if (typeof pathId === 'number') rememberViaFromVisit('path', pathId, locationSearch)
+  }, [pathId, locationSearch])
+  // enrolled now (a paid enrolment confirmed after Stripe, or one made elsewhere): nothing left to carry
+  useEffect(() => {
+    if (enrollStatus.enrolled && typeof pathId === 'number') forgetViaCode('path', pathId)
+  }, [enrollStatus.enrolled, pathId])
+
   /** Imperative re-check after enrolling — called from an event handler. */
   const refreshEnrollStatus = useCallback(async () => {
     if (!slug || !user) return
@@ -338,7 +351,7 @@ export default function LearningPathDetail() {
     try {
       const isPaid = Number(path?.discount_price ?? path?.price ?? 0) > 0
       if (isPaid) {
-        const checkout = await checkoutLearningPath(slug)
+        const checkout = await checkoutLearningPath(slug, path?.id)
         if (checkout.checkout_url) {
           window.location.assign(checkout.checkout_url)
           return
@@ -347,7 +360,7 @@ export default function LearningPathDetail() {
         return
       }
 
-      const result = await enrollInLearningPath(slug)
+      const result = await enrollInLearningPath(slug, path?.id)
       if (result.enrolled) {
         setEnrollMsg('أنت مسجل بالفعل في هذا المسار.')
         setEnrollStatus({ enrolled: true, enrollment: null })

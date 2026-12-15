@@ -30,6 +30,7 @@ import {
   Layers,
   Mail,
   Megaphone,
+  Share2,
   Percent,
   PieChart,
   Plug2,
@@ -79,6 +80,7 @@ export const exactMatchSidebarRoutes = new Set([
   '/dashboard/hr',
   '/dashboard/hr/volunteer-points-approval',
   '/dashboard/marketing',
+  '/dashboard/marketing/materials',
   '/dashboard/support',
   '/dashboard/volunteer',
   '/dashboard/department',
@@ -416,6 +418,7 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'الموارد البشرية',         href: '/dashboard/hr',                  icon: Briefcase       },
         { label: 'الجودة والحوكمة',         href: '/dashboard/quality',             icon: ClipboardCheck  },
         { label: 'الإعلام والتسويق',        href: '/dashboard/marketing',           icon: Megaphone       },
+        { label: 'مواد النشر والروابط',     href: '/dashboard/marketing/materials', icon: Share2          },
         { label: 'الدعم الفني',             href: '/dashboard/support',             icon: ShieldQuestion  },
         { label: 'الشركاء',                 href: '/dashboard/partner',             icon: HeartHandshake  },
         { label: 'المتطوعون',               href: '/dashboard/ops/volunteers',       icon: UserCheck       },
@@ -909,6 +912,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
       {
         items: [
           { label: 'التسويق', href: '/dashboard/marketing', icon: Megaphone },
+          { label: 'مواد النشر والروابط', href: '/dashboard/marketing/materials', icon: Share2 },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },
           membersNavItem(),
         ],

@@ -135,3 +135,88 @@ export function forgetRegistrationSource(courseId: number): void {
     /* storage unavailable */
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ * «مصدر رابط التسجيل»: the platform link (`?via=CODE`, made in «مواد النشر والروابط») a visitor opened.
+ *
+ * The code is remembered per ITEM (a course/workshop by its course id, a learning path by its id) in this browser tab only, so it survives
+ * the login / sign-up detour and the return from Stripe (`?payment=cancelled`), and is sent as `source_code` by that item's own
+ * register / checkout / enroll call. A code is never sent for another item: the key names the item, and the server ignores a code that
+ * is not this item's anyway. It is forgotten once the registration is active (a free registration, a free checkout, a path enrolment,
+ * «already registered», or the page saying the visitor is enrolled); a paid checkout keeps it until then, so a retried payment still
+ * carries it.
+ * ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/** The query parameter a platform link carries (the server's `link_query_param`). */
+export const VIA_QUERY_PARAM = 'via'
+
+/** What a remembered code belongs to: `course` (a workshop or a course, both `courses` rows) or a learning `path`. */
+export type ViaItemKind = 'course' | 'path'
+
+const VIA_KEY_PREFIX = 'emc:registration-via:'
+
+/** The server's code shape (`PlatformLinkService::normalizeCode`): 4–16 lowercase letters or digits; anything else is no code. */
+export function normalizeViaCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const code = raw.trim().toLowerCase()
+
+  return /^[a-z0-9]{4,16}$/.test(code) ? code : null
+}
+
+/** The platform link code in a page's query string (`?via=`), or null. */
+export function viaCodeFromSearch(search: string): string | null {
+  try {
+    return normalizeViaCode(new URLSearchParams(search).get(VIA_QUERY_PARAM))
+  } catch {
+    return null
+  }
+}
+
+function viaKey(kind: ViaItemKind, id: number): string | null {
+  return Number.isInteger(id) && id > 0 ? `${VIA_KEY_PREFIX}${kind}:${id}` : null
+}
+
+export function rememberViaCode(kind: ViaItemKind, id: number, code: string): void {
+  const key = viaKey(kind, id)
+  const clean = normalizeViaCode(code)
+  if (!key || !clean) return
+  try {
+    sessionStorage.setItem(key, clean)
+  } catch {
+    /* storage unavailable: the registration is then recorded as «الرابط العام» */
+  }
+}
+
+/** A visit to the item's public page: a `?via=` code there (the latest link opened wins); a visit without one changes nothing. */
+export function rememberViaFromVisit(kind: ViaItemKind, id: number, search: string): void {
+  const code = viaCodeFromSearch(search)
+  if (code) rememberViaCode(kind, id, code)
+}
+
+export function rememberedViaCode(kind: ViaItemKind, id: number | null | undefined): string | null {
+  const key = typeof id === 'number' ? viaKey(kind, id) : null
+  if (!key) return null
+  try {
+    return normalizeViaCode(sessionStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+export function forgetViaCode(kind: ViaItemKind, id: number | null | undefined): void {
+  const key = typeof id === 'number' ? viaKey(kind, id) : null
+  if (!key) return
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** `body` plus `source_code` when a code is remembered for THIS item (unless the caller already named one). */
+export function withViaSourceCode<T extends object>(kind: ViaItemKind, id: number | null | undefined, body: T): T & { source_code?: string } {
+  if ((body as { source_code?: unknown }).source_code) return body as T & { source_code?: string }
+  const code = rememberedViaCode(kind, id)
+
+  return code ? { ...body, source_code: code } : body
+}

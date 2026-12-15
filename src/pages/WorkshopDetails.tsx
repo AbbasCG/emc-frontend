@@ -23,7 +23,12 @@ import PublicSeo from '@/components/public/PublicSeo'
 import StateMessage from '@/components/StateMessage'
 import { fetchPublicWorkshopBySlug, type PublicWorkshop } from '@/api/workshopsApi.public'
 import { sameSlug, workshopOpensProgramPage } from '@/utils/programLinks'
-import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
+import {
+  enteredOnProgramPage,
+  rememberRegistrationSourceFromVisit,
+  rememberViaFromVisit,
+  sourceFromPublicPageVisit,
+} from '@/utils/registrationSource'
 import { fetchStudentRegistrations } from '@/api/studentApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
@@ -184,6 +189,12 @@ export default function WorkshopDetailsPage() {
     const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, legacySlug]))
     if (source) rememberRegistrationSourceFromVisit(legacySourceCourseId, source)
   }, [legacySourceCourseId, legacySlug, slug, locationSearch])
+  // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) opened on this workshop is remembered for its course (both the program page and
+  // the older workshop page register through that course id); the register / checkout call sends it as `source_code`
+  const workshopCourseId = workshop?.course_id
+  useEffect(() => {
+    if (typeof workshopCourseId === 'number' && workshopCourseId > 0) rememberViaFromVisit('course', workshopCourseId, locationSearch)
+  }, [workshopCourseId, locationSearch])
 
   // Clear the enrolment flag during render when the viewer signs out or the workshop
   // loses its course, then let the effect below only handle the fetching case.

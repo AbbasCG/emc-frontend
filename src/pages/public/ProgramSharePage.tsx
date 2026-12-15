@@ -18,7 +18,7 @@ import {
 } from '@/api/programJourneyApi'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { useProgramJoin } from '@/hooks/useProgramJoin'
-import { rememberRegistrationSourceFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
+import { rememberRegistrationSourceFromVisit, rememberViaFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
 import { displayProgramUrl, programPath, programUrl, publicProgramPath, sameSlug } from '@/utils/programLinks'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
@@ -193,6 +193,8 @@ export default function ProgramSharePage() {
   // a registration that starts from this page (on the course page it links to) records where the visitor came in from
   useEffect(() => {
     if (programId > 0) rememberRegistrationSourceFromVisit(programId, sourceFromProgramPageSearch(search))
+    // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) is remembered for THIS program; its registration sends it as `source_code`
+    if (programId > 0) rememberViaFromVisit('course', programId, search)
   }, [programId, search])
 
   // Someone who must verify their email will leave for their inbox: remember where to come back to.

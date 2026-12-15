@@ -45,6 +45,7 @@ import CourseSelector from '../../../components/learning-paths/CourseSelector'
 import { DropdownPortal } from '@/components/ui/DropdownPortal'
 import type { Course } from '@/types'
 import { formatEuro } from '@/utils/currency'
+import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
 
 const CourseProgramFormModal = lazy(() =>
   import('./programs/CourseProgramFormModal').then((m) => ({ default: m.CourseProgramFormModal })),
@@ -1779,7 +1780,9 @@ function LearningPathDetailDrawer({
               )}
             </div>
           ) : (
-            <div className="p-6">
+            <div className="space-y-5 p-6">
+              {/* «مصدر رابط التسجيل»: hidden by the component itself for a viewer without registration_sources.view (403) */}
+              <RegistrationSourceReport type="path" id={path.id} />
               {students.length === 0 ? (
                 <div className="rounded-xl bg-slate-50 py-10 text-center text-sm font-semibold text-slate-400">
                   لا يوجد طلاب مسجلون في هذا المسار بعد
