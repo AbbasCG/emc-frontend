@@ -158,6 +158,36 @@ describe('ShareLinkCard: readable to people, real when copied or shared', () => 
     expect(writeText).toHaveBeenCalledWith(real)
   })
 
+  it('an unencoded Arabic program_url from the server: copy, WhatsApp and the open link are encoded; the field stays readable', async () => {
+    const real = `https://emc.test/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('workshop', `https://emc.test/programs/${CANONICAL}`)} />)
+
+    const row = screen.getByTestId('program-share-link')
+    expect(within(row).getByTestId('program-share-link-open')).toHaveAttribute('href', real)
+    expect(within(row).getByDisplayValue(`/programs/${CANONICAL}`)).toBeInTheDocument()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(within(row).getByRole('button', { name: 'نسخ الرابط' }))
+    expect(writeText).toHaveBeenCalledWith(real)
+    const href = screen.getByTestId('share-whatsapp').getAttribute('href') ?? ''
+    expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toBe(`التسويق الرقمي\n${real}?src=wa`)
+  })
+
+  it('a course without program_url: the main link, WhatsApp and every meeting are built on the same joining page', () => {
+    const base = `${window.location.origin}/programs/${ENC}`
+    render(<ShareLinkCard overview={overview('course', '')} />)
+
+    expect(screen.getByTestId('program-share-link-open')).toHaveAttribute('href', base)
+    const href = screen.getByTestId('share-whatsapp').getAttribute('href') ?? ''
+    expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toBe(`التسويق الرقمي\n${base}?src=wa`)
+    expect(within(screen.getByTestId('meeting-share-AB12CD')).getByTestId('meeting-share-AB12CD-open')).toHaveAttribute('href', `${base}/sessions/AB12CD`)
+  })
+
+  it('a server address with no program segment is not handed out: the card builds the joining page from the slug', () => {
+    render(<ShareLinkCard overview={overview('workshop', 'https://emc.test/programs/')} />)
+    expect(screen.getByTestId('program-share-link-open')).toHaveAttribute('href', `${window.location.origin}/programs/${ENC}`)
+  })
+
   it('a course meeting row: its name opens /programs/{slug}/sessions/{code}, and «نسخ رابط اللقاء» copies the real URL', async () => {
     const real = `https://emc.test/programs/${ENC}/sessions/AB12CD`
     render(<ShareLinkCard overview={overview('course', `https://emc.test/programs/${ENC}`)} />)

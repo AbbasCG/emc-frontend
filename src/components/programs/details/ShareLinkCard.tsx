@@ -102,8 +102,8 @@ function LinkRow({
 }
 
 /**
- * «رابط التسجيل والانضمام»: the one address to hand out, the program's joining page `/programs/{slug}` (Latin letters, so a copied link
- * stays readable). A visitor registers from it (it leads to the public page's enrolment), a registered participant joins from it when the
+ * «رابط التسجيل والانضمام»: the one address to hand out, the program's joining page `/programs/{slug}` (copied real, percent-encoded; shown
+ * readable). A visitor registers from it (it leads to the public page's enrolment), a registered participant joins from it when the
  * meeting opens, and that join records the attendance. It is never the external meeting link. For a course, every meeting also has its
  * own joining address `/programs/{slug}/sessions/{code}`.
  */
@@ -112,8 +112,11 @@ export default function ShareLinkCard({ overview }: { overview: AdminProgramOver
   // THE link to hand out, the same for the name, the field, «نسخ الرابط» and WhatsApp (+ ?src=wa): the joining page `/programs/{slug}`,
   // absolute, as the server sends it (`program_url`); without it, built here by the same function from the stored slug. Never the public
   // `/workshops/{slug}` page: that page has no join button, so a shared link would not let a participant join or be marked present.
-  const url = share.programUrl ?? (program.slug ? absolutePublicUrl(programPath(program.slug)) : null)
-  const meetingBase = share.programUrl
+  // a server address with no program segment (`/programs` from an empty slug) is no link at all
+  const fromServer = share.programUrl && /\/programs\/[^/?#]+/.test(share.programUrl) ? share.programUrl : null
+  const url = fromServer ?? (program.slug.trim() ? absolutePublicUrl(programPath(program.slug.trim())) : null)
+  // every meeting address is built on the same joining page
+  const meetingBase = url
   const registrationLabel = share.registrationStatusLabel ?? (share.registrationIsOpen ? 'التسجيل مفتوح' : 'التسجيل مغلق')
   const meetings = program.kind === 'course' ? schedule.occurrences : []
   const openLabel = program.kind === 'course' ? 'فتح صفحة الانضمام للدورة' : 'فتح صفحة الانضمام للورشة'
