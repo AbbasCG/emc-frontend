@@ -1,0 +1,123 @@
+import { pointerWithin, rectIntersection, type CollisionDetection, type KeyboardCoordinateGetter } from '@dnd-kit/core'
+import { droppableStages, FLOW_STAGES, MANUAL_STAGES, STAGE_LABELS, type ManualStage, type Piece, type Platform, type Stage } from '@/api/marketingContentApi'
+import { dayKeyIn, viewerTimezone } from '../contentDisplay'
+
+/** Pure helpers of the planner views (kept apart from the components for fast refresh and unit tests). */
+
+/** The address of a piece's card, keeping the planner's filters so closing returns to the same view. */
+export function pieceHref(id: number, search: string): string {
+  return `/dashboard/marketing/planner/pieces/${id}${search}`
+}
+
+export interface CalendarEntry {
+  piece: Piece
+  platforms: Platform[]
+}
+
+/** day key (YYYY-MM-DD, viewer zone) → the pieces planned that day, each once, with that day's platforms. */
+export function groupByPlannedDay(pieces: Piece[], timezone: string = viewerTimezone()): Map<string, CalendarEntry[]> {
+  const map = new Map<string, CalendarEntry[]>()
+  for (const piece of pieces) {
+    const perDay = new Map<string, Platform[]>()
+    for (const v of piece.versions) {
+      if (!v.is_active || !v.planned_publish_at) continue
+      const key = dayKeyIn(v.planned_publish_at, timezone)
+      if (!key) continue
+      perDay.set(key, [...(perDay.get(key) ?? []), v.platform])
+    }
+    for (const [key, platforms] of perDay) map.set(key, [...(map.get(key) ?? []), { piece, platforms }])
+  }
+
+  return map
+}
+
+/** Pieces none of whose active versions has a planned date. */
+export function unscheduledPieces(pieces: Piece[]): Piece[] {
+  return pieces.filter((p) => p.stage !== 'published' && !p.versions.some((v) => v.is_active && v.planned_publish_at))
+}
+
+export function monthTitle(month: string): string {
+  const [y, m] = month.split('-').map(Number)
+
+  return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1))
+}
+
+/** Arrow keys jump between the enabled columns (by their centres), in the arrow's direction, nearest first. */
+export const columnKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
+  const dir = event.code
+  if (dir !== 'ArrowLeft' && dir !== 'ArrowRight' && dir !== 'ArrowUp' && dir !== 'ArrowDown') return undefined
+  event.preventDefault()
+  const { collisionRect, droppableContainers, droppableRects } = context
+  if (!collisionRect) return undefined
+  const cx = collisionRect.left + collisionRect.width / 2
+  const cy = collisionRect.top + collisionRect.height / 2
+  let best: { x: number; y: number; d: number } | null = null
+  for (const container of droppableContainers.getEnabled()) {
+    // Only the columns that accept the dragged piece are keyboard stops.
+    if ((container.data.current as { accepting?: boolean } | undefined)?.accepting !== true) continue
+    const rect = droppableRects.get(container.id)
+    if (!rect) continue
+    const tx = rect.left + rect.width / 2
+    const ty = rect.top + Math.min(rect.height / 2, 48)
+    const dx = tx - cx
+    const dy = ty - cy
+    const ahead = dir === 'ArrowLeft' ? dx < -4 : dir === 'ArrowRight' ? dx > 4 : dir === 'ArrowUp' ? dy < -4 : dy > 4
+    if (!ahead) continue
+    const d = Math.hypot(dx, dy)
+    if (!best || d < best.d) best = { x: tx - collisionRect.width / 2, y: ty - collisionRect.height / 2, d }
+  }
+
+  return best ? { x: best.x, y: best.y } : undefined
+}
+
+/** The earliest planned publish instant among the piece's active, unpublished versions (what «النشر القادم» shows). */
+export function nextPlannedAt(piece: Piece): string | null {
+  const times = piece.versions
+    .filter((v) => v.is_active && v.status !== 'published' && v.planned_publish_at)
+    .map((v) => v.planned_publish_at as string)
+    .sort()
+
+  return times[0] ?? null
+}
+
+/** The column under the pointer; with no pointer (keyboard) or between columns, the column the card overlaps most. */
+export const plannerCollision: CollisionDetection = (args) => {
+  const under = pointerWithin(args)
+
+  return under.length > 0 ? under : rectIntersection(args)
+}
+
+const DERIVED_HINT: Partial<Record<Stage, string>> = {
+  approved: 'تصبح القطعة «معتمدة» تلقائيًا عند اعتماد نصوص منصاتها.',
+  scheduled: 'تصبح القطعة «مجدولة» تلقائيًا عند تحديد موعد نشر لكل منصة.',
+  published: 'تصبح القطعة «منشورة» تلقائيًا بعد تسجيل نشر كل منصة.',
+  cancelled: 'يُلغى المحتوى من بطاقته مع ذكر السبب.',
+}
+
+/** Why a drop on `to` is refused, in Arabic. */
+export function refusedDropMessage(piece: Piece, to: Stage): string {
+  return DERIVED_HINT[to] ?? `لا يمكنك نقل «${piece.title}» إلى مرحلة ${STAGE_LABELS[to]}.`
+}
+
+/** `stage:<stage>` (a board column id) → the stage, or null. */
+export const stageOf = (id: string | number | undefined | null): Stage | null => {
+  const s = typeof id === 'string' && id.startsWith('stage:') ? id.slice(6) : null
+
+  return s && (FLOW_STAGES as readonly string[]).concat('cancelled').includes(s) ? (s as Stage) : null
+}
+
+export const isManual = (s: Stage | null): s is ManualStage => s !== null && (MANUAL_STAGES as readonly string[]).includes(s)
+
+export type DropDecision = { kind: 'none' } | { kind: 'refuse'; message: string } | { kind: 'move'; to: ManualStage }
+
+/**
+ * What a drop of `piece` on the column `overId` does: nothing (no column, or its own), a local refusal with an Arabic reason (a
+ * stage that follows from the versions, or one `can.move` does not allow: NO request is sent), or a move.
+ */
+export function dropDecision(piece: Piece, overId: string | number | undefined | null): DropDecision {
+  const to = stageOf(overId)
+  if (to === null || to === piece.stage) return { kind: 'none' }
+  if (!isManual(to) || !droppableStages(piece).includes(to)) return { kind: 'refuse', message: refusedDropMessage(piece, to) }
+
+  return { kind: 'move', to }
+}

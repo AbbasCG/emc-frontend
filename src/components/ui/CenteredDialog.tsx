@@ -60,6 +60,8 @@ export interface CenteredDialogProps {
   busy?: boolean
   /** Force the unsaved-input state from the parent. */
   dirty?: boolean
+  /** Told whenever the window's combined state (its own props + every child guard) changes: a routed window uses it to hold browser Back while there is unsaved input. */
+  onGuardChange?: (state: { busy: boolean; dirty: boolean }) => void
   dirtyTitle?: string
   dirtyMessage?: string
   /** Where focus goes when it closes; defaults to whatever was focused when it opened. */
@@ -97,6 +99,7 @@ export function CenteredDialog({
   size = 'lg',
   busy = false,
   dirty = false,
+  onGuardChange,
   dirtyTitle = 'تجاهل التغييرات؟',
   dirtyMessage = 'لديك إدخال لم يُحفظ. إن أغلقت النافذة الآن سيضيع.',
   returnFocusTo,
@@ -144,6 +147,13 @@ export function CenteredDialog({
 
   const isBusy = busy || Object.values(guards).some((g) => g.busy)
   const isDirty = dirty || Object.values(guards).some((g) => g.dirty)
+  const onGuardChangeRef = useRef(onGuardChange)
+  useEffect(() => {
+    onGuardChangeRef.current = onGuardChange
+  })
+  useEffect(() => {
+    onGuardChangeRef.current?.({ busy: isBusy, dirty: isDirty })
+  }, [isBusy, isDirty])
 
   // Remember what opened the window (before focus moves into it).
   useEffect(() => {

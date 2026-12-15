@@ -11,6 +11,7 @@ import {
   Building2,
   Calendar,
   CalendarDays,
+  CalendarRange,
   ClipboardCheck,
   Scale,
   ClipboardList,
@@ -420,6 +421,7 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'الجودة والحوكمة',         href: '/dashboard/quality',             icon: ClipboardCheck  },
         { label: 'مؤشرات الجودة',           href: '/dashboard/quality/insights',    icon: BarChart3       },
         { label: 'الإعلام والتسويق',        href: '/dashboard/marketing',           icon: Megaphone       },
+        { label: 'مخطط المحتوى',            href: '/dashboard/marketing/planner',   icon: CalendarRange   },
         { label: 'مواد النشر والروابط',     href: '/dashboard/marketing/materials', icon: Share2          },
         { label: 'الدعم الفني',             href: '/dashboard/support',             icon: ShieldQuestion  },
         { label: 'الشركاء',                 href: '/dashboard/partner',             icon: HeartHandshake  },
@@ -918,6 +920,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
       {
         items: [
           { label: 'التسويق', href: '/dashboard/marketing', icon: Megaphone },
+          { label: 'مخطط المحتوى', href: '/dashboard/marketing/planner', icon: CalendarRange },
           { label: 'مواد النشر والروابط', href: '/dashboard/marketing/materials', icon: Share2 },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },
           membersNavItem(),

@@ -341,3 +341,27 @@ describe('«الرفض بانتظار الإبلاغ» in the menu equals the se
     }
   })
 })
+
+describe('«مخطط المحتوى» is found from the manifest, not from a marketing role', () => {
+  const KEY = 'organizational_departments.marketing_content'
+  const HREF = '/dashboard/marketing/planner'
+
+  it('a platform owner / member / partner outside the marketing role gets the planner in the menu', () => {
+    for (const role of ['volunteer', 'programs_manager', 'quality_manager', 'hr_manager']) {
+      const pages = manifest({ only: [KEY], sources: ['department_member'] })
+      expect(hrefs(resolve(role, pages).groups), role).toContain(HREF)
+    }
+  })
+
+  it('nobody sees it when the manifest refuses it, the marketing manager included', () => {
+    for (const role of ['marketing_manager', 'volunteer', 'super_admin']) {
+      expect(hrefs(resolve(role, manifest({ deny: [KEY] })).groups), role).not.toContain(HREF)
+    }
+  })
+
+  it('the card URL resolves to the planner page, not to «التسويق»', () => {
+    const pages = manifest({ only: [KEY] })
+    expect(findPageForPath(pages, '/dashboard/marketing/planner/pieces/12')?.key).toBe(KEY)
+    expect(isPathAllowed(pages, '/dashboard/marketing/planner/pieces/12')).toBe(true)
+  })
+})

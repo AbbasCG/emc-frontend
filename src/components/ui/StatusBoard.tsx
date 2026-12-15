@@ -24,6 +24,8 @@ export interface StatusBoardColumn {
   /** Extra props for the column element on wide screens (drag-and-drop handlers, a highlight). */
   columnProps?: HTMLAttributes<HTMLElement>
   className?: string
+  /** Render `children` even when the column is empty (a drag-and-drop target has to exist there); the children show their own empty state. */
+  renderWhenEmpty?: boolean
 }
 
 export const NARROW_BOARD_QUERY = '(max-width: 768px)'
@@ -52,7 +54,7 @@ export default function StatusBoard({
   const active = columns.find((c) => c.key === (picked ?? sticky)) ?? firstWithItems ?? columns[0]
 
   const body = (c: StatusBoardColumn) =>
-    c.count === 0 ?
+    c.count === 0 && !c.renderWhenEmpty ?
       <p className="rounded-xl border border-dashed border-deepBlue/15 px-3 py-6 text-center text-xs font-bold text-deepBlue/40">{c.emptyText ?? emptyText}</p>
     : c.children
 

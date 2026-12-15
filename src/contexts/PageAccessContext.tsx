@@ -147,6 +147,12 @@ export function PageAccessProvider({ children }: { children: ReactNode }) {
   return <PageAccessContext.Provider value={value}>{children}</PageAccessContext.Provider>
 }
 
+/** The manifest when a provider is mounted, null otherwise (a component rendered on its own, e.g. in a unit test). */
+// eslint-disable-next-line react-refresh/only-export-components -- the hook lives beside its provider, like usePageAccess
+export function useOptionalPageAccess(): PageAccessContextValue | null {
+  return useContext(PageAccessContext)
+}
+
 // eslint-disable-next-line react-refresh/only-export-components -- the hook lives beside its provider; 23 modules and 11 test mocks import it from this path
 export function usePageAccess(): PageAccessContextValue {
   const ctx = useContext(PageAccessContext)

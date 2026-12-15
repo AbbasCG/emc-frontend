@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight, Megaphone, RotateCcw, Search } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
+import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import {
   fetchMaterials,
   MATERIAL_TYPES,
@@ -144,6 +145,7 @@ export default function MarketingMaterialsPage() {
         </span>
       }
       density="compact"
+      tabs={<MarketingTabs />}
     >
       <div className="space-y-4">
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">

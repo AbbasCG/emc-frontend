@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
+import { Link } from 'react-router'
+import { CalendarRange } from 'lucide-react'
+import MarketingTabs from '@/components/marketingContent/MarketingTabs'
+import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 import MarketingKanban from '@/components/operations/MarketingKanban'
 import OpsPageSkeleton from '@/components/operations/OpsPageSkeleton'
 import { MARKETING_STATUS_AR } from '@/data/operationsLabels'
@@ -9,6 +13,7 @@ import { fetchMarketingItems, updateMarketingItem } from '@/api/marketingApi'
 const LOAD_ERROR = 'تعذّر تحميل المحتوى التسويقي. تحقق من الاتصال وأعد المحاولة.'
 
 export default function OpsMarketingPage() {
+  const canOpenPlanner = useOptionalPageAccess()?.canAccessPath('/dashboard/marketing/planner') === true
   const [items, setItems] = useState<MarketingItem[]>([])
   // Starts in the loading state, so the mount effect never has to flip it synchronously.
   const [loading, setLoading] = useState(true)
@@ -79,10 +84,11 @@ export default function OpsMarketingPage() {
 
   return (
     <div className="space-y-8">
+      <MarketingTabs />
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-[1.35rem] bg-white p-6 shadow-lg ring-1 ring-deepBlue/[0.06]">
         <div className="text-right">
-          <h1 className="text-xl font-black text-deepBlue">مخطط المحتوى التسويقي</h1>
-          <p className="mt-1 text-xs font-semibold text-slate-500">كانبان إبداعي مع مرشحات المنصّة</p>
+          <h1 className="text-xl font-black text-deepBlue">لوحة المحتوى السابقة</h1>
+          <p className="mt-1 text-xs font-semibold text-slate-500">عناصر اللوحة القديمة كما هي؛ العمل الجديد يبدأ في مخطط المحتوى.</p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <button
@@ -101,6 +107,25 @@ export default function OpsMarketingPage() {
           </button>
         </div>
       </header>
+      {/* Shown only to who may open the planner (the page-access manifest decides); after the page heading (h1 → h2). */}
+      {canOpenPlanner && (
+        <section
+          aria-labelledby="mkt-planner-entry"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[1.35rem] bg-brand-50 p-5 ring-1 ring-brand-200"
+        >
+          <div className="text-right">
+            <h2 id="mkt-planner-entry" className="text-base font-black text-navy">مخطط المحتوى</h2>
+            <p className="mt-1 text-xs font-semibold text-ink-500">القطع ونسخ المنصات ومراجعتها وجدولتها وتسجيل نشرها في مكان واحد.</p>
+          </div>
+          <Link
+            to="/dashboard/marketing/planner"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-navy px-5 text-sm font-black text-white shadow-emc emc-focus-ring hover:bg-brand-700"
+          >
+            <CalendarRange size={16} aria-hidden="true" />
+            فتح مخطط المحتوى
+          </Link>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-deepBlue/[0.03] p-4 ring-1 ring-deepBlue/[0.06]">
         <label className="text-xs font-black text-deepBlue">

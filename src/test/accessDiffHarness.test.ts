@@ -54,9 +54,10 @@ const persona = (scenario: Record<string, BaselinePersona>, id: string): Baselin
 describe('baseline fixture', () => {
   // 146 since the workshop request flow round: + operations.workshop_rejection_notices, organizational_departments.marketing_materials,
   // organizational_departments.programs_insights, quality.insights (backend AccessDiffBaselineTest at d0571c06).
-  it('carries the full 146-entry catalog and both scenarios', () => {
-    expect(baseline.catalog_count).toBe(146)
-    expect(CATALOG).toHaveLength(146)
+  // 147 since the marketing content planner: + organizational_departments.marketing_content (MarketingAccess::canOpenPlanner).
+  it('carries the full 147-entry catalog and both scenarios', () => {
+    expect(baseline.catalog_count).toBe(147)
+    expect(CATALOG).toHaveLength(147)
     expect(Object.keys(UNSEEDED).length).toBeGreaterThan(30)
     expect(Object.keys(SEEDED).length).toBeGreaterThan(10)
   })
@@ -401,10 +402,12 @@ describe('NEWLY_ALLOWED rows are explained: hr.my_requests (model difference) an
 /* ── The four pages of the workshop request flow round ─────────────────── */
 
 /**
- * The catalog's four new pages are ADMIN_ONLY and non-delegatable. Outside root authority, the ONLY persona that reaches one
- * of them is the platform `admin` role on «الرفض بانتظار الإبلاغ» (operations.workshop_rejection_notices): the page's holder
- * check (WorkshopFlowAccess::canSendRejections) answers yes for a platform admin (super_admin or the `admin` role) by design,
- * and the legacy route rule already lists `admin`, so the row is MATCH_ALLOWED, not new access.
+ * The catalog's four new pages are ADMIN_ONLY and non-delegatable and reach no persona outside root authority.
+ *
+ * Pre-existing drift, corrected with the 147-entry regeneration: the platform `admin` role used to reach «الرفض بانتظار الإبلاغ»
+ * (operations.workshop_rejection_notices) as a permission holder. Backend be PR 58 (da6c3e23 / a1772e27) changed
+ * WorkshopFlowAccess::canViewRejectionQueue so a role-only admin without workshop_requests.view_all no longer opens that queue; the dev fixture was generated
+ * before it (d0571c06) and was stale. The regenerated baseline is the truth.
  */
 describe('the workshop request flow pages', () => {
   const NEW_KEYS = [
@@ -424,7 +427,7 @@ describe('the workshop request flow pages', () => {
     }
   })
 
-  it('reach no persona outside root authority, except the platform admin on the rejection notices (a permission holder)', () => {
+  it('reach no persona outside root authority (a role-only admin without workshop_requests.view_all included, since be PR 58)', () => {
     for (const scenario of [UNSEEDED, SEEDED]) {
       for (const [id, p] of Object.entries(scenario)) {
         if (p.role === 'super_admin' || p.role === 'tech_admin') {
@@ -432,12 +435,50 @@ describe('the workshop request flow pages', () => {
           continue
         }
         const reached = NEW_KEYS.filter((k) => p.allowed.includes(k))
-        if (p.role === 'admin') {
-          expect(reached, id).toEqual(['operations.workshop_rejection_notices'])
-          expect(p.provenance['operations.workshop_rejection_notices']).toBe('permission_holder')
-          expect(canAccessDashboardPath('admin', '/dashboard/admin/workshop-requests/rejection-notices')).toBe(true)
+        expect(reached, `${id} must not reach a new page`).toEqual([])
+      }
+    }
+  })
+})
+
+/* ── «مخطط المحتوى» (marketing content planner) ────────────────────────── */
+
+/**
+ * organizational_departments.marketing_content (/dashboard/marketing/planner + the card /dashboard/marketing/planner/pieces/:id) is decided
+ * by MarketingAccess::canOpenPlanner: marketing members, platform owners / backups, partner departments, the marketing manager,
+ * and the SUPPORT VIEWERS (`admin`, `executive_admin`, read-only: no writes, no comments; the API enforces that).
+ * Every actor, support viewers included, first needs an ACTIVE marketing department. The baseline fixtures seed none, so outside
+ * root authority NO persona reaches the page here (support viewers included): asserted below, so a change to that precondition
+ * shows up in this diff. The support-viewer exception itself is covered by the backend feature tests.
+ */
+describe('the marketing content planner page', () => {
+  const KEY = 'organizational_departments.marketing_content'
+
+  it('is in the catalog, ADMIN_ONLY, not protected, not delegatable, owning the planner and the card URLs', () => {
+    const e = entry(KEY)
+    expect(e.primary_route).toBe('/dashboard/marketing/planner')
+    expect(e.route_patterns).toEqual(['/dashboard/marketing/planner', '/dashboard/marketing/planner/pieces/:id'])
+    expect(e.risk_level).toBe('ADMIN_ONLY')
+    expect(e.protected).toBe(false)
+    expect(e.delegatable).toBe(false)
+    expect(e.authenticated_baseline).toBe(false)
+    expect(findCapabilityForPath(CATALOG, '/dashboard/marketing/planner')?.key).toBe(KEY)
+    // The card lives UNDER the planner path on purpose: the literal-prefix matcher (no `:param` expansion, here and in
+    // pageAccessMatch.ts) resolves it to the planner capability. A card outside it (/dashboard/marketing/pieces/7) would fall
+    // back to «التسويق» and refuse a platform owner who does not hold that page.
+    expect(findCapabilityForPath(CATALOG, '/dashboard/marketing/planner/pieces/7')?.key).toBe(KEY)
+    expect(findCapabilityForPath(CATALOG, '/dashboard/marketing/pieces/7')?.key).toBe('organizational_departments.marketing')
+    // «التسويق» keeps its own pages; the planner is not reached through it.
+    expect(findCapabilityForPath(CATALOG, '/dashboard/marketing')?.key).not.toBe(KEY)
+  })
+
+  it('reaches root authority only while no marketing department exists (support viewers included)', () => {
+    for (const scenario of [UNSEEDED, SEEDED]) {
+      for (const [id, p] of Object.entries(scenario)) {
+        if (p.role === 'super_admin' || p.role === 'tech_admin') {
+          expect(p.provenance[KEY], id).toBe('root_authority')
         } else {
-          expect(reached, `${id} must not reach a new page`).toEqual([])
+          expect(p.allowed, `${id} must not open the planner`).not.toContain(KEY)
         }
       }
     }
@@ -491,8 +532,8 @@ describe('route guard comparison', () => {
   it('compares canAccessDashboardPath against effective access for every capability', () => {
     const d = diffPersona('finance_manager__none', persona(UNSEEDED, 'finance_manager__none'), CATALOG)
 
-    expect(d.rows).toHaveLength(146)
-    expect(d.counts.MATCH_ALLOWED + d.counts.MATCH_DENIED + d.counts.NEWLY_ALLOWED + d.counts.NEWLY_DENIED).toBe(146)
+    expect(d.rows).toHaveLength(147)
+    expect(d.counts.MATCH_ALLOWED + d.counts.MATCH_DENIED + d.counts.NEWLY_ALLOWED + d.counts.NEWLY_DENIED).toBe(147)
   })
 })
 
@@ -533,7 +574,7 @@ describe('BASELINE DIFF REPORT', () => {
       byRisk: summary.byRisk,
     }).toMatchSnapshot('unseeded-summary')
 
-    expect(summary.totalComparisons).toBe(diffs.length * 146)
+    expect(summary.totalComparisons).toBe(diffs.length * 147)
   })
 
   it('seeded scenario — deterministic counts', () => {
