@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import { useParams, Link, useNavigate, useLocation } from 'react-router'
+import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import DOMPurify from 'dompurify'
 import {
@@ -15,6 +16,7 @@ import {
   CircleDot,
   CalendarDays,
   MessageCircle,
+  Share2,
 } from 'lucide-react'
 import { hasEnrollIntentHost, setEnrollIntent } from '@/lib/enrollIntent'
 import { resolvePriceZone, trackFunnelEvent } from '@/lib/funnelEvents'
@@ -34,6 +36,10 @@ import { useAuth } from '../contexts/AuthContext'
 import PublicSeo from '@/components/public/PublicSeo'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import TrackMonthTimeline from '@/components/tracks/TrackMonthTimeline'
+import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
+import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
+import { formatCalendarDate, pathScheduleLine } from '@/utils/publicProgramSchedule'
+import { buildJourneySteps } from '@/utils/programJourneySteps'
 import TrackOutcomesGrid from '@/components/tracks/TrackOutcomesGrid'
 import ValueBreakdown from '@/components/tracks/ValueBreakdown'
 import { formatPathDuration } from '@/pages/LearningPaths/learningPathDisplay'
@@ -50,6 +56,9 @@ import {
   UPGRADE_COUPON_NOTE,
   seatsLine,
 } from '@/data/webSpec'
+import { absolutePublicUrl, learningPathPublicPath } from '@/utils/programLinks'
+import toast from '@/lib/toast'
+import { copyText } from '@/components/operations/formAdmin/shareUrl'
 
 /**
  * EMC-WEB-001 §6.2 — the track detail template.
@@ -247,6 +256,7 @@ export default function LearningPathDetail() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const location = useLocation()
+  const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const [path, setPath] = useState<LearningPath | null>(null)
   const [loading, setLoading] = useState(true)
@@ -380,6 +390,18 @@ export default function LearningPathDetail() {
     : null
 
   const whatsappCourses = (path.courses ?? []).filter((c) => c.whatsapp_community_url)
+  // A path shows a date only when it has its own (start_date); a self-paced path shows none, and its journey says so.
+  const scheduleLine = pathScheduleLine(path.start_date, path.end_date, i18n.language)
+  const journeySteps = buildJourneySteps(
+    {
+      kind: 'path',
+      startLabel: formatCalendarDate(path.start_date, i18n.language),
+      registrationOpen: Boolean(path.enrollment_open),
+      coursesCount: path.courses_count,
+      certificate: { available: Boolean(path.certificate_name), line: path.certificate_name },
+    },
+    t,
+  )
   const enrolledHref = `/dashboard/student/learning-paths/${path.id}`
   const enrollDisabled = enrolling || !path.enrollment_open
   // REGIONAL PRICING SEAM — the public path API exposes one price today, so this
@@ -406,6 +428,23 @@ export default function LearningPathDetail() {
   )
   const certificateNote = readText(path, ['certificate_note', 'certificate_description'])
   const faq = readFaq(path)
+
+  /** «مشاركة»: the path's own address (`/learning-paths/{slug}`, never this tab's query), by the system share sheet or the clipboard. */
+  async function handleShare() {
+    if (!path) return
+    const url = absolutePublicUrl(learningPathPublicPath(path))
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: path.title, url })
+        return
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return // the visitor closed the share sheet
+        /* refused: copy instead */
+      }
+    }
+    if (await copyText(url)) toast.success(t('courseDetailsPage.linkCopied'))
+    else toast.error(t('courseDetailsPage.linkCopyError'))
+  }
 
   /**
    * The one real enroll action — head, sidebar, closing block and mobile bar all
@@ -452,7 +491,7 @@ export default function LearningPathDetail() {
       <PublicSeo
         title={path.title}
         description={path.short_description || path.full_description?.slice(0, 160) || `مسار تعليمي ${path.title}`}
-        path={`/learning-paths/${path.slug}`}
+        path={learningPathPublicPath(path)}
         image={path.featured_image}
         type="article"
       />
@@ -516,6 +555,8 @@ export default function LearningPathDetail() {
               <h1 className="mb-4 font-display text-4xl font-black leading-tight tracking-tight [text-wrap:balance] sm:text-5xl">
                 {path.title}
               </h1>
+
+              <ProgramScheduleLine line={scheduleLine} className="mb-5" />
 
               {/* The transformation sentence */}
               {path.short_description && (
@@ -604,10 +645,19 @@ export default function LearningPathDetail() {
               )}
 
               <div className="mt-5">
-                {renderEnrollAction('احجز مقعدك في المسار', 'التسجيل مغلق حالياً', 'w-full')}
+                {renderEnrollAction(t('courseDetailsPage.enrollAction.path'), 'التسجيل مغلق حالياً', 'w-full')}
                 {enrollMsg && (
                   <p className="mt-2 text-center text-xs text-accent-300">{enrollMsg}</p>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  data-testid="path-share"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden />
+                  مشاركة المسار
+                </button>
 
                 {/* §8 the launch promise and the guarantee, verbatim from webSpec. Rendered only for paid paths */}
                 {!isFree && (
@@ -671,6 +721,11 @@ export default function LearningPathDetail() {
 
         <div className="grid gap-12 lg:grid-cols-[1fr_360px]">
           <div className="space-y-14">
+            {/* «رحلة التعلم» worded for a path: before it starts, its courses in turn, completing it */}
+            <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
+              <PremiumJourney steps={journeySteps} />
+            </div>
+
             {/* ── 5 · ماذا يحمل خريج المسار ── */}
             {((path.learning_outcomes ?? []).length > 0 || path.certificate_name) && (
               <motion.div {...inViewProps}>
@@ -862,7 +917,7 @@ export default function LearningPathDetail() {
                 )}
 
                 <div className="mt-6">
-                  {renderEnrollAction('احجز مقعدك في المسار', 'التسجيل مغلق حالياً', 'w-full')}
+                  {renderEnrollAction(t('courseDetailsPage.enrollAction.path'), 'التسجيل مغلق حالياً', 'w-full')}
                   {enrollMsg && (
                     <p className="mt-2 text-center text-xs text-ember">{enrollMsg}</p>
                   )}
@@ -931,7 +986,7 @@ export default function LearningPathDetail() {
               <ArrowLeftIcon size={16} />
               تصفّح الدورات
             </Link>
-            {renderEnrollAction('احجز مقعدك في المسار', 'التسجيل مغلق حالياً')}
+            {renderEnrollAction(t('courseDetailsPage.enrollAction.path'), 'التسجيل مغلق حالياً')}
           </div>
         </div>
         <div className="emc-hairline" aria-hidden />
@@ -943,7 +998,7 @@ export default function LearningPathDetail() {
           <p dir="ltr" className="emc-stat-num text-2xl">
             {priceText}
           </p>
-          {renderEnrollAction('احجز مقعدك', 'التسجيل مغلق', 'flex-1')}
+          {renderEnrollAction(t('courseDetailsPage.enrollAction.path'), 'التسجيل مغلق', 'flex-1')}
         </div>
       </div>
 

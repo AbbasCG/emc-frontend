@@ -20,7 +20,8 @@ export type AiDraftLimits = {
 
 export type AiDraftStatus = {
   enabled: boolean
-  can: { ticket: boolean; task: boolean }
+  /** `program` = «اقتراح تعبئة الحقول» in the program form; absent means not available. */
+  can: { ticket: boolean; task: boolean; program?: boolean }
   limits: AiDraftLimits
 }
 
@@ -43,6 +44,8 @@ export type AiDraftResult<K extends AiDraftKind = AiDraftKind> = {
   kind: K
   draft: K extends 'ticket' ? TicketDraft : TaskDraft
   needsConfirmation: string[]
+  /** The server masked emails / phone numbers in the text before calling the provider (absent on older servers). */
+  contactDataRemoved?: boolean
 }
 
 export type AiDraftErrorCode =
@@ -55,6 +58,7 @@ export type AiDraftErrorCode =
   | 'ai_timeout'
   | 'network'
   | 'aborted'
+  | 'workshop_request_forbidden'
   | 'unknown'
 
 /** The short Arabic reason for each failure; the form keeps everything the user typed whatever the code. */
@@ -68,6 +72,7 @@ export const AI_DRAFT_ERROR_MESSAGE_AR: Record<AiDraftErrorCode, string> = {
   ai_timeout: 'استغرقت الصياغة وقتًا أطول من المسموح. حاول مرة أخرى.',
   network: 'تعذّر الاتصال بالخادم. تحقق من الاتصال ثم حاول مرة أخرى.',
   aborted: 'أُلغي الطلب.',
+  workshop_request_forbidden: 'لا تملك صلاحية الاطلاع على طلب الورشة المرتبط.',
   unknown: 'تعذّرت الصياغة الآن. حاول مرة أخرى، وما كتبته لم يتغيّر.',
 }
 
@@ -128,6 +133,7 @@ export function normalizeAiDraftError(err: unknown): AiDraftError {
 
     return new AiDraftError('ai_draft_throttled', status, wait ? `${AI_DRAFT_ERROR_MESSAGE_AR.ai_draft_throttled} (بعد ${wait} ثانية تقريبًا)` : undefined, wait)
   }
+  if (status === 403 && code === 'workshop_request_forbidden') return new AiDraftError('workshop_request_forbidden', status)
   if (status === 403) return new AiDraftError(code === 'ai_draft_disabled' ? 'ai_draft_disabled' : 'forbidden', status)
   if (status === 504) return new AiDraftError('ai_timeout', status)
   if (status === 502 || status === 503) return new AiDraftError(code === 'ai_invalid_output' ? 'ai_invalid_output' : 'ai_unavailable', status)
@@ -158,7 +164,8 @@ export function parseAiDraftStatus(body: unknown): AiDraftStatus {
   return {
     enabled,
     // enabled=false means nothing is available, whatever `can` says.
-    can: { ticket: enabled && can.ticket === true, task: enabled && can.task === true },
+    // `program` is present only when granted (older servers never send it)
+    can: { ticket: enabled && can.ticket === true, task: enabled && can.task === true, ...(enabled && can.program === true ? { program: true } : {}) },
     limits: {
       maxTextChars: typeof limits.max_text_chars === 'number' && limits.max_text_chars > 0 ? limits.max_text_chars : fallback.maxTextChars,
       maxImageBytes: typeof limits.max_image_bytes === 'number' && limits.max_image_bytes > 0 ? limits.max_image_bytes : fallback.maxImageBytes,
@@ -209,6 +216,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
   if (!data || !raw) throw new AiDraftError('ai_invalid_output')
 
   const needsConfirmation = strList(data.needs_confirmation)
+  const masked = data.contact_data_removed === true ? { contactDataRemoved: true } : {}
 
   if (kind === 'ticket') {
     const draft: TicketDraft = {
@@ -220,7 +228,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
     }
     if (!draft.title && !draft.problemDescription) throw new AiDraftError('ai_invalid_output')
 
-    return { kind, draft, needsConfirmation }
+    return { kind, draft, needsConfirmation, ...masked }
   }
 
   const draft: TaskDraft = {
@@ -231,7 +239,7 @@ export function parseAiDraftResult(kind: AiDraftKind, body: unknown): AiDraftRes
   }
   if (!draft.title && !draft.requirement) throw new AiDraftError('ai_invalid_output')
 
-  return { kind, draft, needsConfirmation }
+  return { kind, draft, needsConfirmation, ...masked }
 }
 
 /** The server may take up to its own 20 s model timeout; leave room for the upload. */
@@ -247,6 +255,98 @@ export async function requestAiDraft(kind: AiDraftKind, req: AiDraftRequest, sig
     })
 
     return parseAiDraftResult(kind, res.data)
+  } catch (err) {
+    throw normalizeAiDraftError(err)
+  }
+}
+
+// ── Program form: «اقتراح تعبئة الحقول» ───────────────────────────────────────────────────────────────────────────
+
+export type ProgramDraftLocationType = 'online' | 'offline' | 'hybrid'
+
+/** Suggested wording for the program form. Nothing here is saved: the manager reviews each value next to its field. */
+export type ProgramDraft = {
+  title: string
+  shortDescription: string
+  description: string
+  targetAudience: string
+  learningOutcomes: string[]
+  requirements: string[]
+  locationType: ProgramDraftLocationType | null
+}
+
+export type ProgramDraftResult = {
+  kind: 'program'
+  draft: ProgramDraft
+  needsConfirmation: string[]
+  /** The server masked emails / phone numbers before calling the provider (absent on older servers). */
+  contactDataRemoved?: boolean
+}
+
+/** The current values of the form, so the suggestion builds on what the manager already wrote. */
+export type ProgramDraftFields = {
+  title?: string
+  short_description?: string
+  description?: string
+  target_audience?: string
+  learning_outcomes?: string[]
+  requirements?: string[]
+}
+
+export type ProgramDraftRequest = {
+  idea?: string
+  workshop_request_id?: number
+  fields?: ProgramDraftFields
+}
+
+const LOCATION_TYPES: ReadonlySet<string> = new Set(['online', 'offline', 'hybrid'])
+
+export function parseProgramDraftResult(body: unknown): ProgramDraftResult {
+  const data = payload(body)
+  const raw = data && isRecord(data.draft) ? data.draft : null
+  if (!data || !raw) throw new AiDraftError('ai_invalid_output')
+
+  const location = typeof raw.location_type === 'string' && LOCATION_TYPES.has(raw.location_type) ? (raw.location_type as ProgramDraftLocationType) : null
+  const draft: ProgramDraft = {
+    title: str(raw.title).trim(),
+    shortDescription: str(raw.short_description).trim(),
+    description: str(raw.description).trim(),
+    targetAudience: str(raw.target_audience).trim(),
+    learningOutcomes: strList(raw.learning_outcomes),
+    requirements: strList(raw.requirements),
+    locationType: location,
+  }
+  const empty = !draft.title && !draft.shortDescription && !draft.description && !draft.targetAudience
+    && draft.learningOutcomes.length === 0 && draft.requirements.length === 0 && !draft.locationType
+  if (empty) throw new AiDraftError('ai_invalid_output')
+
+  return { kind: 'program', draft, needsConfirmation: strList(data.needs_confirmation), ...(data.contact_data_removed === true ? { contactDataRemoved: true } : {}) }
+}
+
+/** Only what has a value is sent: an empty idea / field is left out of the JSON body. */
+export function buildProgramDraftBody(req: ProgramDraftRequest): ProgramDraftRequest {
+  const out: ProgramDraftRequest = {}
+  const idea = req.idea?.trim()
+  if (idea) out.idea = idea
+  if (typeof req.workshop_request_id === 'number' && req.workshop_request_id > 0) out.workshop_request_id = req.workshop_request_id
+  const fields: ProgramDraftFields = {}
+  for (const [k, v] of Object.entries(req.fields ?? {}) as [keyof ProgramDraftFields, unknown][]) {
+    if (typeof v === 'string' && v.trim()) (fields as Record<string, unknown>)[k] = v.trim()
+    else if (Array.isArray(v)) {
+      const list = strList(v)
+      if (list.length > 0) (fields as Record<string, unknown>)[k] = list
+    }
+  }
+  if (Object.keys(fields).length > 0) out.fields = fields
+
+  return out
+}
+
+export async function requestProgramDraft(req: ProgramDraftRequest, signal?: AbortSignal): Promise<ProgramDraftResult> {
+  try {
+    const res = await apiClient.post<unknown>('/v1/ai-drafts/program', buildProgramDraftBody(req), { ...silent, signal, timeout: DRAFT_TIMEOUT_MS })
+
+    return parseProgramDraftResult(res.data)
   } catch (err) {
     throw normalizeAiDraftError(err)
   }

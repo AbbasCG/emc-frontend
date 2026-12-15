@@ -56,6 +56,7 @@ function mergeProgressWithRegistrations(
         course_id: r.course_id,
         course_title: r.course_title ?? `دورة ${r.course_id}`,
         slug: r.slug ?? undefined,
+        public_section: r.public_section ?? null,
         progress_percent: 0,
         sessions_completed: 0,
         sessions_total: 0,

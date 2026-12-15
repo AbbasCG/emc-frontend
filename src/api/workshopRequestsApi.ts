@@ -228,3 +228,102 @@ export async function fetchWorkshopWorkflowHistory(id: number): Promise<Workflow
   const res = await apiClient.get<WorkflowHistoryResponse>(`/admin/workshop-requests/${id}/workflow-history`, silent)
   return res.data
 }
+
+// ── «إنشاء مسودة ورشة من الطلب» — program form prefill ─────────────────────────────────────────────────────────────
+
+export type PrefillLocationType = 'online' | 'offline' | 'hybrid'
+
+export type PrefillScheduleOption = { option: number; date: string | null; time: string | null }
+
+/** Values the request PROPOSES: shown as «يحتاج تحديدًا», never written into the date / price / trainer fields. */
+export type PrefillNeedsDecision =
+  | { field: 'schedule'; labelAr: string; options: PrefillScheduleOption[]; selectedOption: number | null }
+  | { field: 'price'; labelAr: string; type: 'free' | 'paid'; amount: number | null }
+  | { field: 'instructor'; labelAr: string; name: string; jobTitle: string }
+
+export type WorkshopRequestProgramPrefill = {
+  request: { id: number; programName: string; status: string; workflowStatus: string }
+  fromRequest: {
+    title: string
+    targetAudience: string
+    topics: string
+    categories: string[]
+    locationType: PrefillLocationType | null
+  }
+  needsDecision: PrefillNeedsDecision[]
+}
+
+export type PrefillLoadResult =
+  | { ok: true; prefill: WorkshopRequestProgramPrefill }
+  | { ok: false; status: number | null; code: string | null; aborted?: boolean }
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
+const numOrNull = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  return Number.isFinite(n) ? n : null
+}
+
+function parseNeedsDecision(raw: unknown): PrefillNeedsDecision | null {
+  if (!isObj(raw)) return null
+  const labelAr = text(raw.label_ar)
+  const value = isObj(raw.value) ? raw.value : {}
+  if (raw.field === 'schedule') {
+    const options = (Array.isArray(value.options) ? value.options : [])
+      .filter(isObj)
+      .map((o, i) => ({ option: numOrNull(o.option) ?? i + 1, date: text(o.date) || null, time: text(o.time) || null }))
+      .filter((o) => o.date || o.time)
+    if (options.length === 0) return null
+    return { field: 'schedule', labelAr: labelAr || 'المواعيد المقترحة', options, selectedOption: numOrNull(value.selected_option) }
+  }
+  if (raw.field === 'price') {
+    const type = value.type === 'paid' ? 'paid' : value.type === 'free' ? 'free' : null
+    if (!type) return null
+    return { field: 'price', labelAr: labelAr || 'رسوم الحضور', type, amount: numOrNull(value.amount) }
+  }
+  if (raw.field === 'instructor') {
+    const name = text(value.name)
+    if (!name) return null
+    return { field: 'instructor', labelAr: labelAr || 'المدرب المقترح', name, jobTitle: text(value.job_title) }
+  }
+  return null
+}
+
+export function parseWorkshopRequestProgramPrefill(body: unknown): WorkshopRequestProgramPrefill | null {
+  const data = isObj(body) && isObj(body.data) ? body.data : null
+  if (!data || !isObj(data.request)) return null
+  const id = numOrNull(data.request.id)
+  if (!id || id <= 0) return null
+  const from = isObj(data.from_request) ? data.from_request : {}
+  const loc = from.location_type
+  return {
+    request: {
+      id,
+      programName: text(data.request.program_name),
+      status: text(data.request.status),
+      workflowStatus: text(data.request.workflow_status),
+    },
+    fromRequest: {
+      title: text(from.title),
+      targetAudience: text(from.target_audience),
+      topics: text(from.topics),
+      categories: Array.isArray(from.categories) ? from.categories.map(text).filter(Boolean) : [],
+      locationType: loc === 'online' || loc === 'offline' || loc === 'hybrid' ? loc : null,
+    },
+    needsDecision: (Array.isArray(data.needs_decision) ? data.needs_decision : []).map(parseNeedsDecision).filter((x): x is PrefillNeedsDecision => x !== null),
+  }
+}
+
+/** `GET /admin/workshop-requests/{id}/program-prefill` — never throws; a 403 (`workshop_request_forbidden`) is a normal answer. */
+export async function fetchWorkshopRequestProgramPrefill(id: number, signal?: AbortSignal): Promise<PrefillLoadResult> {
+  try {
+    const res = await apiClient.get<unknown>(`/admin/workshop-requests/${id}/program-prefill`, { ...silent, signal })
+    const prefill = parseWorkshopRequestProgramPrefill(res.data)
+    return prefill ? { ok: true, prefill } : { ok: false, status: null, code: 'invalid' }
+  } catch (e) {
+    if (axios.isCancel(e) || (axios.isAxiosError(e) && e.code === 'ERR_CANCELED')) return { ok: false, status: null, code: null, aborted: true }
+    const status = axios.isAxiosError(e) ? e.response?.status ?? null : null
+    const body = axios.isAxiosError(e) && isObj(e.response?.data) ? e.response.data : {}
+    return { ok: false, status, code: typeof body.code === 'string' ? body.code : null }
+  }
+}

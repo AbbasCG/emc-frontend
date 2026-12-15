@@ -30,7 +30,12 @@ export function buildCourseEnrollSignupHref(courseSlug: string): string {
   return `/login?redirect=${redirect}`
 }
 
-export function enrollActionLabel(itemType: 'course' | 'workshop' | 'program'): string {
-  if (itemType === 'workshop') return 'التسجيل في الورشة'
+/**
+ * The Arabic text of the enroll action by kind, the one text of every enroll button (the public pages pass their translation,
+ * `courseDetailsPage.enrollAction.*`, which says the same).
+ */
+export function enrollActionLabel(itemType: 'course' | 'workshop' | 'program' | 'path'): string {
+  if (itemType === 'workshop') return 'الالتحاق بالورشة'
+  if (itemType === 'path') return 'الالتحاق بالمسار'
   return 'الالتحاق بالدورة'
 }

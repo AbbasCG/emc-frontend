@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ticketService } from '@/services/ticketService';
 import AiDraftButton from '@/components/aiDraft/AiDraftButton';
+import InlineDraftSuggestions from '@/components/aiDraft/InlineDraftSuggestions';
 import type { AppliedDraft } from '@/components/aiDraft/compose';
+import { useAiDraftStatus } from '@/components/aiDraft/useAiDraftStatus';
+import { useAutoTicketDraft } from '@/components/aiDraft/useAutoTicketDraft';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Department, TicketCategory, TicketPriority } from '@/types/ticket';
 import {
@@ -46,6 +49,16 @@ const TicketSubmitPage: React.FC = () => {
   const [description, setDescription]   = useState('');
   const [priority, setPriority]         = useState<TicketPriority>('MEDIUM');
   const [attachments, setAttachments]   = useState<TicketAttachment[]>([]);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+  // Automatic TEXT-ONLY suggestion while the user writes the description. Images never go through it: they stay
+  // behind the explicit «صياغة بالذكاء الاصطناعي» dialog and its privacy gate.
+  const aiStatus = useAiDraftStatus();
+  const autoDraft = useAutoTicketDraft({
+    enabled: Boolean(aiStatus?.enabled && aiStatus.can.ticket),
+    category,
+    maxTextChars: aiStatus?.limits.maxTextChars ?? 4000,
+  });
 
   // Derived from session — never ask the logged-in user to type their own name
   const submitterName  = user?.name  ?? '';
@@ -157,6 +170,7 @@ const TicketSubmitPage: React.FC = () => {
   };
 
   const handleReset = () => {
+    autoDraft.reset();
     setTitle('');
     setDescription('');
     setPriority('MEDIUM');
@@ -182,10 +196,26 @@ const TicketSubmitPage: React.FC = () => {
   );
 
   /** «استخدام الصياغة»: fill title / description with what the user chose; nothing else in the form changes. */
+  const { markApplied: markAutoDraftApplied, dismiss: dismissAutoDraft } = autoDraft;
   const applyAiDraft = useCallback((applied: AppliedDraft) => {
     if (applied.title !== null) setTitle(applied.title);
-    if (applied.description !== null) setDescription(applied.description);
-  }, []);
+    if (applied.description !== null) {
+      setDescription(applied.description);
+      // Text the form wrote itself is not sent back for another automatic suggestion.
+      markAutoDraftApplied(applied.description);
+    }
+  }, [markAutoDraftApplied]);
+
+  /** Inline suggestion buttons: they only fill fields; the ticket is still created by the send button alone. */
+  const acceptAutoTitle = useCallback((value: string) => setTitle(value), []);
+  const acceptAutoDescription = useCallback((value: string) => {
+    setDescription(value);
+    markAutoDraftApplied(value);
+  }, [markAutoDraftApplied]);
+  const acceptAutoAll = useCallback((nextTitle: string | null, nextDescription: string | null) => {
+    applyAiDraft({ title: nextTitle, description: nextDescription });
+    dismissAutoDraft();
+  }, [applyAiDraft, dismissAutoDraft]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,12 +425,30 @@ const TicketSubmitPage: React.FC = () => {
                 />
               </div>
               <textarea
+                ref={descriptionRef}
                 rows={6}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  autoDraft.handleChange(e.target.value);
+                }}
+                onBlur={autoDraft.handleBlur}
                 placeholder="اشرح المشكلة بالتفصيل والخطوات المؤدية لظهورها أو الأثر المرجو من المقترح الجديد..."
                 className="w-full rounded-xl border border-slate-300 p-4 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-600 outline-none resize-y"
                 required
+              />
+              <InlineDraftSuggestions
+                suggestion={autoDraft.suggestion}
+                pending={autoDraft.pending}
+                note={autoDraft.note}
+                contact={autoDraft.contact}
+                onEditText={() => descriptionRef.current?.focus()}
+                onUseCleaned={autoDraft.sendCleaned}
+                currentTitle={title}
+                onAcceptTitle={acceptAutoTitle}
+                onAcceptDescription={acceptAutoDescription}
+                onAcceptAll={acceptAutoAll}
+                onDismiss={autoDraft.dismiss}
               />
             </div>
 

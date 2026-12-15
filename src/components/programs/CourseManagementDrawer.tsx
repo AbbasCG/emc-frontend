@@ -17,7 +17,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react'
-import { fetchAdminCourseDetail, type AdminCourseDetail } from '@/api/adminCoursesApi'
+import { fetchAdminCourseDetail, sourceWorkshopRequestOf, type AdminCourseDetail } from '@/api/adminCoursesApi'
 import { fetchEligibility, type EligibilityResponse } from '@/api/certificatesApi'
 import { CourseStudentsTab } from '@/components/programs/CourseStudentsTab'
 import { CrudBadge } from '@/pages/super-admin/crud/shared/Badge'
@@ -38,6 +38,7 @@ import type { CatalogTrackRow } from '@/api/superAdminCatalogApi'
 import type { OpsDepartmentOption } from '@/api/adminCoursesApi'
 import { initialsFromName } from '@/pages/super-admin/crud/shared/initials'
 import { adminRoleLabelAr } from '@/pages/super-admin/users/assignableRoles'
+import { programPublicPath } from '@/utils/programLinks'
 
 const CourseProgramFormModal = lazy(() =>
   import('@/pages/super-admin/crud/programs/CourseProgramFormModal').then((m) => ({ default: m.CourseProgramFormModal })),
@@ -395,6 +396,8 @@ export function CourseManagementDrawer({
   if (!course) return null
 
   const d = detail ?? (course as AdminCourseDetail)
+  // only the admin detail carries it, and only for a viewer allowed to see that request
+  const sourceRequest = sourceWorkshopRequestOf(detail)
   const kind = inferProgramKind(d)
   const ins = getCourseInstructor(d)
   const contentPath = `/dashboard/admin/lms/courses/${course.id}/content`
@@ -438,6 +441,21 @@ export function CourseManagementDrawer({
           <EntityDetailField label="نوع التسعير" value={String(d.type) === 'paid' ? 'مدفوع' : 'مجاني'} />
           <EntityDetailField label="المدة" value={formatEnglishDetailText(d.computed_duration_label ?? d.duration)} />
           <EntityDetailField label="ساعات التدريب" value={formatEnglishDetailText(d.training_hours ?? d.hours_count)} />
+          {sourceRequest ?
+            <EntityDetailField
+              label="الطلب الأصلي"
+              value={
+                <Link
+                  to={`/dashboard/admin/workshop-requests/${sourceRequest.id}`}
+                  data-testid="program-source-request"
+                  className="inline-flex items-center gap-1 font-black text-customBlue hover:underline"
+                >
+                  {`طلب الورشة #${sourceRequest.id}${sourceRequest.programName ? ` — ${sourceRequest.programName}` : ''}`}
+                  <ExternalLink className="size-3.5" aria-hidden />
+                </Link>
+              }
+            />
+          : null}
         </dl>
       </EntityDetailSection>
 
@@ -641,7 +659,7 @@ export function CourseManagementDrawer({
             <Link to={contentPath} className="rounded-xl border border-[#0077B6]/30 bg-[#0077B6]/8 px-4 py-2 text-[11px] font-black text-[#0077B6]">
               محتوى LMS
             </Link>
-            <a href={`/courses/${d.slug}`} target="_blank" rel="noreferrer" className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
+            <a href={programPublicPath(d)} target="_blank" rel="noreferrer" className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
               صفحة الزائر
             </a>
           </div>
@@ -713,7 +731,7 @@ export function CourseManagementDrawer({
       footerSlot={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => window.open(`/courses/${d.slug}`, '_blank')}
+            <button type="button" onClick={() => window.open(programPublicPath(d), '_blank')}
               className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-black text-deepBlue hover:bg-slate-50">
               صفحة الزائر
             </button>

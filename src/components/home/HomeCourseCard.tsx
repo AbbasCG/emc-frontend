@@ -1,5 +1,6 @@
 import { memo, useState } from 'react'
 import { Link } from 'react-router'
+import { publicProgramPath, publicSectionOf } from '@/utils/programLinks'
 import { motion } from 'framer-motion'
 import {
   BookOpen,
@@ -139,7 +140,8 @@ function HomeCourseCard({ course }: Props) {
         course.start_date &&
         Date.parse(course.start_date) + 24 * 60 * 60 * 1000 < nowMs,
     )
-  const detailHref = isWorkshop ? `/workshops/${course.slug}` : `/courses/${course.slug}`
+  // the address of its kind (a one-session workshop too), the same one that is copied and shared
+  const detailHref = publicProgramPath(isWorkshop ? 'workshops' : publicSectionOf(course), course.slug)
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course, t)

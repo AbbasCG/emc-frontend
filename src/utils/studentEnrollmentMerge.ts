@@ -51,6 +51,7 @@ function enrollmentFromRegistration(r: StudentRegistrationRow): Enrollment {
   return {
     id: r.id,
     course: skeletonCourse(r.course_id, r.course_title ?? '', r.slug, r.instructor_name ?? null, {
+      public_section: r.public_section ?? null,
       start_date: r.start_date ?? undefined,
       start_time: r.start_time ?? undefined,
       end_date: r.end_date ?? undefined,
@@ -86,6 +87,7 @@ function enrollmentFromListedCourse(c: StudentListedCourse): Enrollment {
     /** Stable surrogate tied to enrolled course row from `/student/courses` */
     id: c.id,
     course: skeletonCourse(c.id, c.title, c.slug, c.instructor_name ?? null, {
+      public_section: c.public_section ?? null,
       start_date: c.start_date ?? undefined,
       start_time: c.start_time ?? undefined,
       end_date: c.end_date ?? undefined,
@@ -176,6 +178,7 @@ export function mergeStudentEnrollments(
         c.slug ?? prev.course.slug,
         c.instructor_name ?? prev.course.instructor_name ?? null,
         {
+          public_section: c.public_section ?? prev.course.public_section ?? null,
           start_date: c.start_date ?? prev.course.start_date ?? undefined,
           start_time: c.start_time ?? prev.course.start_time ?? undefined,
           end_date: c.end_date ?? prev.course.end_date ?? undefined,

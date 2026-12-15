@@ -13,6 +13,7 @@ import {
   journeyStations,
   levelLabelAr,
 } from './learningPathDisplay'
+import { learningPathPublicPath } from '@/utils/programLinks'
 
 type Props = {
   path: LearningPath
@@ -38,7 +39,7 @@ function remainingSeats(path: LearningPath): number | null {
  * on the band, a typographic price block, and a text CTA + one solid action.
  */
 export default function LearningPathJourneyCard({ path, index, enrolled }: Props) {
-  const href = `/learning-paths/${path.slug}`
+  const href = learningPathPublicPath(path)
   const cover = resolvePublicAssetUrl(path.featured_image) ?? null
   const duration = formatPathDuration(path)
   const price = formatPathPrice(path)

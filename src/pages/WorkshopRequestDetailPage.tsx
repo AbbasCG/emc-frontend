@@ -36,6 +36,7 @@ import { getApiErrorMessage } from '@/api/apiErrors'
 import { useAuth } from '../contexts/AuthContext'
 import type { User as UserType } from '../types'
 import { cn } from '@/lib/utils'
+import { CreateWorkshopFromRequestButton } from '@/components/programs/aiAssist/CreateWorkshopFromRequestButton'
 
 const ROLE_TO_DEPT: Record<string, string> = {
   quality_manager:    'quality_governance',
@@ -592,6 +593,12 @@ export default function WorkshopRequestDetailPage() {
                 </span>
               </div>
             )}
+            <CreateWorkshopFromRequestButton
+              requestId={detail.id}
+              currentStep={detail.current_step}
+              rejected={detail.workflow_status === 'rejected' || detail.status === 'rejected'}
+              className="mt-5"
+            />
           </div>
         </motion.div>
 

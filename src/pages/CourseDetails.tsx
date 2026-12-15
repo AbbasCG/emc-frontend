@@ -60,10 +60,15 @@ import PremiumSnapshot from '@/components/public/course-detail/premium/PremiumSn
 import PremiumDescription from '@/components/public/course-detail/premium/PremiumDescription'
 import PremiumSchedule from '@/components/public/course-detail/premium/PremiumSchedule'
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
+import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
+import { programHasStarted, programLearningFormat, programScheduleLine, programStartLabel, viewerScheduleZone } from '@/utils/publicProgramSchedule'
+import { buildJourneySteps } from '@/utils/programJourneySteps'
+import { hasProgramCertificate } from '@/utils/programCertificateAvailability'
 import PremiumLearnGrid from '@/components/public/course-detail/premium/PremiumLearnGrid'
 import PremiumCurriculum from '@/components/public/course-detail/premium/PremiumCurriculum'
 import PremiumStickyPanel from '@/components/public/course-detail/premium/PremiumStickyPanel'
-import { sameSlug } from '@/utils/programLinks'
+import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram, learningPathPublicPath } from '@/utils/programLinks'
+import { enteredOnProgramPage, rememberRegistrationSourceFromVisit, sourceFromPublicPageVisit } from '@/utils/registrationSource'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -115,7 +120,8 @@ function buildMetrics(
   const endClock = formatPublicTime(course.end_time ?? x.end_time)
   const clockRange =
  startClock && endClock ? `${startClock} ${endClock}`: startClock || endClock || ''
-  if (clockRange) push('time', Clock3, t('courseDetailsPage.metrics.time'), clockRange, 'blue')
+  // The confirmed schedule (or «not set yet») is shown under the title in the visitor's zone: the raw wall-clock time would contradict it.
+  if (clockRange && !course.public_schedule) push('time', Clock3, t('courseDetailsPage.metrics.time'), clockRange, 'blue')
   if (seats.capacity != null && seats.capacity > 0) {
     push('capacity', Users, t('courseDetailsPage.metrics.capacity'), formatPublicCount(seats.capacity, t('courseDetailsPage.metrics.seatUnit')), 'green')
   }
@@ -147,7 +153,7 @@ function readWishlist(): string[] {
 }
 
 export default function CourseDetails() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { dir } = useLanguage()
   const { slug } = useParams()
   const [searchParams] = useSearchParams()
@@ -218,35 +224,54 @@ export default function CourseDetails() {
         }
         setError(t('courseDetailsPage.loadError'))
       } finally {
-        setIsLoading(false)
+        // a cancelled request (a newer slug, or React's dev double mount) must not end the newer request's loading state
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     })()
     return () => controller.abort()
   }, [slug])
 
-  // An old (alias) slug answers too: the address moves to the course's canonical slug, once, keeping the query (`?src=wa`) and the
-  // hash (`#enroll`). Only a course loaded for THIS route slug may move it.
+  // THE address of a program is `/workshops/{slug}` for a workshop and `/courses/{slug}` for a course (the link that is copied and
+  // shared). The address moves there, once, when the page was reached through the other section or an old (alias) slug, keeping the
+  // query (`?src=wa`, `?payment=cancelled`) and the hash (`#enroll`). Only a course loaded for THIS route slug may move it.
   const canonicalCourseSlug = course?.slug && loadedForSlug === slug ? course.slug : ''
-  const movedFromSlug = useRef<string | null>(null)
-  const { search: locationSearch, hash: locationHash } = location
+  const section = course ? sectionOfProgram(course) : 'courses'
+  const routeSection = location.pathname.startsWith('/workshops/') ? 'workshops' : 'courses'
+  const movedFromPath = useRef<string | null>(null)
+  const { pathname: locationPath, search: locationSearch, hash: locationHash } = location
   useEffect(() => {
-    if (!slug || !canonicalCourseSlug || sameSlug(canonicalCourseSlug, slug) || movedFromSlug.current === slug) return
-    movedFromSlug.current = slug
-    navigate(`/courses/${encodeURIComponent(canonicalCourseSlug)}${locationSearch}${locationHash}`, { replace: true })
-  }, [canonicalCourseSlug, slug, locationSearch, locationHash, navigate])
+    if (!slug || !canonicalCourseSlug) return
+    if (sameSlug(canonicalCourseSlug, slug) && section === routeSection) return
+    if (movedFromPath.current === locationPath) return
+    movedFromPath.current = locationPath
+    navigate(`${publicProgramPath(section, canonicalCourseSlug)}${locationSearch}${locationHash}`, { replace: true })
+  }, [canonicalCourseSlug, slug, section, routeSection, locationPath, locationSearch, locationHash, navigate])
 
-  // §17 — product_view. Fires once per program: the dependency is the loaded
-  // course object, which `setCourse` writes exactly once per slug, so a re-render
-  // (wishlist, related carousel, auth hydration) can never repeat it. Side-effect
-  // only, no state writes (effects law).
+  // The address is about to move (other section, old slug): this page is left at once, so it records nothing; the page at the final
+  // address does.
+  const movePending = Boolean(canonicalCourseSlug) && (!sameSlug(canonicalCourseSlug, slug ?? '') || section !== routeSection)
+  const settledCourse = course && loadedForSlug === slug && !movePending ? course : null
+
+  // §17 — product_view. Fires once per program, at its final address: the dependency is the loaded course object, which `setCourse`
+  // writes exactly once per slug, so a re-render (wishlist, related carousel, auth hydration) can never repeat it. Side-effect only,
+  // no state writes (effects law).
+  const viewedCourse = useRef<Course | null>(null)
   useEffect(() => {
-    if (!course) return
+    if (!settledCourse || viewedCourse.current === settledCourse) return
+    viewedCourse.current = settledCourse
     trackFunnelEvent('product_view', {
-      product_id: course.slug,
-      type: resolveItemType(course),
+      product_id: settledCourse.slug,
+      type: resolveItemType(settledCourse),
       price_zone: resolvePriceZone(),
     })
-  }, [course])
+  }, [settledCourse])
+
+  // Where a registration from this page came from: `?src=wa` (the WhatsApp button), or a tab opened on this page (the copied link).
+  useEffect(() => {
+    if (!settledCourse || typeof settledCourse.id !== 'number') return
+    const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, settledCourse.slug]))
+    if (source) rememberRegistrationSourceFromVisit(settledCourse.id, source)
+  }, [settledCourse, slug, locationSearch])
 
   // Errors intentionally ignored (as before): the carousel simply stays empty.
   const { data: relatedCoursesData } = useFetch(() => fetchCoursesFromApi(), [])
@@ -266,8 +291,8 @@ export default function CourseDetails() {
   // View event only once the band can actually render (course loaded + matches
   // resolved for THIS slug — useFetch keeps stale data while a slug change loads).
   useEffect(() => {
-    if (course && upsellPath && !upsellLoading) trackFunnelEvent('upsell_view', { slug: upsellPath.slug })
-  }, [course, upsellPath, upsellLoading])
+    if (settledCourse && upsellPath && !upsellLoading) trackFunnelEvent('upsell_view', { slug: upsellPath.slug })
+  }, [settledCourse, upsellPath, upsellLoading])
 
   /** Upsell «{t('courseDetailsPage.upsell.enrollPath')}»: guests get the in-context PATH intent (mirrors
    *  LearningPathDetail.handleEnroll); signed-in users go to the path detail,
@@ -289,7 +314,7 @@ export default function CourseDetails() {
       navigate(buildPublicLoginHref(location.pathname))
       return
     }
-    navigate(`/learning-paths/${path.slug}`)
+    navigate(learningPathPublicPath(path))
   }
 
   useEffect(() => {
@@ -321,6 +346,38 @@ export default function CourseDetails() {
   )
 
   const derived = useMemo(() => (course ? deriveCourseDetail(course) : null), [course])
+  // The date by the title and the journey's wording both come from the record (its confirmed schedule, its kind), never from the
+  // address it was opened through: an old /courses/ link to a workshop still says «الورشة».
+  const viewerZone = viewerScheduleZone(user?.timezone)
+  const uiLanguage = i18n.language
+  const arabicUi = !/^(en|nl)/iu.test(uiLanguage ?? '')
+  // live (every workshop), self-paced (no date: «التعلّم حسب وقتك») or recorded with live meetings (the next live meeting)
+  const learningFormat = course ? programLearningFormat(course) : 'live'
+  const scheduleLine = useMemo(
+    () => programScheduleLine(course?.public_schedule, { timezone: viewerZone, language: uiLanguage, format: learningFormat }),
+    [course?.public_schedule, viewerZone, uiLanguage, learningFormat],
+  )
+  const journeySteps = useMemo(() => {
+    if (!course || !derived) return []
+    const selfPaced = learningFormat === 'self_paced'
+    return buildJourneySteps(
+      {
+        kind: sectionOfProgram(course) === 'workshops' ? 'workshop' : 'course',
+        startLabel: selfPaced ? null : programStartLabel(course.public_schedule, course.start_date, { timezone: viewerZone, language: uiLanguage }),
+        started: !selfPaced && programHasStarted(course.public_schedule),
+        registrationOpen: derived.registration.open && !derived.seatsFull,
+        selfPaced,
+        meetingsCount: !selfPaced && course.public_schedule?.confirmed ? course.public_schedule.meetings_count : null,
+        // these labels are Arabic-only today: an English or Dutch sentence gets none rather than a mixed one
+        sessionsLabel: arabicUi ? derived.sessionsLabel : null,
+        hoursLabel: arabicUi ? derived.hoursLabel : null,
+        deliveryLabel: arabicUi ? derived.deliveryAr : null,
+        completionHint: derived.completionHint,
+        certificate: { available: hasProgramCertificate(course), line: derived.certificateLine },
+      },
+      t,
+    )
+  }, [course, derived, viewerZone, uiLanguage, arabicUi, learningFormat, t])
 
   const learningItems = useMemo(() => {
     if (!derived) return []
@@ -348,7 +405,8 @@ export default function CourseDetails() {
   )
 
   async function handleShare() {
-    const url = window.location.href
+    // the program's own address (/workshops/{slug} or /courses/{slug}), never this tab's query (?payment=cancelled, ?enrolled=1)
+    const url = course?.slug ? `${window.location.origin}${programPublicPath(course)}` : window.location.href
     const title = course?.title ?? t('courseDetailsPage.shareFallbackTitle')
     if (navigator.share) {
       try {
@@ -391,7 +449,7 @@ export default function CourseDetails() {
     <PublicSeo
       title={t('courseDetailsPage.seoFallbackTitle')}
       description={t('courseDetailsPage.seoFallbackDesc')}
-      path={slug ? `/courses/${slug}` : '/courses'}
+      path={slug ? `/${routeSection}/${slug}` : '/courses'}
     />
   )
   if (isLoading) {
@@ -466,6 +524,8 @@ export default function CourseDetails() {
     alreadyEnrolled,
     isAuthenticated,
     courseSlug: course.slug,
+    publicSection: section,
+    enrollLabel: t(section === 'workshops' ? 'courseDetailsPage.enrollAction.workshop' : 'courseDetailsPage.enrollAction.course'),
     courseId: course.id,
     isEnded: derived.isEnded,
     allowEndedEnrollment: derived.isEnded && registration.open,
@@ -570,7 +630,7 @@ export default function CourseDetails() {
           course.description?.slice(0, 160) ||
           t('courseDetailsPage.seoCoursePrefix', { title: course.title })
         }
-        path={`/courses/${course.slug}`}
+        path={`/${section}/${course.slug}`}
         image={coverUrl}
         type="article"
       />
@@ -578,6 +638,7 @@ export default function CourseDetails() {
         name={course.title}
         description={course.short_description || course.description?.slice(0, 160) || t('courseDetailsPage.seoCoursePrefix', { title: course.title })}
         slug={course.slug}
+        section={section}
         image={coverUrl}
       />
 
@@ -596,6 +657,7 @@ export default function CourseDetails() {
         onToggleWishlist={toggleWishlist}
         onShare={() => void handleShare()}
         onVideoPreview={videoUrl ? handleVideoPreview : undefined}
+        scheduleLine={<ProgramScheduleLine line={scheduleLine} />}
         cta={
           <PublicDetailCtaButton
             cta={enrollCta}
@@ -636,7 +698,7 @@ export default function CourseDetails() {
               />
 
               <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
-                <PremiumJourney course={course} derived={derived} />
+                <PremiumJourney steps={journeySteps} />
               </div>
 
               {curriculumGroups.some((g) => g.items.some((x) => x.trim())) && (
@@ -645,7 +707,7 @@ export default function CourseDetails() {
                 </div>
               )}
 
-              <PremiumSchedule course={course} derived={derived} />
+              <PremiumSchedule course={course} derived={derived} scheduleLine={scheduleLine} />
 
               {learningItems.length > 0 && (
                 <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
@@ -705,7 +767,7 @@ export default function CourseDetails() {
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-6">
                 <Link
-                  to={`/learning-paths/${upsellPath.slug}`}
+                  to={learningPathPublicPath(upsellPath)}
                   onClick={() => trackFunnelEvent('upsell_click', { target: 'path', slug: upsellPath.slug })}
                   className="emc-cta-line text-sm"
                 >

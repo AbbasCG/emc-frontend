@@ -2,6 +2,7 @@ import apiClient from './axios'
 import { unwrapData } from './unwrap'
 import type { NotificationType, PlatformNotification } from '@/types/platform'
 import { normalizeNotificationInternalPath } from '@/utils/notificationRoutes'
+import { programPublicPath, type ProgramLinkSubject } from '@/utils/programLinks'
 
 const silent = { skipErrorToast: true }
 
@@ -106,6 +107,33 @@ function wantsCoursePublicPage(typeRaw: unknown): boolean {
   )
 }
 
+/** The public page path (`/workshops|courses|learning-paths/{slug}`, query kept) of an action link, relative or on this site; else null. */
+function publicPagePathOf(link: string): string | null {
+  let path = link
+  if (/^https?:\/\//iu.test(link)) {
+    try {
+      const u = new URL(link)
+      if (typeof window !== 'undefined' && u.host !== window.location.host) return null
+      path = `${u.pathname}${u.search}${u.hash}`
+    } catch {
+      return null
+    }
+  }
+
+  return /^\/(workshops|courses|learning-paths)\/[^/?#]+/u.test(path) ? path : null
+}
+
+/** What a notice says about the kind of its program (`public_section`, the type columns), flat or in its `course` / `data` object. */
+function sectionHintsOf(raw: Record<string, unknown>): ProgramLinkSubject {
+  const course =
+    raw.course && typeof raw.course === 'object' && !Array.isArray(raw.course) ? (raw.course as Record<string, unknown>) : null
+  const data = parsePayloadObject(raw.data ?? raw.payload ?? raw.meta)
+  const pick = (key: string): string | null =>
+    trimStr(raw[key]) ?? (course ? trimStr(course[key]) : null) ?? (data ? trimStr(data[key]) : null)
+
+  return { public_section: pick('public_section'), program_type: pick('program_type'), session_format: pick('session_format') }
+}
+
 /** Turn action_url / entity_* into an in-app path when possible */
 function resolveHref(raw: Record<string, unknown>): string | null {
   const typeRaw = raw.type ?? raw.category ?? raw.kind
@@ -116,9 +144,13 @@ function resolveHref(raw: Record<string, unknown>): string | null {
   const actionLooksLikeRegDetail =
     actionStr != null && /\/student\/registrations\/\d+/iu.test(actionStr)
 
+  // a notice that already carries the public page of its program (the server builds it under the program's kind) opens it as is
+  const actionPath = actionStr ? publicPagePathOf(actionStr) : null
+  if (actionPath) return normalizeNotificationInternalPath(actionPath)
+
   if (preferCoursePage || actionLooksLikeRegDetail) {
     const slug = slugEarly
-    if (slug) return normalizeNotificationInternalPath(`/courses/${encodeURIComponent(slug)}`)
+    if (slug) return normalizeNotificationInternalPath(programPublicPath({ slug, ...sectionHintsOf(raw) }))
   }
 
   const direct = trimStr(raw.href ?? raw.action_url ?? raw.url ?? raw.link)
@@ -159,7 +191,8 @@ function resolveHref(raw: Record<string, unknown>): string | null {
 
   const slug = slugEarly
   if (slug) {
-    return normalizeNotificationInternalPath(`/courses/${encodeURIComponent(slug)}`)
+    // an older notice without the kind of its program: /courses/{slug}, and the program page moves a workshop to /workshops/{slug}
+    return normalizeNotificationInternalPath(programPublicPath({ slug, ...sectionHintsOf(raw) }))
   }
 
   if (entity.includes('assignment_submission') && Number.isFinite(eid)) {

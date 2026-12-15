@@ -19,6 +19,7 @@ import { fetchCoursesFromApi } from '../../api/coursesApi.public'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { formatPrice } from '@/utils/course'
 import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
+import { programPublicPath } from '@/utils/programLinks'
 
 interface QuestionOption {
   label: string
@@ -131,7 +132,7 @@ function scorePrograms(
       priceText: priceFormatted,
       instructor: c.instructor?.name || c.instructor_name || null,
       description: c.short_description || c.description || t('home.pathFinder.meta.defaultDesc'),
-      href: `/courses/${c.slug}`,
+      href: programPublicPath(c),
       ctaText: isFree ? t('home.pathFinder.meta.ctaFree') : t('home.pathFinder.meta.ctaPaid'),
       matchPercentage: Math.min(Math.max(score, 75), 98),
       isTrack: false,

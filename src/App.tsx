@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import LegacyWorkspaceRedirect from '@/components/routing/LegacyWorkspaceRedirect'
 import { lazy, Suspense, useEffect } from 'react'
 import ScrollToTop from './components/ScrollToTop'
@@ -29,6 +29,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
 import NotFound from './pages/NotFound'
+import { learningPathPublicPath } from '@/utils/programLinks'
 
 // ── Lazy: public pages (rarely above-the-fold on first load) ─────────────────
 const About              = lazy(() => import('./pages/About'))
@@ -372,7 +373,9 @@ function OpportunityApplyRedirect() {
 
 function RedirectPathsToLearningPaths() {
   const { slug } = useParams()
-  return <Navigate to={slug ? `/learning-paths/${slug}` : '/learning-paths'} replace />
+  const { search, hash } = useLocation()
+  // keep ?src=wa and #enroll on the way, like the course/workshop redirects
+  return <Navigate to={`${learningPathPublicPath({ slug })}${search}${hash}`} replace />
 }
 
 /**
@@ -441,6 +444,7 @@ function App() {
               <Route path="/workshops" element={<Suspense fallback={<RouteFallback />}><Workshops /></Suspense>} />
               <Route path="/workshops/:slug" element={<Suspense fallback={<RouteFallback />}><WorkshopDetails /></Suspense>} />
               <Route path="/courses/:slug/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
+              <Route path="/workshops/:slug/register" element={<Suspense fallback={<RouteFallback />}><Register /></Suspense>} />
               <Route path="/instructors" element={<Suspense fallback={<RouteFallback />}><Instructors /></Suspense>} />
               <Route path="/instructors/:slug" element={<Suspense fallback={<RouteFallback />}><InstructorDetail /></Suspense>} />
               <Route path="/about" element={<Suspense fallback={<RouteFallback />}><About /></Suspense>} />

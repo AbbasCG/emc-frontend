@@ -107,7 +107,8 @@ describe('resolveCourseEnrollCta / resolveCoursePrimaryAction — paid course, c
   it('no access block available (e.g. never registered): falls through to the generic enrollment CTA', () => {
     const cta = resolveCourseEnrollCta({ ...BASE, alreadyEnrolled: false, access: null })
 
-    expect(cta.label).toBe('الدفع والتسجيل')
+    // the enroll action has one text per kind on every button (a paid course still opens the checkout)
+    expect(cta.label).toBe('الالتحاق بالدورة')
     expect(cta.checkout).toBe(true)
   })
 
@@ -118,5 +119,27 @@ describe('resolveCourseEnrollCta / resolveCoursePrimaryAction — paid course, c
     })
 
     expect(cta.label).toBe('متابعة التعلم')
+  })
+})
+
+describe('the enroll action text follows the kind of the program', () => {
+  const base = {
+    registrationOpen: true, seatsFull: false, alreadyEnrolled: false, isAuthenticated: true, courseSlug: 'orsh-alaksl', courseId: 67,
+  }
+
+  it('a workshop: «الالتحاق بالورشة» for a visitor, a free and a paid one; the registration goes under /workshops', () => {
+    const guest = resolveCourseEnrollCta({ ...base, publicSection: 'workshops', isAuthenticated: false })
+    expect(guest.label).toBe('الالتحاق بالورشة')
+    expect(guest.href).toBe('/login?redirect=%2Fworkshops%2Forsh-alaksl')
+    const free = resolveCourseEnrollCta({ ...base, publicSection: 'workshops' })
+    expect(free).toMatchObject({ label: 'الالتحاق بالورشة', href: '/workshops/orsh-alaksl/register' })
+    expect(resolveCourseEnrollCta({ ...base, publicSection: 'workshops', isPaid: true, price: 15 })).toMatchObject({ label: 'الالتحاق بالورشة', checkout: true })
+  })
+
+  it('a course: «الالتحاق بالدورة»; the page may pass its translation; the other states keep their own text', () => {
+    expect(resolveCourseEnrollCta({ ...base, publicSection: 'courses', isAuthenticated: false }).label).toBe('الالتحاق بالدورة')
+    expect(resolveCourseEnrollCta({ ...base, publicSection: 'courses', enrollLabel: 'Join the course' }).label).toBe('Join the course')
+    expect(resolveCourseEnrollCta({ ...base, publicSection: 'workshops', alreadyEnrolled: true }).label).toBe('متابعة التعلم')
+    expect(resolveCourseEnrollCta({ ...base, publicSection: 'workshops', registrationOpen: false }).label).toBe('التسجيل مغلق')
   })
 })

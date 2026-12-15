@@ -88,7 +88,8 @@ describe('buildCourseEnrollSignupHref', () => {
 
 describe('enrollActionLabel', () => {
   it('uses the workshop wording for workshops', () => {
-    expect(enrollActionLabel('workshop')).toBe('التسجيل في الورشة')
+    expect(enrollActionLabel('workshop')).toBe('الالتحاق بالورشة')
+    expect(enrollActionLabel('path')).toBe('الالتحاق بالمسار')
   })
 
   it('uses the course wording for courses', () => {

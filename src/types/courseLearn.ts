@@ -5,6 +5,8 @@ export type StudentLearnCourseOverview = {
   id: number
   title: string
   slug?: string | null
+  /** `workshops` | `courses`: where the public page of this program lives. */
+  public_section?: string | null
   instructor_name?: string | null
   description?: string | null
   course_image?: string | null

@@ -38,16 +38,18 @@ export type CourseJsonLdProps = {
   name: string
   description: string
   slug: string
+  /** The public section of the program: `/workshops/{slug}` for a workshop, `/courses/{slug}` (default) for a course. */
+  section?: 'courses' | 'workshops'
   image?: string | null
 }
 
-export function CourseJsonLd({ name, description, slug, image }: CourseJsonLdProps) {
+export function CourseJsonLd({ name, description, slug, section = 'courses', image }: CourseJsonLdProps) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Course',
     name,
     description,
-    url: `${ORIGIN}/courses/${slug}`,
+    url: `${ORIGIN}/${section}/${slug}`,
     ...(image ? { image } : {}),
     provider: {
       '@type': 'EducationalOrganization',

@@ -1,82 +1,43 @@
 import { motion } from 'framer-motion'
 import { Award, BookOpen, CalendarDays, ClipboardCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import type { Course } from '@/types'
-import type { CourseDetailDerived } from '@/utils/courseDetailDerived'
-import { hasProgramCertificate } from '@/utils/programCertificateAvailability'
-import { formatPublicDate } from '@/utils/publicDetailFormat'
+import type { JourneyStep as JourneyStepData } from '@/utils/programJourneySteps'
 
-type Step = {
-  number: number
-  phase: string
-  icon: typeof CalendarDays
-  desc: string
-  isOrange: boolean
+const ICONS: Record<JourneyStepData['key'], typeof CalendarDays> = {
+  before: CalendarDays,
+  during: BookOpen,
+  complete: ClipboardCheck,
+  certificate: Award,
 }
 
-type Props = { course: Course; derived: CourseDetailDerived }
+type Props = { steps: JourneyStepData[] }
 
-export default function PremiumJourney({ course, derived }: Props) {
-  const startDate = formatPublicDate(course.start_date)
-  const certAvailable = hasProgramCertificate(course)
-
-  const steps: Step[] = [
-    {
-      phase: 'قبل الدورة',
-      icon: CalendarDays,
-      desc:
-        derived.registration.open && !derived.seatsFull
-          ? startDate
-            ? `ابدأ التسجيل يبدأ البرنامج ${startDate}`
-            : 'ابدأ التسجيل واحجز مقعدك الآن'
-          : startDate
-            ? `يبدأ البرنامج ${startDate}`
-            : 'احجز مقعدك في البرنامج القادم',
-      isOrange: false,
-    },
-    {
-      phase: 'أثناء الدورة',
-      icon: BookOpen,
-      desc:
-        [
-          derived.sessionsLabel ? `احضر ${derived.sessionsLabel}` : '',
-          derived.hoursLabel ? `إجمالي ${derived.hoursLabel}` : '',
-          derived.deliveryAr ? `(${derived.deliveryAr})` : '',
-        ]
-          .filter(Boolean)
-          .join(' ') || 'احضر الجلسات وأكمل المهام المطلوبة',
-      isOrange: true,
-    },
-    {
-      phase: 'إتمام البرنامج',
-      icon: ClipboardCheck,
-      desc: derived.completionHint
-        ? (derived.completionHint.split('\n')[0] ?? derived.completionHint)
-        : 'أتمّ جميع متطلبات البرنامج بنجاح',
-      isOrange: false,
-    },
-    ...(certAvailable
-      ? [{
-          phase: 'الشهادة',
-          icon: Award,
-          desc: derived.certificateLine ?? 'استلم شهادة إتمامك المعتمدة',
-          isOrange: true,
-        }]
-      : []),
-  ].map((step, index) => ({ ...step, number: index + 1 }))
+/** «رحلة التعلم»: the steps come from buildJourneySteps (worded for a workshop, a course or a path). */
+export default function PremiumJourney({ steps: input }: Props) {
+  const { t, i18n } = useTranslation()
+  // the steps are translated now: English and Dutch read left to right
+  const dir = /^(en|nl)/iu.test(i18n?.language ?? '') ? 'ltr' : 'rtl'
+  const title = t('programJourney.title')
+  const steps = input.map((step, index) => ({
+    ...step,
+    number: index + 1,
+    icon: ICONS[step.key],
+    isOrange: step.tone === 'orange',
+  }))
 
   return (
-    <section aria-label="رحلة التعلم" dir="rtl">
+    <section aria-label={title} dir={dir} data-testid="program-journey">
       <h2 className="mb-4 flex items-center gap-2.5 font-display text-sm font-black tracking-tight text-deepBlue">
         <span className="h-4 w-1 rounded-full bg-customBlue" aria-hidden />
-        رحلة التعلم
+        {title}
       </h2>
 
       {/* Desktop: horizontal 4-step */}
       <div className={cn('hidden sm:grid sm:gap-3', steps.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4')}>
         {steps.map((step, i) => (
           <motion.div
-            key={step.phase}
+            key={step.key}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.07, duration: 0.36, ease: [0.2, 0.8, 0.2, 1] }}
@@ -120,7 +81,7 @@ export default function PremiumJourney({ course, derived }: Props) {
       <div className="flex flex-col gap-2.5 sm:hidden">
         {steps.map((step) => (
           <div
-            key={step.phase}
+            key={step.key}
             className={cn(
               'flex items-start gap-3 rounded-xl border p-3',
               step.isOrange

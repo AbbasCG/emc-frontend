@@ -23,6 +23,7 @@ import { resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 import { getLevelFromScore, progressFromStatus } from '@/api/placementApi'
 import { fmtDate, formatStudentDateTime } from '@/components/lms/lmsFormatters'
 import PaymentRequiredCta from './PaymentRequiredCta'
+import { programPublicPath } from '@/utils/programLinks'
 
 const CEFR_CODE: Record<string, string> = {
   beginner:           'Starter',
@@ -98,7 +99,7 @@ export default function StudentMyCourseCard({ enrollment }: { enrollment: Enroll
   const scheduleLine = formatScheduleLine(course)
   const slug = enrollment.course?.slug?.trim()
   const learnHref = studentLearnHref(enrollment.course.id)
-  const detailHref = slug ? `/courses/${slug}` : '/dashboard/student/registrations'
+  const detailHref = slug && enrollment.course ? programPublicPath(enrollment.course) : '/dashboard/student/registrations'
   const courseId = enrollment.course.id
 
   // ── Payment gate — canonical backend block, never inferred from status/tab ───

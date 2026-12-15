@@ -113,6 +113,7 @@ export type StudentProgressPayload = {
     course_id: number
     course_title: string
     slug?: string | null
+    public_section?: string | null
     progress_percent: number
     sessions_completed: number
     sessions_total: number
@@ -140,6 +141,7 @@ export type StudentDashboardCourse = {
     id: number
     title: string
     slug?: string | null
+    public_section?: string | null
     instructor_name?: string | null
     progress_percent?: number
     status?: string

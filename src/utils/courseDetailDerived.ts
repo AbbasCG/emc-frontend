@@ -31,6 +31,7 @@ import {
   formatStudyTime,
 } from '@/utils/publicDetailFormat'
 import { resolveCourseDisplayDuration, sessionFormatLabelAr } from '@/utils/courseDuration'
+import { programLearningFormat } from '@/utils/publicProgramSchedule'
 import type { LucideIcon } from 'lucide-react'
 import {
   Award,
@@ -276,10 +277,13 @@ export function deriveCourseDetail(course: Course): CourseDetailDerived {
     : []),
   ])
 
+  // When the API sends the schedule (public_schedule), the date and time are shown from it, in the visitor's zone, under the title and in
+  // «الجدول والتفاصيل»; the free-text days/time would be a second, possibly stale, time. A self-paced course has no fixed time at all.
+  const scheduleOwnsTime = course.public_schedule != null || programLearningFormat(course) === 'self_paced'
   const methodologyLines = uniqStrings([
     sessionFmt ? `صيغة الجلسات: ${sessionFmt}` : '',
-    studyDays ? `أيام الدراسة: ${studyDays}` : '',
-    studyTime ? `وقت الدراسة: ${studyTime}` : '',
+    studyDays && !scheduleOwnsTime ? `أيام الدراسة: ${studyDays}` : '',
+    studyTime && !scheduleOwnsTime ? `وقت الدراسة: ${studyTime}` : '',
     coerceCourseBlockText(apiExtra.methodology) ?? '',
     coerceCourseBlockText(apiExtra.teaching_method) ?? '',
   ].flatMap((s) => (s ? s.split(/\r?\n+/).map((x) => x.trim()).filter(Boolean) : [])))

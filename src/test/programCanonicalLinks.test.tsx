@@ -109,8 +109,9 @@ function overview(kind: 'workshop' | 'course', programUrl: string) {
 
 describe('ShareLinkCard: readable to people, real when copied or shared', () => {
   it('names the program as the link, copies the real URL and builds the WhatsApp link with src=wa', async () => {
-    const real = `https://emc.test/programs/${ENC}`
-    // the API may send the address unencoded: the card still works with the real one
+    // an older server sends only the join page: the card still hands out the PUBLIC page of the workshop, built by the same function
+    // from the stored slug on this origin (never /programs/{slug}), real (percent-encoded)
+    const real = `${window.location.origin}/workshops/${ENC}`
     render(<ShareLinkCard overview={overview('workshop', `https://emc.test/programs/${CANONICAL}`)} />)
 
     const row = screen.getByTestId('program-share-link')
@@ -121,7 +122,7 @@ describe('ShareLinkCard: readable to people, real when copied or shared', () => 
     expect(open).toHaveAttribute('target', '_blank')
     expect(open).toHaveAttribute('rel', 'noopener noreferrer')
     // the field shows the readable path (no origin, so the name shows on a phone) in the normal font
-    const field = within(row).getByDisplayValue(`/programs/${CANONICAL}`)
+    const field = within(row).getByDisplayValue(`/workshops/${CANONICAL}`)
     expect(field.className).not.toMatch(/font-mono/)
 
     const writeText = vi.fn().mockResolvedValue(undefined)

@@ -93,7 +93,7 @@ export type CalendarEventRecord = {
   /** Direct slug of the source entity (for public routing /courses/{slug}) */
   slug?: string | null
   instructor?: { id: number; name: string } | null
-  course?: { id: number; title: string; slug?: string | null } | null
+  course?: { id: number; title: string; slug?: string | null; public_section?: string | null } | null
   learning_path?: { id: number; title: string; slug?: string | null } | null
   department?: { id: number; name_ar: string } | null
   owner?: { id: number; name: string } | null

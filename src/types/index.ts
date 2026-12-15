@@ -48,6 +48,24 @@ export type User = {
   timezone_confirmed_at?: string | null
 }
 
+/** One meeting of a confirmed schedule, as UTC instants. */
+export type PublicScheduleMoment = { starts_at_utc: string | null; ends_at_utc: string | null }
+
+/** The confirmed schedule of a program (backend PublicProgramSchedule): `confirmed` false = «not set yet», whatever dates a draft carries. */
+export type PublicProgramSchedule = {
+  confirmed: boolean
+  /** The zone the schedule was written in (Europe/Amsterdam). */
+  timezone: string
+  meetings_count: number
+  first: PublicScheduleMoment | null
+  last: PublicScheduleMoment | null
+  /** The meeting that has not ended yet; null once every meeting is over. */
+  next: PublicScheduleMoment | null
+}
+
+/** live = live meetings; self_paced = recorded, at the learner's own pace; blended = recorded content plus live meetings. */
+export type ProgramLearningFormat = 'live' | 'self_paced' | 'blended'
+
 export type Course = {
   id: number
   title: string
@@ -61,6 +79,10 @@ export type Course = {
   is_online: boolean | number
   start_date?: string | null
   end_date?: string | null
+  /** The CONFIRMED schedule (detail answer only, GET /courses/{slug}); absent from lists and from an older API. */
+  public_schedule?: PublicProgramSchedule | null
+  /** How it is taught (see ProgramLearningFormat). Missing (older API) = live; a workshop is always live. */
+  learning_format?: ProgramLearningFormat | null
   capacity?: number | null
   /** Canonical seat count from the backend: registrations that grant access plus pending-payment reservations (cancelled excluded). */
   seats_taken?: number | null
@@ -116,6 +138,8 @@ export type Course = {
   program_kind?: string | null
   /** بعض الـ APIs تستخدم program_type بدلاً من program_kind */
   program_type?: string | null
+  /** `workshops` | `courses`: the public section the server says this program is listed in (its address is /{section}/{slug}). */
+  public_section?: string | null
   track_id?: number | null
   track?: { id: number; title?: string | null; slug?: string | null } | null
   track_title?: string | null

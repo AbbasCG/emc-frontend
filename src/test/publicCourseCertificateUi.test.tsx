@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeAll, describe, it, expect, vi } from 'vitest'
 import type { PropsWithChildren, ReactElement } from 'react'
 import { render, screen, within, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -8,6 +8,31 @@ import { deriveCourseDetail } from '@/utils/courseDetailDerived'
 import { PROGRAM_CERTIFICATE_NONE_AR } from '@/utils/programCertificateAvailability'
 import type { Course } from '@/types'
 import type { CourseDetailDerived } from '@/utils/courseDetailDerived'
+import i18n from '@/i18n'
+import { buildJourneySteps } from '@/utils/programJourneySteps'
+import { hasProgramCertificate } from '@/utils/programCertificateAvailability'
+
+beforeAll(async () => {
+  await i18n.changeLanguage('ar')
+})
+
+/** The journey as the course page builds it (CourseDetails → buildJourneySteps). */
+function journeyFor(course: Course, derived: CourseDetailDerived) {
+  const t = i18n.getFixedT('ar')
+  return buildJourneySteps(
+    {
+      kind: 'course',
+      startLabel: null,
+      registrationOpen: derived.registration.open && !derived.seatsFull,
+      sessionsLabel: derived.sessionsLabel,
+      hoursLabel: derived.hoursLabel,
+      deliveryLabel: derived.deliveryAr,
+      completionHint: derived.completionHint,
+      certificate: { available: hasProgramCertificate(course), line: derived.certificateLine },
+    },
+    t,
+  )
+}
 
 vi.mock('framer-motion', () => ({
   motion: {
@@ -63,14 +88,14 @@ describe('public course certificate UI', () => {
     expect(screen.queryByText(PROGRAM_CERTIFICATE_NONE_AR)).not.toBeInTheDocument()
     cleanup()
 
-    renderWithRouter(<PremiumJourney course={course} derived={derived} />)
+    renderWithRouter(<PremiumJourney steps={journeyFor(course, derived)} />)
     const journey = screen.getByLabelText('رحلة التعلم')
     expect(within(journey).queryByText('الشهادة')).not.toBeInTheDocument()
     expect(within(journey).queryByText('استلام شهادة إتمام معتمدة')).not.toBeInTheDocument()
     expect(within(journey).queryByText('استلم شهادة إتمامك المعتمدة')).not.toBeInTheDocument()
     expect(within(journey).getAllByText('قبل الدورة').length).toBeGreaterThanOrEqual(1)
     expect(within(journey).getAllByText('أثناء الدورة').length).toBeGreaterThanOrEqual(1)
-    expect(within(journey).getAllByText('إتمام البرنامج').length).toBeGreaterThanOrEqual(1)
+    expect(within(journey).getAllByText('إتمام الدورة').length).toBeGreaterThanOrEqual(1)
     expect(within(journey).getAllByText('3')).toHaveLength(2)
   })
 
@@ -83,7 +108,7 @@ describe('public course certificate UI', () => {
     expect(screen.queryByText('شهادة معتمدة')).not.toBeInTheDocument()
     cleanup()
 
-    renderWithRouter(<PremiumJourney course={course} derived={derived} />)
+    renderWithRouter(<PremiumJourney steps={journeyFor(course, derived)} />)
     const journey = screen.getByLabelText('رحلة التعلم')
     expect(within(journey).getAllByText('الشهادة').length).toBeGreaterThanOrEqual(1)
     expect(within(journey).getAllByText('شهادة حضور').length).toBeGreaterThanOrEqual(1)
@@ -94,7 +119,7 @@ describe('public course certificate UI', () => {
     const course = baseCourse({ certificate: 'شهادة إتمام' })
     const derived = deriveCourseDetail(course)
 
-    renderWithRouter(<PremiumJourney course={course} derived={derived} />)
+    renderWithRouter(<PremiumJourney steps={journeyFor(course, derived)} />)
     const journey = screen.getByLabelText('رحلة التعلم')
     expect(within(journey).getAllByText('الشهادة').length).toBeGreaterThanOrEqual(1)
     expect(within(journey).getAllByText('شهادة إتمام').length).toBeGreaterThanOrEqual(1)
@@ -104,9 +129,9 @@ describe('public course certificate UI', () => {
     const course = baseCourse({ certificate: PROGRAM_CERTIFICATE_NONE_AR })
     const derived = deriveCourseDetail(course)
 
-    renderWithRouter(<PremiumJourney course={course} derived={derived} />)
+    renderWithRouter(<PremiumJourney steps={journeyFor(course, derived)} />)
     const journey = screen.getByLabelText('رحلة التعلم')
-    const phases = ['قبل الدورة', 'أثناء الدورة', 'إتمام البرنامج']
+    const phases = ['قبل الدورة', 'أثناء الدورة', 'إتمام الدورة']
     for (const phase of phases) {
       expect(within(journey).getAllByText(phase).length).toBeGreaterThanOrEqual(1)
     }

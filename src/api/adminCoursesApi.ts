@@ -162,6 +162,8 @@ export type CourseUpsertPayload = {
   study_days?: string | null
   meeting_link?: string | null
   location_type?: string | null
+  /** live | self_paced | blended; a workshop / one-session program is always sent as live. */
+  learning_format?: 'live' | 'self_paced' | 'blended' | null
   instructor_id?: number | null
   track_id?: number | null
   department_id?: number | null
@@ -192,6 +194,8 @@ export type CourseUpsertPayload = {
   whatsapp_community_url?: string | null
   requires_registration_code?: boolean
   registration_code?: string | null
+  /** Create only: the workshop request this program was drafted from (the server checks the user may view it). */
+  source_workshop_request_id?: number
 }
 
 function unwrapCourse(res: unknown): Course {
@@ -394,6 +398,8 @@ export async function upsertCourse(
 
 /** Enriched admin course detail from GET /admin/courses/{id} */
 export type AdminCourseDetail = Course & {
+  /** The workshop request this program was drafted from; sent only to a viewer allowed to see that request. */
+  source_workshop_request?: { id: number; program_name?: string | null } | null
   is_published?: boolean
   students_count?: number
   sessions_count?: number
@@ -435,6 +441,17 @@ export type AdminCourseDetail = Course & {
     status: string
     submitted_at: string | null
   }>
+}
+
+/** The source request of an admin course detail, when the server sent a usable one (else null). */
+export function sourceWorkshopRequestOf(detail: unknown): { id: number; programName: string } | null {
+  if (typeof detail !== 'object' || detail === null) return null
+  const raw = (detail as { source_workshop_request?: unknown }).source_workshop_request
+  if (typeof raw !== 'object' || raw === null) return null
+  const id = Number((raw as { id?: unknown }).id)
+  if (!Number.isInteger(id) || id <= 0) return null
+  const name = (raw as { program_name?: unknown }).program_name
+  return { id, programName: typeof name === 'string' ? name.trim() : '' }
 }
 
 export async function fetchAdminCourseDetail(courseId: number): Promise<AdminCourseDetail> {

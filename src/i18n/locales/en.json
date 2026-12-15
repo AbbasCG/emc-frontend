@@ -1848,6 +1848,73 @@
     "saveToastError": "Could not save right now",
     "closingTagline": "Know your level. Start your next step."
   },
+  "programJourney": {
+    "title": "Learning journey",
+    "phase": {
+      "workshop": {
+        "before": "Before the workshop",
+        "during": "During the workshop",
+        "complete": "Completing the workshop"
+      },
+      "course": {
+        "before": "Before the course",
+        "during": "During the course",
+        "complete": "Completing the course"
+      },
+      "path": {
+        "before": "Before the path starts",
+        "during": "During the path",
+        "complete": "Completing the path"
+      }
+    },
+    "before": {
+      "workshop": {
+        "openDated": "Registration is open; the workshop is on {{date}}",
+        "dated": "The workshop is on {{date}}",
+        "openStarted": "Registration is open; the workshop took place on {{date}}",
+        "started": "The workshop took place on {{date}}",
+        "openUndated": "Registration is open; the date has not been set yet",
+        "undated": "The date has not been set yet"
+      },
+      "course": {
+        "openDated": "Registration is open; the course starts {{date}}",
+        "dated": "The course starts {{date}}",
+        "openStarted": "The course started {{date}}; registration is still open",
+        "started": "The course started {{date}}",
+        "openSelfPaced": "Registration is open; start whenever you like and learn at your own pace",
+        "selfPaced": "Start whenever you like and learn at your own pace",
+        "openUndated": "Registration is open; the date has not been set yet",
+        "undated": "The date has not been set yet"
+      },
+      "path": {
+        "openDated": "Registration is open; the path starts {{date}}",
+        "dated": "The path starts {{date}}",
+        "openStarted": "The path started {{date}}; registration is still open",
+        "started": "The path started {{date}}",
+        "openUndated": "Join now and start with the first course at your own pace",
+        "undated": "You start with the first course at your own pace"
+      }
+    },
+    "during": {
+      "workshop": "One meeting, attended from start to finish",
+      "workshopMany": "Attend the workshop's meetings ({{count}})",
+      "course": "Attend the course meetings and complete the work between them",
+      "courseSessions": "Attend {{sessions}}",
+      "courseSelfPaced": "Follow the recorded lessons of the course at your own pace",
+      "total": "{{hours}} in total",
+      "path": "Move through the path's courses in order and follow your progress in each",
+      "pathCounted": "Move through the path's courses ({{count}}) in order and follow your progress in each"
+    },
+    "complete": {
+      "workshop": "The workshop ends with the meeting",
+      "workshopMany": "The workshop ends with its last meeting",
+      "course": "The course ends with its last meeting",
+      "courseSelfPaced": "The course is complete once you finish its lessons",
+      "path": "The path is complete once its courses are"
+    },
+    "certificate": "Certificate",
+    "certificateDefault": "Receive your certificate of completion"
+  },
   "courseDetailsPage": {
     "seoFallbackTitle": "Course Details",
     "seoFallbackDesc": "Explore course details on EMC: curriculum, instructor, session schedule, and enrollment steps.",
@@ -1858,6 +1925,28 @@
     "errorTitle": "Something Went Wrong",
     "loadError": "Could not load course details. Please try again.",
     "shareFallbackTitle": "EMC Training Program",
+    "enrollAction": {
+      "workshop": "Join the workshop",
+      "course": "Join the course",
+      "path": "Join the path"
+    },
+    "scheduleLine": {
+      "label": "Schedule",
+      "unset": "The date has not been set yet",
+      "fromTo": "From {{from}} to {{to}}",
+      "starts": "Starts {{date}}",
+      "next": "Next meeting",
+      "reference": "Netherlands time",
+      "selfPaced": "Learn at your own pace",
+      "liveNext": "Next live meeting",
+      "liveNow": "Live meeting in progress",
+      "liveLabel": "Live meetings",
+      "liveEnded": "The live meetings have ended; the recorded content is available",
+      "liveUnset": "The live meeting dates have not been set yet",
+      "recordedLabel": "Recorded content",
+      "recordedSelfPaced": "Available to learn at your own pace",
+      "endsNextDay": "(ends the next day)"
+    },
     "linkCopied": "Link copied",
     "linkCopyError": "Could not copy link",
     "wishlistAdded": "Added to favorites",

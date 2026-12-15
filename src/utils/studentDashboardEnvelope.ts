@@ -5,7 +5,7 @@
 import type { Enrollment, Course, DashboardStats, StudentDashboard } from '@/types'
 import type { StudentLmsDashboard } from '@/types/lms'
 import { unwrapData } from '@/api/unwrap'
-import { normalizeRegistrationRow, type StudentRegistrationRow } from '@/api/studentApi'
+import { normalizeRegistrationRow, pickPublicSection, type StudentRegistrationRow } from '@/api/studentApi'
 import { mapBackendRegStatus, skeletonCourse } from '@/utils/studentEnrollmentMerge'
 
 export const STUDENT_SYNTH_REG_ID_OFFSET = 8_880_000
@@ -90,6 +90,7 @@ function coerceCourseFromUnknown(courseIdFallback: number, c: Record<string, unk
     ) ?? null
 
   return skeletonCourse(cid, title, slug, inst, {
+    public_section: pickPublicSection(c.public_section),
     start_date:
       c.start_date != null && String(c.start_date).trim() !== ''
         ? String(c.start_date)
@@ -152,6 +153,7 @@ function tryEnrollmentFromRegistrationLike(raw: unknown): Enrollment | null {
   return {
     id: regRow.id,
     course: skeletonCourse(regRow.course_id, regRow.course_title ?? '', regRow.slug, regRow.instructor_name ?? null, {
+      public_section: regRow.public_section ?? null,
       start_date: regRow.start_date ?? undefined,
       start_time: regRow.start_time ?? undefined,
       meeting_link: regRow.meeting_link ?? undefined,

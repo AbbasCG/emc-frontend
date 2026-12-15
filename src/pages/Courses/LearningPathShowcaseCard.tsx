@@ -12,6 +12,7 @@ import {
   journeyStations,
   levelLabelAr,
 } from '@/pages/LearningPaths/learningPathDisplay'
+import { learningPathPublicPath } from '@/utils/programLinks'
 
 const PLACEHOLDER_GRADIENT = 'bg-gradient-to-br from-[#0C2A4B] to-[#0077B6]'
 
@@ -22,7 +23,7 @@ type Props = {
 }
 
 function LearningPathShowcaseCard({ path, index, enrolled }: Props) {
-  const href = `/learning-paths/${path.slug}`
+  const href = learningPathPublicPath(path)
   const cover = resolvePublicAssetUrl(path.featured_image) ?? null
   const duration = formatPathDuration(path)
   const price = formatPathPrice(path)

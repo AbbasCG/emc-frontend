@@ -8,6 +8,7 @@ import { resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { formatPublicCount } from '@/utils/publicDetailFormat'
+import { programPublicPath } from '@/utils/programLinks'
 
 type CourseCardProps = {
   course: Course
@@ -97,7 +98,7 @@ function CourseCard({ course, index }: CourseCardProps) {
 
         <motion.div whileHover={{ scale: 1.02 }} className="mt-auto pt-5">
           <Link
-            to={`/courses/${course.slug}`}
+            to={programPublicPath(course)}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-customBlue px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#1f7aab]"
           >
             تفاصيل الدورة

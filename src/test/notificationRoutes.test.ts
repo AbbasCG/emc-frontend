@@ -80,3 +80,52 @@ describe('normalizeNotificationInternalPath', () => {
     expect(norm('/profile')).toBe('/dashboard/notifications')
   })
 })
+
+describe('a registration notice opens the public page of its program directly', () => {
+  it('the page the server built: /workshops, /courses, /learning-paths (and a schedule notice /programs) are in-app pages', () => {
+    expect(normalizeNotificationInternalPath('/workshops/orsh-alaksl')).toBe('/workshops/orsh-alaksl')
+    expect(normalizeNotificationInternalPath('/courses/english-a1')).toBe('/courses/english-a1')
+    expect(normalizeNotificationInternalPath('/learning-paths/msar-almhadth')).toBe('/learning-paths/msar-almhadth')
+    expect(normalizeNotificationInternalPath('/programs/orsh-alaksl')).toBe('/programs/orsh-alaksl')
+    expect(normalizeNotificationInternalPath('/workshopsx/a')).toBe('/dashboard/notifications')
+  })
+
+  it('new notices carry the address; older ones without a kind fall back to /courses/{slug} (the page then moves a workshop)', async () => {
+    const { normalizePlatformNotification } = await import('@/api/notificationsApi')
+    const href = (raw: Record<string, unknown>) => normalizePlatformNotification({ id: 1, title: 't', ...raw })?.href
+
+    expect(href({ type: 'student_registered', action_url: '/workshops/orsh-alaksl' })).toBe('/workshops/orsh-alaksl')
+    expect(href({ type: 'registration_confirmed', action_url: '/courses/english-a1' })).toBe('/courses/english-a1')
+    expect(href({ type: 'learning_path_enrolled', action_url: '/learning-paths/msar-almhadth' })).toBe('/learning-paths/msar-almhadth')
+    expect(href({ type: 'course_registration', action_url: `${window.location.origin}/workshops/orsh-alaksl?src=wa` })).toBe('/workshops/orsh-alaksl?src=wa')
+    // older notices: no address of the page, a slug with or without its kind
+    expect(href({ type: 'course_registration', course_slug: 'orsh-alaksl' })).toBe('/courses/orsh-alaksl')
+    expect(href({ type: 'course_registration', course: { slug: 'orsh-alaksl', public_section: 'workshops' } })).toBe('/workshops/orsh-alaksl')
+    expect(href({ type: 'student_registered', action_url: '/student/registrations/5' })).toBe('/dashboard/student/registrations')
+  })
+
+  it('a notice can never leave the app: another host, //host and javascript: stay inside', async () => {
+    const { normalizePlatformNotification } = await import('@/api/notificationsApi')
+    const href = (raw: Record<string, unknown>) => normalizePlatformNotification({ id: 1, title: 't', ...raw })?.href ?? ''
+    const inside = (h: string) => h.startsWith('/') && !h.startsWith('//') && !/^\/\\/u.test(h)
+
+    for (const action_url of ['https://other.example/workshops/x', '//evil.example/workshops/x', 'javascript:alert(1)', '/\\evil.example']) {
+      const h = normalizeNotificationInternalPath(href({ type: 'course_registration', action_url }))
+      expect(inside(h), `${action_url} → ${h}`).toBe(true)
+      expect(h).not.toContain('evil.example')
+      expect(h).not.toContain('javascript')
+    }
+    // the same host keeps the hash of the page (#enroll)
+    expect(href({ type: 'course_registration', action_url: `${window.location.origin}/workshops/orsh-alaksl?src=wa#enroll` })).toBe('/workshops/orsh-alaksl?src=wa#enroll')
+  })
+})
+
+describe('the public address of a learning path is built by the same function', () => {
+  it('/learning-paths/{slug}, encoded, with hash and query', async () => {
+    const { learningPathPublicPath, programPublicPath } = await import('@/utils/programLinks')
+    expect(learningPathPublicPath({ slug: 'msar-almhadth' })).toBe('/learning-paths/msar-almhadth')
+    expect(learningPathPublicPath({ slug: 'مسار' })).toBe(`/learning-paths/${encodeURIComponent('مسار')}`)
+    expect(learningPathPublicPath({ slug: null })).toBe('/learning-paths')
+    expect(programPublicPath({ slug: 'msar', public_section: 'learning_paths' }, { query: 'src=wa' })).toBe('/learning-paths/msar?src=wa')
+  })
+})

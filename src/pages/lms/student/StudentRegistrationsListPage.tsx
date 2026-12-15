@@ -5,6 +5,7 @@ import { DashboardSection, EmptyState } from '@/components/dashboard'
 import { useStudentDashboardData } from '@/hooks/useStudentDashboardData'
 import { mapBackendRegStatus } from '@/utils/studentEnrollmentMerge'
 import { StudentBackButton } from '@/components/shared/StudentBackButton'
+import { programPublicPath } from '@/utils/programLinks'
 
 export default function StudentRegistrationsListPage() {
   const { loading, refreshing, loadError, refresh, registrations } = useStudentDashboardData()
@@ -80,7 +81,7 @@ export default function StudentRegistrationsListPage() {
                       </td>
                       <td className="px-4 py-3 text-end">
                         {r.slug ?
-                          <Link to={`/courses/${r.slug}`} className="text-xs font-black text-customBlue hover:underline">
+                          <Link to={programPublicPath(r)} className="text-xs font-black text-customBlue hover:underline">
                             صفحة الدورة
                           </Link>
                         : null}

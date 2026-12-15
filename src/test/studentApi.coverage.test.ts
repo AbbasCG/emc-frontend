@@ -86,6 +86,7 @@ describe('normalizeStudentProgressPayload', () => {
         course_id: 12,
         course_title: 'دورة اللغة الإنجليزية',
         slug: 'english',
+        public_section: null,
         progress_percent: 45.5,
         sessions_completed: 3,
         sessions_total: 10,
@@ -1170,5 +1171,15 @@ describe('submitStudentEvaluation', () => {
     await expect(
       submitStudentEvaluation({ overall_rating: 1, content_quality: 1, instructor_quality: 1, organization_quality: 1 }),
     ).rejects.toThrow('422')
+  })
+})
+
+describe('public section of a program', () => {
+  it('the student data keeps the section the server sent with each program', async () => {
+    const { normalizeRegistrationRow, pickPublicSection } = await import('@/api/studentApi')
+    expect(pickPublicSection(undefined, 'WORKSHOPS')).toBe('workshops')
+    expect(pickPublicSection('programs', null)).toBeNull()
+    const row = normalizeRegistrationRow({ id: 2, course_id: 67, status: 'registered', course: { id: 67, title: 'ورشة', slug: 'orsh-alaksl', public_section: 'workshops' } })
+    expect(row?.public_section).toBe('workshops')
   })
 })

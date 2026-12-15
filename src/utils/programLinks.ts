@@ -15,16 +15,95 @@ export function programPath(slug: string, code?: string | null): string {
   return code ? `${base}/sessions/${encodeURIComponent(code)}` : base
 }
 
+/** The public section a program is listed in: a workshop (one-session program, or a legacy `workshop` row) under `/workshops`, a course under `/courses`. */
+export type PublicSection = 'workshops' | 'courses'
+
 /**
- * The detail page a WORKSHOP card opens. The program form saves a workshop as a one-session program (`program_type: 'one_session'`):
- * it opens its full program page `/courses/{slug}` (schedule, calendar, joining), exactly what it opened when it was listed in the
- * courses catalog. Only a legacy `program_type: 'workshop'` row, or a row whose type is unknown, keeps the separate `/workshops/{slug}` page.
+ * The section of a loaded program, the same rule as the server's `ProgramLinks::publicSection` (a one-session program, i.e. how the
+ * program form saves a workshop, or a legacy `program_type: 'workshop'` row, is a workshop).
  */
-export function workshopDetailPath(workshop: { slug: string; program_type?: string | null }): string {
-  const slug = encodeURIComponent(workshop.slug)
+export function publicSectionOf(program: { program_type?: string | null; session_format?: string | null }): PublicSection {
+  const type = (program.program_type ?? '').trim().toLowerCase()
+  const format = (program.session_format ?? '').trim().toLowerCase()
+  if (type === 'workshop' || type === 'one_session' || type === 'workshop_one_session') return 'workshops'
+  if (format === 'workshop_single_session' || format === 'workshop_one_session' || format.includes('one_session') || format.includes('لقاء واحد')) {
+    return 'workshops'
+  }
+
+  return 'courses'
+}
+
+/** The public page of a program: `/workshops/{slug}` or `/courses/{slug}`, the slug percent-encoded. */
+export function publicProgramPath(section: PublicSection | 'learning-paths', slug: string): string {
+  return `/${section}/${encodeURIComponent(slug)}`
+}
+
+/** Whatever the API sends about a program that is enough to build its public address. */
+export type ProgramLinkSubject = {
+  slug?: string | null
+  /** The server's answer (`ProgramLinks::sectionOf`): wins over everything else. */
+  public_section?: string | null
+  program_type?: string | null
+  session_format?: string | null
+  is_workshop?: boolean | null
+}
+
+/** The section of a program from an API row: the server's `public_section` first, else the same rule on its type columns. */
+export function sectionOfProgram(program: ProgramLinkSubject): PublicSection {
+  const sent = (program.public_section ?? '').trim().toLowerCase()
+  if (sent === 'workshops' || sent === 'courses') return sent
+  if (program.is_workshop === true) return 'workshops'
+
+  return publicSectionOf(program)
+}
+
+/** The public sections of the catalog: the two program sections and the learning paths (`/learning-paths/{slug}`, the path page route). */
+export type PublicPageSection = PublicSection | 'learning-paths'
+
+function pageSectionOf(program: ProgramLinkSubject): PublicPageSection {
+  const sent = (program.public_section ?? '').trim().toLowerCase().replace(/_/g, '-')
+
+  return sent === 'learning-paths' ? 'learning-paths' : sectionOfProgram(program)
+}
+
+/**
+ * THE public address of a program, built from its stored slug: `/workshops/{slug}` for a workshop, `/courses/{slug}` for a course and
+ * `/learning-paths/{slug}` for a learning path (`public_section: 'learning-paths'`, see `learningPathPublicPath`). It is the same link
+ * that is copied and shared, so a click inside the site opens it directly. `hash`: e.g. `enroll`. Without a slug: the section's catalog.
+ */
+export function programPublicPath(program: ProgramLinkSubject, opts: { hash?: string; query?: string } = {}): string {
+  const section = pageSectionOf(program)
+  const slug = (program.slug ?? '').trim()
+  const base = slug ? publicProgramPath(section, slug) : `/${section}`
+  const query = opts.query ? (opts.query.startsWith('?') ? opts.query : `?${opts.query}`) : ''
+
+  return `${base}${query}${opts.hash ? `#${opts.hash}` : ''}`
+}
+
+/** The public page of a learning path, `/learning-paths/{slug}`: the same builder as a program's, so a path link is never hand-made. */
+export function learningPathPublicPath(path: { slug?: string | null }, opts: { hash?: string; query?: string } = {}): string {
+  return programPublicPath({ slug: path.slug, public_section: 'learning-paths' }, opts)
+}
+
+/** The absolute public address of a program or a path on this site's origin (what «نسخ الرابط» and «مشاركة» put on the clipboard). */
+export function absolutePublicUrl(path: string): string {
+  return `${currentOrigin()}${path}`
+}
+
+/** The page a WORKSHOP card opens: always `/workshops/{slug}`, the address that is copied and shared for a workshop. */
+export function workshopDetailPath(workshop: { slug: string }): string {
+  return publicProgramPath('workshops', workshop.slug)
+}
+
+/**
+ * Whether `/workshops/{slug}` shows the full program page (schedule, calendar, registration) for this row: every workshop the program
+ * form made (a one-session program). Only a legacy `program_type: 'workshop'` row, or a row whose type is unknown, keeps the older
+ * workshop page.
+ */
+export function workshopOpensProgramPage(workshop: { program_type?: string | null }): boolean {
   const type = (workshop.program_type ?? '').trim().toLowerCase()
 
-  return type !== '' && type !== 'workshop' ? `/courses/${slug}` : `/workshops/${slug}`
+  return type !== '' && type !== 'workshop'
 }
 
 function currentOrigin(): string {

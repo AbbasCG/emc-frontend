@@ -107,7 +107,7 @@ describe('the enroll call to action does not depend on a role', () => {
   })
 
   it('asks a visitor who is not signed in to join or log in', () => {
-    expect(resolveCourseEnrollCta({ ...base, isAuthenticated: false })).toMatchObject({ label: 'انضم والتحق الآن' })
+    expect(resolveCourseEnrollCta({ ...base, isAuthenticated: false })).toMatchObject({ label: 'الالتحاق بالدورة', href: '/login?redirect=%2Fcourses%2Fenglish-101' })
   })
 })
 

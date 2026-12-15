@@ -11,6 +11,7 @@ import {
   formatPathPrice,
   journeyStations,
 } from '@/pages/LearningPaths/learningPathDisplay'
+import { learningPathPublicPath } from '@/utils/programLinks'
 
 const PLACEHOLDER = 'bg-gradient-to-br from-deepBlue to-customBlue'
 const MAX_PATHS = 3
@@ -53,7 +54,7 @@ function TeaserCard({ path }: { path: LearningPath }) {
 
   return (
     <Link
-      to={`/learning-paths/${path.slug}`}
+      to={learningPathPublicPath(path)}
       className="group grid overflow-hidden rounded-2xl border border-line bg-white transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-brand-200 sm:grid-cols-[140px_1fr_auto]"
     >
       <div className="relative min-h-[120px] overflow-hidden sm:min-h-full">

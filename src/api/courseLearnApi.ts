@@ -32,6 +32,7 @@ import { normalizeAssignmentAttachments } from '@/utils/assignmentAttachments'
 import type { LmsModule } from '@/types/platform'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { normalizeAssignmentStatus, resolveLmsAssignmentSubmitId } from '@/utils/lmsAssignment'
+import { pickPublicSection } from '@/api/studentApi'
 
 function normalizeLearnAssignmentStatus(raw: string | null | undefined): AssignmentStatus {
   return normalizeAssignmentStatus(raw)
@@ -166,6 +167,7 @@ function buildCourseOverview(
     id,
     title,
     slug: o.slug != null ? str(o.slug) : null,
+    public_section: pickPublicSection(o.public_section),
     instructor_name:
       str(o.instructor_name) ||
       (o.instructor && typeof o.instructor === 'object' && !Array.isArray(o.instructor) ?

@@ -26,7 +26,7 @@ import type { Course } from '@/types'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { formatPrice } from '@/utils/course'
 import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
-import { workshopDetailPath } from '@/utils/programLinks'
+import { workshopDetailPath, programPublicPath } from '@/utils/programLinks'
 
 const trackPlacement = trackFunnelEvent as (name: string, props?: FunnelEventProps) => void
 
@@ -180,7 +180,7 @@ function scorePlacementPrograms(
       priceText: priceFormatted,
       instructor: c.instructor?.name || c.instructor_name || 'مدربو EMC المعتمدون',
       description: c.short_description || c.description || 'برنامج تدريبي تخصصي متدرج ينتهي بمشروع تطبيقي وشهادة معتمدة رسمياً.',
-      href: `/courses/${c.slug}`,
+      href: programPublicPath(c),
       ctaText: 'تفاصيل البرنامج والتسجيل',
       matchPercentage: Math.min(Math.max(score, 75), 97),
     })

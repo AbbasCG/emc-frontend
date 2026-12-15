@@ -1,5 +1,5 @@
 import type { CalendarEventRecord, CalendarEventType, CalendarFilterKind } from '@/types/phase7'
-import { programPath } from '@/utils/programLinks'
+import { programPath, programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
 
 const TZ = 'Europe/Amsterdam'
 
@@ -203,7 +203,7 @@ export function getCalendarProgramHref(
 ): string | null {
   if (event.type === 'learning_path') {
     const slug = event.learning_path?.slug
-    return slug ? `/learning-paths/${slug}` : null
+    return slug ? learningPathPublicPath({ slug }) : null
   }
 
   if (
@@ -213,7 +213,7 @@ export function getCalendarProgramHref(
     event.type !== 'program'
   ) {
     if (event.program_slug) return programPath(event.program_slug)
-    if (event.course?.slug) return `/courses/${event.course.slug}`
+    if (event.course?.slug) return programPublicPath(event.course)
     return null
   }
 
@@ -225,7 +225,7 @@ export function getCalendarProgramHref(
 
   // a program with its own public page is opened there, not through the course catalogue
   if (event.program_slug) return programPath(event.program_slug)
-  if (event.course?.slug) return `/courses/${event.course.slug}`
+  if (event.course?.slug) return programPublicPath(event.course)
   return sourceId ? `/courses/${sourceId}` : null
 }
 

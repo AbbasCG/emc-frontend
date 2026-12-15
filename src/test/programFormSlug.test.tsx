@@ -46,11 +46,17 @@ describe('program address preview', () => {
     mount()
     const title = await screen.findByLabelText('العنوان')
     await userEvent.type(title, 'ورشة Excel للمبتدئين')
-    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/programs/ورشة-excel-للمبتدئين')
+    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/courses/orsh-excel-llmbtdyyn')
     expect(screen.getByTestId('program-slug-hint')).toHaveTextContent('يُولَّد تلقائيًا من الاسم')
     // Arabic letters must join: no monospace font on the field or the preview
     expect(slugField().className).not.toMatch(/font-mono/)
     expect(screen.getByTestId('program-slug-preview').innerHTML).not.toMatch(/font-mono/)
+
+    // a one-session workshop is shared under /workshops
+    const kindSelect = screen.getAllByRole('combobox').find((el) => Array.from((el as HTMLSelectElement).options).some((o) => o.value === 'workshop')) as HTMLSelectElement
+    await userEvent.selectOptions(kindSelect, 'workshop')
+    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/workshops/orsh-excel-llmbtdyyn')
+    await userEvent.selectOptions(kindSelect, 'course')
 
     await userEvent.clear(title)
     await userEvent.type(title, 'Курс Excel')
@@ -71,10 +77,10 @@ describe('program address preview', () => {
   it('on edit, changing the slug says the old link keeps working', async () => {
     mount({ id: 91, title: 'دورة قائمة', slug: 'existing-course', status: 'draft', type: 'free', is_free: true } as unknown as Course)
     await waitFor(() => expect(slugField().value).toBe('existing-course'))
-    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/programs/existing-course')
+    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/courses/existing-course')
     await userEvent.clear(slugField())
     await userEvent.type(slugField(), 'التسويق الرقمي')
-    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/programs/التسويق-الرقمي')
+    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/courses/altsoyk-alrkmy')
     expect(screen.getByTestId('program-slug-hint')).toHaveTextContent('الرابط القديم يبقى يعمل ويحوِّل إلى الجديد')
   })
 })
@@ -88,7 +94,7 @@ describe('restoring a local draft', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'استعادة' }))
     expect(screen.getByLabelText('العنوان')).toHaveValue('ورشة قديمة')
     expect(slugField().value).toBe('')
-    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/programs/ورشة-قديمة')
+    expect(screen.getByTestId('program-slug-preview')).toHaveTextContent('/courses/orsh-kdym')
   })
 
   it('a slug the admin typed in the draft is restored', async () => {
