@@ -677,10 +677,10 @@ export function CourseManagementDrawer({
             </Link>
             {joinPath ? (
               <>
-                <a href={joinPath} target="_blank" rel="noreferrer" className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
+                <a href={joinPath} target="_blank" rel="noreferrer" className="rounded-xl border border-navy/15 px-4 py-2 text-[11px] font-black text-navy">
                   صفحة الانضمام
                 </a>
-                <button type="button" onClick={() => void copyJoinLink()} className="rounded-xl border border-[#0C2A4B]/15 px-4 py-2 text-[11px] font-black text-[#0C2A4B]">
+                <button type="button" onClick={() => void copyJoinLink()} className="rounded-xl border border-navy/15 px-4 py-2 text-[11px] font-black text-navy">
                   نسخ الرابط
                 </button>
               </>
