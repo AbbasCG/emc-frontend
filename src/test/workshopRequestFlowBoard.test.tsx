@@ -30,7 +30,6 @@ vi.mock('@/api/tasksApi', () => ({
   updateTask: vi.fn(),
   addTaskComment: vi.fn(),
   commentOnMyTask: vi.fn(),
-  setMyTaskStatus: vi.fn(),
   toggleMyChecklist: vi.fn(),
 }))
 vi.mock('@/api/jobTitlesApi', () => ({ fetchDepartmentOptions: vi.fn(async () => []) }))

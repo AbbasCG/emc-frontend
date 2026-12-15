@@ -10,15 +10,13 @@ vi.mock('@/api/taskScopeApi', () => ({ fetchTaskScopeMembers: mocks.members }))
 vi.mock('react-hot-toast', () => ({ default: { success: mocks.toastSuccess, error: mocks.toastError } }))
 
 import TaskDetailPanel from '@/components/operations/TaskDetailPanel'
-import { OUTCOME_STATUSES, isCreditBearing, statusControl } from '@/lib/taskStatusTransitions'
-import { TASK_STATUS_ORDER } from '@/data/operationsLabels'
 import type { TaskActionResult, TaskAvailableAction } from '@/api/taskActionsApi'
 import type { OpsTask } from '@/types/operations'
 
 /**
  * A task's status is NEVER picked by hand any more: the window shows it, and the «الإجراء التالي» card offers the actions the server
  * lists for this viewer (`available_actions`), each posted to POST /operations/tasks/{id}/actions with the status the user saw.
- * (The old hand-pick rule below is kept: the workspace page still reads it.)
+ * The old hand-pick rule (`taskStatusTransitions`) and every free status write (`setMyTaskStatus`, the board status PATCH) are gone.
  */
 const task = (over: Partial<OpsTask> = {}): OpsTask => ({
   id: 12, title: 'تصميم منشور', description: 'وصف', department_id: '3', department_name: 'الإعلام', assignee_id: 7, assignee_name: 'سلمى',
@@ -59,33 +57,6 @@ const done = (status: string, message = 'تم.') => ({
 })
 const httpError = (status: number, data: Record<string, unknown>) =>
   new AxiosError('x', String(status), undefined, undefined, { status, statusText: '', headers: {}, config: {} as never, data })
-
-describe('the rule (mirrors the server)', () => {
-  it('a working task offers every status except the two outcomes', () => {
-    const c = statusControl(task(), false)
-    expect(c.mode).toBe('select')
-    if (c.mode !== 'select') return
-    expect(c.options).toEqual(TASK_STATUS_ORDER.filter((s) => !OUTCOME_STATUSES.includes(s)))
-    expect(c.options).toContain('needs_evaluation')
-    expect(c.options).not.toContain('completed')
-    expect(c.options).not.toContain('waiting_approval')
-  })
-
-  it.each<[string, Partial<OpsTask>]>([
-    ['awaiting approval', { status: 'waiting_approval' }],
-    ['completed', { status: 'completed' }],
-    ['evaluated but moved off waiting_approval', { status: 'in_progress', manager_approved_at: '2026-11-20T10:00:00Z' }],
-    ['approved by HR', { status: 'in_progress', hr_approved_at: '2026-11-21T10:00:00Z' }],
-  ])('%s: credit-bearing, read-only for a manager too', (_label, over) => {
-    expect(isCreditBearing(task(over))).toBe(true)
-    expect(statusControl(task(over), false)).toEqual({ mode: 'locked', reason: 'outcome-recorded' })
-  })
-
-  it('a member keeps their own reasons first: completed, then waiting for the acceptance', () => {
-    expect(statusControl(task({ status: 'completed' }), true)).toEqual({ mode: 'locked', reason: 'completed-member' })
-    expect(statusControl(task({ acceptance_status: 'pending', status: 'planning' }), true)).toEqual({ mode: 'locked', reason: 'pending-acceptance' })
-  })
-})
 
 describe('the task window: status badge + «الإجراء التالي»', () => {
   it('shows the status, never a status select, and opening the window posts nothing', async () => {

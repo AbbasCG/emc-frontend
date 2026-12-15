@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { TASK_STATUS_AR } from '@/data/operationsLabels'
 import { MY_WORK_COLUMNS, columnForTask, columnForTicket, type MyWorkColumnKey } from '@/lib/myWorkColumns'
 
 describe('columnForTicket: every ticket status has a column', () => {
@@ -96,5 +97,10 @@ describe('the column labels', () => {
     expect(columnForTask('idea', 'accepted')).toBe('ideas')
     expect(label.on_hold).toBe('مؤجلة / ملغاة')
     expect(label.closed).toBe('متعذّر / معتذر عنه')
+  })
+
+  it('the status badge of an `idea` task reads the same word as its column', () => {
+    expect(TASK_STATUS_AR.idea).toBe('جديدة')
+    expect(TASK_STATUS_AR.idea).toBe(MY_WORK_COLUMNS.find((c) => c.key === 'ideas')?.label)
   })
 })

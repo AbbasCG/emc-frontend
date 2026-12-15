@@ -8,7 +8,7 @@ import type {
 } from '@/types/operations'
 
 export const TASK_STATUS_AR: Record<TaskStatus, string> = {
-  idea: 'أفكار',
+  idea: 'جديدة', // the same word as the «جديدة» column of the boards (myWorkColumns `ideas`)
   under_review: 'قيد المراجعة',
   planning: 'قيد التخطيط',
   waiting_approval: 'بانتظار الاعتماد',

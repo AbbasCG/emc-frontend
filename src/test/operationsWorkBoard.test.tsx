@@ -39,7 +39,6 @@ vi.mock('@/api/tasksApi', () => ({
   updateTask: vi.fn(),
   addTaskComment: vi.fn(),
   commentOnMyTask: vi.fn(),
-  setMyTaskStatus: vi.fn(),
   toggleMyChecklist: vi.fn(),
 }))
 // The evaluation form itself is not under test here: only that finishing it sends the scores (as the `approve` action when the

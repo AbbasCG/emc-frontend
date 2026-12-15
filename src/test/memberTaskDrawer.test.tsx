@@ -16,7 +16,9 @@ vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), war
 
 import OpsTasksMyPage from '@/pages/operations/admin/OpsTasksMyPage'
 import OpsTasksKanbanPage from '@/pages/operations/admin/OpsTasksKanbanPage'
-import { acceptMyTask, commentOnMyTask, fetchMyTask, fetchMyTasks, setMyTaskStatus, toggleMyChecklist } from '@/api/tasksApi'
+import * as tasksApi from '@/api/tasksApi'
+import { acceptMyTask, commentOnMyTask, fetchMyTask, fetchMyTasks, toggleMyChecklist } from '@/api/tasksApi'
+import { MEMBER_ENDPOINTS } from '@/api/taskEndpoints'
 import { taskApiMessage } from '@/api/taskErrors'
 
 const httpError = (status: number, data: unknown = {}) =>
@@ -51,16 +53,17 @@ describe('own-only task endpoints (the real api layer)', () => {
     expect(t.checklist?.[0]).toMatchObject({ id: 5, label: 'خطوة أولى', done: false })
   })
 
-  it('comments with { comment }, ticks with { is_completed }, moves with PATCH /my-work/tasks/{id}/status', async () => {
+  it('comments with { comment }, ticks with { is_completed }; there is no free status write any more', async () => {
     http.post.mockResolvedValue({ data: { success: true } })
     http.put.mockResolvedValue({ data: { success: true } })
-    http.patch.mockResolvedValue({ data: { success: true } })
     await commentOnMyTask(12, 'تم')
     await toggleMyChecklist(12, 5, true)
-    await setMyTaskStatus(12, 'needs_evaluation')
     expect(http.post.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/comments', { comment: 'تم' }])
     expect(http.put.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/checklist/5', { is_completed: true }])
-    expect(http.patch.mock.calls[0].slice(0, 2)).toEqual(['/my-work/tasks/12/status', { status: 'needs_evaluation' }])
+    // the stage moves only through POST /operations/tasks/{id}/actions: the member endpoints send nothing for a status
+    expect('setMyTaskStatus' in tasksApi).toBe(false)
+    await MEMBER_ENDPOINTS.patch(12, { status: 'needs_evaluation' })
+    expect(http.patch).not.toHaveBeenCalled()
   })
 
   it('403 / 404 / 409 / 423 become Arabic, never the framework text', async () => {
@@ -68,10 +71,8 @@ describe('own-only task endpoints (the real api layer)', () => {
     await expect(fetchMyTask(12)).rejects.toThrow('ليست لديك صلاحية لهذا الإجراء على هذه المهمة.')
     http.get.mockRejectedValue(httpError(404, { message: 'Not Found' }))
     await expect(fetchMyTask(12)).rejects.toThrow('هذه المهمة غير موجودة أو لم تعد مسندة إليك.')
-    http.patch.mockRejectedValue(httpError(409, { message: 'Conflict' }))
-    await expect(setMyTaskStatus(12, 'planning')).rejects.toThrow('اقبل المهمة أولًا قبل تحريك حالتها.')
-    http.patch.mockRejectedValue(httpError(423, { message: 'Locked' }))
-    await expect(setMyTaskStatus(12, 'planning')).rejects.toThrow('هذه المهمة مقفلة ولا يمكن تحريكها.')
+    http.put.mockRejectedValue(httpError(423, { message: 'Locked' }))
+    await expect(toggleMyChecklist(12, 5, true)).rejects.toThrow('هذه المهمة مقفلة ولا يمكن تحريكها.')
     http.post.mockRejectedValue(httpError(409, { message: 'Conflict' }))
     await expect(acceptMyTask(12)).rejects.toThrow('لم تعد هذه المهمة بانتظار ردّك')
   })
