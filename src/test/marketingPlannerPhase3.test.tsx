@@ -616,7 +616,7 @@ describe('phase 3 follow-ups', () => {
     http.post.mockReturnValueOnce(
       ok({ created: 0, updated: 0, skipped: 1, revisions: 0, rows: [{ row: 2, piece_id: 7, result: 'stale', message: 'تغيّرت القطعة بعد المعاينة.' }] }),
     )
-    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد 1 مسودة' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد مسودة واحدة' }))
     const attention = await within(dialog).findByTestId('import-attention')
     expect(http.post.mock.calls[1][1]).toEqual({ decisions: [{ row: 2, action: 'apply' }, { row: 4, action: 'skip' }], confirm_pieces: [7] })
     expect(within(attention).getByText(/الصف 2 · تغيّرت القطعة منذ المعاينة: تغيّرت القطعة بعد المعاينة./)).toBeTruthy()
@@ -649,7 +649,7 @@ describe('phase 3 follow-ups', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'التالي: تأكيد الاستيراد' }))
     fireEvent.click(within(within(dialog).getByTestId('import-confirm')).getByLabelText(/فهمت أن المواد/))
     http.post.mockImplementationOnce(() => reject(410, { code: 'IMPORT_EXPIRED', message: 'انتهت صلاحية المعاينة.' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد 1 مسودة' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد مسودة واحدة' }))
     expect(await within(dialog).findByText('انتهت صلاحية المعاينة.')).toBeTruthy()
     http.post.mockReturnValueOnce(ok({ id: 31, status: 'preview', rows: [{ row: 2, group: 'new', title: 'ج' }] }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'إعادة المعاينة' }))
@@ -707,13 +707,33 @@ describe('review fixes', () => {
   it('Arabic counts, the published-of label, past instants, campaign switch and hand-picked platforms', () => {
     const { countLabel, NOUNS, publishedOfLabel, isPast } = display
     expect([0, 1, 2, 3, 10, 11, 100, 103, 111].map((n) => countLabel(n, NOUNS.piece))).toEqual([
-      '0 قطعة', '1 قطعة', '2 قطعتان', '3 قطع', '10 قطع', '11 قطعة', '100 قطعة', '103 قطع', '111 قطعة',
+      'لا قطع', 'قطعة واحدة', 'قطعتان', '3 قطع', '10 قطع', '11 قطعة', '100 قطعة', '103 قطع', '111 قطعة',
     ])
-    expect(countLabel(2, NOUNS.platform)).toBe('2 منصتان')
+    expect(countLabel(2, NOUNS.piece, 'acc')).toBe('قطعتين')
+    expect(countLabel(2, NOUNS.platform)).toBe('منصتان')
+    expect(countLabel(2, NOUNS.draft, 'acc')).toBe('مسودتين')
     expect(countLabel(5, NOUNS.draft)).toBe('5 مسودات')
+    expect(countLabel(1, NOUNS.row)).toBe('صف واحد')
     expect(countLabel(12, NOUNS.row)).toBe('12 صفًا')
+    expect(countLabel(1, NOUNS.revision)).toBe('مسودة تعديل واحدة')
+    expect(countLabel(2, NOUNS.campaign)).toBe('حملتان')
+    expect(countLabel(8, NOUNS.campaign)).toBe('8 حملات')
     expect(publishedOfLabel(2, 5)).toBe('منشور 2 من 5 نسخ')
-    expect(publishedOfLabel(0, 1)).toBe('منشور 0 من 1 نسخة')
+    expect(publishedOfLabel(1, 2)).toBe('منشور 1 من نسختين')
+    expect(publishedOfLabel(0, 1)).toBe('منشور 0 من نسخة واحدة')
+    expect(publishedOfLabel(0, 0)).toBe('لا نسخ بعد')
+    expect(planModel.createdDraftsLabel(1)).toBe('أُنشئت مسودة واحدة')
+    expect(planModel.createdDraftsLabel(2)).toBe('أُنشئت مسودتان')
+    expect(planModel.createdDraftsLabel(0)).toBe('لم تُنشأ مسودات')
+    expect(planModel.createDraftsLabel(0)).toBe('إنشاء المسودات')
+    // The import result: only the clauses that count something, each number agreeing with its noun and case.
+    expect(importModel.resultSentence({ created: 2, updated: 0, revisions: 1, campaigns_created: 8, skipped: 1 })).toBe(
+      'أُنشئت قطعتان، وأُنشئت مسودة تعديل واحدة لقطع منشورة، وأُنشئت 8 حملات من أسماء الورش في الملف، وتُخطّي صف واحد. كل ما استُورد محفوظ كمسودات.',
+    )
+    expect(importModel.resultSentence({ created: 1, updated: 11, revisions: 0, campaigns_created: 0, skipped: 0 })).toBe('أُنشئت قطعة واحدة، وحُدِّثت 11 قطعة. كل ما استُورد محفوظ كمسودات.')
+    expect(importModel.resultSentence({ created: 0, updated: 0, revisions: 0, campaigns_created: 0, skipped: 3 })).toBe('لم تُطبَّق أي قطعة، وتُخطّي 3 صفوف.')
+    expect(api.normalizeImportRow({ row: 2 }).platforms_not_removed).toEqual([])
+    expect(api.normalizeImportRow({ row: 2, platforms_not_removed: ['facebook', 'nope', 'whatsapp'] }).platforms_not_removed).toEqual(['facebook', 'whatsapp'])
     expect(isPast(PAST)).toBe(true)
     expect(isPast('2999-01-01T00:00:00Z')).toBe(false)
     expect(isPast(null)).toBe(false)
@@ -840,10 +860,65 @@ describe('review fixes', () => {
     http.post.mockReturnValueOnce(
       ok({ created: 0, rows: [{ row: 2, result: 'needs_confirmation', message: 'أكّد القطعة.' }, { row: 3, result: 'conflict', message: null }, { row: 4, result: 'created' }] }),
     )
-    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد 1 مسودة' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد مسودة واحدة' }))
     const box = await within(dialog).findByTestId('import-attention')
     expect(box.textContent).toContain('صفوف لم تُطبَّق: 2')
     expect(within(box).getByText('الصف 2 · يحتاج تأكيد القطعة: أكّد القطعة.')).toBeTruthy()
     expect(within(box).getByText('الصف 3 · يحتاج قرارًا')).toBeTruthy()
+  })
+})
+
+describe('last fixes', () => {
+  async function preview(answer: Raw) {
+    serve({ moduleCan: { import: true } })
+    renderPlanner('/dashboard/marketing/planner/import')
+    const dialog = await screen.findByTestId('import-dialog')
+    http.post.mockReturnValueOnce(ok(answer))
+    await act(async () => {
+      fireEvent.change(dialog.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'plan.xlsx')] } })
+    })
+    await within(dialog).findByText('تمت القراءة')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'التالي: معاينة ومطابقة' }))
+
+    return dialog
+  }
+
+  it('an all-unchanged preview (not marked identical) closes with «إغلاق» and no prompt; kept platforms are explained', async () => {
+    const dialog = await preview({
+      id: 70,
+      status: 'preview',
+      identical: false,
+      rows: [
+        { row: 2, group: 'unchanged', title: 'إعلان', platforms_not_removed: ['facebook', 'linkedin'] },
+        { row: 3, title: 'ملغاة', conflict: { code: 'piece_cancelled' } },
+      ],
+    })
+    expect(within(dialog).getByTestId('import-nothing')).toBeTruthy()
+    expect(within(dialog).getByTestId('import-platforms-kept')).toBeTruthy()
+    expect(within(dialog).getByTestId('import-row-2-kept').textContent).toContain('حذف منصة من ملف Excel لا يحذفها من البطاقة — تبقى: فيسبوك، لينكدإن')
+    expect(within(dialog).queryByRole('button', { name: 'التالي: تأكيد الاستيراد' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'رجوع' })).toBeNull()
+    http.post.mockReturnValueOnce(ok(null))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق' }))
+    expect(screen.queryByRole('button', { name: 'تجاهل وإغلاق' })).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner'))
+    expect(http.post).toHaveBeenLastCalledWith('/marketing/content/imports/70/discard', {}, expect.anything())
+  })
+
+  it('a preview with a row to apply still asks before closing; update rows show the kept platforms; the button reads «استيراد مسودتين»', async () => {
+    const dialog = await preview({
+      id: 71,
+      status: 'preview',
+      rows: [
+        { row: 2, group: 'new', title: 'ج' },
+        { row: 3, group: 'update', piece_id: 7, title: 'ت', platforms_not_removed: ['whatsapp'], diffs: [{ field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب' }] },
+      ],
+    })
+    expect(within(dialog).getByTestId('import-row-3-kept').textContent).toContain('تبقى: واتساب')
+    expect(within(dialog).queryByTestId('import-nothing')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'التالي: تأكيد الاستيراد' }))
+    expect(within(dialog).getByRole('button', { name: 'استيراد مسودتين' })).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق النافذة' }))
+    expect(await screen.findByRole('button', { name: 'تجاهل وإغلاق' })).toBeTruthy()
   })
 })

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
 import { countLabel, NOUNS } from '../contentDisplay'
 import ImportPreview from './ImportPreview'
-import { ATTENTION_RESULTS, attentionList, confirmCounts, confirmPayload, initialChoices, undecidedRows, type Choices, type RowChoice } from './importModel'
+import { ATTENTION_RESULTS, attentionList, confirmCounts, confirmPayload, hasApplicableRows, initialChoices, resultSentence, undecidedRows, type Choices, type RowChoice } from './importModel'
 
 const STEPS = ['رفع الملف', 'معاينة ومطابقة', 'تأكيد الاستيراد'] as const
 const ACCEPT = '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
@@ -148,8 +148,12 @@ export default function ImportDialog({
   }
 
   const identical = batch?.identical === true
-  // Only a preview with something to import is worth a «تجاهل التغييرات؟»: a failed upload or «لا تغييرات» closes at once.
-  const dirty = batch !== null && !identical && result === null
+  // Nothing in the preview could be applied (all unchanged / cancelled): read-only, closed with «إغلاق».
+  const nothingToApply = batch !== null && !hasApplicableRows(batch)
+  const closeOnly = identical || nothingToApply
+  // Only a preview with a row that could be applied is worth a «تجاهل التغييرات؟»; a failed upload, «لا تغييرات» or an
+  // all-unchanged preview closes at once.
+  const dirty = batch !== null && !nothingToApply && result === null
   const attention = result ? attentionList(result) : []
   const readOnly = canImport === false
 
@@ -199,13 +203,13 @@ export default function ImportDialog({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="truncate text-[12px] font-bold text-ink-400">{file?.name ?? ''}</span>
               <div className="flex flex-wrap gap-2">
-                {step > 1 && !identical && <EmcButton variant="secondary" onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))} disabled={busy}>رجوع</EmcButton>}
-                {(step === 1 || identical) && <EmcButton variant="secondary" onClick={requestClose} disabled={busy || uploading}>{(identical && step === 2) || readOnly ? 'إغلاق' : 'إلغاء'}</EmcButton>}
+                {step > 1 && !closeOnly && <EmcButton variant="secondary" onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))} disabled={busy}>رجوع</EmcButton>}
+                {(step === 1 || closeOnly) && <EmcButton variant="secondary" onClick={requestClose} disabled={busy || uploading}>{(closeOnly && step === 2) || readOnly ? 'إغلاق' : 'إلغاء'}</EmcButton>}
                 {step === 1 && !readOnly && <EmcButton variant="dark" onClick={() => setStep(2)} disabled={!batch || uploading}>التالي: معاينة ومطابقة</EmcButton>}
-                {step === 2 && !identical && <EmcButton variant="dark" onClick={() => setStep(3)} disabled={undecided.length > 0}>التالي: تأكيد الاستيراد</EmcButton>}
+                {step === 2 && !closeOnly && <EmcButton variant="dark" onClick={() => setStep(3)} disabled={undecided.length > 0}>التالي: تأكيد الاستيراد</EmcButton>}
                 {step === 3 && (
                   <EmcButton variant="dark" onClick={() => void confirm()} loading={busy} disabled={!ack || total === 0}>
-                    {`استيراد ${countLabel(total, NOUNS.draft)}`}
+                    {total > 0 ? `استيراد ${countLabel(total, NOUNS.draft, 'acc')}` : 'استيراد'}
                   </EmcButton>
                 )}
               </div>
@@ -231,10 +235,7 @@ export default function ImportDialog({
           <CheckCircle2 size={40} className="mx-auto text-success" aria-hidden="true" />
           <h3 className="text-lg font-black text-navy">تم الاستيراد</h3>
           <p className="text-[13px] font-bold text-ink-500">
-            أُنشئت {countLabel(result.created, NOUNS.piece)} وحُدِّثت {countLabel(result.updated, NOUNS.piece)}
-            {result.revisions > 0 ? ` · مسودات تعديل لقطع منشورة: ${result.revisions}` : ''}
-            {result.campaigns_created > 0 ? ` · حملات جديدة: ${result.campaigns_created}` : ''}
-            {result.skipped > 0 ? ` · صفوف تُخطّيت: ${result.skipped}` : ''}. كل ما استُورد محفوظ كمسودات.
+            {resultSentence(result)}
           </p>
           {attention.length > 0 && (
             <div className="mx-auto max-w-xl space-y-2 rounded-2xl bg-accent-50 p-3 text-right ring-1 ring-accent-200" data-testid="import-attention">
@@ -320,6 +321,11 @@ export default function ImportDialog({
 
       {!result && step === 2 && batch && !identical && (
         <div className="space-y-3">
+          {nothingToApply && (
+            <p role="status" className="rounded-xl bg-ink-50 px-3 py-2 text-[13px] font-bold text-ink-600 ring-1 ring-ink-100" data-testid="import-nothing">
+              لا شيء لاستيراده: كل صفوف الملف بلا تغيير أو لن تُستورد.
+            </p>
+          )}
           {undecided.length > 0 && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-50 px-3 py-2 ring-1 ring-accent-200">
               <p className="text-[13px] font-bold text-accent-900">صفوف تحتاج قرارًا قبل المتابعة: {undecided.length}</p>

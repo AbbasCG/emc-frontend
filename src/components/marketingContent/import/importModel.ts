@@ -1,5 +1,5 @@
 import { PLATFORM_LABELS, PLATFORMS, type ConfirmationReason, type ImportBatch, type ImportDecision, type ImportDiffValue, type ImportResultRow, type ImportRow } from '@/api/marketingContentApi'
-import { meccaNlAt } from '../contentDisplay'
+import { countLabel, meccaNlAt, NOUNS } from '../contentDisplay'
 
 /**
  * Decisions of the import preview (pure). A row's choice:
@@ -50,7 +50,7 @@ export function isApplied(row: ImportRow, choice: RowChoice | undefined): boolea
 }
 
 /** Rows the confirm body speaks about (unchanged and informational skips need no decision). */
-const decidable = (r: ImportRow) => r.group === 'new' || r.group === 'update' || r.group === 'conflict'
+export const decidable = (r: ImportRow) => r.group === 'new' || r.group === 'update' || r.group === 'conflict'
 
 /**
  * The confirm body: an explicit decision for EVERY decidable row — 'apply' for the ticked ones (with the campaign choice of a
@@ -154,4 +154,26 @@ export function diffText(field: string, value: ImportDiffValue): string {
   if (field.endsWith('_at')) return meccaNlAt(value) || value
 
   return value
+}
+
+/** A preview with at least one row that could be applied (new, update — confirmations included — or a conflict). */
+export function hasApplicableRows(batch: ImportBatch): boolean {
+  return batch.rows.some(decidable)
+}
+
+/**
+ * The result in one sentence, each clause only when it counts something: «أُنشئت قطعتان، وحُدِّثت 3 قطع، وتُخطّي صف واحد.»
+ * Nothing created or updated: «لم تُطبَّق أي قطعة».
+ */
+export function resultSentence(r: { created: number; updated: number; revisions: number; campaigns_created: number; skipped: number }): string {
+  const clauses: string[] = []
+  if (r.created > 0) clauses.push(`أُنشئت ${countLabel(r.created, NOUNS.piece)}`)
+  if (r.updated > 0) clauses.push(`حُدِّثت ${countLabel(r.updated, NOUNS.piece)}`)
+  if (r.revisions > 0) clauses.push(`أُنشئت ${countLabel(r.revisions, NOUNS.revision)} لقطع منشورة`)
+  if (r.campaigns_created > 0) clauses.push(`أُنشئت ${countLabel(r.campaigns_created, NOUNS.campaign)} من أسماء الورش في الملف`)
+  if (r.skipped > 0) clauses.push(`تُخطّي ${countLabel(r.skipped, NOUNS.row)}`)
+  if (r.created + r.updated + r.revisions === 0) clauses.unshift('لم تُطبَّق أي قطعة')
+  const sentence = clauses.join('، و')
+
+  return r.created + r.updated + r.revisions > 0 ? `${sentence}. كل ما استُورد محفوظ كمسودات.` : `${sentence}.`
 }

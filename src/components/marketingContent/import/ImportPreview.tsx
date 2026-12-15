@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { AlertTriangle, Info, PenLine } from 'lucide-react'
-import { IMPORT_GROUP_LABELS, type ImportBatch, type ImportRow } from '@/api/marketingContentApi'
+import { IMPORT_GROUP_LABELS, PLATFORM_LABELS, type ImportBatch, type ImportRow } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { PlatformMark, StageChip } from '../ContentBits'
 import { CONFIRMATION_CHIPS, confirmationLabel, confirmationText, conflictOptions, diffText, isEditConflict, type Choices, type RowChoice } from './importModel'
@@ -28,6 +28,12 @@ export default function ImportPreview({ batch, choices, onChoice }: { batch: Imp
         <Tile label="تحتاج قرارًا" value={s.conflicts} warn={s.conflicts > 0} />
         <Tile label="ليست في الملف" value={s.not_in_file} />
       </dl>
+      {batch.rows.some((r) => r.platforms_not_removed.length > 0) && (
+        <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[13px] font-bold text-brand-700 ring-1 ring-brand-200" data-testid="import-platforms-kept">
+          <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          حذف منصة من ملف Excel لا يحذفها من البطاقة؛ المنصات المحذوفة من الملف تبقى كما هي، وتُزال من البطاقة نفسها إن لزم.
+        </p>
+      )}
       <p className="flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900 ring-1 ring-accent-200">
         <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span><b>كل المواد ستُحفظ كمسودات.</b> لا يُعتمد أو يُجدول شيء تلقائيًا، والموعد والسعر ورابط البرنامج تُقرأ من سجل EMC.</span>
@@ -65,7 +71,12 @@ export default function ImportPreview({ batch, choices, onChoice }: { batch: Imp
         <details className="rounded-2xl bg-white p-3 ring-1 ring-ink-100">
           <summary className="cursor-pointer text-[14px] font-black text-navy emc-focus-ring">{IMPORT_GROUP_LABELS.unchanged} ({unchanged.length})</summary>
           <ul className="mt-2 space-y-1 text-[12px] font-bold text-ink-500">
-            {unchanged.map((r) => <li key={r.row}>الصف {r.row} · {r.title}{r.piece_ref ? ` · ${r.piece_ref}` : ''}</li>)}
+            {unchanged.map((r) => (
+              <li key={r.row} data-testid={`import-row-${r.row}`}>
+                الصف {r.row} · {r.title}{r.piece_ref ? ` · ${r.piece_ref}` : ''}
+                <KeptPlatforms row={r} />
+              </li>
+            ))}
           </ul>
         </details>
       )}
@@ -123,6 +134,7 @@ function RowShell({ row, children }: { row: ImportRow; children?: ReactNode }) {
         {row.undated && <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">تاريخ الورشة غير محدد</span>}
         {row.platforms.map((p) => <PlatformMark key={p} platform={p} />)}
       </div>
+      <KeptPlatforms row={row} />
       {row.notes.length > 0 && (
         <ul className="space-y-0.5 text-[12px] font-bold text-ink-500">
           {row.notes.map((n) => (
@@ -135,6 +147,18 @@ function RowShell({ row, children }: { row: ImportRow; children?: ReactNode }) {
       )}
       <RowTitle.Provider value={titleId}>{children}</RowTitle.Provider>
     </li>
+  )
+}
+
+/** «حذف منصة من ملف Excel لا يحذفها من البطاقة — تبقى: …» (new, update and unchanged rows alike). */
+function KeptPlatforms({ row }: { row: ImportRow }) {
+  if (row.platforms_not_removed.length === 0) return null
+
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-[12px] font-bold text-brand-700" data-testid={`import-row-${row.row}-kept`}>
+      <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+      حذف منصة من ملف Excel لا يحذفها من البطاقة — تبقى: {row.platforms_not_removed.map((p) => PLATFORM_LABELS[p]).join('، ')}
+    </p>
   )
 }
 
