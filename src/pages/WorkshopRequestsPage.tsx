@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  Inbox,
   Loader2,
   RefreshCw,
   Search,
@@ -15,31 +16,18 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
-  approveWorkshopRequest,
+  approveWorkshopRequestStep,
   fetchAdminWorkshopRequests,
-  rejectWorkshopRequest,
+  rejectWorkshopRequestStep,
+  STEP_ALREADY_PROCESSED_MESSAGE,
+  WorkshopFlowError,
   type WorkshopRequestDetail,
   type WorkshopRequestsPage as WRPage,
 } from '../api/workshopRequestsApi'
+import { usePageAccess } from '@/contexts/PageAccessContext'
+import { REJECTION_NOTICES_PATH } from '@/components/workshopRequests/flowFormat'
 import { useAuth } from '../contexts/AuthContext'
-import type { User } from '../types'
 import { cn } from '@/lib/utils'
-
-const ROLE_TO_DEPT: Record<string, string> = {
-  quality_manager:    'quality_governance',
-  finance_manager:    'finance',
-  marketing_manager:  'media_marketing',
-  executive_admin:    'executive_admin',
-  programs_manager:   'programs_tracks',
-  operations_manager: 'operations',
-}
-
-function getEffectiveDept(user: User | null): string | null {
-  if (!user) return null
-  const role = user.role ?? ''
-  if (ROLE_TO_DEPT[role]) return ROLE_TO_DEPT[role]
-  return user.department ?? null
-}
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -88,7 +76,7 @@ function QuickRejectModal({
     if (!notes.trim()) { setErr('يرجى كتابة سبب الرفض.'); return }
     setLoading(true); setErr('')
     try { await onConfirm(notes) }
-    catch { setErr('حدث خطأ، يرجى المحاولة مرة أخرى.') }
+    catch (e) { setErr(e instanceof WorkshopFlowError ? e.message : 'حدث خطأ، يرجى المحاولة مرة أخرى.') }
     finally { setLoading(false) }
   }
 
@@ -167,6 +155,9 @@ export default function WorkshopRequestsPage() {
   const [error, setError] = useState('')
   const [rejectTarget, setRejectTarget] = useState<WorkshopRequestDetail | null>(null)
   const [actionMsg, setActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [actingId, setActingId] = useState<number | null>(null)
+  const acting = useRef(false)
+  const { canAccessPath } = usePageAccess()
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /** Imperative refresh from an event handler — outside any effect, so the synchronous
@@ -220,27 +211,44 @@ export default function WorkshopRequestsPage() {
     }, 350)
   }
 
+  /** Quick approve from the list: carries the step the row shows; one call at a time. */
   async function handleQuickApprove(req: WorkshopRequestDetail) {
+    if (acting.current) return
+    acting.current = true
+    setActingId(req.id)
     setActionMsg(null)
     try {
-      await approveWorkshopRequest(req.id)
+      await approveWorkshopRequestStep(req.id, { expectedStep: req.current_step })
       setActionMsg({ type: 'success', text: `تمت الموافقة على "${req.program_name}" وتحويله للمرحلة التالية.` })
-      await load()
-    } catch {
-      setActionMsg({ type: 'error', text: 'فشلت عملية الموافقة. يرجى المحاولة من صفحة التفاصيل.' })
+    } catch (e) {
+      const err = e instanceof WorkshopFlowError ? e : null
+      setActionMsg(
+        err?.alreadyProcessed ?
+          { type: 'success', text: STEP_ALREADY_PROCESSED_MESSAGE }
+        : { type: 'error', text: err?.message ?? 'فشلت عملية الموافقة. يرجى المحاولة من صفحة التفاصيل.' },
+      )
+    } finally {
+      acting.current = false
+      setActingId(null)
     }
+    await load()
   }
 
-  async function handleQuickReject(req: WorkshopRequestDetail, notes: string) {
-    await rejectWorkshopRequest(req.id, notes)
+  async function handleQuickReject(req: WorkshopRequestDetail, reason: string) {
+    try {
+      await rejectWorkshopRequestStep(req.id, { expectedStep: req.current_step, reason })
+      setActionMsg({ type: 'success', text: `تم رفض "${req.program_name}".` })
+    } catch (e) {
+      if (!(e instanceof WorkshopFlowError && e.alreadyProcessed)) throw e
+      setActionMsg({ type: 'success', text: STEP_ALREADY_PROCESSED_MESSAGE })
+    }
     setRejectTarget(null)
-    setActionMsg({ type: 'success', text: `تم رفض "${req.program_name}".` })
     await load()
   }
 
   const requests = data?.data ?? []
   const deptLabel = DEPT_LABELS[user?.department ?? ''] ?? user?.department ?? user?.role ?? ''
-  const isAdmin = ['admin', 'super_admin', 'executive_admin'].includes(user?.role ?? '')
+  const queueAllowed = canAccessPath(REJECTION_NOTICES_PATH) === true
 
   return (
     <main dir="rtl" className="min-h-screen bg-gradient-to-br from-[#f1f5f9] via-white to-[#0077B6]/[0.05] pb-20 pt-[5.25rem]">
@@ -273,6 +281,15 @@ export default function WorkshopRequestsPage() {
                 <span className="rounded-2xl bg-[#0077B6]/30 px-3 py-1.5 text-[11px] font-black text-white">
                   {data.total} طلب
                 </span>
+              )}
+              {queueAllowed && (
+                <Link
+                  to={REJECTION_NOTICES_PATH}
+                  className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] font-black text-white/90 transition hover:bg-white/20"
+                >
+                  <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+                  الرفض بانتظار الإبلاغ
+                </Link>
               )}
               <button
                 type="button"
@@ -414,14 +431,12 @@ export default function WorkshopRequestsPage() {
                         color: 'bg-slate-100 text-slate-600 ring-slate-200',
                       }
                       const isFinal = ['final_approved', 'rejected'].includes(req.workflow_status)
-                      // Use backend-computed can_act when available; fall back to client-side check
-                      const effectiveDept = getEffectiveDept(user)
-                      const isCurrentDept = effectiveDept !== null && effectiveDept === req.current_department
-                      const isExecStep7 = req.current_step === 7 &&
-                        (user?.role === 'executive_admin' || user?.role === 'super_admin')
-                      const canQuickAct = !isFinal && !req.is_history_viewer &&
-                        (isAdmin || req.can_act === true || isCurrentDept || isExecStep7)
+                      // The server decides (`can_act`: false at the marketing step, which only acknowledges). The programs step
+                      // (needs its linked program) and the operations step (needs the schedule) are decided on the request page.
+                      const canQuickAct = !isFinal && req.can_act === true
+                      const canQuickApprove = canQuickAct && req.current_step !== 2 && req.current_step !== 3
                       const isHistoryViewer = req.is_history_viewer === true && !isFinal
+                      const noticeOpen = req.workflow_status === 'rejected' && (req.rejection_notice_status === 'pending' || req.rejection_notice_status === 'failed')
 
                       return (
                         <motion.tr
@@ -451,9 +466,12 @@ export default function WorkshopRequestsPage() {
                             </span>
                           </td>
                           <td className="py-4 pe-3">
-                            <span className={cn('rounded-xl px-2.5 py-1 text-[11px] font-black ring-1', wfMeta.color)}>
-                              {wfMeta.label}
+                            <span className={cn('inline-block max-w-[220px] rounded-xl px-2.5 py-1 text-[11px] font-black ring-1', wfMeta.color)}>
+                              {req.status_label ?? wfMeta.label}
                             </span>
+                            {noticeOpen && !req.status_label ?
+                              <span className="mt-1 block text-[10px] font-black text-amber-700">بانتظار إبلاغ مقدم الطلب</span>
+                            : null}
                           </td>
                           <td className="py-4 pe-3 text-[12px] font-semibold tabular-nums text-slate-400">
                             {req.created_at
@@ -466,17 +484,22 @@ export default function WorkshopRequestsPage() {
                             <div className="flex items-center justify-center gap-1.5">
                               {canQuickAct && (
                                 <>
+                                  {canQuickApprove && (
                                   <button
                                     type="button"
                                     title="موافقة سريعة"
+                                    aria-label={`موافقة سريعة على ${req.program_name}`}
+                                    disabled={actingId !== null}
                                     onClick={(e) => { e.stopPropagation(); void handleQuickApprove(req) }}
                                     className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70 transition hover:bg-emerald-500 hover:text-white hover:ring-emerald-500"
                                   >
-                                    <Check className="h-4 w-4" />
+                                    {actingId === req.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                                   </button>
+                                  )}
                                   <button
                                     type="button"
                                     title="رفض"
+                                    aria-label={`رفض ${req.program_name}`}
                                     onClick={(e) => { e.stopPropagation(); setActionMsg(null); setRejectTarget(req) }}
                                     className="grid h-8 w-8 place-items-center rounded-xl bg-red-50 text-red-500 ring-1 ring-red-200/70 transition hover:bg-red-500 hover:text-white hover:ring-red-500"
                                   >

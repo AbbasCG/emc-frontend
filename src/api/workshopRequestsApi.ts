@@ -54,6 +54,118 @@ export interface WorkshopRequestDetail {
   can_act?: boolean
   is_history_viewer?: boolean
   selected_date_option?: number | null
+  workshop_image_url?: string | null
+  approved_date?: string | null
+  approved_time?: string | null
+  approved_date_option?: number | null
+  status_label?: string | null
+  rejection_notice_status?: RejectionNoticeStatus | null
+  /** The request's path, computed by the server for the viewer (detail endpoints only). */
+  flow?: WorkshopRequestFlow | null
+}
+
+// ── The request's path («تسلسل الطلب») — the `flow` block of the detail endpoints ──────────────────────────
+
+export type FlowStepStatus = 'approved' | 'rejected' | 'pending' | 'upcoming' | 'skipped' | 'acknowledged' | 'returned'
+export type RejectionNoticeStatus = 'pending' | 'sending' | 'sent' | 'failed'
+
+export interface FlowPerson {
+  id: number
+  name: string
+}
+
+export interface FlowStep {
+  number: number
+  key: string
+  label: string
+  status: FlowStepStatus | string
+  status_label: string | null
+  actor: FlowPerson | null
+  actor_name: string | null
+  acted_at: string | null
+  notes: string | null
+  is_current: boolean
+}
+
+export interface FlowScheduleOption {
+  option: number
+  date: string | null
+  time: string | null
+}
+
+export interface FlowSchedule {
+  approved_date: string | null
+  approved_time: string | null
+  approved_date_option: number | null
+  is_custom: boolean
+  set_by: FlowPerson | null
+  set_at: string | null
+  options: FlowScheduleOption[]
+}
+
+export interface FlowLinkedProgram {
+  id: number
+  title: string
+  slug: string | null
+  program_type: string | null
+}
+
+export interface FlowMarketingTask {
+  id: number
+  title: string
+  status: string | null
+  acceptance_status: string | null
+  assigned_to: FlowPerson | null
+  assigned_to_name: string | null
+  department_id: number | null
+}
+
+export interface RejectionNotice {
+  status: RejectionNoticeStatus | null
+  status_label: string | null
+  text: string | null
+  sent_by: FlowPerson | null
+  sent_at: string | null
+  error: string | null
+}
+
+export interface FlowRejection {
+  step: number | null
+  department_key: string | null
+  department_label: string | null
+  rejected_by: FlowPerson | null
+  rejected_at: string | null
+  reason: string | null
+  status_label: string | null
+  notice: RejectionNotice
+}
+
+export interface FlowActions {
+  can_approve: boolean
+  can_reject: boolean
+  can_link_program: boolean
+  can_set_schedule: boolean
+  can_marketing_acknowledge: boolean
+  can_send_rejection: boolean
+  can_open_marketing_task: boolean
+}
+
+export interface WorkshopRequestFlow {
+  current_step: number
+  current_department: string | null
+  workflow_status: string
+  status_label: string | null
+  is_closed: boolean
+  is_paid: boolean
+  steps: FlowStep[]
+  schedule: FlowSchedule
+  linked_program: FlowLinkedProgram | null
+  marketing_task: FlowMarketingTask | null
+  marketing_acknowledged_by: FlowPerson | null
+  marketing_acknowledged_at: string | null
+  rejection: FlowRejection | null
+  images: { workshop_image_url: string | null; speaker_photo_url: string | null }
+  actions: FlowActions
 }
 
 export interface WorkflowHistoryResponse {
@@ -199,6 +311,9 @@ export async function fetchAdminWorkshopRequestDetail(id: number): Promise<Works
   const res = await apiClient.get<{ data: WorkshopRequestDetail; can_act?: boolean; is_history_viewer?: boolean }>(`/admin/workshop-requests/${id}`, silent)
   const payload = res.data as unknown as Record<string, unknown>
   const detail = (payload.data ?? payload) as WorkshopRequestDetail
+  if (detail && typeof detail === 'object' && 'flow' in detail) {
+    detail.flow = parseWorkshopFlow(detail.flow)
+  }
   if (typeof payload.can_act === 'boolean') {
     detail.can_act = payload.can_act
   }
@@ -208,6 +323,7 @@ export async function fetchAdminWorkshopRequestDetail(id: number): Promise<Works
   return detail
 }
 
+/** @deprecated No `expected_step` and no schedule/link rules: use `approveWorkshopRequestStep`. Kept for older callers. */
 export async function approveWorkshopRequest(
   id: number,
   notes?: string,
@@ -219,6 +335,7 @@ export async function approveWorkshopRequest(
   return res.data
 }
 
+/** @deprecated Sends the legacy `notes` field: use `rejectWorkshopRequestStep` (reason + expected_step). */
 export async function rejectWorkshopRequest(id: number, notes?: string): Promise<{ message: string }> {
   const res = await apiClient.post<{ message: string }>(`/admin/workshop-requests/${id}/reject`, { notes })
   return res.data
@@ -325,5 +442,338 @@ export async function fetchWorkshopRequestProgramPrefill(id: number, signal?: Ab
     const status = axios.isAxiosError(e) ? e.response?.status ?? null : null
     const body = axios.isAxiosError(e) && isObj(e.response?.data) ? e.response.data : {}
     return { ok: false, status, code: typeof body.code === 'string' ? body.code : null }
+  }
+}
+
+// ── The request path: flow parsing, transitions, rejection notices ──────────────────────────────────────────
+
+const person = (v: unknown): FlowPerson | null => {
+  if (!isObj(v)) return null
+  const id = numOrNull(v.id)
+  const name = text(v.name)
+  return id !== null && name ? { id, name } : null
+}
+const textOrNull = (v: unknown): string | null => text(v) || null
+const bool = (v: unknown): boolean => v === true
+
+const NOTICE_STATUSES: readonly RejectionNoticeStatus[] = ['pending', 'sending', 'sent', 'failed']
+const noticeStatus = (v: unknown): RejectionNoticeStatus | null =>
+  NOTICE_STATUSES.includes(v as RejectionNoticeStatus) ? (v as RejectionNoticeStatus) : null
+
+function parseNotice(raw: unknown): RejectionNotice {
+  const n = isObj(raw) ? raw : {}
+  return {
+    status: noticeStatus(n.status),
+    status_label: textOrNull(n.status_label),
+    text: typeof n.text === 'string' ? n.text : null,
+    sent_by: person(n.sent_by),
+    sent_at: textOrNull(n.sent_at),
+    error: textOrNull(n.error),
+  }
+}
+
+/** The `flow` block, read defensively: a field the server did not send becomes its «nothing» value, never a crash. */
+export function parseWorkshopFlow(raw: unknown): WorkshopRequestFlow | null {
+  if (!isObj(raw)) return null
+  const steps: FlowStep[] = (Array.isArray(raw.steps) ? raw.steps : []).filter(isObj).map((s) => ({
+    number: numOrNull(s.number) ?? 0,
+    key: text(s.key),
+    label: text(s.label),
+    status: text(s.status) || 'upcoming',
+    status_label: textOrNull(s.status_label),
+    actor: person(s.actor),
+    actor_name: textOrNull(s.actor_name) ?? person(s.actor)?.name ?? null,
+    acted_at: textOrNull(s.acted_at),
+    notes: textOrNull(s.notes),
+    is_current: bool(s.is_current),
+  }))
+  const sch = isObj(raw.schedule) ? raw.schedule : {}
+  const lp = isObj(raw.linked_program) ? raw.linked_program : null
+  const mt = isObj(raw.marketing_task) ? raw.marketing_task : null
+  const rj = isObj(raw.rejection) ? raw.rejection : null
+  const img = isObj(raw.images) ? raw.images : {}
+  const act = isObj(raw.actions) ? raw.actions : {}
+  return {
+    current_step: numOrNull(raw.current_step) ?? 0,
+    current_department: textOrNull(raw.current_department),
+    workflow_status: text(raw.workflow_status),
+    status_label: textOrNull(raw.status_label),
+    is_closed: bool(raw.is_closed),
+    is_paid: bool(raw.is_paid),
+    steps,
+    schedule: {
+      approved_date: textOrNull(sch.approved_date),
+      approved_time: textOrNull(sch.approved_time),
+      approved_date_option: numOrNull(sch.approved_date_option),
+      is_custom: bool(sch.is_custom),
+      set_by: person(sch.set_by),
+      set_at: textOrNull(sch.set_at),
+      options: (Array.isArray(sch.options) ? sch.options : []).filter(isObj).map((o, i) => ({
+        option: numOrNull(o.option) ?? i + 1,
+        date: textOrNull(o.date),
+        time: textOrNull(o.time),
+      })),
+    },
+    linked_program:
+      lp && numOrNull(lp.id) ?
+        { id: numOrNull(lp.id)!, title: text(lp.title) || `#${text(lp.id)}`, slug: textOrNull(lp.slug), program_type: textOrNull(lp.program_type) }
+      : null,
+    marketing_task:
+      mt && numOrNull(mt.id) ?
+        {
+          id: numOrNull(mt.id)!,
+          title: text(mt.title),
+          status: textOrNull(mt.status),
+          acceptance_status: textOrNull(mt.acceptance_status),
+          assigned_to: person(mt.assigned_to),
+          assigned_to_name: textOrNull(mt.assigned_to_name) ?? person(mt.assigned_to)?.name ?? null,
+          department_id: numOrNull(mt.department_id),
+        }
+      : null,
+    marketing_acknowledged_by: person(raw.marketing_acknowledged_by),
+    marketing_acknowledged_at: textOrNull(raw.marketing_acknowledged_at),
+    rejection:
+      rj ?
+        {
+          step: numOrNull(rj.step),
+          department_key: textOrNull(rj.department_key),
+          department_label: textOrNull(rj.department_label),
+          rejected_by: person(rj.rejected_by),
+          rejected_at: textOrNull(rj.rejected_at),
+          reason: typeof rj.reason === 'string' ? rj.reason : null,
+          status_label: textOrNull(rj.status_label),
+          notice: parseNotice(rj.notice),
+        }
+      : null,
+    images: { workshop_image_url: textOrNull(img.workshop_image_url), speaker_photo_url: textOrNull(img.speaker_photo_url) },
+    actions: {
+      can_approve: bool(act.can_approve),
+      can_reject: bool(act.can_reject),
+      can_link_program: bool(act.can_link_program),
+      can_set_schedule: bool(act.can_set_schedule),
+      can_marketing_acknowledge: bool(act.can_marketing_acknowledge),
+      can_send_rejection: bool(act.can_send_rejection),
+      can_open_marketing_task: bool(act.can_open_marketing_task),
+    },
+  }
+}
+
+/** The step the user acted on was already processed (double click, retry, someone else first): refetch and say so. */
+export const STEP_ALREADY_PROCESSED = 'STEP_ALREADY_PROCESSED'
+export const STEP_ALREADY_PROCESSED_MESSAGE = 'تم تنفيذ هذا الإجراء مسبقًا، تم تحديث الطلب'
+
+const HAS_ARABIC = /[؀-ۿ]/
+
+/** Arabic copy for the path's error codes, used only when the server's own message is missing or not Arabic. */
+const FLOW_ERROR_COPY: Record<string, string> = {
+  STEP_ALREADY_PROCESSED: STEP_ALREADY_PROCESSED_MESSAGE,
+  PROGRAM_LINK_REQUIRED: 'أنشئ الورشة أو اربط الطلب بالسجل المرتبط قبل القبول',
+  SCHEDULE_REQUIRED: 'حدّد موعد الورشة قبل القبول.',
+  SCHEDULE_OPTION_INVALID: 'الموعد المقترح المختار غير متاح في هذا الطلب.',
+  OPTION_INVALID: 'الموعد المقترح المختار غير متاح في هذا الطلب.',
+  SCHEDULE_DATE_INVALID: 'تاريخ الورشة غير صحيح.',
+  DATE_INVALID: 'تاريخ الورشة غير صحيح.',
+  SCHEDULE_TIME_INVALID: 'وقت الورشة غير صحيح.',
+  TIME_INVALID: 'وقت الورشة غير صحيح.',
+  MARKETING_STEP_NO_DECISION: 'مرحلة الإعلام والتسويق لا تتضمن موافقة أو رفضًا.',
+  REQUEST_CLOSED: 'الطلب في حالة نهائية ولا يمكن تعديله.',
+  REJECTION_REASON_REQUIRED: 'سبب الرفض مطلوب.',
+  NOT_AT_MARKETING_STEP: 'الطلب ليس في مرحلة الإعلام والتسويق.',
+  WORKSHOP_REQUEST_ALREADY_LINKED: 'هذا الطلب مرتبط ببرنامج بالفعل.',
+  COURSE_ALREADY_LINKED: 'هذا البرنامج مرتبط بطلب ورشة آخر.',
+  COURSE_NOT_FOUND: 'البرنامج المحدد غير موجود.',
+  LINK_ONLY_AT_PROGRAMS_STEP: 'ربط البرنامج متاح في مرحلة إدارة البرامج والمسارات فقط.',
+  REJECTION_NOTICE_FAILED: 'تعذّر إرسال البريد لمقدم الطلب؛ يمكنك إعادة المحاولة.',
+  REJECTION_ALREADY_SENT: 'تم إبلاغ مقدم الطلب بهذا الرفض مسبقًا.',
+  REJECTION_NOTICE_IN_PROGRESS: 'الإرسال جارٍ بالفعل؛ حدّث الصفحة بعد قليل.',
+  NOT_PENDING_REJECTION_NOTICE: 'لا يوجد رفض بانتظار الإبلاغ في هذا الطلب.',
+  SEND_REJECTION_FORBIDDEN: 'لا تملك صلاحية إرسال الرفض لمقدم الطلب.',
+}
+
+/** A refused path action: the server's Arabic message, its code, and (when it sent one) the request as it now is. */
+export class WorkshopFlowError extends Error {
+  readonly status: number | null
+  readonly code: string | null
+  readonly body: Record<string, unknown>
+  readonly detail: WorkshopRequestDetail | null
+
+  constructor(message: string, status: number | null, code: string | null, body: Record<string, unknown>, detail: WorkshopRequestDetail | null) {
+    super(message)
+    this.name = 'WorkshopFlowError'
+    this.status = status
+    this.code = code
+    this.body = body
+    this.detail = detail
+  }
+
+  get alreadyProcessed(): boolean {
+    return this.status === 409 && this.code === STEP_ALREADY_PROCESSED
+  }
+}
+
+function detailFrom(body: unknown): WorkshopRequestDetail | null {
+  const data = isObj(body) && isObj(body.data) ? body.data : null
+  if (!data || numOrNull(data.id) === null) return null
+  const detail = data as unknown as WorkshopRequestDetail
+  detail.flow = parseWorkshopFlow(data.flow)
+  return detail
+}
+
+function toFlowError(e: unknown, fallback: string): WorkshopFlowError {
+  if (e instanceof WorkshopFlowError) return e
+  if (!axios.isAxiosError(e)) return new WorkshopFlowError(fallback, null, null, {}, null)
+  if (!e.response) return new WorkshopFlowError('تعذّر الاتصال بالخادم. تحقق من الاتصال ثم حاول مجددًا.', null, null, {}, null)
+  const status = e.response.status
+  const body = isObj(e.response.data) ? e.response.data : {}
+  const code = typeof body.code === 'string' ? body.code : null
+  const serverText = typeof body.message === 'string' && HAS_ARABIC.test(body.message) ? body.message : null
+  let fieldText: string | null = null
+  if (isObj(body.errors)) {
+    const first = Object.values(body.errors).flatMap((v) => (Array.isArray(v) ? v : [v])).find((v) => typeof v === 'string' && HAS_ARABIC.test(v))
+    fieldText = typeof first === 'string' ? first : null
+  }
+  const byStatus = status === 403 ? 'لا تملك صلاحية تنفيذ هذا الإجراء على هذا الطلب.' : status === 404 ? 'الطلب غير موجود.' : null
+  const message =
+    code === STEP_ALREADY_PROCESSED ? STEP_ALREADY_PROCESSED_MESSAGE
+    : (serverText ?? (code ? FLOW_ERROR_COPY[code] : undefined) ?? fieldText ?? byStatus ?? fallback)
+  return new WorkshopFlowError(message, status, code, body, detailFrom(body))
+}
+
+export type FlowActionResult = { message: string; detail: WorkshopRequestDetail | null }
+
+async function postFlow(path: string, body: Record<string, unknown>, fallback: string): Promise<FlowActionResult> {
+  try {
+    const res = await apiClient.post<unknown>(path, body, silent)
+    const payload = isObj(res.data) ? res.data : {}
+    return { message: text(payload.message), detail: detailFrom(payload) }
+  } catch (e) {
+    throw toFlowError(e, fallback)
+  }
+}
+
+/** Drop the keys that carry nothing, so the server never sees an empty field it would validate. */
+function compact(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+}
+
+export type ApproveStepInput = {
+  expectedStep: number
+  notes?: string
+  selectedDateOption?: number | null
+  approvedDate?: string | null
+  approvedTime?: string | null
+}
+
+/** POST …/approve — always carries the step the user saw (`expected_step`). */
+export function approveWorkshopRequestStep(id: number, input: ApproveStepInput): Promise<FlowActionResult> {
+  return postFlow(
+    `/admin/workshop-requests/${id}/approve`,
+    compact({
+      expected_step: input.expectedStep,
+      notes: input.notes?.trim(),
+      selected_date_option: input.selectedDateOption,
+      approved_date: input.selectedDateOption ? null : input.approvedDate,
+      approved_time: input.selectedDateOption ? null : input.approvedTime,
+    }),
+    'تعذّرت الموافقة على الطلب.',
+  )
+}
+
+/** POST …/reject — the reason is required (client and server). */
+export function rejectWorkshopRequestStep(id: number, input: { expectedStep: number; reason: string }): Promise<FlowActionResult> {
+  return postFlow(`/admin/workshop-requests/${id}/reject`, { expected_step: input.expectedStep, reason: input.reason.trim() }, 'تعذّر رفض الطلب.')
+}
+
+/** POST …/marketing-acknowledge — step 5's only action: moves the request to the quality final review. */
+export function acknowledgeWorkshopRequestMarketing(id: number, expectedStep: number): Promise<FlowActionResult> {
+  return postFlow(`/admin/workshop-requests/${id}/marketing-acknowledge`, { expected_step: expectedStep }, 'تعذّر تأكيد الاطلاع.')
+}
+
+/** POST …/link-program — step 2 links a program that already exists. */
+export function linkWorkshopRequestProgram(id: number, courseId: number, expectedStep: number): Promise<FlowActionResult> {
+  return postFlow(`/admin/workshop-requests/${id}/link-program`, { course_id: courseId, expected_step: expectedStep }, 'تعذّر ربط البرنامج.')
+}
+
+/** POST …/send-rejection — 200 sent; 502 failed (the error carries the request, retry allowed). */
+export function sendWorkshopRejectionNotice(id: number, finalText: string): Promise<FlowActionResult> {
+  return postFlow(`/admin/workshop-requests/${id}/send-rejection`, { final_text: finalText.trim() }, 'تعذّر إرسال الرفض لمقدم الطلب.')
+}
+
+export const REJECTION_TEXT_MIN = 2
+export const REJECTION_TEXT_MAX = 5000
+
+// ── «الرفض بانتظار الإبلاغ» ─────────────────────────────────────────────────────────────────────────────────
+
+export type RejectionQueueFilter = 'open' | 'pending' | 'failed' | 'sent'
+
+export interface RejectionQueueItem {
+  id: number
+  program_name: string
+  requester_name: string
+  requester_email: string
+  rejected_step: number | null
+  rejected_department_key: string | null
+  rejected_department_label: string | null
+  rejected_by: FlowPerson | null
+  rejected_at: string | null
+  reason: string | null
+  notice: RejectionNotice
+}
+
+export interface RejectionQueuePage {
+  items: RejectionQueueItem[]
+  meta: { current_page: number; last_page: number; total: number }
+}
+
+export type RejectionQueueResult = { ok: true; page: RejectionQueuePage } | { ok: false; status: number | null; message: string }
+
+function parseQueueItem(raw: Record<string, unknown>): RejectionQueueItem | null {
+  const id = numOrNull(raw.id)
+  if (!id) return null
+  // the notice is either nested (`notice: {...}`) or flat (`notice_status`, `notice_text`, …)
+  const notice =
+    isObj(raw.notice) ?
+      parseNotice(raw.notice)
+    : parseNotice({
+        status: raw.notice_status,
+        status_label: raw.notice_status_label,
+        text: raw.notice_text,
+        sent_by: raw.notice_sent_by,
+        sent_at: raw.notice_sent_at,
+        error: raw.notice_error,
+      })
+  return {
+    id,
+    program_name: text(raw.program_name) || `طلب ورشة #${id}`,
+    requester_name: text(raw.requester_name),
+    requester_email: text(raw.requester_email),
+    rejected_step: numOrNull(raw.rejected_step),
+    rejected_department_key: textOrNull(raw.rejected_department_key),
+    rejected_department_label: textOrNull(raw.rejected_department_label),
+    rejected_by: person(raw.rejected_by),
+    rejected_at: textOrNull(raw.rejected_at),
+    reason: typeof raw.reason === 'string' ? raw.reason : null,
+    notice,
+  }
+}
+
+/** GET admin/workshop-requests-rejection-notices — never throws; a 403 is a normal answer the page explains. */
+export async function fetchRejectionNoticeQueue(status: RejectionQueueFilter, page = 1, signal?: AbortSignal): Promise<RejectionQueueResult> {
+  try {
+    const res = await apiClient.get<unknown>('/admin/workshop-requests-rejection-notices', { ...silent, signal, params: { status, page } })
+    const body = isObj(res.data) ? res.data : {}
+    const rows = Array.isArray(body.data) ? body.data : isObj(body.data) && Array.isArray(body.data.data) ? body.data.data : []
+    const items = rows.filter(isObj).map(parseQueueItem).filter((x): x is RejectionQueueItem => x !== null)
+    const meta = isObj(body.meta) ? body.meta : {}
+    return {
+      ok: true,
+      page: {
+        items,
+        meta: { current_page: numOrNull(meta.current_page) ?? page, last_page: numOrNull(meta.last_page) ?? 1, total: numOrNull(meta.total) ?? items.length },
+      },
+    }
+  } catch (e) {
+    const err = toFlowError(e, 'تعذّر تحميل قائمة الرفض بانتظار الإبلاغ.')
+    return { ok: false, status: err.status, message: err.message }
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { AlertCircle, KanbanSquare, List, Lock, Plus, RefreshCw, Star, User, Users } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { AlertCircle, KanbanSquare, List, Lock, Plus, RefreshCw, Star, User, Users, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageAccess } from '@/contexts/PageAccessContext'
@@ -98,6 +98,43 @@ export default function OperationsBoardPage() {
   useAutoRefresh(() => void refresh())
 
   const drawer = useBoardTaskDrawer(() => void refresh())
+  const { openTaskById, close: closeDrawer } = drawer
+
+  // Deep link: `?task={id}` (e.g. «فتح مهمة التسويق» on a workshop request) opens that task's drawer on load, on reload and whenever
+  // the parameter changes; closing the drawer drops the parameter. The server decides whether the viewer may open the task.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawTaskParam = searchParams.get('task')
+  const linkedTaskId = rawTaskParam !== null && /^\d+$/.test(rawTaskParam) && Number(rawTaskParam) > 0 ? Number(rawTaskParam) : null
+  const [deepLinkError, setDeepLinkError] = useState<string | null>(null)
+  const dropTaskParam = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        if (!prev.has('task')) return prev
+        const next = new URLSearchParams(prev)
+        next.delete('task')
+        return next
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
+
+  useEffect(() => {
+    if (linkedTaskId === null) return
+    let alive = true
+    void openTaskById(linkedTaskId, canManage).then((res) => {
+      if (!alive) return
+      setDeepLinkError(res.ok ? null : res.message)
+      if (!res.ok) dropTaskParam()
+    })
+    return () => {
+      alive = false
+    }
+  }, [linkedTaskId, canManage, openTaskById, dropTaskParam])
+
+  const closeTaskDrawer = useCallback(() => {
+    closeDrawer()
+    dropTaskParam()
+  }, [closeDrawer, dropTaskParam])
 
   useEffect(() => {
     void fetchDepartmentOptions()
@@ -334,6 +371,18 @@ export default function OperationsBoardPage() {
         : null}
       </div>
 
+      {deepLinkError ?
+        <div role="alert" data-testid="deep-link-error" className="flex items-start justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{deepLinkError}</span>
+          </span>
+          <button type="button" onClick={() => setDeepLinkError(null)} aria-label="إخفاء التنبيه" className="shrink-0 rounded-lg p-1 text-amber-900 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/60">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      : null}
+
       {err ?
         <OpsLoadError compact title={err.title} message={err.message} onRetry={() => void reload()} />
       : null}
@@ -431,7 +480,7 @@ export default function OperationsBoardPage() {
       <TaskDetailPanel
         task={drawer.selected}
         open={drawer.open}
-        onClose={drawer.close}
+        onClose={closeTaskDrawer}
         onPatch={drawer.onPatch}
         memberView={drawer.memberView}
         onToggleChecklist={drawer.onToggleChecklist}

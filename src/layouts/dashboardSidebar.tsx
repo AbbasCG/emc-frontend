@@ -29,6 +29,7 @@ import {
   LayoutDashboard,
   Layers,
   Mail,
+  MailX,
   Megaphone,
   Share2,
   Percent,
@@ -530,6 +531,7 @@ function techAdminSidebar(): SidebarNavGroup[] {
         { label: 'الشركاء',                  href: '/dashboard/admin/partners',                icon: Briefcase      },
         { label: 'طلبات الشراكة',           href: '/dashboard/admin/partnership-requests',    icon: HeartHandshake },
         { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests',       icon: Presentation   },
+        { label: 'الرفض بانتظار الإبلاغ', href: '/dashboard/admin/workshop-requests/rejection-notices', icon: MailX },
         { label: 'طلبات المستشارين',        href: '/dashboard/admin/consultant-applications', icon: UserCheck      },
         { label: 'تحليلات الزوار',          href: '/dashboard/admin/visitor-analytics',       icon: Star           },
         { label: 'استيراد الكتالوج',        href: '/dashboard/admin/catalog-import',          icon: FileText       },
@@ -801,6 +803,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
         items: [
           { label: 'مراجعات البرامج', href: '/dashboard/quality/reviews', icon: ClipboardCheck },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },
+          { label: 'الرفض بانتظار الإبلاغ', href: '/dashboard/admin/workshop-requests/rejection-notices', icon: MailX },
         ],
       },
       {

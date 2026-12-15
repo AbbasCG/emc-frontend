@@ -18,22 +18,27 @@ const PROGRAMS_REQUEST_STEP = 2
  * rejected, to whoever may open the programs console (the same page-access decision as the route) AND may create a program
  * from this request (the prefill endpoint answers 403 otherwise; it is not even asked outside that step). It only navigates:
  * the form opens as a new workshop on «المدرب والجدولة», and nothing is saved until the manager presses a save button there.
+ * Once the request is linked to a program (`flow.linked_program`) the button is not shown: a second program from the same request
+ * would be refused (409 WORKSHOP_REQUEST_ALREADY_LINKED), and the request page shows the linked program instead.
  */
 export function CreateWorkshopFromRequestButton({
   requestId,
   currentStep,
   rejected = false,
+  linkedProgramId = null,
   className,
 }: {
   requestId: number
   /** The request's `current_step` (1..7). */
   currentStep: number | null | undefined
   rejected?: boolean
+  /** The program already linked to the request (`flow.linked_program.id`), if any. */
+  linkedProgramId?: number | null
   className?: string
 }) {
   const navigate = useNavigate()
   const { canAccessPath } = usePageAccess()
-  const atProgramsStep = currentStep === PROGRAMS_REQUEST_STEP && !rejected
+  const atProgramsStep = currentStep === PROGRAMS_REQUEST_STEP && !rejected && !(linkedProgramId != null && linkedProgramId > 0)
   const mayOpenConsole = atProgramsStep && canAccessPath(PROGRAMS_CONSOLE_PATH) === true
   const [allowed, setAllowed] = useState<boolean | null>(null)
 

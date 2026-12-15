@@ -1,8 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import axios from 'axios'
 import toast from 'react-hot-toast'
-import { taskApiMessage } from '@/api/taskErrors'
+import apiClient from '@/api/axios'
+import { unwrapLms } from '@/api/lmsApi'
+import { normalizeOpsTask } from '@/api/normalizers/opsTask'
+import { TaskApiError, taskApiMessage } from '@/api/taskErrors'
 import { MANAGEMENT_ENDPOINTS, MEMBER_ENDPOINTS, type TaskEndpoints } from '@/api/taskEndpoints'
 import type { OpsTask } from '@/types/operations'
+
+/** The answer to a deep link (`?task=`): opened, or why not, in words the page can show as is. */
+export type DeepLinkOpenResult = { ok: true } | { ok: false; status: number | null; message: string }
+
+function statusOf(e: unknown): number | null {
+  if (e instanceof TaskApiError) return e.status
+  return axios.isAxiosError(e) ? (e.response?.status ?? null) : null
+}
+
+/** The management read of one task, without the global error toast: the deep link explains its own failure. */
+async function fetchManagedTaskQuietly(id: number): Promise<OpsTask> {
+  const res = await apiClient.get<unknown>(`/operations/tasks/${id}`, { skipErrorToast: true })
+  return normalizeOpsTask(unwrapLms<unknown>(res.data))
+}
+
+function deepLinkMessage(e: unknown, status: number | null): string {
+  if (status === 403) return 'لا يمكنك فتح هذه المهمة: ليست مسندة إليك، ولا تملك صلاحية عرض مهام الآخرين على اللوحة.'
+  if (status === 404) return 'المهمة المطلوبة غير موجودة أو لم تعد متاحة لك.'
+  return taskApiMessage(e, 'تعذّر فتح المهمة المطلوبة.')
+}
 
 /**
  * The task drawer of the global board. A card only says WHICH task and whether the viewer may open it; the task itself is read
@@ -54,6 +78,30 @@ export function useBoardTaskDrawer(onChanged: () => void) {
       if (mine !== openSeq.current) return
       // The reason is said (a 403 for a task the viewer may not open is a 403), never a blank drawer.
       toast.error(taskApiMessage(e, 'تعذّر تحميل تفاصيل المهمة.'))
+    }
+  }, [])
+
+  /**
+   * Open a task named by a link (`/dashboard/operations/board?task={id}`), not by a card: the viewer's role picks the authorised
+   * read (the management one for the roles the server lets open any task, the own-only one otherwise), the server still decides,
+   * and a refusal is returned as a sentence instead of a toast, so the page can show it where the link landed.
+   */
+  const openTaskById = useCallback(async (id: number, canOpenAnyTask: boolean): Promise<DeepLinkOpenResult> => {
+    const ep = canOpenAnyTask ? MANAGEMENT_ENDPOINTS : MEMBER_ENDPOINTS
+    const fetchOne = canOpenAnyTask ? fetchManagedTaskQuietly : MEMBER_ENDPOINTS.fetchOne
+    const mine = ++openSeq.current
+    try {
+      const full = await fetchOne(id)
+      if (mine !== openSeq.current) return { ok: true }
+      setEndpoints(ep)
+      setSelected(full)
+      setOpen(true)
+      return { ok: true }
+    } catch (e) {
+      // superseded by another open (or a close): nothing to say about this one
+      if (mine !== openSeq.current) return { ok: true }
+      const status = statusOf(e)
+      return { ok: false, status, message: deepLinkMessage(e, status) }
     }
   }, [])
 
@@ -109,5 +157,5 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     [selected, endpoints],
   )
 
-  return { selected, open, openTask, reloadSelected, close, onPatch, onToggleChecklist, onComment, memberView: !endpoints.canEditDetails }
+  return { selected, open, openTask, openTaskById, reloadSelected, close, onPatch, onToggleChecklist, onComment, memberView: !endpoints.canEditDetails }
 }

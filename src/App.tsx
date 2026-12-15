@@ -303,6 +303,7 @@ const HrVolunteerPointsApprovalPage = lazy(() => import('./pages/hr/HrVolunteerP
 // ── Lazy: workshop request workflow ──────────────────────────────────────────
 const WorkshopRequestsPage        = lazy(() => import('./pages/WorkshopRequestsPage'))
 const WorkshopRequestDetailPage   = lazy(() => import('./pages/WorkshopRequestDetailPage'))
+const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectionNoticesPage'))
 const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
 
 // ── Lazy: dashboard pages — super admin ──────────────────────────────────────
@@ -899,6 +900,7 @@ function App() {
                   <Route path="/dashboard/admin/ai/insights" element={<AdminAiInsightsPage />} />
                   <Route path="/dashboard/admin/ai/usage" element={<AdminAiUsagePage />} />
                   <Route path="/dashboard/admin/workshop-requests" element={<Suspense fallback={<RouteFallback />}><WorkshopRequestsPage /></Suspense>} />
+                  <Route path="/dashboard/admin/workshop-requests/rejection-notices" element={<Suspense fallback={<RouteFallback />}><WorkshopRejectionNoticesPage /></Suspense>} />
                   <Route path="/dashboard/admin/workshop-requests/:id" element={<Suspense fallback={<RouteFallback />}><WorkshopRequestDetailPage /></Suspense>} />
                   <Route path="/dashboard/marketing/materials" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialsPage /></Suspense>} />
                   </Route>
