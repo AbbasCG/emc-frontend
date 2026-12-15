@@ -19,9 +19,9 @@ import { successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
 import { PastChip, PlatformPicker } from '../ContentBits'
-import { countLabel, meccaNlAt, NOUNS } from '../contentDisplay'
+import { meccaNlAt } from '../contentDisplay'
 import ProgramFacts from '../ProgramFacts'
-import { createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
+import { createdDraftsLabel, createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
 
 type Loaded = { campaign: Campaign; program: ProgramBlock | null; items: PlanItem[] }
 
@@ -109,7 +109,7 @@ export default function WorkshopPlanDialog({
     try {
       const res = await createWorkshopPlan(campaignId, sent)
       setResult(res)
-      if (res.created.length > 0) successToast(`أُنشئت ${countLabel(res.created.length, NOUNS.draft)} في «${data.campaign.title}».`)
+      if (res.created.length > 0) successToast(`${createdDraftsLabel(res.created.length)} في «${data.campaign.title}».`)
       onCreated(res)
     } catch (e) {
       const err = toContentError(e)
@@ -188,7 +188,7 @@ export default function WorkshopPlanDialog({
         <div className="space-y-3 py-6 text-center">
           <CheckCircle2 size={40} className="mx-auto text-success" aria-hidden="true" />
           <h3 className="text-lg font-black text-navy">
-            {result.created.length > 0 ? `أُنشئت ${countLabel(result.created.length, NOUNS.draft)} بحالة «فكرة»` : 'لم تُنشأ مسودات'}
+            {result.created.length > 0 ? `${createdDraftsLabel(result.created.length)} بحالة «فكرة»` : createdDraftsLabel(0)}
           </h3>
           <p className="text-[13px] font-bold text-ink-500">أُضيفت إلى حملة «{data.campaign.title}». أسند المسؤولين لتبدأ الكتابة.</p>
           {result.skipped.length > 0 && (

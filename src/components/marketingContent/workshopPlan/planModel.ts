@@ -65,12 +65,14 @@ export function planPayload(drafts: PlanDraft[]): PlanItemInput[] {
     })
 }
 
-/** «إنشاء مسودة واحدة» / «إنشاء مسودتين» / «إنشاء 5 مسودات» / «إنشاء 12 مسودة». */
+/** «إنشاء مسودة واحدة» / «إنشاء مسودتين» / «إنشاء 5 مسودات» / «إنشاء 12 مسودة» (accusative after the verb noun). */
 export function createDraftsLabel(n: number): string {
-  if (n === 1) return 'إنشاء مسودة واحدة'
-  if (n === 2) return 'إنشاء مسودتين'
+  return n > 0 ? `إنشاء ${countLabel(n, NOUNS.draft, 'acc')}` : 'إنشاء المسودات'
+}
 
-  return `إنشاء ${countLabel(n, NOUNS.draft)}`
+/** The same count after creation: «أُنشئت مسودة واحدة» / «أُنشئت مسودتان» / «أُنشئت 5 مسودات» (nominative). */
+export function createdDraftsLabel(n: number): string {
+  return n > 0 ? `أُنشئت ${countLabel(n, NOUNS.draft)}` : 'لم تُنشأ مسودات'
 }
 
 /**
