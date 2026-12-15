@@ -74,7 +74,8 @@ const description = () => screen.getByPlaceholderText(/اشرح المشكلة �
 /** Mount with real timers until the status is known, then switch to fake timers for the debounce. */
 const renderForm = async () => {
   render(<TicketSubmitPage />)
-  await screen.findByTestId('ai-draft-button')
+  // the first tests in the file load the page cold (lazy chunks + status call); give a loaded parallel run more than 1 s
+  await screen.findByTestId('ai-draft-button', {}, { timeout: 5000 })
   vi.useFakeTimers()
 }
 
@@ -84,9 +85,12 @@ const flush = () => act(async () => {
 
 /** The request goes through a dynamic import, which can take a little real time under a loaded test run. */
 const requested = async (n: number) => {
-  await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(n))
+  await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(n), { timeout: 5000, interval: 20 })
   await flush()
 }
+
+/** The suggestion card appears once the (mocked) reply has been applied; under a loaded parallel run that can take longer. */
+const cardShown = () => vi.waitFor(() => expect(screen.getByTestId('ai-auto-draft-card')).toBeInTheDocument(), { timeout: 5000, interval: 20 })
 
 const typeAndWait = async (value: string) => {
   fireEvent.change(description(), { target: { value } })
@@ -101,6 +105,7 @@ describe('automatic suggestion in the ticket create form', () => {
     await renderForm()
     await typeAndWait(LONG)
     await requested(1)
+    await cardShown()
 
     expect(mocks.request.mock.calls[0][1]).toEqual({ text: LONG, category: 'OLD_ISSUE' })
     const card = screen.getByTestId('ai-auto-draft-card')
@@ -119,7 +124,7 @@ describe('automatic suggestion in the ticket create form', () => {
     fireEvent.change(description(), { target: { value: LONG } })
     fireEvent.blur(description())
     await requested(1)
-    expect(screen.getByTestId('ai-auto-draft-card')).toBeInTheDocument()
+    await cardShown()
   })
 
   it('keeps the user\'s own title until «اعتماد العنوان» is pressed, and never submits', async () => {
