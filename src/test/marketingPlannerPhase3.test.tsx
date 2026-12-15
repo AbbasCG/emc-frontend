@@ -183,11 +183,21 @@ describe('pure helpers', () => {
     expect(importModel.conflictOptions(batch.rows[4]).map((o) => o.value)).toEqual(['campaign:3', 'create', 'skip'])
     expect(importModel.conflictOptions(batch.rows[5]).map((o) => o.value)).toEqual(['skip'])
     const chosen = { ...c, 4: 'apply' as const, 6: 'campaign:3' as const, 7: 'skip' as const }
+    // Every decidable row is spoken for: 'apply' for the ticked ones, 'skip' for the rest (unconfirmed row 5, skipped row 7).
     expect(importModel.confirmPayload(batch, chosen)).toEqual({
-      decisions: [{ row: 2, action: 'apply' }, { row: 3, action: 'apply' }, { row: 4, action: 'apply' }, { row: 6, action: 'apply', campaign_id: 3 }],
+      decisions: [
+        { row: 2, action: 'apply' },
+        { row: 3, action: 'apply' },
+        { row: 4, action: 'apply' },
+        { row: 5, action: 'skip' },
+        { row: 6, action: 'apply', campaign_id: 3 },
+        { row: 7, action: 'skip' },
+      ],
       confirmPieces: [8],
     })
-    expect(importModel.confirmPayload(batch, { ...chosen, 6: 'create' }).decisions[3]).toEqual({ row: 6, action: 'apply', create_campaign: true })
+    expect(importModel.confirmPayload(batch, { ...chosen, 6: 'create' }).decisions[4]).toEqual({ row: 6, action: 'apply', create_campaign: true })
+    // An unticked new row and an unticked plain update are sent as 'skip' too.
+    expect(importModel.confirmPayload(batch, { ...chosen, 2: 'skip', 3: 'skip' }).decisions.slice(0, 2)).toEqual([{ row: 2, action: 'skip' }, { row: 3, action: 'skip' }])
     expect(importModel.confirmCounts(batch, chosen)).toEqual({ create: 2, update: 2, confirmed: 1, skipped: 2 })
     expect(importModel.confirmationText(batch.rows[2])).toContain('سيُنشأ مسودة تعديل ويبقى سجل النشر الأصلي')
     expect(importModel.confirmationText(batch.rows[3])).toContain('سيعود النص إلى مسودة ويُبلَّغ المعنيون')
@@ -356,7 +366,18 @@ describe('Excel import', () => {
     file_name: 'plan.xlsx',
     rows: [
       { row: 2, group: 'new', title: 'إعلان التشفير', platforms: ['instagram'], campaign: { id: 3, title: 'ح' } },
-      { row: 3, group: 'update', piece_id: 7, title: 'إعلان الرياضيات', piece_ref: 'MC-7', diffs: [{ field: 'caption', label: 'الكابشن', from: 'قديم', to: 'جديد' }] },
+      {
+        row: 3,
+        group: 'update',
+        piece_id: 7,
+        title: 'إعلان الرياضيات',
+        piece_ref: 'MC-7',
+        diffs: [
+          { field: 'caption', label: 'الكابشن', from: 'قديم', to: 'جديد' },
+          { field: 'platforms', label: 'المنصات', from: ['instagram'], to: ['instagram', 'linkedin'] },
+          { field: 'planned_publish_at', label: 'موعد النشر', from: null, to: '2026-12-20T15:00:00+00:00' },
+        ],
+      },
       { row: 4, group: 'update', piece_id: 8, title: 'كاروسيل منشور', needs_confirmation: true, published: true, piece_stage: 'published', diffs: [{ field: 'cta', label: 'CTA', from: 'أ', to: 'ب' }] },
       { row: 5, group: 'update', piece_id: 9, title: 'تذكير معتمد', needs_confirmation: true, piece_stage: 'approved', diffs: [{ field: 'title', label: 'العنوان', from: 'س', to: 'ص' }] },
       { row: 6, title: 'قطعة أخرى', conflict: { code: 'campaign_multiple', message: 'تطابق الورشة أكثر من حملة.', campaign_options: [{ id: 3, title: 'ح' }], can_create_campaign: true }, notes: ['عمود «ملاحظات» حُفظ كملاحظة'] },
@@ -390,17 +411,23 @@ describe('Excel import', () => {
     const update = within(dialog).getByTestId('import-row-3')
     expect(within(update).getByText('قديم')).toBeTruthy()
     expect(within(update).getByText('جديد')).toBeTruthy()
+    // Lists with their Arabic names, times in Mecca | Netherlands, nothing as «—».
+    expect(within(update).getByText('إنستغرام')).toBeTruthy()
+    expect(within(update).getByText('إنستغرام، لينكدإن')).toBeTruthy()
+    const timeRow = within(update).getByRole('rowheader', { name: 'موعد النشر' }).closest('tr') as HTMLElement
+    expect(timeRow.textContent).toMatch(/—.*مكة \| .+ هولندا/)
+    expect(timeRow.textContent).not.toContain('2026-12-20T15')
     expect(within(within(dialog).getByTestId('import-row-4')).getByText(/سيُنشأ مسودة تعديل ويبقى سجل النشر الأصلي/)).toBeTruthy()
     expect(within(dialog).getByText('عمود «ملاحظات» حُفظ كملاحظة')).toBeTruthy()
 
     const next = within(dialog).getByRole('button', { name: 'التالي: تأكيد الاستيراد' }) as HTMLButtonElement
     expect(next.disabled).toBe(true)
-    expect(within(dialog).getByText('1 صفوف تحتاج قرارًا قبل المتابعة.')).toBeTruthy()
+    expect(within(dialog).getByText('صفوف تحتاج قرارًا قبل المتابعة: 1')).toBeTruthy()
     fireEvent.change(within(within(dialog).getByTestId('import-row-6')).getByLabelText('القرار'), { target: { value: 'campaign:3' } })
     expect(next.disabled).toBe(false)
   })
 
-  it('confirm sends only the applied rows and the approved / published pieces the user confirmed', async () => {
+  it('confirm sends a decision for every row (apply for the ticked, skip for the rest) and the confirmed pieces', async () => {
     const dialog = await upload()
     fireEvent.change(within(within(dialog).getByTestId('import-row-6')).getByLabelText('القرار'), { target: { value: 'create' } })
     fireEvent.click(within(within(dialog).getByTestId('import-row-4')).getByLabelText('أؤكد تحديث هذه القطعة'))
@@ -417,7 +444,13 @@ describe('Excel import', () => {
     const [url, body] = http.post.mock.calls[1]
     expect(url).toBe('/marketing/content/imports/12/confirm')
     expect(body).toEqual({
-      decisions: [{ row: 3, action: 'apply' }, { row: 4, action: 'apply' }, { row: 6, action: 'apply', create_campaign: true }],
+      decisions: [
+        { row: 2, action: 'skip' },
+        { row: 3, action: 'apply' },
+        { row: 4, action: 'apply' },
+        { row: 5, action: 'skip' },
+        { row: 6, action: 'apply', create_campaign: true },
+      ],
       confirm_pieces: [8],
     })
   })
@@ -427,8 +460,9 @@ describe('Excel import', () => {
     expect(within(dialog).getByTestId('import-identical').textContent).toContain('لا تغييرات')
     expect(within(dialog).queryByRole('button', { name: 'التالي: تأكيد الاستيراد' })).toBeNull()
     http.post.mockReturnValueOnce(ok(null))
+    // Nothing to import, so nothing to lose: it closes without «تجاهل التغييرات؟».
     fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'تجاهل وإغلاق' }))
+    expect(screen.queryByRole('button', { name: 'تجاهل وإغلاق' })).toBeNull()
     await waitFor(() => expect(http.post).toHaveBeenLastCalledWith('/marketing/content/imports/13/discard', {}, expect.anything()))
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner'))
   })
@@ -475,6 +509,19 @@ describe('export', () => {
     click.mockRestore()
   })
 
+  it('the object URL lives 10 s before it is revoked (browsers that read it after click())', async () => {
+    const { saveBlob, REVOKE_AFTER_MS } = await import('@/components/marketingContent/planner/downloadFile')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.useFakeTimers()
+    saveBlob(new Blob(['x']), 'a.xlsx')
+    expect(REVOKE_AFTER_MS).toBe(10_000)
+    vi.advanceTimersByTime(9_999)
+    expect(revoked).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(revoked).toHaveBeenCalledWith('blob:plan')
+    click.mockRestore()
+  })
+
   it('a refused export is shown as a toast with the server message', async () => {
     serve({ moduleCan: { export: true } })
     renderPlanner('/dashboard/marketing/planner')
@@ -511,7 +558,12 @@ describe('phase 3 follow-ups', () => {
     serve({ moduleCan: { createPiece: true } })
     renderPlanner('/dashboard/marketing/planner/new?campaign=3')
     const dialog = await screen.findByTestId('add-content-dialog')
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: /إنستغرام/, pressed: true })).toBeTruthy())
+    await within(dialog).findByTestId('program-facts')
+    // The workshop plan is the manager's: a member never asks for it (no 403), and no platform is preselected.
+    expect(http.get.mock.calls.some(([url]) => String(url).endsWith('/workshop-plan'))).toBe(false)
+    expect(within(dialog).queryByRole('button', { name: /إنستغرام/, pressed: true })).toBeNull()
+    expect(within(dialog).queryByText('اختر منصة واحدة على الأقل.')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: /إنستغرام/ }))
     expect(within(dialog).queryByLabelText('الحالة عند الإنشاء')).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'حفظ كفكرة' })).toBeNull()
     expect(within(dialog).getByText(/يحدّدهما مدير الإعلام والتسويق/)).toBeTruthy()
@@ -566,7 +618,7 @@ describe('phase 3 follow-ups', () => {
     )
     fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد 1 مسودة' }))
     const attention = await within(dialog).findByTestId('import-attention')
-    expect(http.post.mock.calls[1][1]).toEqual({ decisions: [{ row: 2, action: 'apply' }], confirm_pieces: [7] })
+    expect(http.post.mock.calls[1][1]).toEqual({ decisions: [{ row: 2, action: 'apply' }, { row: 4, action: 'skip' }], confirm_pieces: [7] })
     expect(within(attention).getByText(/الصف 2 · تغيّرت القطعة منذ المعاينة: تغيّرت القطعة بعد المعاينة./)).toBeTruthy()
 
     // «إعادة المعاينة» uploads the same file again.
@@ -612,10 +664,16 @@ describe('phase 3 follow-ups', () => {
     expect(importModel.undecidedRows(b, c)).toEqual([])
     expect(importModel.isApplied(b.rows[1], 'apply')).toBe(false)
     expect(importModel.confirmPayload(b, { ...c, 2: 'apply', 4: 'apply' })).toEqual({ decisions: [{ row: 2, action: 'apply' }, { row: 4, action: 'apply' }], confirmPieces: [7, 9] })
-    expect(importModel.confirmCounts(b, { ...c, 2: 'apply' })).toEqual({ create: 0, update: 1, confirmed: 1, skipped: 2 })
+    expect(importModel.confirmPayload(b, c).decisions).toEqual([{ row: 2, action: 'skip' }, { row: 4, action: 'skip' }])
+    expect(importModel.confirmCounts(b, { ...c, 2: 'apply' })).toEqual({ create: 0, update: 1, confirmed: 1, skipped: 1 })
     expect(importModel.confirmationLabel(b.rows[0])).toBe('أؤكد استبدال قيم التطبيق بقيم الملف')
     expect(importModel.confirmationText(b.rows[0])).toContain('يستبدل قيم التطبيق')
-    expect(importModel.attentionRows({ rows: [{ result: 'stale' }, { result: 'failed' }, { result: 'updated' }] })).toBe(2)
+    expect(importModel.attentionRows({ rows: [{ result: 'stale' }, { result: 'failed' }, { result: 'needs_confirmation' }, { result: 'conflict' }, { result: 'updated' }, { result: 'skipped' }] })).toBe(4)
+    expect(importModel.CONFIRMATION_CHIPS[b.rows[2].confirmation_reason ?? 'approved']).toBe('بانتظار الموافقة أو التعديل')
+    expect(importModel.diffText('platforms', [])).toBe('—')
+    expect(importModel.diffText('platforms', ['whatsapp', 'other'])).toBe('واتساب، other')
+    expect(importModel.diffText('content_due_at', 'not a date')).toBe('not a date')
+    expect(importModel.diffText('caption', 'نص')).toBe('نص')
   })
 
   it('the card shows the slot, the proposed publish time in Mecca | Netherlands and the import notes', async () => {
@@ -625,7 +683,7 @@ describe('phase 3 follow-ups', () => {
       if (url.endsWith('/comments')) return ok([], { can_comment: false })
       if (url.endsWith('/activity')) return ok([])
       if (url.startsWith('/marketing/content/pieces/')) {
-        return ok({ id: 7, title: 'ق', stage: 'idea', versions: [], can: {}, audience: '', slot: 'reminder_30m', proposed_publish_at: '2026-12-20T17:30:00Z', import_notes: ['من عمود الملاحظات'] })
+        return ok({ id: 7, title: 'ق', stage: 'idea', versions: [], can: {}, audience: '', slot: 'reminder_30m', proposed_publish_at: '2026-12-20T17:30:00Z', import_notes: { source: 'من عمود الملاحظات', formats: { instagram: 'Reel' } } })
       }
 
       return ok([])
@@ -635,7 +693,157 @@ describe('phase 3 follow-ups', () => {
     expect(facts.textContent).toContain('تنبيه قبل البدء بـ30 دقيقة')
     expect(facts.textContent).toContain('موعد النشر المقترح')
     expect(facts.textContent).toMatch(/مكة \| .+ هولندا/)
-    expect(within(facts).getByText('ملاحظات الاستيراد (1)')).toBeTruthy()
+    expect(within(facts).getByText('ملاحظات الاستيراد (2)')).toBeTruthy()
+    expect(within(facts).getByText('المصدر/ملاحظات التحقق:')).toBeTruthy()
     expect(within(facts).getByText('من عمود الملاحظات')).toBeTruthy()
+    expect(within(facts).getByText('المقاسات المقترحة:')).toBeTruthy()
+    expect(within(facts).getByText('إنستغرام: Reel')).toBeTruthy()
+  })
+})
+
+describe('review fixes', () => {
+  const PAST = '2020-01-06T09:00:00Z'
+
+  it('Arabic counts, the published-of label, past instants, campaign switch and hand-picked platforms', () => {
+    const { countLabel, NOUNS, publishedOfLabel, isPast } = display
+    expect([0, 1, 2, 3, 10, 11, 100, 103, 111].map((n) => countLabel(n, NOUNS.piece))).toEqual([
+      '0 قطعة', '1 قطعة', '2 قطعتان', '3 قطع', '10 قطع', '11 قطعة', '100 قطعة', '103 قطع', '111 قطعة',
+    ])
+    expect(countLabel(2, NOUNS.platform)).toBe('2 منصتان')
+    expect(countLabel(5, NOUNS.draft)).toBe('5 مسودات')
+    expect(countLabel(12, NOUNS.row)).toBe('12 صفًا')
+    expect(publishedOfLabel(2, 5)).toBe('منشور 2 من 5 نسخ')
+    expect(publishedOfLabel(0, 1)).toBe('منشور 0 من 1 نسخة')
+    expect(isPast(PAST)).toBe(true)
+    expect(isPast('2999-01-01T00:00:00Z')).toBe(false)
+    expect(isPast(null)).toBe(false)
+    expect(isPast('soon')).toBe(false)
+    expect(planModel.createDraftsLabel(12)).toBe('إنشاء 12 مسودة')
+
+    const items = PLAN_ITEMS.map(api.normalizePlanItem).filter((x): x is NonNullable<typeof x> => x !== null)
+    const suggested = addModel.withSuggestion(addModel.emptyAdd(3), items)
+    expect(suggested.publishAt).not.toBe('')
+    // Another campaign: the previous campaign's suggested times go; typed times and members' due dates stay.
+    expect(addModel.withCampaign(suggested, 4, true)).toMatchObject({ campaignId: 4, publishAt: '', contentDueAt: '', designDueAt: '' })
+    expect(addModel.withCampaign({ ...suggested, manualTimes: true }, 4, true).publishAt).toBe(suggested.publishAt)
+    expect(addModel.withCampaign(suggested, 4, false).publishAt).toBe(suggested.publishAt)
+    // Platforms picked by hand survive a new suggestion; untouched ones follow it.
+    const mine = { ...suggested, platforms: ['telegram' as const], manualPlatforms: true, slot: 'carousel' as const }
+    expect(addModel.withSuggestion(mine, items).platforms).toEqual(['telegram'])
+    expect(addModel.withSuggestion({ ...mine, manualPlatforms: false }, items).platforms).toEqual(['instagram', 'facebook'])
+  })
+
+  it('add content: suggestions follow the campaign, hand-picked platforms stay, a past time is flagged, the planner refreshes', async () => {
+    const other = { id: 4, title: 'حملة بلا برنامج', status: 'active', pieces_count: 0, program: null, can: { createPieces: true, workshopPlan: false } }
+    const pastPlan = PLAN_ITEMS.map((i) => (i.slot === 'announcement' ? { ...i, planned_publish_at: PAST, content_due_at: PAST } : i))
+    http.get.mockImplementation((url: string) => {
+      if (url === '/marketing/content/pieces') return page([], { createPiece: true, planPieces: true })
+      if (url === '/marketing/content/campaigns') return page([campaign(), other])
+      if (url === '/marketing/content/members') return ok([])
+      if (url === '/marketing/content/campaigns/3') return ok({ ...campaign(), pieces: [] })
+      if (url === '/marketing/content/campaigns/4') return ok({ ...other, pieces: [] })
+      if (url === '/marketing/content/campaigns/3/workshop-plan') return ok({ program, items: pastPlan })
+
+      return ok([])
+    })
+    renderPlanner('/dashboard/marketing/planner/new?campaign=3')
+    const dialog = await screen.findByTestId('add-content-dialog')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /إنستغرام/, pressed: true })).toBeTruthy())
+    const times = within(dialog).getByTestId('add-times')
+    expect(within(times).getAllByText('الموعد مضى').length).toBeGreaterThan(0)
+
+    // Hand-picked platforms are not overwritten by another slot's suggestion.
+    fireEvent.click(within(dialog).getByRole('button', { name: /فيسبوك/, pressed: true }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'كاروسيل تعليمي' }))
+    expect(within(dialog).getByRole('button', { name: /فيسبوك/, pressed: false })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: /لينكدإن/, pressed: true })).toBeTruthy()
+
+    // Another campaign (no program, no plan): the suggested times are cleared, never carried over.
+    fireEvent.change(within(dialog).getByLabelText('الحملة (برنامج EMC)'), { target: { value: '4' } })
+    await waitFor(() => expect(within(within(dialog).getByTestId('add-times')).getAllByText('حدّد يدويًا')).toHaveLength(3))
+    expect(http.get.mock.calls.some(([u]) => u === '/marketing/content/campaigns/4/workshop-plan')).toBe(false)
+
+    const before = http.get.mock.calls.filter(([u]) => u === '/marketing/content/pieces').length
+    http.post.mockReturnValueOnce(ok({ id: 42, title: 'ك', stage: 'idea', stage_label: 'فكرة', versions: [], can: {} }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إنشاء البطاقة' }))
+    await within(dialog).findByText(/أُنشئت البطاقة/)
+    await waitFor(() => expect(http.get.mock.calls.filter(([u]) => u === '/marketing/content/pieces').length).toBeGreaterThan(before))
+    expect(http.post.mock.calls[0][1]).toMatchObject({ campaign_id: 4, planned_publish_at: null })
+  })
+
+  it('plan: an existing slot is locked; opening it with edited drafts asks first; a past time is flagged', async () => {
+    serve({ plan: PLAN_ITEMS.map((i) => (i.slot === 'live_now' ? { ...i, exists: true, existing_piece_id: 77 } : i.slot === 'announcement' ? { ...i, planned_publish_at: PAST } : i)) })
+    renderPlanner('/dashboard/marketing/planner/campaigns/3/workshop-plan')
+    const dialog = await screen.findByTestId('workshop-plan-dialog')
+    const live = await within(dialog).findByTestId('plan-item-live_now')
+    const box = within(live).getByRole('checkbox') as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(box.disabled).toBe(true)
+    expect(within(live).getByText(/لا تُنشأ مرة أخرى/)).toBeTruthy()
+    expect(within(within(dialog).getByTestId('plan-item-announcement')).getByText('الموعد مضى')).toBeTruthy()
+
+    // Edited drafts: «فتح القطعة الموجودة» asks first; «متابعة التحرير» stays.
+    fireEvent.change(within(within(dialog).getByTestId('plan-item-carousel')).getByLabelText('عنوان المسودة'), { target: { value: 'كاروسيل معدّل' } })
+    fireEvent.click(within(live).getByRole('button', { name: 'فتح القطعة الموجودة' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'متابعة التحرير' }))
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner/campaigns/3/workshop-plan')
+    fireEvent.click(within(live).getByRole('button', { name: 'فتح القطعة الموجودة' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'تجاهل وفتح القطعة' }))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner/pieces/77'))
+  })
+
+  it('import: read-only without can.import; a drop while uploading is ignored; a failed batch and a failed upload close without a prompt', async () => {
+    serve({ moduleCan: { createPiece: true } })
+    const first = renderPlanner('/dashboard/marketing/planner/import')
+    const ro = await screen.findByTestId('import-dialog')
+    expect(await within(ro).findByTestId('import-read-only')).toBeTruthy()
+    expect(within(ro).getByText(/الاستيراد لمدير الإعلام والتسويق/)).toBeTruthy()
+    expect(ro.querySelector('input[type="file"]')).toBeNull()
+    first.unmount()
+
+    serve({ moduleCan: { import: true } })
+    renderPlanner('/dashboard/marketing/planner/import')
+    const dialog = await screen.findByTestId('import-dialog')
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/pieces', expect.anything()))
+    let answer: (v: unknown) => void = () => undefined
+    http.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File(['x'], 'one.xlsx')] } })
+    })
+    const zone = input.closest('label') as HTMLElement
+    fireEvent.drop(zone, { dataTransfer: { files: [new File(['y'], 'two.xlsx')] } })
+    expect(http.post).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      answer({ data: { success: true, data: { id: 50, status: 'failed', rows: [] }, meta: {} } })
+    })
+    expect(await within(dialog).findByText(/تعذّر تجهيز المعاينة لهذا الملف/)).toBeTruthy()
+
+    // Nothing was read: «إلغاء» closes at once (no «تجاهل التغييرات؟»).
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))
+    expect(screen.queryByRole('button', { name: 'تجاهل وإغلاق' })).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner'))
+  })
+
+  it('import result: unconfirmed and undecided rows are listed with the stale ones', async () => {
+    serve({ moduleCan: { import: true } })
+    renderPlanner('/dashboard/marketing/planner/import')
+    const dialog = await screen.findByTestId('import-dialog')
+    http.post.mockReturnValueOnce(ok({ id: 60, status: 'preview', rows: [{ row: 2, group: 'new', title: 'ج' }] }))
+    await act(async () => {
+      fireEvent.change(dialog.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'plan.xlsx')] } })
+    })
+    await within(dialog).findByText('تمت القراءة')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'التالي: معاينة ومطابقة' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'التالي: تأكيد الاستيراد' }))
+    fireEvent.click(within(within(dialog).getByTestId('import-confirm')).getByLabelText(/فهمت أن المواد/))
+    http.post.mockReturnValueOnce(
+      ok({ created: 0, rows: [{ row: 2, result: 'needs_confirmation', message: 'أكّد القطعة.' }, { row: 3, result: 'conflict', message: null }, { row: 4, result: 'created' }] }),
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استيراد 1 مسودة' }))
+    const box = await within(dialog).findByTestId('import-attention')
+    expect(box.textContent).toContain('صفوف لم تُطبَّق: 2')
+    expect(within(box).getByText('الصف 2 · يحتاج تأكيد القطعة: أكّد القطعة.')).toBeTruthy()
+    expect(within(box).getByText('الصف 3 · يحتاج قرارًا')).toBeTruthy()
   })
 })

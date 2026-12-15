@@ -82,6 +82,8 @@ export default function MarketingPlannerPage() {
 
   const [list, setList] = useState<ListState>({ status: 'loading', pieces: [], meta: null, error: null, loadingMore: false, moreError: null })
   const [can, setCan] = useState<ModuleCan>(NO_MODULE_CAN)
+  // `can` arrives with the first list read; until then a routed window must not conclude «no rights».
+  const [canKnown, setCanKnown] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [campaignsLoading, setCampaignsLoading] = useState(true)
@@ -116,6 +118,7 @@ export default function MarketingPlannerPage() {
       (res) => {
         setList({ status: 'ready', pieces: visible(res.data, filters.include_cancelled), meta: res.meta, error: null, loadingMore: false, moreError: null })
         setCan(res.meta.can)
+        setCanKnown(true)
       },
       (e) => {
         if (ctrl.signal.aborted) return
@@ -422,10 +425,7 @@ export default function MarketingPlannerPage() {
             members={members}
             can={can}
             onClose={closeWindow}
-            onCreated={(p) => {
-              setPieces((ps) => [p, ...ps])
-              setCampaignsAttempt((n) => n + 1)
-            }}
+            onCreated={refreshAll}
             onOpenPiece={(id) => switchWindow(pieceHref(id, search))}
             onGuardChange={setWindowGuard}
             closeSignal={closeSignal}
@@ -442,7 +442,7 @@ export default function MarketingPlannerPage() {
             closeSignal={closeSignal}
           />
         )}
-        {shown?.kind === 'import' && <ImportDialog onClose={closeWindow} onImported={refreshAll} onGuardChange={setWindowGuard} closeSignal={closeSignal} />}
+        {shown?.kind === 'import' && <ImportDialog canImport={canKnown ? can.import : null} onClose={closeWindow} onImported={refreshAll} onGuardChange={setWindowGuard} closeSignal={closeSignal} />}
       </Suspense>
     </DashboardPageShell>
   )
