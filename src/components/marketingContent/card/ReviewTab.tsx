@@ -19,7 +19,7 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { PlatformMark, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
-import { ACTIVITY_LABELS, approveSummaryText } from './cardModel'
+import { ACTIVITY_LABELS, ALL_OWN_WORK_NOTE, approveSummaryText, OWN_WORK_NOTE, revisionIsOwnWork, versionIsOwnWork } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
 
 /**
@@ -71,7 +71,11 @@ function ChangesForm({ label, busy, onSubmit, onCancel }: { label: string; busy:
   )
 }
 
-function VersionRow({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
+function OwnWorkNote({ text, testId }: { text: string; testId: string }) {
+  return <p className="mt-1 text-[12px] font-bold text-ink-500" data-testid={testId}>{text}</p>
+}
+
+function VersionRow({ piece, version, detail, canReview }: { piece: Piece; version: Version; detail: PieceDetail; canReview?: boolean }) {
   const [asking, setAsking] = useState<'version' | number | null>(null)
   const pendingRevisions = version.revisions.filter((r) => r.status === 'pending')
   const canAsk = piece.can.requestChanges[version.platform] === true && version.status === 'pending'
@@ -94,6 +98,7 @@ function VersionRow({ piece, version, detail }: { piece: Piece; version: Version
           <EmcButton size="sm" variant="outline" onClick={() => setAsking('version')}>طلب تعديل</EmcButton>
         )}
       </div>
+      {versionIsOwnWork(piece, version, canReview) && <OwnWorkNote text={OWN_WORK_NOTE} testId={`own-work-${version.platform}`} />}
       {version.status === 'changes' && version.changes_note && <p className="mt-1 text-[12px] font-bold text-danger">ملاحظة التعديل: {version.changes_note}</p>}
       {asking === 'version' && (
         <ChangesForm label={`ما المطلوب تعديله في نص ${version.platform_label}؟`} busy={detail.busy === `changes-${version.id}`} onSubmit={askVersion} onCancel={() => setAsking(null)} />
@@ -112,6 +117,7 @@ function VersionRow({ piece, version, detail }: { piece: Piece; version: Version
               {r.can.requestChanges && asking !== r.id && <EmcButton size="sm" variant="outline" onClick={() => setAsking(r.id)}>طلب تعديل</EmcButton>}
             </div>
           </div>
+          {revisionIsOwnWork(piece, r, canReview) && <OwnWorkNote text={OWN_WORK_NOTE} testId={`own-work-revision-${r.id}`} />}
           <p className="mt-1 whitespace-pre-wrap text-[13px] text-navy">{r.text}</p>
           {asking === r.id && (
             <ChangesForm label="ما المطلوب تعديله في هذه المراجعة؟" busy={detail.busy === `rev-changes-${r.id}`} onSubmit={(note) => askRevision(r, note)} onCancel={() => setAsking(null)} />
@@ -254,8 +260,12 @@ function Activity({ piece }: { piece: Piece }) {
   )
 }
 
-export default function ReviewTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
+export default function ReviewTab({ piece, detail, canReview }: { piece: Piece; detail: PieceDetail; canReview?: boolean }) {
   const [summary, setSummary] = useState<ApproveReadySummary | null>(null)
+  // a reviewer without «اعتماد النسخ الجاهزة» while texts wait for review: every one of them is their own work
+  const allOwn =
+    !piece.can.approve && piece.stage !== 'cancelled'
+    && piece.versions.some((v) => versionIsOwnWork(piece, v, canReview) || v.revisions.some((r) => revisionIsOwnWork(piece, r, canReview)))
   const approving = detail.busy === 'approve-ready'
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
 
@@ -282,12 +292,13 @@ export default function ReviewTab({ piece, detail }: { piece: Piece; detail: Pie
           )}
         </div>
         {piece.can.approve && <p className="text-[12px] font-bold text-ink-400">يعتمد النصوص المرسلة للمراجعة فقط؛ المسودات لا تُعتمد، وما شاركتَ في كتابته يبقى لمراجع آخر.</p>}
+        {allOwn && <p className="rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-500" data-testid="own-work-all">{ALL_OWN_WORK_NOTE}</p>}
         <div role="status" aria-live="polite">
           {summary && <p className="rounded-xl bg-success/10 px-3 py-2 text-[13px] font-bold text-success">{approveSummaryText(summary)}</p>}
         </div>
         {versions.length === 0 ?
           <p className="text-[13px] font-bold text-ink-400">لا منصات لهذه القطعة بعد.</p>
-        : <ul className="space-y-2">{versions.map((v) => <VersionRow key={v.id} piece={piece} version={v} detail={detail} />)}</ul>}
+        : <ul className="space-y-2">{versions.map((v) => <VersionRow key={v.id} piece={piece} version={v} detail={detail} canReview={canReview} />)}</ul>}
       </section>
       <Comments piece={piece} />
       <Activity piece={piece} />

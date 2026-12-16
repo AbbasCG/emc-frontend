@@ -419,7 +419,7 @@ export default function MarketingPlannerPage() {
       )}
       {dialog === 'owners' && <PlatformOwnersDialog open onClose={() => setDialog(null)} />}
       {shown?.kind === 'piece' && (
-        <PieceDialog key={shown.id} id={shown.id} onClose={closeWindow} onChange={onPieceChanged} onGuardChange={setWindowGuard} closeSignal={closeSignal} />
+        <PieceDialog key={shown.id} id={shown.id} onClose={closeWindow} onChange={onPieceChanged} onGuardChange={setWindowGuard} closeSignal={closeSignal} canReview={canKnown ? can.review : undefined} />
       )}
       <Suspense fallback={null}>
         {shown?.kind === 'new' && (

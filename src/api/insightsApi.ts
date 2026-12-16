@@ -25,6 +25,11 @@ export interface InsightsFilters {
   type: InsightsType | null
   deliveryMode: DeliveryMode | null
   requestStatus: RequestStatus | null
+  /**
+   * One program (the server's `item`: `course:ID` or `learning_path:ID`): the programs, their registrations and sources are limited to
+   * it (workshop requests are not). Only the programs dashboard sets it (its `?item=`); the quality page's `?item=` opens a window.
+   */
+  item?: string | null
 }
 
 export interface Pagination {
@@ -306,6 +311,7 @@ export function insightsParams(filters: InsightsFilters, tz: string | null, extr
   if (filters.type) params.type = filters.type
   if (filters.deliveryMode) params.delivery_mode = filters.deliveryMode
   if (filters.requestStatus) params.request_status = filters.requestStatus
+  if (filters.item) params.item = filters.item
   for (const [k, v] of Object.entries(extra)) {
     if (v !== '') params[k] = v
   }

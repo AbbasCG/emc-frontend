@@ -253,14 +253,22 @@ export function qualityCrossCheckHref(block: ResultsBlock): string | null {
   return m ? `/dashboard/quality/insights?item=${m[1]}:${m[2]}` : null
 }
 
+/** «مؤشرات البرامج والمسارات». */
+export const PROGRAMS_INSIGHTS_PAGE = '/dashboard/programs/insights'
+
 /**
- * The program's own page in «البرامج» (a workshop or course; a learning path has no such page), when the Programs comparison applies
+ * «مؤشرات البرامج والمسارات» limited to this program (`item`, a course / workshop or a learning path) with the same days and zone
+ * (`from` / `to` / `tz`), so its registrations and sources are the very numbers to compare. Only when the Programs comparison applies
  * (`programs_summary.applies`, absent = applies) and the program is in the dashboards' scope. Page access is the caller's check.
  */
 export function programCrossCheckHref(block: ResultsBlock): string | null {
   const p = block.program
-  if (!p || p.itemType !== 'course' || !block.inDashboardsScope) return null
+  if (!p || (p.itemType !== 'course' && p.itemType !== 'learning_path') || !block.inDashboardsScope) return null
   if (block.crossCheck?.programsSummary && !block.crossCheck.programsSummary.applies) return null
+  const q = new URLSearchParams({ item: `${p.itemType}:${p.itemId}` })
+  if (block.period?.from) q.set('from', block.period.from)
+  if (block.period?.to) q.set('to', block.period.to)
+  q.set('tz', block.period?.tz || block.timezone)
 
-  return `/dashboard/admin/programs/${p.itemId}`
+  return `${PROGRAMS_INSIGHTS_PAGE}?${q.toString()}`
 }

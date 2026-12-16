@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
@@ -220,6 +221,52 @@ describe('the routed card window', () => {
     expect(within(dialog).queryByRole('button', { name: /الخطوة التالية/ })).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'طلب تعديل' })).toBeNull()
+    // not a reviewer: no reason is made up
+    expect(within(dialog).queryByTestId('own-work-instagram')).toBeNull()
+    expect(within(dialog).queryByTestId('own-work-all')).toBeNull()
+  })
+
+  it('a reviewer sees why a text waiting for review has no approve action: they took part in writing it', async () => {
+    const own = rawVersion({ status: 'pending' })
+    const other = rawVersion({ id: 71, platform: 'x', platform_label: 'إكس', status: 'pending' })
+    const revision = { id: 90, text: 'نص مراجعة', status: 'pending', lock_version: 1, can: { approve: false, requestChanges: false, edit: false, submit: false, discard: false } }
+    serve(
+      rawPiece({ stage: 'review', can: { approve: true, requestChanges: { instagram: false, x: true } }, versions: [{ ...own, revisions: [revision] }, other] }),
+      undefined,
+      { review: true },
+    )
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByTestId('own-work-instagram')).toHaveTextContent('لا يمكنك اعتماد نص شاركت في كتابته أو أنت مسؤول محتواه؛ يعتمده مراجع آخر.')
+    expect(within(dialog).getByTestId('own-work-revision-90')).toHaveTextContent('يعتمده مراجع آخر')
+    expect(within(dialog).queryByTestId('own-work-x')).toBeNull()
+    // another text can still be approved, so the approve-ready button stays and no «everything is yours» note
+    expect(within(dialog).getByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeTruthy()
+    expect(within(dialog).queryByTestId('own-work-all')).toBeNull()
+  })
+
+  it('a reviewer whose every waiting text is their own work gets one note instead of the missing approve button', async () => {
+    serve(rawPiece({ stage: 'review', can: { approve: false, requestChanges: { instagram: false } }, versions: [rawVersion({ status: 'pending' })] }), undefined, { review: true })
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByTestId('own-work-all')).toHaveTextContent('يعتمده مراجع آخر')
+    expect(within(dialog).queryByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeNull()
+    // the row itself says it too
+    expect(within(dialog).getByTestId('own-work-instagram')).toBeTruthy()
+  })
+
+  it('the content card window has no WCAG A/AA violations (content and review tabs)', async () => {
+    serve(rawPiece({ stage: 'review', can: { approve: true, requestChanges: { instagram: false } }, versions: [rawVersion({ status: 'pending' })] }), undefined, { review: true })
+    const { unmount } = renderPlanner('/dashboard/marketing/planner/pieces/7')
+    let dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('tab', { name: 'المحتوى', selected: true })
+    expect(await axeCheck(dialog)).toHaveNoViolations()
+    unmount()
+
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('own-work-instagram')
+    expect(await axeCheck(dialog)).toHaveNoViolations()
   })
 
   it('approve-ready shows approved / remaining / left-for-another-reviewer counts', async () => {

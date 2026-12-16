@@ -190,6 +190,7 @@ export default function PieceDialog({
   onChange,
   onGuardChange,
   closeSignal = 0,
+  canReview,
 }: {
   id: number
   onClose: () => void
@@ -198,6 +199,8 @@ export default function PieceDialog({
   onGuardChange?: (state: { busy: boolean; dirty: boolean }) => void
   /** Bump to ask the window to close (through its unsaved-input confirmation). */
   closeSignal?: number
+  /** The module's `can.review` (the viewer reviews texts): lets the review tab say why a text has no approve action (own work). */
+  canReview?: boolean
 }) {
   const uid = useId()
   const detail = usePieceDetail(id, onChange)
@@ -290,7 +293,7 @@ export default function PieceDialog({
             {t.id === 'content' && <ContentTab key={piece.id} piece={piece} detail={detail} />}
             {t.id === 'versions' && <VersionsTab key={piece.id} piece={piece} detail={detail} />}
             {t.id === 'design' && <DesignTab key={piece.id} piece={piece} detail={detail} />}
-            {t.id === 'review' && <ReviewTab key={piece.id} piece={piece} detail={detail} />}
+            {t.id === 'review' && <ReviewTab key={piece.id} piece={piece} detail={detail} canReview={canReview} />}
           </div>
         ))}
     </CenteredDialog>

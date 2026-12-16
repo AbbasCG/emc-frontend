@@ -49,6 +49,11 @@ describe('insightsParams', () => {
     expect(insightsParams(NONE, null)).toEqual({})
   })
 
+  it('sends one program as `item` (the programs dashboard narrowing) only when set', () => {
+    expect(insightsParams({ ...NONE, item: 'learning_path:7' }, 'UTC')).toEqual({ tz: 'UTC', item: 'learning_path:7' })
+    expect(insightsParams({ ...NONE, item: null }, 'UTC')).toEqual({ tz: 'UTC' })
+  })
+
   it('adds the drill-down keys', () => {
     expect(insightsParams(NONE, 'UTC', { metric: 'registrations', source: 'tiktok', attended: '1', page: '2' })).toEqual({
       tz: 'UTC',

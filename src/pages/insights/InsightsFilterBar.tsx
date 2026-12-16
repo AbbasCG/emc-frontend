@@ -15,6 +15,7 @@ export default function InsightsFilterBar({
   withStatus = false,
   onChange,
   basisNote,
+  scope,
 }: {
   filters: InsightsFilters
   zone: ViewerZone
@@ -22,6 +23,8 @@ export default function InsightsFilterBar({
   onChange: (next: Partial<InsightsFilters>) => void
   /** What the period is measured on (the server's `period_basis`, in words). */
   basisNote?: string
+  /** One program the page is limited to (the programs page's `?item=`): a chip that names it, removable on its own. */
+  scope?: { label: string; note?: string; onRemove: () => void }
 }) {
   const hasFilters =
     filters.from !== null || filters.to !== null || filters.type !== null || filters.deliveryMode !== null || (withStatus && filters.requestStatus !== null)
@@ -65,6 +68,23 @@ export default function InsightsFilterBar({
           {basisNote ? ` ${basisNote}` : ''}
         </span>
       </p>
+      {scope ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="filter-item">
+          <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg bg-navy py-1 ps-3 pe-1 text-[11px] font-black text-white">
+            <span className="min-w-0 truncate">{scope.label}</span>
+            <button
+              type="button"
+              onClick={scope.onRemove}
+              aria-label={`إزالة التحديد: ${scope.label}`}
+              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-white/15 ${focusRing}`}
+              data-testid="filter-item-remove"
+            >
+              <X size={13} aria-hidden />
+            </button>
+          </span>
+          {scope.note ? <span className="text-[11px] font-bold text-navy/60">{scope.note}</span> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="نوع البرنامج" data-testid="filter-type">
         <span className="me-1 text-[10px] font-black text-navy/55">النوع</span>
         {TYPE_OPTIONS.map((t) => (

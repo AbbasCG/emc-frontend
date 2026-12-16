@@ -255,7 +255,7 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
           </p>
           {(programHref || qualityHref) ?
             <p className="flex flex-wrap gap-x-3 gap-y-1">
-              {programHref && <Link to={programHref} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «البرامج»</Link>}
+              {programHref && <Link to={programHref} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات البرامج»</Link>}
               {qualityHref && <Link to={qualityHref} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات الجودة»</Link>}
             </p>
           : <p data-testid="results-cross-check-filter">

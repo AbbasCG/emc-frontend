@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { DrillParams, InsightsFilters, InsightsType } from '@/api/insightsApi'
-import { drillFromSearch, filtersFromSearch, filtersKey, itemFromSearch, writeDrill, writeFilters, type DrillState } from './insightsFormat'
+import {
+  drillFromSearch,
+  filtersFromSearch,
+  filtersKey,
+  itemFromSearch,
+  programItemFromSearch,
+  writeDrill,
+  writeFilters,
+  zoneFromSearch,
+  type DrillState,
+} from './insightsFormat'
 
 /** The history-state mark of an entry this page pushed to open a window (`drill` or `item`). */
 type Opened = 'drill' | 'item'
@@ -32,6 +42,9 @@ export function useInsightsUrl() {
   const key = filtersKey(filters)
   const drill = useMemo(() => drillFromSearch(sp), [sp])
   const item = useMemo(() => itemFromSearch(sp), [sp])
+  /** The programs page: the one program its numbers are limited to (`?item=`), and the zone a cross-check link brought (`?tz=`). */
+  const programItem = useMemo(() => programItemFromSearch(sp), [sp])
+  const urlZone = useMemo(() => zoneFromSearch(sp), [sp])
 
   const setFilters = useCallback(
     (next: Partial<InsightsFilters>) => {
@@ -91,7 +104,7 @@ export function useInsightsUrl() {
     }, { replace: true, state: stateRef.current })
   }, [navigate, setSearchParams])
 
-  return { filters, filtersKey: key, drill, item, setFilters, openDrill, setDrillPage, closeDrill, openItem, closeItem }
+  return { filters, filtersKey: key, drill, item, programItem, urlZone, setFilters, openDrill, setDrillPage, closeDrill, openItem, closeItem }
 }
 
 export type { DrillState }

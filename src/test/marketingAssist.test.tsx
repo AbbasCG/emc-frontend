@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { useEffect, useState } from 'react'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -212,6 +213,15 @@ describe('«تحسين النص» on the base fields', () => {
     // Only that field (the unsaved audience edit is not sent), with the piece's lock version.
     expect(http.patch).toHaveBeenCalledWith('/marketing/content/pieces/7', { caption: SUGGESTION.suggestion, ai_assisted: true, lock_version: 4 }, expect.anything())
     await waitFor(() => expect(screen.queryByTestId('mkt-assist-dialog')).toBeNull())
+  })
+
+  it('the assistant window has no WCAG A/AA violations', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    await within(dialog).findByText(SUGGESTION.suggestion)
+    expect(await axeCheck(dialog)).toHaveNoViolations()
   })
 
   it('«تعديل» puts the suggestion into the field, unsaved (the form becomes dirty); nothing is sent', async () => {

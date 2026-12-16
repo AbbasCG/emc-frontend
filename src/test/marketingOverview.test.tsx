@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -181,6 +182,13 @@ describe('overview page', () => {
     renderOverview()
     fireEvent.click(await screen.findByRole('link', { name }))
     expect(loc()).toBe(href)
+  })
+
+  it('the «نظرة عامة» page has no WCAG A/AA violations', async () => {
+    serve()
+    const { container } = renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(await axeCheck(container)).toHaveNoViolations()
   })
 
   it('a campaign narrowing travels with the indicator, and the campaign row opens its pieces', async () => {

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -425,6 +426,12 @@ describe('Excel import', () => {
     expect(within(dialog).getByText('صفوف تحتاج قرارًا قبل المتابعة: 1')).toBeTruthy()
     fireEvent.change(within(within(dialog).getByTestId('import-row-6')).getByLabelText('القرار'), { target: { value: 'campaign:3' } })
     expect(next.disabled).toBe(false)
+  })
+
+  it('the import preview window has no WCAG A/AA violations', async () => {
+    const dialog = await upload()
+    await within(dialog).findByTestId('import-row-3')
+    expect(await axeCheck(dialog)).toHaveNoViolations()
   })
 
   it('confirm sends a decision for every row (apply for the ticked, skip for the rest) and the confirmed pieces', async () => {

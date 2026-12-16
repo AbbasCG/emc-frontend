@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axeCheck } from './axe'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import apiClient from '@/api/axios'
 import MaterialLinksSection from '@/components/marketing/MaterialLinksSection'
@@ -189,6 +190,27 @@ describe('the «روابط المنصات» section', () => {
     expect(screen.getByTestId('platform-row-facebook')).toHaveTextContent('فيسبوك')
     expect(within(screen.getByTestId('platform-row-facebook')).getByRole('button', { name: 'إنشاء رابط فيسبوك' })).toBeInTheDocument()
     expect(screen.getByText(/خلال 30 يومًا/)).toBeInTheDocument()
+  })
+
+  it('the links section has no WCAG A/AA violations (active, stopped and missing links, with the program results)', async () => {
+    get.mockResolvedValueOnce({
+      data: listBody({
+        rows: { instagram: active('ig12code', [5, 3, 0.6]) },
+        results: {
+          available: true,
+          rows: [
+            { source: 'instagram', label: 'إنستغرام', kind: 'platform', registrations: 5, attendees: 3, attendance_rate: 0.6 },
+            { source: 'public', label: 'الرابط العام', kind: 'public', registrations: 2, attendees: 1, attendance_rate: 0.5 },
+          ],
+          totals: { registrations: 7, attendees: 4, attendance_rate: 0.5714 },
+        },
+      }),
+    })
+    const { container } = render(
+      <MaterialLinksSection item={item()} platforms={PLATFORMS} canManageLinks canActivateLinks ready onLinkSaved={vi.fn()} onNoPublicRegistration={vi.fn()} />,
+    )
+    await screen.findByTestId('link-counts-instagram')
+    expect(await axeCheck(container)).toHaveNoViolations()
   })
 
   it('copies an active link', async () => {

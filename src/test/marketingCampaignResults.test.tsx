@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,8 +110,24 @@ describe('the results API and model', () => {
     expect(r.rows[6]).toMatchObject({ kind: 'public', link: null })
     expect(r.totals).toEqual({ registrations: 10, attendees: 6, attendanceRate: 0.6 })
     expect(r.program).toMatchObject({ itemType: 'course', itemId: 12, type: 'workshop' })
-    expect(resultsApi.programCrossCheckHref(r)).toBe('/dashboard/admin/programs/12')
+    expect(resultsApi.programCrossCheckHref(r)).toBe('/dashboard/programs/insights?item=course%3A12&tz=Asia%2FRiyadh')
     expect(resultsApi.qualityCrossCheckHref(r)).toBe('/dashboard/quality/insights?item=workshop:12')
+  })
+
+  it('the Programs cross-check opens «مؤشرات البرامج» limited to this program with the same days and zone (a learning path too)', () => {
+    const withPeriod = resultsApi.normalizeCampaignResults({
+      ...BLOCK,
+      period: { from: '2026-12-01', to: '2026-12-15', tz: 'Asia/Riyadh', start_utc: '2026-11-30T21:00:00Z', end_utc: '2026-12-15T20:59:59Z' },
+    })
+    if (!withPeriod.available) throw new Error('expected available')
+    const href = resultsApi.programCrossCheckHref(withPeriod) ?? ''
+    const [path, query] = href.split('?')
+    expect(path).toBe('/dashboard/programs/insights')
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({ item: 'course:12', from: '2026-12-01', to: '2026-12-15', tz: 'Asia/Riyadh' })
+
+    const path4 = resultsApi.normalizeCampaignResults({ ...BLOCK, program: { item_type: 'learning_path', item_id: 4, type: 'path', title: 'مسار تجريبي' }, timezone: 'Europe/Amsterdam' })
+    if (!path4.available) throw new Error('expected available')
+    expect(resultsApi.programCrossCheckHref(path4)).toBe('/dashboard/programs/insights?item=learning_path%3A4&tz=Europe%2FAmsterdam')
   })
 
   it('reads defensively: wrapped answers, junk rows, missing pieces, a quality view that does not apply, a path program', () => {
@@ -224,7 +241,7 @@ describe('the «نتائج الحملة» window', () => {
 
     const note = within(dialog).getByTestId('results-cross-check')
     expect(note).toHaveTextContent('«البرامج» و«الجودة»')
-    expect(within(note).getByRole('link', { name: 'فتح البرنامج في «البرامج»' })).toHaveAttribute('href', '/dashboard/admin/programs/12')
+    expect(within(note).getByRole('link', { name: 'فتح البرنامج في «مؤشرات البرامج»' })).toHaveAttribute('href', '/dashboard/programs/insights?item=course%3A12&tz=Asia%2FRiyadh')
     expect(within(note).getByRole('link', { name: 'فتح البرنامج في «مؤشرات الجودة»' })).toHaveAttribute('href', '/dashboard/quality/insights?item=workshop:12')
     expect(within(dialog).getByText(/حُدّثت .*مكة \| .*هولندا/)).toBeInTheDocument()
     expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns/3/results', expect.objectContaining({ params: { tz: expect.any(String) } }))
@@ -234,12 +251,20 @@ describe('the «نتائج الحملة» window', () => {
     await waitFor(() => expect(loc()).toBe('/dashboard/marketing/planner'))
   })
 
+  it('the «نتائج الحملة» window has no WCAG A/AA violations', async () => {
+    servePlanner()
+    renderAt('/dashboard/marketing/planner/campaigns/3/results?platform=instagram')
+    const dialog = await screen.findByTestId('campaign-results-dialog')
+    await within(dialog).findByTestId('results-row-whatsapp')
+    expect(await axeCheck(dialog)).toHaveNoViolations()
+  })
+
   it('a cross-check link the viewer cannot open is not shown; with none, the note names the shared source and the matching filter', async () => {
     access.allowed = (p) => p.startsWith('/dashboard/quality')
     servePlanner()
     renderAt('/dashboard/marketing/planner/campaigns/3/results')
     const note = await screen.findByTestId('results-cross-check')
-    expect(within(note).queryByRole('link', { name: /«البرامج»/ })).not.toBeInTheDocument()
+    expect(within(note).queryByRole('link', { name: /مؤشرات البرامج/ })).not.toBeInTheDocument()
     expect(within(note).getByRole('link', { name: /«مؤشرات الجودة»/ })).toHaveAttribute('href', '/dashboard/quality/insights?item=workshop:12')
     expect(within(note).queryByTestId('results-cross-check-filter')).not.toBeInTheDocument()
   })
