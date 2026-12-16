@@ -389,13 +389,13 @@ const OVERVIEW: Raw = {
   workload: null,
 }
 
-function serveOverview(reg: Raw = REG) {
+function serveOverview(reg: Raw = REG, moduleCan: Raw = { overview: true, viewResults: true }) {
   http.get.mockImplementation((url: string, config?: { params?: Raw }) => {
     if (url === '/marketing/content/overview') {
       const week = config?.params?.registrations_period === 'week'
       const r = week ? { ...reg, period: 'week', range: { from: '2026-12-13', to: '2026-12-19', tz: 'Asia/Riyadh' } } : reg
 
-      return ok({ ...OVERVIEW, indicators: { ...(OVERVIEW.indicators as Raw), registrations: r } }, { can: { overview: true, viewResults: true } })
+      return ok({ ...OVERVIEW, indicators: { ...(OVERVIEW.indicators as Raw), registrations: r } }, { can: moduleCan })
     }
     if (url === '/marketing/content/campaigns/3/results') return Promise.resolve({ data: BLOCK })
     if (url === '/marketing/content/pieces') return page([], { viewResults: true })
@@ -429,6 +429,19 @@ describe('the overview registrations block', () => {
     expect(screen.queryByTestId('overview-registrations-campaign-3')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'الأسبوع المختار' })).not.toBeInTheDocument()
     expect(overviewModel.registrationSplit(overviewApi.normalizeRegistrations(REG))).toEqual({ platforms: 6, others: 8 })
+  })
+
+  it('the tile opens «نتائج الحملات» inside the overview\'s narrowing, only for can.resultsPage', async () => {
+    serveOverview(REG, { overview: true, viewResults: true, resultsPage: true })
+    const first = renderAt('/dashboard/marketing/planner/overview?platform=whatsapp')
+    const tile = await screen.findByTestId('overview-registrations')
+    expect(tile.tagName).toBe('A')
+    expect(tile.getAttribute('href')).toMatch(/^\/dashboard\/marketing\/planner\/results\?platform=whatsapp&tz=/)
+    first.unmount()
+
+    serveOverview()
+    renderAt('/dashboard/marketing/planner/overview')
+    expect((await screen.findByTestId('overview-registrations')).tagName).not.toBe('A')
   })
 
   it('the campaign progress row still opens «نتائج الحملة» (the quick view), and closing comes back', async () => {

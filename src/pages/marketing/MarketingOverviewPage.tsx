@@ -10,6 +10,7 @@ import { allCampaignsHref, attentionCountLabel, calendarHref, indicatorHref, shi
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
 import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
 import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
+import { periodResultsHref } from '@/components/marketingContent/results/periodResultsModel'
 import { cn } from '@/lib/utils'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Platform } from '@/api/marketingContentApi'
 
@@ -126,7 +127,7 @@ export default function MarketingOverviewPage() {
       title="نظرة عامة"
       description={`${todayLongLabel(data?.timezone ?? tz)} · ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع`}
       density="compact"
-      tabs={<MarketingTabs />}
+      tabs={<MarketingTabs can={load.state === 'error' ? undefined : (data?.can ?? null)} />}
       actions={
         <div className="flex flex-wrap gap-2">
           {can?.import && (
@@ -193,7 +194,11 @@ export default function MarketingOverviewPage() {
         )}
         {data && (
           <>
-            <OverviewIndicators indicators={team ? data.indicators : { ...data.indicators, unassigned: null }} base={base} />
+            <OverviewIndicators
+              indicators={team ? data.indicators : { ...data.indicators, unassigned: null }}
+              base={base}
+              resultsHref={data.can.resultsPage ? periodResultsHref({ campaign: base.campaign, platform: base.platform, tz: data.timezone }) : null}
+            />
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               <Panel
                 id={`${uid}-att`}

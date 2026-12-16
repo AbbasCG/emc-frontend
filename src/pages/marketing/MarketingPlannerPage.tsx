@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
-import { Download, FileUp, FolderPlus, ListPlus, Plus, RotateCcw, UsersRound } from 'lucide-react'
+import { Download, FileUp, FolderPlus, ListPlus, Plus, RotateCcw } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
-import PlatformOwnersDialog from '@/components/marketingContent/PlatformOwnersDialog'
 import PieceDialog from '@/components/marketingContent/card/PieceDialog'
 import { NewCampaignDialog } from '@/components/marketingContent/planner/CreateDialogs'
 import { saveBlob } from '@/components/marketingContent/planner/downloadFile'
@@ -92,7 +91,7 @@ export default function MarketingPlannerPage() {
   const [campaignsLoading, setCampaignsLoading] = useState(true)
   const [campaignsAttempt, setCampaignsAttempt] = useState(0)
   const [planned, setPlanned] = useState<{ month: string; pieces: Piece[]; loading: boolean; truncated: boolean; error: string | null }>({ month: '', pieces: [], loading: false, truncated: false, error: null })
-  const [dialog, setDialog] = useState<'campaign' | 'owners' | null>(null)
+  const [dialog, setDialog] = useState<'campaign' | null>(null)
   const [exporting, setExporting] = useState(false)
   const { members } = useMarketingMembers()
 
@@ -288,14 +287,9 @@ export default function MarketingPlannerPage() {
       title="مخطط المحتوى"
       description="القطع ونسخها لكل منصة، من الفكرة حتى النشر."
       density="compact"
-      tabs={<MarketingTabs />}
+      tabs={<MarketingTabs can={canKnown ? can : null} />}
       actions={
         <div className="flex flex-wrap gap-2">
-          {can.managePlatformOwners && (
-            <EmcButton size="sm" variant="secondary" leadingIcon={<UsersRound size={15} aria-hidden="true" />} onClick={() => setDialog('owners')}>
-              مسؤولو المنصات
-            </EmcButton>
-          )}
           {can.createCampaign && (
             <EmcButton size="sm" variant="secondary" leadingIcon={<FolderPlus size={15} aria-hidden="true" />} onClick={() => setDialog('campaign')}>
               حملة جديدة
@@ -411,7 +405,6 @@ export default function MarketingPlannerPage() {
           }}
         />
       )}
-      {dialog === 'owners' && <PlatformOwnersDialog open onClose={() => setDialog(null)} />}
       {shown?.kind === 'piece' && (
         <PieceDialog key={shown.id} id={shown.id} onClose={closeWindow} onChange={onPieceChanged} onGuardChange={setWindowGuard} closeSignal={closeSignal} canReview={canKnown ? can.review : undefined} />
       )}

@@ -1,19 +1,25 @@
 import { Link, useLocation } from 'react-router'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 import { cn } from '@/lib/utils'
+import type { ModuleCan } from '@/api/marketingContentApi'
 import { isMarketingTabActive, MARKETING_TABS } from './marketingTabsConfig'
+import { useMarketingModuleCan } from './useMarketingModuleCan'
 
 /**
  * The tabs of «الإعلام والتسويق» inside the dashboard layout: one link per page of the module. A tab is shown only when the
  * page-access manifest lets the viewer open that page (the backend decides; «مخطط المحتوى» is its own capability, so a platform
  * owner without «التسويق» still sees it). Real links, so a tab opens in a new tab with the middle button and keeps history.
+ * A tab with `requires` («نتائج الحملات», «صلاحيات المنصات») also needs that flag of the module's `can`: the page passes the `can` it
+ * already read, else it is read once (useMarketingModuleCan). Until it is known such a tab stays hidden.
  */
 
-export default function MarketingTabs({ className }: { className?: string }) {
+export default function MarketingTabs({ className, can }: { className?: string; can?: ModuleCan | null }) {
   const access = useOptionalPageAccess()
   const { pathname } = useLocation()
   // No provider (a page rendered alone) or no manifest opinion (`null`): show the tab; the API still authorizes.
-  const visible = MARKETING_TABS.filter((t) => !access || access.canAccessPath(t.href) !== false)
+  const reachable = MARKETING_TABS.filter((t) => !access || access.canAccessPath(t.href) !== false)
+  const flags = useMarketingModuleCan(can, reachable.some((t) => t.requires))
+  const visible = reachable.filter((t) => !t.requires || flags?.[t.requires] === true)
   if (visible.length < 2) return null
 
   return (

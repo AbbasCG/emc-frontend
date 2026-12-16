@@ -210,6 +210,10 @@ const PREFIX_OWNED: Record<string, string> = {
     'the visitor preview of one item of «مواد النشر والروابط»: same audience as organizational_departments.marketing_materials; its API (GET /marketing/materials/{type}/{id}/preview) sits behind the same MarketingMaterialsGate (marketing_materials.view) as the list',
   '/dashboard/marketing/planner/overview':
     '«نظرة عامة» of the marketing section is a page under the content planner (same audience as organizational_departments.marketing_content); GET /marketing/content/overview applies the same rule (MarketingAccess::canOpenPlanner) and hides unassigned / workload without the assign right',
+  '/dashboard/marketing/planner/results':
+    '«نتائج الحملات» is a page under the content planner (same audience as organizational_departments.marketing_content); its tab shows only for meta.can.resultsPage and GET /marketing/content/results (+ export.csv) answers 403 RESULTS_FORBIDDEN to anyone else (MarketingAccess::canViewResultsPage)',
+  '/dashboard/marketing/planner/platform-owners':
+    '«صلاحيات المنصات» is a page under the content planner (same audience as organizational_departments.marketing_content); its tab shows only for meta.can.managePlatformOwners, and GET/PUT /marketing/content/platform-owners decide who reads and who writes (can_manage)',
   '/dashboard/marketing/planner/new':
     '«إضافة محتوى» is a window over the content planner (same audience as organizational_departments.marketing_content); POST /marketing/content/pieces decides who may create and who may send planning fields (can.createPiece / can.planPieces)',
   '/dashboard/marketing/planner/import':

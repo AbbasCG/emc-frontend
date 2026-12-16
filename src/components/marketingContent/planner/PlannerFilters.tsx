@@ -120,7 +120,7 @@ function campaignOption(c: Campaign): FilterOption {
  * «الحملة» with a typed search: the planner's campaigns at once, and the server's title search (GET /campaigns?search=) for the
  * ones not loaded yet (debounced).
  */
-function CampaignFilter({ value, campaigns, onChange }: { value: number | null; campaigns: Campaign[]; onChange: (id: number | null) => void }) {
+export function CampaignFilter({ value, campaigns, onChange }: { value: number | null; campaigns: Campaign[]; onChange: (id: number | null) => void }) {
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<{ query: string; list: Campaign[] }>({ query: '', list: [] })
   const q = query.trim()

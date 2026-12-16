@@ -163,6 +163,8 @@ export interface ModuleCan {
   activateLinks: boolean
   /** May open «نتائج الحملة» (every module viewer). */
   viewResults: boolean
+  /** May open «نتائج الحملات» (period results of every campaign): the manager, assign holders and support viewers. */
+  resultsPage: boolean
   readOnly: boolean
 }
 
@@ -181,6 +183,7 @@ export const NO_MODULE_CAN: ModuleCan = {
   manageLinks: false,
   activateLinks: false,
   viewResults: false,
+  resultsPage: false,
   readOnly: true,
 }
 
@@ -573,6 +576,7 @@ export function normalizeModuleCan(v: unknown): ModuleCan {
     manageLinks: bool(r.manageLinks),
     activateLinks: bool(r.activateLinks),
     viewResults: bool(r.viewResults),
+    resultsPage: bool(r.resultsPage),
     readOnly: r.readOnly === undefined ? true : bool(r.readOnly),
   }
 }
@@ -942,6 +946,8 @@ export function toContentError(error: unknown): ContentApiError {
   const message =
     status === 422 && data.code === 'VALIDATION_FAILED' && firstField ?
       firstField
+    // The throttle answers with the platform's generic English body (no `code`): the module's own Arabic sentence instead.
+    : status === 429 && typeof data.code !== 'string' ? STATUS_FALLBACK[429]
     : (serverMessage ?? (typeof data.code === 'string' ? CODE_FALLBACK[data.code] : undefined) ?? STATUS_FALLBACK[status] ?? UNKNOWN_MESSAGE)
 
   return new ContentApiError({
@@ -1673,7 +1679,8 @@ export function dispositionFilename(header: unknown, fallback: string): string {
 }
 
 /** A refusal of a blob request arrives as a Blob: read its JSON so the server's Arabic message is shown. */
-async function blobError(e: unknown): Promise<ContentApiError> {
+/** A failed blob download read as the module's error (the JSON body arrives as a Blob). */
+export async function blobErrorOf(e: unknown): Promise<ContentApiError> {
   if (axios.isAxiosError(e) && e.response && typeof Blob !== 'undefined' && e.response.data instanceof Blob) {
     try {
       e.response.data = JSON.parse(await e.response.data.text())
@@ -1692,7 +1699,7 @@ export async function exportPlan(filters: ExportFilters): Promise<{ blob: Blob; 
 
     return { blob: res.data as Blob, filename: dispositionFilename(res.headers?.['content-disposition'], `content-plan-${new Date().toISOString().slice(0, 10)}.xlsx`) }
   } catch (e) {
-    throw await blobError(e)
+    throw await blobErrorOf(e)
   }
 }
 

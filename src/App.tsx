@@ -308,6 +308,8 @@ const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/Marketi
 const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
 const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
 const MarketingOverviewPage       = lazy(() => import('./pages/marketing/MarketingOverviewPage'))
+const MarketingResultsPage        = lazy(() => import('./pages/marketing/MarketingResultsPage'))
+const MarketingPlatformOwnersPage = lazy(() => import('./pages/marketing/MarketingPlatformOwnersPage'))
 const ProgramsInsightsPage        = lazy(() => import('./pages/insights/ProgramsInsightsPage'))
 const QualityInsightsPage         = lazy(() => import('./pages/insights/QualityInsightsPage'))
 
@@ -912,6 +914,9 @@ function App() {
                   {/* «مخطط المحتوى»: the card of a piece is a routed window over the planner (deep link /dashboard/marketing/planner/pieces/:id). */}
                   {/* «نظرة عامة»: the marketing manager's landing page (inside the planner capability, so the same access rule). */}
                   <Route path="/dashboard/marketing/planner/overview" element={<Suspense fallback={<RouteFallback />}><MarketingOverviewPage /></Suspense>} />
+                  {/* «نتائج الحملات» and «صلاحيات المنصات»: pages under the planner capability; their tabs need can.resultsPage / can.managePlatformOwners and the API decides. */}
+                  <Route path="/dashboard/marketing/planner/results" element={<Suspense fallback={<RouteFallback />}><MarketingResultsPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/platform-owners" element={<Suspense fallback={<RouteFallback />}><MarketingPlatformOwnersPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/pieces/:id" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   {/* «إضافة محتوى», «استيراد Excel» and «إنشاء خطة الورشة»: routed windows over the planner, under its path (same page access). */}
