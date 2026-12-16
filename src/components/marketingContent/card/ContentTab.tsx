@@ -149,11 +149,12 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
             {titleMissing && <span id={`${uid}-title-e`} className="text-[12px] font-bold text-danger">{titleMissing}</span>}
           </label>
         : <ReadValue label="العنوان" value={piece.title} />}
+        {/* The design's order and names: audience and message side by side, the caption full width (it is the long one), then the CTA. */}
         <div className="grid gap-3 md:grid-cols-2">
-          {field('audience', 'الجمهور')}
+          {field('audience', 'الجمهور المستهدف')}
           {field('message', 'الرسالة')}
-          {field('caption', 'النص المرافق (الكابشن)')}
-          {field('cta', 'الدعوة إلى الإجراء')}
+          <div className="md:col-span-2">{field('caption', 'الكابشن')}</div>
+          {field('cta', 'الدعوة إلى الإجراء (CTA)')}
         </div>
       </section>
 

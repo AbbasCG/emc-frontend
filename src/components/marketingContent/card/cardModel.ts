@@ -2,6 +2,7 @@ import {
   localInputToUtcIso,
   utcIsoToLocalInput,
   type ApproveReadySummary,
+  type FlowStage,
   type Piece,
   type PiecePatch,
   type PieceType,
@@ -89,6 +90,17 @@ export function contentPatch(piece: Piece, d: Draft): PiecePatch {
   if (piece.can.addPlatforms && d.addPlatforms.length > 0) patch.platforms = [...piece.versions.map((v) => v.platform), ...d.addPlatforms]
 
   return patch
+}
+
+/** The step names of the card's strip (the design's short forms). */
+export const STEP_LABELS: Record<FlowStage, string> = {
+  idea: 'فكرة',
+  writing: 'كتابة',
+  design: 'تصميم',
+  review: 'مراجعة',
+  approved: 'معتمد',
+  scheduled: 'مجدول',
+  published: 'منشور',
 }
 
 export const CARD_TABS = [

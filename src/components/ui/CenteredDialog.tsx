@@ -78,6 +78,11 @@ export interface CenteredDialogProps {
   scrollResetKey?: string | number
   /** false: the body does not scroll itself; its child lays itself out (a form with its own sticky footer). Default true. */
   scrollBody?: boolean
+  /**
+   * One height whatever the content (a window with tabs keeps its size when the tab changes): 94% of the viewport from the small
+   * breakpoint up; the body scrolls inside and the header (title, close button) stays put. Mobile is almost full screen either way.
+   */
+  fixedHeight?: boolean
   /** Accessible name of the close button. */
   closeLabel?: string
   /** Where focus starts: the first control of the body (default) or the window itself (a read-only view). */
@@ -109,6 +114,7 @@ export function CenteredDialog({
   bodyFocusable,
   scrollResetKey,
   scrollBody = true,
+  fixedHeight = false,
   closeLabel = 'إغلاق النافذة',
   initialFocus = 'body',
   describedBy,
@@ -261,6 +267,7 @@ export function CenteredDialog({
               aria-busy={isBusy || undefined}
               data-testid={testId}
               data-size={size}
+              data-fixed-height={fixedHeight || undefined}
               data-centered-dialog=""
               tabIndex={-1}
               initial={reduce ? false : { opacity: 0, scale: 0.985, y: 8 }}
@@ -273,7 +280,7 @@ export function CenteredDialog({
                 'h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] rounded-2xl sm:h-auto sm:max-h-[94dvh] sm:rounded-3xl',
                 SIZES[size],
                 // A body that lays itself out (its own scroll area and sticky footer) needs a definite height to fill.
-                !scrollBody && 'sm:h-[94dvh]',
+                (!scrollBody || fixedHeight) && 'sm:h-[94dvh]',
               )}
             >
               <header className="sticky top-0 z-10 flex flex-none items-start gap-3 border-b border-deepBlue/[0.08] bg-white px-4 py-3.5 sm:px-6 sm:py-4">

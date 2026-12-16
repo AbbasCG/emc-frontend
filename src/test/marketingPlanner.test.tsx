@@ -325,7 +325,7 @@ describe('stale write (409) in the content tab', () => {
     // A colleague changed the caption meanwhile.
     current = { ...base, caption: 'نص الزميل', lock_version: 5 }
     fireEvent.click(refresh)
-    await waitFor(() => expect((within(dialog).getByLabelText('النص المرافق (الكابشن)') as HTMLTextAreaElement).value).toBe('نص الزميل'))
+    await waitFor(() => expect((within(dialog).getByLabelText('الكابشن') as HTMLTextAreaElement).value).toBe('نص الزميل'))
     expect((within(dialog).getByLabelText(/^العنوان/) as HTMLInputElement).value).toBe('عنوان جديد')
 
     http.patch.mockReturnValueOnce(ok({ ...current, title: 'عنوان جديد', lock_version: 6, audience: '' }))

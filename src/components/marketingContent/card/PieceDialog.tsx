@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { Copy, RefreshCw } from 'lucide-react'
+import { CalendarDays, Copy, RefreshCw } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
@@ -17,7 +17,9 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
-import { PieceFlags, ProgressLabel, StageChip } from '../ContentBits'
+import { PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
+import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
+import { cardDate } from '../planner/plannerHelpers'
 import { CARD_TABS, isTab, type CardTab } from './cardModel'
 import ContentTab from './ContentTab'
 import DesignTab from './DesignTab'
@@ -122,7 +124,7 @@ function Footer({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   )
 }
 
-function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string }) {
+function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string; counts: Partial<Record<CardTab, number>> }) {
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     // RTL: ArrowLeft moves to the next tab.
     const n = CARD_TABS.length
@@ -156,6 +158,12 @@ function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; 
             )}
           >
             {t.label}
+            {counts[t.id] !== undefined && (
+              // A visual count (the tab's name stays its label; the panel lists the items).
+              <span aria-hidden="true" className={cn('ms-1.5 rounded-full px-1.5 py-0.5 text-[10px]', on ? 'bg-navy text-white' : 'bg-ink-100 text-ink-500')}>
+                {counts[t.id]}
+              </span>
+            )}
           </button>
         )
       })}
@@ -174,7 +182,7 @@ function PublicRef({ value }: { value: string }) {
   }
 
   return (
-    <p className="flex items-center gap-1 text-[11px] font-bold text-ink-400">
+    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-400">
       مرجع القطعة:
       <span dir="ltr" className="font-latin">{value}</span>
       <button type="button" onClick={() => void copy()} aria-label="نسخ مرجع القطعة" className="grid h-6 w-6 place-items-center rounded-md hover:bg-ink-50 hover:text-navy emc-focus-ring">
@@ -219,6 +227,9 @@ export default function PieceDialog({
   // A tab, once opened, stays mounted (hidden) so switching tabs never drops unsaved input; its guard still asks on close.
   const [visited, setVisited] = useState<ReadonlySet<CardTab>>(() => new Set([tab]))
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]))
+  const date = piece ? cardDate(piece) : null
+  const versions = piece ? [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform)) : []
+  const eyebrow = piece ? [piece.type ? PIECE_TYPE_LABELS[piece.type] : null, piece.campaign ? `الحملة: ${piece.campaign.title}` : null].filter(Boolean).join(' · ') : ''
 
   return (
     <CenteredDialog
@@ -227,27 +238,48 @@ export default function PieceDialog({
       onGuardChange={onGuardChange}
       busy={detail.busy !== null}
       size="xl"
+      fixedHeight
       testId="piece-dialog"
-      eyebrow={piece?.campaign?.title ?? 'مخطط المحتوى'}
+      eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}
-      subtitle={piece?.type ? PIECE_TYPE_LABELS[piece.type] : undefined}
       returnFocusTo={() => document.querySelector<HTMLElement>(`[data-piece-link="${id}"]`)}
       headerExtra={
         piece ?
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <StageChip stage={piece.stage} label={piece.stage_label} />
+          <div className="space-y-2.5">
+            {/* The design's status line: stage and its flags, the date, the platforms, «منشور X من N», the reference. */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="piece-status-line">
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <StageChip stage={piece.stage} label={piece.stage_label} />
+                <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} compact />
+              </span>
+              {date && (
+                <span className="inline-flex items-center gap-1 text-[12px] font-bold text-ink-500">
+                  <CalendarDays size={14} aria-hidden="true" className="text-ink-400" />
+                  {date.label}: {formatAt(date.iso)}
+                </span>
+              )}
+              {versions.length > 0 && (
+                <span className="inline-flex flex-wrap gap-1" role="group" aria-label="المنصات">
+                  {versions.map((v) => <PlatformMark key={v.id} platform={v.platform} muted={!v.is_active} />)}
+                </span>
+              )}
               <ProgressLabel {...piece.progress} />
+              {piece.public_ref && <PublicRef value={piece.public_ref} />}
             </div>
             <PieceStepper piece={piece} />
-            <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} />
+            {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
+              // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
+              <ul aria-hidden="true" className="flex flex-wrap gap-x-3 text-[12px] font-bold text-ink-500" data-testid="piece-flag-reasons">
+                {piece.on_hold && piece.on_hold_reasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
+                {piece.late && piece.late_reasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
+              </ul>
+            )}
             {piece.stage === 'cancelled' && piece.cancel_reason && (
               <p className="rounded-xl bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
-            {piece.public_ref && <PublicRef value={piece.public_ref} />}
-            <Tabs tab={tab} onTab={setTab} uid={uid} />
+            <Tabs tab={tab} onTab={setTab} uid={uid} counts={{ versions: piece.versions.filter((v) => v.is_active).length }} />
           </div>
         : null
       }
