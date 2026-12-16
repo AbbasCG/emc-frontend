@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,6 +88,44 @@ function makeDetail(): Detail {
       }
     },
   } as unknown as Detail
+}
+
+type Piece = ReturnType<typeof api.normalizePiece>
+/** Replaces the harness's piece from a test (a colleague's change arriving). */
+let setHarnessPiece: ((raw: Raw) => void) | null = null
+
+/** Like the card: the piece lives in state and every successful write replaces it with the server's fresh piece. */
+function Harness({ initial, tab }: { initial: Raw; tab: 'content' | 'versions' }) {
+  const [piece, setPiece] = useState<Piece>(() => api.normalizePiece(initial))
+  useEffect(() => {
+    setHarnessPiece = (raw) => setPiece(api.normalizePiece(raw))
+
+    return () => {
+      setHarnessPiece = null
+    }
+  }, [])
+  const detail = {
+    ...makeDetail(),
+    run: async (_key: string, write: () => Promise<Piece>) => {
+      try {
+        const fresh = await write()
+        setPiece(fresh)
+
+        return fresh
+      } catch {
+        return null
+      }
+    },
+  } as unknown as Detail
+
+  return tab === 'content' ? <ContentTab piece={piece} detail={detail} /> : <VersionsTab piece={piece} detail={detail} />
+}
+
+async function acceptSuggestion(buttonName: string) {
+  fireEvent.click(screen.getByRole('button', { name: buttonName }))
+  const dialog = await screen.findByTestId('mkt-assist-dialog')
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'استخدام الاقتراح' }))
+  await waitFor(() => expect(screen.queryByTestId('mkt-assist-dialog')).toBeNull())
 }
 
 beforeAll(() => {
@@ -247,5 +286,79 @@ describe('«تكييف النص للمنصة» in the versions', () => {
   it('no adapt button without can.assist for that platform', () => {
     render(<VersionsTab piece={api.normalizePiece(rawPiece({ can: { editVersion: { instagram: true }, assist: { base: true, versions: { linkedin: true } } } }))} detail={makeDetail()} />)
     expect(screen.queryByRole('button', { name: /تكييف النص للمنصة/ })).toBeNull()
+  })
+})
+
+describe('after «استخدام الاقتراح» the editor holds the SAVED text', () => {
+  it('base field: other unsaved fields survive, the field takes the saved value, the next accept sends the new lock_version', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    // The server stores a normalized text (not the client's suggestion as typed).
+    http.patch.mockReturnValueOnce(ok(rawPiece({ caption: 'نص محفوظ من الخادم', lock_version: 5 })))
+    render(<Harness initial={rawPiece()} tab="content" />)
+    fireEvent.change(screen.getByLabelText('الجمهور'), { target: { value: 'تعديل غير محفوظ' } })
+    await acceptSuggestion('تحسين النص: النص المرافق (الكابشن)')
+    expect(screen.getByLabelText('النص المرافق (الكابشن)')).toHaveValue('نص محفوظ من الخادم')
+    expect(screen.getByLabelText('الجمهور')).toHaveValue('تعديل غير محفوظ')
+
+    http.patch.mockReturnValueOnce(ok(rawPiece({ caption: 'نص ثانٍ', lock_version: 6 })))
+    await acceptSuggestion('تحسين النص: النص المرافق (الكابشن)')
+    expect(http.patch).toHaveBeenLastCalledWith('/marketing/content/pieces/7', { caption: SUGGESTION.suggestion, ai_assisted: true, lock_version: 5 }, expect.anything())
+  })
+
+  it('base field without other edits: nothing left unsaved', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    http.patch.mockReturnValueOnce(ok(rawPiece({ caption: 'نص محفوظ من الخادم', lock_version: 5 })))
+    render(<Harness initial={rawPiece()} tab="content" />)
+    await acceptSuggestion('تحسين النص: النص المرافق (الكابشن)')
+    expect(screen.getByLabelText('النص المرافق (الكابشن)')).toHaveValue('نص محفوظ من الخادم')
+    expect(screen.queryByRole('button', { name: 'تجاهل التعديلات' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'حفظ المحتوى' })).toBeDisabled()
+  })
+
+  it('version: the editor takes the saved text, «حفظ كمسودة» is disabled again, the next accept sends the new lock_version', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص إنستغرام', suggestion: 'اقتراح' }))
+    const saved = (text: string, lock: number) =>
+      rawPiece({ versions: [{ id: 70, platform: 'instagram', is_active: true, status: 'draft', text, lock_version: lock }, (rawPiece().versions as Raw[])[1]] })
+    http.patch.mockReturnValueOnce(ok(saved('نص محفوظ', 3)))
+    render(<Harness initial={rawPiece()} tab="versions" />)
+    await acceptSuggestion('تكييف النص للمنصة: نسخة إنستغرام')
+    expect(screen.getByLabelText('نص إنستغرام')).toHaveValue('نص محفوظ')
+    expect(screen.getByRole('button', { name: 'حفظ كمسودة' })).toBeDisabled()
+
+    http.patch.mockReturnValueOnce(ok(saved('نص محفوظ ثانٍ', 4)))
+    await acceptSuggestion('تكييف النص للمنصة: نسخة إنستغرام')
+    expect(http.patch).toHaveBeenLastCalledWith('/marketing/content/versions/70', { text: 'اقتراح', ai_assisted: true, lock_version: 3 }, expect.anything())
+  })
+
+  it('a double click on «استخدام الاقتراح» writes once', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    let finish: (v: unknown) => void = () => {}
+    http.patch.mockReturnValueOnce(new Promise((r) => { finish = r }))
+    render(<Harness initial={rawPiece()} tab="content" />)
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    const use = await within(dialog).findByRole('button', { name: 'استخدام الاقتراح' })
+    fireEvent.click(use)
+    fireEvent.click(use)
+    await act(async () => finish({ data: { success: true, data: rawPiece({ caption: 'x', lock_version: 5 }), meta: {} } }))
+    expect(http.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it('a suggestion taken with «تعديل» into a new revision does not come back after that revision is gone', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص منشور', suggestion: 'اقتراح للمراجعة' }))
+    const linkedin = (over: Raw = {}) => ({ id: 71, platform: 'linkedin', is_active: true, status: 'published', text: 'نص منشور', lock_version: 3, revisions: [], ...over })
+    const withLinkedin = (v: Raw) => rawPiece({ versions: [(rawPiece().versions as Raw[])[0], v] })
+    render(<Harness initial={rawPiece()} tab="versions" />)
+    fireEvent.click(screen.getByRole('button', { name: /لينكدإن/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة لينكدإن' }))
+    fireEvent.click(await within(await screen.findByTestId('mkt-assist-dialog')).findByRole('button', { name: 'تعديل' }))
+    expect(screen.getByLabelText('النص المعدَّل')).toHaveValue('اقتراح للمراجعة')
+
+    // The revision is created (here or by a colleague), then discarded: back to the plain «مراجعة النص المنشور» button.
+    act(() => setHarnessPiece?.(withLinkedin(linkedin({ open_revision_id: 9, revisions: [{ id: 9, status: 'draft', text: 'اقتراح للمراجعة', lock_version: 1, can: { edit: true } }] }))))
+    act(() => setHarnessPiece?.(withLinkedin(linkedin({ open_revision_id: null, revisions: [{ id: 9, status: 'discarded', text: 'اقتراح للمراجعة' }] }))))
+    expect(screen.queryByLabelText('النص المعدَّل')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'مراجعة النص المنشور' }))
+    expect(screen.getByLabelText('النص المعدَّل')).toHaveValue('نص منشور')
   })
 })

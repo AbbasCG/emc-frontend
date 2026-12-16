@@ -101,7 +101,8 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
   // «استخدام الاقتراح»: the same draft PATCH as «حفظ كمسودة», text only (an unsaved format change stays unsaved).
   const useSuggestion = async (suggestion: string) => {
     const fresh = await detail.run(`version-${version.id}`, () => updateVersion(version.id, { text: suggestion, ai_assisted: true }, version.lock_version), `حُفظ الاقتراح في نص ${version.platform_label} كمسودة.`)
-    if (fresh) setText(suggestion)
+    // The editor takes the SAVED text (the server may have normalized it), so it is clean against the fresh version.
+    if (fresh) setText(fresh.versions.find((v) => v.id === version.id)?.text ?? '')
 
     return fresh !== null
   }
@@ -162,7 +163,9 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
       () => (revision ? updateRevision(revision.id, suggestion, false, revision.lock_version, true) : createRevision(version.id, suggestion, false, version.lock_version, true)),
       revision ? `حُفظ الاقتراح في مراجعة نص ${version.platform_label} كمسودة.` : `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`,
     )
-    if (fresh) setText(suggestion)
+    // An existing revision: the editor takes its SAVED text. A new one: this editor goes away (the open revision's editor shows).
+    const saved = revision && fresh ? fresh.versions.find((v) => v.id === version.id)?.revisions.find((r) => r.id === revision.id)?.text : undefined
+    if (saved !== undefined) setText(saved)
 
     return fresh !== null
   }
@@ -194,6 +197,14 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
   const [creating, setCreating] = useState(false)
   const [seed, setSeed] = useState<string | undefined>(undefined)
   const open = version.revisions.find((r) => r.id === version.open_revision_id) ?? null
+  // A new open revision (created here or elsewhere), or the open one gone (discarded / approved): the «new revision» editor and
+  // a suggestion taken with «تعديل» are done, so neither comes back with the old text.
+  const [seenOpen, setSeenOpen] = useState(open?.id ?? null)
+  if ((open?.id ?? null) !== seenOpen) {
+    setSeenOpen(open?.id ?? null)
+    setCreating(false)
+    setSeed(undefined)
+  }
   const history = version.revisions.filter((r) => r.id !== open?.id)
   const canCreate = piece.can.createRevision[version.platform] === true && open === null
 
@@ -231,9 +242,15 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
             version={version}
             text={version.text ?? ''}
             busy={detail.busy === `revision-new-${version.id}`}
-            onUse={async (suggestion) =>
-              (await detail.run(`revision-new-${version.id}`, () => createRevision(version.id, suggestion, false, version.lock_version, true), `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`)) !== null
-            }
+            onUse={async (suggestion) => {
+              const fresh = await detail.run(`revision-new-${version.id}`, () => createRevision(version.id, suggestion, false, version.lock_version, true), `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`)
+              if (fresh) {
+                setSeed(undefined)
+                setCreating(false)
+              }
+
+              return fresh !== null
+            }}
             onEdit={(suggestion) => {
               setSeed(suggestion)
               setCreating(true)

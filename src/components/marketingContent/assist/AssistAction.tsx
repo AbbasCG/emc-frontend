@@ -126,11 +126,16 @@ export default function AssistAction({ label, subject, request, onUse, onEdit, d
     setLoad({ state: 'loading' })
     setAttempt((n) => n + 1)
   }
+  // A second click (or Enter) while the save runs is ignored: one suggestion, one write.
+  const using = useRef(false)
   const use = async (text: string) => {
+    if (using.current) return
+    using.current = true
     setSaving(true)
     try {
       if (await onUse(text)) setOpen(false)
     } finally {
+      using.current = false
       setSaving(false)
     }
   }
