@@ -178,7 +178,7 @@ function DiffTable({ row, before = 'الحالي', after = 'من الملف' }: 
   if (row.diffs.length === 0) return null
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[28rem] text-right text-[12px]">
         <caption className="sr-only">تغييرات الصف {row.row}</caption>
         <thead>

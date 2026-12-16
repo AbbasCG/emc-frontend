@@ -128,8 +128,18 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
     : <ReadValue label={label} value={piece[k]} />
 
   return (
-    // A focused field scrolls clear of the sticky «حفظ المحتوى» bar (scroll margin), and the form ends with room under its last field.
-    <form className="space-y-6 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24 [&_textarea]:scroll-mb-24" data-testid="content-form" onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}>
+    // The window's scroller keeps focused controls clear of the sticky «حفظ المحتوى» bar (scroll-padding-bottom, PieceDialog). A
+    // text box is only scrolled to its caret by the browser, so after a Tab the whole control is brought in (it honours that padding).
+    <form
+      className="space-y-6"
+      data-testid="content-form"
+      onKeyUp={(e) => {
+        if (e.key !== 'Tab') return
+        const el = document.activeElement
+        if (el instanceof HTMLElement && e.currentTarget.contains(el) && !el.closest('[data-testid="content-save-bar"]')) el.scrollIntoView?.({ block: 'nearest' })
+      }}
+      onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}
+    >
       <PlanningFacts piece={piece} />
       <section aria-labelledby={`${uid}-base`} className="space-y-3">
         <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>

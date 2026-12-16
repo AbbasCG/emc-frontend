@@ -196,7 +196,7 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-2xl ring-1 ring-ink-100">
+      <div className="relative overflow-x-auto rounded-2xl ring-1 ring-ink-100">
         <table className="w-full min-w-[30rem] text-right text-[13px]">
           <caption className="sr-only">التسجيلات والحضور حسب منصة رابط التسجيل</caption>
           <thead className="bg-ink-50 text-ink-500">

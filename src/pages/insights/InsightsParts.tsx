@@ -89,7 +89,7 @@ export function GuardedLink({ to, can, children, testId }: { to: string | null |
 /** A table that scrolls inside its own box on a narrow screen (the page itself never scrolls sideways). */
 export function ScrollTable({ label, children, minWidth = 'min-w-[40rem]' }: { label: string; children: ReactNode; minWidth?: string }) {
   return (
-    <div className="max-w-full overflow-x-auto rounded-xl border border-navy/8" role="region" aria-label={label} tabIndex={0}>
+    <div className="relative max-w-full overflow-x-auto rounded-xl border border-navy/8" role="region" aria-label={label} tabIndex={0}>
       <table className={`w-full ${minWidth} border-collapse text-right text-[12px]`}>{children}</table>
     </div>
   )

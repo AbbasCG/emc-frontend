@@ -60,7 +60,7 @@ function SourcesTable({ data, platform }: { data: PeriodResultsAvailable; platfo
   return (
     <section aria-labelledby="results-sources-title" className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <h2 id="results-sources-title" className="text-sm font-black text-navy">حسب المنصة</h2>
-      <div className="mt-3 overflow-x-auto">
+      <div className="relative mt-3 overflow-x-auto">
         <table className="w-full min-w-[28rem] text-right text-[13px]" data-testid="results-sources">
           <caption className="sr-only">التسجيلات والحضور حسب منصة رابط التسجيل</caption>
           <thead className="text-ink-500">
@@ -103,7 +103,7 @@ function CampaignsTable({ data, onQuick }: { data: PeriodResultsAvailable; onQui
       </div>
       {data.campaigns.length === 0 ?
         <p className="mt-3 rounded-xl bg-ink-50 px-3 py-6 text-center text-[13px] font-bold text-ink-500">لا حملة يُحسب برنامجها في هذه الفترة.</p>
-      : <div className="mt-3 overflow-x-auto">
+      : <div className="relative mt-3 overflow-x-auto">
           <table className="w-full min-w-[46rem] text-right text-[13px]" data-testid="results-campaigns">
             <caption className="sr-only">مقارنة الحملات في الفترة</caption>
             <thead className="text-ink-500">

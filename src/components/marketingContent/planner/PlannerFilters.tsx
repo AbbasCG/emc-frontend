@@ -59,7 +59,7 @@ export function CampaignStrip({
   if (!loading && campaigns.length === 0) return null
 
   return (
-    <section aria-label="الحملات" className="-mx-1 overflow-x-auto px-1 pb-1">
+    <section aria-label="الحملات" className="relative -mx-1 overflow-x-auto px-1 pb-1">
       <ul className="flex w-max gap-2">
         {campaigns.map((c) => {
           const on = c.id === selected

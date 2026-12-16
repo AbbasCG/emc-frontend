@@ -109,15 +109,38 @@ export default function FilterSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // Keep the list on screen: it opens under the button from its start edge (right in RTL) and is shifted back inside the viewport
-  // when that would cross an edge (a filter in the left column of a phone grid). Measured, so it works in any column.
+  // Keep the list on screen. Sideways: it opens under the button from its start edge (right in RTL) and is shifted back inside the
+  // viewport when that would cross an edge (a filter in the left column of a phone grid). Up and down: when there is not enough room
+  // below (a filter low on a phone screen) it opens above if there is more room there, and the list is capped to the room it has.
+  // Measured on open, so it works in any column and at any scroll position.
   useLayoutEffect(() => {
     const el = popupRef.current
-    if (!open || !el) return
-    el.style.translate = ''
-    const r = el.getBoundingClientRect()
+    const list = listRef.current
+    const button = buttonRef.current
+    if (!open || !el || !list || !button) return
     const margin = 8
-    const dx = r.left < margin ? margin - r.left : r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0
+    el.style.translate = ''
+    el.style.top = ''
+    el.style.bottom = ''
+    el.style.marginBottom = ''
+    list.style.maxHeight = ''
+
+    const b = button.getBoundingClientRect()
+    const below = window.innerHeight - b.bottom - margin
+    const above = b.top - margin
+    const r = el.getBoundingClientRect()
+    const chrome = r.height - list.getBoundingClientRect().height
+    let room = below
+    if (r.height > below && above > below) {
+      el.style.top = 'auto'
+      el.style.bottom = '100%'
+      el.style.marginBottom = '0.25rem'
+      room = above
+    }
+    if (r.height > room && room - chrome > 0) list.style.maxHeight = `${Math.max(120, room - chrome)}px`
+
+    const w = el.getBoundingClientRect()
+    const dx = w.left < margin ? margin - w.left : w.right > window.innerWidth - margin ? window.innerWidth - margin - w.right : 0
     if (dx) el.style.translate = `${dx}px 0`
   }, [open])
 

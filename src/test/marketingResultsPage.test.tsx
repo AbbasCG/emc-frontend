@@ -274,6 +274,23 @@ describe('flag-gated tabs', () => {
     expect(within(panel).getByRole('heading', { name: 'إنستغرام' })).toBeInTheDocument()
   })
 
+  it('cold load: the base tabs show at once and the flagged ones keep their place (invisible) until the flags are known', () => {
+    http.get.mockImplementation(() => new Promise(() => undefined))
+    render(<MemoryRouter><MarketingTabs can={null} /></MemoryRouter>)
+    expect(names()).toEqual(['نظرة عامة', 'مخطط المحتوى', 'مواد النشر والروابط'])
+    const holders = screen.getAllByTestId('marketing-tab-placeholder')
+    expect(holders.map((h) => h.textContent)).toEqual(['نتائج الحملات', 'صلاحيات المنصات'])
+    for (const h of holders) {
+      expect(h).toHaveClass('invisible')
+      expect(h).toHaveAttribute('aria-hidden', 'true')
+    }
+  })
+
+  it('flags known without them: no placeholder', () => {
+    render(<MemoryRouter><MarketingTabs can={contentApi.normalizeModuleCan({})} /></MemoryRouter>)
+    expect(screen.queryByTestId('marketing-tab-placeholder')).toBeNull()
+  })
+
   it('a tab the page access refuses stays hidden even with the flag', () => {
     access.allowed = (p) => (p === '/dashboard/marketing/planner/results' ? false : null)
     render(<MemoryRouter><MarketingTabs can={contentApi.normalizeModuleCan({ resultsPage: true })} /></MemoryRouter>)
@@ -336,7 +353,10 @@ describe('review fixes — results page and the tabs', () => {
     const table = await screen.findByTestId('results-campaigns')
     const section = table.closest('section')!
     expect(section).toHaveClass('min-w-0')
-    expect(table.parentElement).toHaveClass('overflow-x-auto')
+    // `relative`: the table's sr-only caption / header text is positioned inside the scroller, never against the page (which widened
+    // a 390px page to 683px).
+    expect(table.parentElement).toHaveClass('relative', 'overflow-x-auto')
+    expect(screen.getByTestId('results-sources').parentElement).toHaveClass('relative', 'overflow-x-auto')
     expect(screen.getByTestId('results-not-counted')).toHaveClass('min-w-0')
     expect(section).toHaveTextContent('حملتان · برنامجان')
     // One column (no half-width cell): the platforms card comes after the comparison.

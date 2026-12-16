@@ -101,7 +101,7 @@ function ReportTable({ report }: { report: Report }) {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-slate-100">
+      <div className="relative overflow-x-auto rounded-xl border border-slate-100">
         <table className="w-full min-w-[18rem] text-right text-xs">
           <caption className="sr-only">التسجيلات والحضور حسب مصدر رابط التسجيل</caption>
           <thead className="bg-slate-50 text-slate-600">

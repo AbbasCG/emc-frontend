@@ -83,6 +83,11 @@ export interface CenteredDialogProps {
    * breakpoint up; the body scrolls inside and the header (title, close button) stays put. Mobile is almost full screen either way.
    */
   fixedHeight?: boolean
+  /**
+   * A short header on a phone (below 640px): tighter padding, the eyebrow hidden, the title on one truncated line (its full text in
+   * `title` for a tooltip); unchanged from the small breakpoint up. For windows with a lot above the body (a card with tabs).
+   */
+  compactMobileHeader?: boolean
   /** Accessible name of the close button. */
   closeLabel?: string
   /** Where focus starts: the first control of the body (default) or the window itself (a read-only view). */
@@ -115,6 +120,7 @@ export function CenteredDialog({
   scrollResetKey,
   scrollBody = true,
   fixedHeight = false,
+  compactMobileHeader = false,
   closeLabel = 'إغلاق النافذة',
   initialFocus = 'body',
   describedBy,
@@ -283,15 +289,29 @@ export function CenteredDialog({
                 (!scrollBody || fixedHeight) && 'sm:h-[94dvh]',
               )}
             >
-              <header className="sticky top-0 z-10 flex flex-none items-start gap-3 border-b border-deepBlue/[0.08] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
+              <header
+                className={cn(
+                  'sticky top-0 z-10 flex flex-none items-start gap-3 border-b border-deepBlue/[0.08] bg-white px-4 sm:px-6 sm:py-4',
+                  compactMobileHeader ? 'pb-0 pt-2.5' : 'py-3.5',
+                )}
+                data-compact-mobile={compactMobileHeader || undefined}
+              >
                 {leading ? <div className="flex-none">{leading}</div> : null}
                 <div className="min-w-0 flex-1 text-right">
-                  {eyebrow ? <p className="text-[11px] font-black text-deepBlue/50">{eyebrow}</p> : null}
-                  <h2 id={titleId} className={cn('break-words text-lg font-black leading-snug text-deepBlue sm:text-xl', eyebrow ? 'mt-0.5' : null)}>
+                  {eyebrow ? <p className={cn('text-[11px] font-black text-deepBlue/50', compactMobileHeader && 'hidden sm:block')}>{eyebrow}</p> : null}
+                  <h2
+                    id={titleId}
+                    title={compactMobileHeader && typeof title === 'string' ? title : undefined}
+                    className={cn(
+                      'font-black leading-snug text-deepBlue sm:text-xl',
+                      compactMobileHeader ? 'truncate text-base sm:whitespace-normal sm:break-words' : 'break-words text-lg',
+                      eyebrow ? (compactMobileHeader ? 'sm:mt-0.5' : 'mt-0.5') : null,
+                    )}
+                  >
                     {title}
                   </h2>
                   {subtitle ? <p className="mt-0.5 text-[12px] font-semibold text-deepBlue/55">{subtitle}</p> : null}
-                  {headerExtra ? <div className="mt-2">{headerExtra}</div> : null}
+                  {headerExtra ? <div className={compactMobileHeader ? 'mt-1.5 sm:mt-2' : 'mt-2'}>{headerExtra}</div> : null}
                 </div>
                 {headerActions ? <div className="flex flex-none items-center gap-2">{headerActions}</div> : null}
                 <button

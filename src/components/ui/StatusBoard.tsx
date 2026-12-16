@@ -128,7 +128,7 @@ export default function StatusBoard({
       data-layout={layout === 'row' ? 'row' : 'grid'}
       // A sideways-scrolling row must be reachable by keyboard (arrow keys scroll it once focused).
       tabIndex={layout === 'row' ? 0 : undefined}
-      className={layout === 'row' ? 'flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain rounded-2xl pb-2 emc-focus-ring' : 'grid min-w-0 gap-4'}
+      className={layout === 'row' ? 'relative flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain rounded-2xl pb-2 emc-focus-ring' : 'grid min-w-0 gap-4'}
       style={layout === 'row' ? undefined : { gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minColumn}), 1fr))` }}
     >
       {columns.map((c) => (

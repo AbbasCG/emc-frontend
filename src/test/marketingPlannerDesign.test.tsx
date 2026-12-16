@@ -260,6 +260,33 @@ describe('FilterSelect (review fixes)', () => {
     expect(screen.getByRole('listbox', { name: 'المنصة' })).toHaveClass('max-h-[min(22rem,60dvh)]')
   })
 
+  it('low on a phone screen the popup opens upward and its list is capped to the room it has', () => {
+    const rect = (top: number, height: number, left = 10, width = 300) =>
+      ({ top, bottom: top + height, height, left, right: left + width, width, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    const original = Element.prototype.getBoundingClientRect
+    const height = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.getAttribute('aria-haspopup') === 'listbox') return rect(700, 40)
+      if (this.getAttribute('data-testid') === 'filter-select-popup') return rect(744, 800)
+      if (this.getAttribute('role') === 'listbox') return rect(790, 740)
+
+      return original.call(this)
+    }
+    try {
+      render(<FilterSelect label="الحملة" allLabel="كل الحملات" value={null} options={OPTIONS} searchable onChange={() => undefined} />)
+      fireEvent.click(screen.getByRole('button', { name: /^الحملة/ }))
+      const popup = screen.getByTestId('filter-select-popup')
+      expect(popup.style.bottom).toBe('100%')
+      expect(popup.style.top).toBe('auto')
+      // Room above = 700 - 8; the search row (800 - 740 = 60) stays, the list gets the rest.
+      expect(screen.getByRole('listbox').style.maxHeight).toBe('632px')
+    } finally {
+      Element.prototype.getBoundingClientRect = original
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
+    }
+  })
+
   it('search folds ؤ / ئ / hamza forms; the highlight stays inside a shrinking list; closing clears the search', () => {
     const onSearch = vi.fn()
     const onChange = vi.fn()

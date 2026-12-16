@@ -10,7 +10,7 @@ import { useMarketingModuleCan } from './useMarketingModuleCan'
  * page-access manifest lets the viewer open that page (the backend decides; «مخطط المحتوى» is its own capability, so a platform
  * owner without «التسويق» still sees it). Real links, so a tab opens in a new tab with the middle button and keeps history.
  * A tab with `requires` («نتائج الحملات», «صلاحيات المنصات») also needs that flag of the module's `can`: the page passes the `can` it
- * already read, else it is read once (useMarketingModuleCan). Until it is known such a tab stays hidden.
+ * already read, else it is read once (useMarketingModuleCan). Until it is known such a tab keeps its place, invisible.
  */
 
 export default function MarketingTabs({ className, can }: { className?: string; can?: ModuleCan | null }) {
@@ -19,13 +19,23 @@ export default function MarketingTabs({ className, can }: { className?: string; 
   // No provider (a page rendered alone) or no manifest opinion (`null`): show the tab; the API still authorizes.
   const reachable = MARKETING_TABS.filter((t) => !access || access.canAccessPath(t.href) !== false)
   const flags = useMarketingModuleCan(can, reachable.some((t) => t.requires))
-  const visible = reachable.filter((t) => !t.requires || flags?.[t.requires] === true)
+  // Until the flags are known, a flagged tab keeps its place as an invisible placeholder (same width): the bar does not jump from 3
+  // to 5 tabs on a cold load. Known and not granted: no placeholder.
+  const shown = reachable.filter((t) => !t.requires || flags === null || flags[t.requires] === true)
+  const visible = shown.filter((t) => !t.requires || flags?.[t.requires] === true)
   if (visible.length < 2) return null
 
   return (
-    <nav aria-label="أقسام الإعلام والتسويق" className={cn('overflow-x-auto', className)}>
+    <nav aria-label="أقسام الإعلام والتسويق" className={cn('relative overflow-x-auto', className)}>
       <ul className="flex w-max gap-1 rounded-2xl bg-ink-50 p-1 ring-1 ring-ink-100">
-        {visible.map((t) => {
+        {shown.map((t) => {
+          if (t.requires && flags?.[t.requires] !== true) {
+            return (
+              <li key={t.href} aria-hidden="true" className="invisible" data-testid="marketing-tab-placeholder">
+                <span className="inline-flex min-h-[38px] items-center rounded-xl px-4 text-[13px] font-black">{t.label}</span>
+              </li>
+            )
+          }
           const active = isMarketingTabActive(t, pathname)
 
           return (

@@ -145,10 +145,27 @@ describe('card window', () => {
     expect(meta).not.toContainElement(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' }))
     expect(within(dialog).getByTestId('piece-flag-reasons')).toHaveClass('hidden', 'sm:flex')
 
+    // scroll-padding-bottom on the scroller itself (covers buttons and pickers, not only text fields).
     const form = await within(dialog).findByTestId('content-form')
-    expect(form.className).toContain('[&_textarea]:scroll-mb-24')
-    expect(form.className).toContain('[&_input]:scroll-mb-24')
+    const scroller = form.closest('.overflow-y-auto') as HTMLElement
+    expect(scroller).toHaveClass('scroll-pb-[5.5rem]')
+    // After a Tab the focused text box is brought in whole (the browser only scrolls to its caret).
+    const caption = within(form).getAllByRole('textbox')[0]
+    const into = vi.fn()
+    caption.scrollIntoView = into
+    caption.focus()
+    fireEvent.keyUp(caption, { key: 'Tab' })
+    expect(into).toHaveBeenCalledWith({ block: 'nearest' })
     expect(within(dialog).getByTestId('content-save-bar')).toHaveClass('sticky', 'bottom-0', 'z-10')
+
+    // A short header on a phone: one truncated title line, no eyebrow, single-row status line, step strip and tabs.
+    const header = dialog.querySelector('header')!
+    expect(header).toHaveAttribute('data-compact-mobile', 'true')
+    expect(within(header).getByRole('heading', { name: 'كاروسيل تجريبي' })).toHaveClass('truncate', 'text-base')
+    expect(within(header).getByText('كاروسيل · الحملة: حملة تجريبية', { exact: false })).toHaveClass('hidden', 'sm:block')
+    expect(within(dialog).getByTestId('piece-status-line')).toHaveClass('overflow-x-auto', 'whitespace-nowrap')
+    expect(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' })).toHaveClass('overflow-x-auto')
+    expect(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' }).className).not.toMatch(/(^| )flex-wrap/)
   })
 
   it('the main text fields carry the design\'s names', async () => {

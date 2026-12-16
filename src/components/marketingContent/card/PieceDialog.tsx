@@ -136,8 +136,8 @@ function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) =
   }
 
   return (
-    // Wraps instead of scrolling: on a 390px phone all four tabs stay visible.
-    <div role="tablist" aria-label="أقسام القطعة" className="-mb-px flex flex-wrap gap-x-1">
+    // One row: on a phone it scrolls sideways if needed (never a second line eating the body's height); wraps from 640px.
+    <div role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
       {CARD_TABS.map((t, i) => {
         const on = t.id === tab
 
@@ -153,7 +153,7 @@ function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) =
             onClick={() => onTab(t.id)}
             onKeyDown={(e) => keys(e, i)}
             className={cn(
-              'min-h-[40px] whitespace-nowrap border-b-2 px-2 text-[13px] font-black transition emc-focus-ring sm:px-3',
+              'min-h-[36px] shrink-0 whitespace-nowrap border-b-2 px-2 text-[12px] font-black transition emc-focus-ring sm:min-h-[40px] sm:px-3 sm:text-[13px]',
               on ? 'border-navy text-navy' : 'border-transparent text-ink-400 hover:text-navy',
             )}
           >
@@ -239,29 +239,34 @@ export default function PieceDialog({
       busy={detail.busy !== null}
       size="xl"
       fixedHeight
+      compactMobileHeader
+      // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
+      // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind.
+      bodyClassName="scroll-pb-[5.5rem]"
       testId="piece-dialog"
       eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}
       returnFocusTo={() => document.querySelector<HTMLElement>(`[data-piece-link="${id}"]`)}
       headerExtra={
         piece ?
-          <div className="space-y-2 sm:space-y-2.5">
-            {/* On a phone the facts above the tabs are capped (they scroll on their own) so the body keeps most of the height. */}
-            <div className="max-h-[22dvh] space-y-2 overflow-y-auto overscroll-contain sm:max-h-none sm:space-y-2.5 sm:overflow-visible" data-testid="piece-header-meta">
+          <div className="space-y-1.5 sm:space-y-2.5">
+            {/* On a phone the facts above the tabs are two single rows that scroll sideways (status line, step strip), capped as a
+                whole, so the header stays short (~160px at 390×844) and the body keeps most of the height. */}
+            <div className="max-h-[22dvh] space-y-1.5 overflow-y-auto overscroll-contain sm:max-h-none sm:space-y-2.5 sm:overflow-visible" data-testid="piece-header-meta">
             {/* The design's status line: stage and its flags, the date, the platforms, «منشور X من N», the reference. */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="piece-status-line">
-              <span className="inline-flex flex-wrap items-center gap-1.5">
+            <div className="relative flex items-center gap-x-3 gap-y-1.5 overflow-x-auto whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:whitespace-normal" data-testid="piece-status-line">
+              <span className="inline-flex shrink-0 items-center gap-1.5 sm:flex-wrap">
                 <StageChip stage={piece.stage} label={piece.stage_label} />
                 <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} compact />
               </span>
               {date && (
-                <span className="inline-flex items-center gap-1 text-[12px] font-bold text-ink-500">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-ink-500">
                   <CalendarDays size={14} aria-hidden="true" className="text-ink-400" />
                   {date.label}: {formatAt(date.iso)}
                 </span>
               )}
               {versions.length > 0 && (
-                <span className="inline-flex flex-wrap gap-1" role="group" aria-label="المنصات">
+                <span className="inline-flex shrink-0 gap-1 sm:flex-wrap" role="group" aria-label="المنصات">
                   {versions.map((v) => <PlatformMark key={v.id} platform={v.platform} muted={!v.is_active} />)}
                 </span>
               )}
