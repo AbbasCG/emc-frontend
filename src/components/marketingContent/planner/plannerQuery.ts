@@ -1,4 +1,4 @@
-import { PLATFORMS, STAGES, UNASSIGNED_FILTERS, type PieceFilters, type Platform, type Stage, type UnassignedFilter } from '@/api/marketingContentApi'
+import { LATE_REASONS, PLATFORMS, STAGES, UNASSIGNED_FILTERS, type LateReason, type PieceFilters, type Platform, type Stage, type UnassignedFilter } from '@/api/marketingContentApi'
 
 /**
  * The planner's filters live in the URL (shareable, kept when the card window opens and closes, restored by Back).
@@ -18,6 +18,7 @@ import { PLATFORMS, STAGES, UNASSIGNED_FILTERS, type PieceFilters, type Platform
  *   overdue         1 | 0 (late, or a proposed publish time passed without a planned time)
  *   unassigned      content_owner | designer | platform_owner | any
  *   assignee_id     user id (content owner, designer or platform owner of the piece)
+ *   late_reason     content_due | design_due | publish_due | proposed_due (one reason; «يحتاج تدخلك» → «عرض الكل» per kind)
  *   piece_ids       1,2,3 (at most 200)
  */
 
@@ -43,6 +44,7 @@ export interface PlannerState {
   overdue: boolean | null
   unassigned: UnassignedFilter | null
   assignee: number | null
+  lateReason: LateReason | null
   pieceIds: number[]
 }
 
@@ -60,6 +62,7 @@ export const DEFAULT_PLANNER_STATE: PlannerState = {
   overdue: null,
   unassigned: null,
   assignee: null,
+  lateReason: null,
   pieceIds: [],
 }
 
@@ -95,6 +98,7 @@ export function parsePlannerParams(params: URLSearchParams): PlannerState {
   const stage = params.get('stage')
   const month = params.get('month')
   const unassigned = params.get('unassigned')
+  const lateReason = params.get('late_reason')
 
   return {
     view: view === 'list' || view === 'calendar' ? view : 'kanban',
@@ -110,6 +114,7 @@ export function parsePlannerParams(params: URLSearchParams): PlannerState {
     overdue: tri(params.get('overdue')),
     unassigned: unassigned && (UNASSIGNED_FILTERS as readonly string[]).includes(unassigned) ? (unassigned as UnassignedFilter) : null,
     assignee: positiveInt(params.get('assignee_id')),
+    lateReason: lateReason && (LATE_REASONS as readonly string[]).includes(lateReason) ? (lateReason as LateReason) : null,
     // Both `piece_ids=1,2` and repeated `piece_ids[]=1&piece_ids[]=2` are understood.
     pieceIds: pieceIdsOf([params.get('piece_ids'), ...params.getAll('piece_ids[]')].filter((x): x is string => !!x).join(',')),
   }
@@ -131,6 +136,7 @@ export function plannerSearch(state: PlannerState): string {
   if (state.overdue !== null) p.set('overdue', state.overdue ? '1' : '0')
   if (state.unassigned) p.set('unassigned', state.unassigned)
   if (state.assignee) p.set('assignee_id', String(state.assignee))
+  if (state.lateReason) p.set('late_reason', state.lateReason)
   if (state.pieceIds.length > 0) p.set('piece_ids', state.pieceIds.join(','))
   const s = p.toString()
 
@@ -151,6 +157,7 @@ export function toPieceFilters(state: PlannerState, page = 1, perPage = 50): Pie
     overdue: state.overdue,
     unassigned: state.unassigned,
     assignee_id: state.assignee,
+    late_reason: state.lateReason,
     piece_ids: state.pieceIds,
     page,
     per_page: perPage,
@@ -164,11 +171,11 @@ export function activeFilterCount(state: PlannerState): number {
 
 /** The filters that come from an overview indicator (shown as removable chips above the planner). */
 export function overviewFilterCount(state: PlannerState): number {
-  return (state.reviewerQueue !== null ? 1 : 0) + [state.overdue, state.unassigned, state.assignee].filter((v) => v !== null).length + (state.pieceIds.length > 0 ? 1 : 0)
+  return (state.reviewerQueue !== null ? 1 : 0) + [state.overdue, state.unassigned, state.assignee, state.lateReason].filter((v) => v !== null).length + (state.pieceIds.length > 0 ? 1 : 0)
 }
 
 /** The keys an overview indicator's `filter` may carry; anything else the server sends is ignored. */
-const OVERVIEW_FILTER_KEYS = ['campaign', 'platform', 'stage', 'owner', 'on_hold', 'late', 'reviewer_queue', 'overdue', 'unassigned', 'assignee_id', 'piece_ids'] as const
+const OVERVIEW_FILTER_KEYS = ['campaign', 'platform', 'stage', 'owner', 'on_hold', 'late', 'reviewer_queue', 'overdue', 'unassigned', 'assignee_id', 'late_reason', 'piece_ids'] as const
 
 /**
  * The planner's URL for an overview indicator: the overview's own narrowing (campaign / platform) plus the indicator's server

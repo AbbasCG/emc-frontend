@@ -402,6 +402,45 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(loc()).toBe('/dashboard/marketing/planner/overview')
   })
 
+  it('«عرض الكل» per attention kind from attention_summary: real totals, the server filter (narrowing kept), held campaigns worded by campaigns', async () => {
+    serve({
+      ...FULL,
+      attention: attention(5),
+      attention_summary: {
+        total: 23,
+        shown: 5,
+        kinds: [
+          { kind: 'review', label: 'بانتظار المراجعة', count: 9, filter: { reviewer_queue: 1, platform: 'tiktok' } },
+          { kind: 'design_late', label: 'تصميم متأخر', count: 6, filter: { late_reason: 'design_due', platform: 'tiktok' } },
+          { kind: 'no_content_owner', label: 'بلا مسؤول', count: 0, filter: { unassigned: 'any' } },
+          { kind: 'campaign_on_hold', label: 'حملات معلّقة', count: 8, campaigns: 2, filter: { on_hold: 1, platform: 'tiktok' } },
+        ],
+      },
+    })
+    renderOverview('/dashboard/marketing/planner/overview?platform=tiktok')
+    const nav = await screen.findByRole('navigation', { name: 'عرض الكل حسب النوع' })
+    const links = within(nav).getAllByRole('link')
+    expect(links).toHaveLength(3)
+    expect(within(nav).getByRole('link', { name: 'عرض الكل: تصميم متأخر (6) في المخطط' })).toHaveAttribute('href', '/dashboard/marketing/planner?view=list&platform=tiktok&late_reason=design_due')
+    expect(within(nav).getByRole('link', { name: 'عرض الكل: بانتظار المراجعة (9) في المخطط' }).getAttribute('href')).toContain('reviewer_queue=1')
+    const held = within(nav).getByRole('link', { name: 'عرض الكل: حملات معلّقة: حملتان (8 قطع) في المخطط' })
+    expect(held.getAttribute('href')).toContain('on_hold=1')
+    // The panel count is the real total, not the capped list.
+    expect(screen.getByRole('region', { name: /يحتاج تدخلك/ })).toHaveTextContent('23')
+
+    const s = overviewApi.normalizeAttentionSummary({ total: 2, shown: 2, kinds: [{ kind: 'bogus', count: 3 }, { kind: 'publish_late', count: 2, filter: { late_reason: 'publish_due' } }] })
+    expect(s?.kinds).toEqual([{ kind: 'publish_late', label: '', count: 2, campaigns: null, filter: { late_reason: 'publish_due' } }])
+    expect(overviewApi.normalizeAttentionSummary(null)).toBeNull()
+  })
+
+  it('one kind only: a single «عرض الكل» link in the panel header', async () => {
+    serve({ ...FULL, attention: attention(5), attention_summary: { total: 7, shown: 5, kinds: [{ kind: 'design_late', label: 'تصميم متأخر', count: 7, filter: { late_reason: 'design_due' } }] } })
+    renderOverview()
+    const all = await screen.findByRole('link', { name: 'عرض الكل' })
+    expect(all).toHaveAttribute('href', '/dashboard/marketing/planner?view=list&late_reason=design_due')
+    expect(screen.queryByRole('navigation', { name: 'عرض الكل حسب النوع' })).toBeNull()
+  })
+
   it('no «عرض المزيد» when 5 or fewer', async () => {
     serve({ ...FULL, attention: attention(5), campaigns: campaignRows(5) })
     renderOverview()

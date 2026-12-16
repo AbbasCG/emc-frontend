@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import type { Member, UnassignedFilter } from '@/api/marketingContentApi'
+import type { LateReason, Member, UnassignedFilter } from '@/api/marketingContentApi'
 import { countLabel, NOUNS } from '../contentDisplay'
 import { overviewFilterCount, type PlannerState } from './plannerQuery'
 
@@ -7,6 +7,13 @@ import { overviewFilterCount, type PlannerState } from './plannerQuery'
  * The filters a planner URL got from an indicator of «نظرة عامة» (waiting for review, overdue, unassigned, one person's work,
  * a given set of pieces). They have no select of their own, so each one is a removable chip above the results.
  */
+
+const LATE_REASON_LABELS: Record<LateReason, string> = {
+  content_due: 'النص متأخر',
+  design_due: 'التصميم متأخر',
+  publish_due: 'النشر متأخر',
+  proposed_due: 'مضى موعد النشر المقترح',
+}
 
 const UNASSIGNED_LABELS: Record<UnassignedFilter, string> = {
   content_owner: 'بلا مسؤول محتوى',
@@ -25,6 +32,7 @@ export default function OverviewFilterChips({ state, members, onChange }: { stat
     const name = members.find((m) => m.id === state.assignee)?.name
     chips.push({ key: 'as', label: name ? `أعمال ${name}` : 'أعمال شخص محدد', clear: { assignee: null } })
   }
+  if (state.lateReason) chips.push({ key: 'lr', label: LATE_REASON_LABELS[state.lateReason], clear: { lateReason: null } })
   if (state.pieceIds.length > 0) chips.push({ key: 'ids', label: `قطع محددة: ${countLabel(state.pieceIds.length, NOUNS.piece)}`, clear: { pieceIds: [] } })
 
   return (

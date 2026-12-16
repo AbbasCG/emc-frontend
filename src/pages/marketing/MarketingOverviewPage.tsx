@@ -5,8 +5,8 @@ import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import OverviewIndicators from '@/components/marketingContent/overview/OverviewIndicators'
-import { AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
-import { allCampaignsHref, attentionCountLabel, calendarHref, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
+import { AttentionKindLinks, AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
+import { allCampaignsHref, attentionCountLabel, calendarHref, indicatorHref, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
 import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
 import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
@@ -195,8 +195,20 @@ export default function MarketingOverviewPage() {
           <>
             <OverviewIndicators indicators={team ? data.indicators : { ...data.indicators, unassigned: null }} base={base} />
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-              <Panel id={`${uid}-att`} title="يحتاج تدخلك" count={attentionCountLabel(data.attention.length, data.attentionLimit)}>
+              <Panel
+                id={`${uid}-att`}
+                title="يحتاج تدخلك"
+                count={data.attentionSummary ? data.attentionSummary.total : attentionCountLabel(data.attention.length, data.attentionLimit)}
+                action={
+                  data.attentionSummary?.kinds.length === 1 && indicatorHref(data.attentionSummary.kinds[0].filter, base) ?
+                    <Link to={indicatorHref(data.attentionSummary.kinds[0].filter, base) as string} className="inline-flex min-h-[36px] items-center rounded-xl px-2.5 text-[13px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring">
+                      عرض الكل
+                    </Link>
+                  : undefined
+                }
+              >
                 <AttentionList items={data.attention} base={base} />
+                {data.attentionSummary && data.attentionSummary.kinds.length > 1 && <AttentionKindLinks summary={data.attentionSummary} base={base} />}
               </Panel>
               <Panel
                 id={`${uid}-camp`}

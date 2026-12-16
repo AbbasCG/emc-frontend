@@ -175,6 +175,32 @@ export interface WorkloadRow {
   filter: OverviewFilter | null
 }
 
+/** «يحتاج تدخلك» by kind: the real totals (the list itself is capped) and the planner filter that opens each kind («عرض الكل»). */
+export interface AttentionSummary {
+  total: number
+  shown: number
+  /**
+   * `count` is always PIECES (exactly what `filter` opens). `campaigns` is sent for `campaign_on_hold` only: how many campaigns
+   * are held (the wording), while «عرض الكل» opens their `count` pieces.
+   */
+  kinds: { kind: AttentionKind; label: string; count: number; campaigns: number | null; filter: OverviewFilter | null }[]
+}
+
+export function normalizeAttentionSummary(v: unknown): AttentionSummary | null {
+  if (!isObj(v)) return null
+  const kinds = arr(v.kinds)
+    .map((k) => {
+      const r = obj(k)
+      const kind = str(r.kind) as AttentionKind
+      if (!(ATTENTION_KINDS as readonly string[]).includes(kind)) return null
+
+      return { kind, label: str(r.label), count: int(r.count), campaigns: r.campaigns === undefined || r.campaigns === null ? null : int(r.campaigns), filter: filterOf(r.filter) }
+    })
+    .filter((k): k is AttentionSummary['kinds'][number] => k !== null && k.count > 0)
+
+  return { total: int(v.total), shown: int(v.shown), kinds }
+}
+
 export interface Overview {
   generatedAt: string | null
   timezone: string
@@ -183,6 +209,8 @@ export interface Overview {
   attention: AttentionItem[]
   /** The server's cap on `attention` when it says it (the list is cut there); null: not sent. */
   attentionLimit: number | null
+  /** null: an older server without `attention_summary`. */
+  attentionSummary: AttentionSummary | null
   campaigns: CampaignProgressRow[]
   schedule: ScheduleDay[]
   /** null: the viewer has no assign right (the block is not shown). */
@@ -410,6 +438,7 @@ export function normalizeOverview(body: unknown): Overview {
       .map(normalizeAttention)
       .filter((x): x is AttentionItem => x !== null),
     attentionLimit: positiveOrNull(d.attention_limit ?? obj(b.meta).attention_limit),
+    attentionSummary: normalizeAttentionSummary(d.attention_summary),
     campaigns: arr(d.campaigns)
       .map(normalizeCampaignProgress)
       .filter((x): x is CampaignProgressRow => x !== null),

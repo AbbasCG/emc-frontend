@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronDown, ChevronLeft, Clock3 } from 'lucide-react'
-import type { AttentionItem, CampaignProgressRow, ScheduleDay, WorkloadRow } from '@/api/marketingOverviewApi'
+import type { AttentionItem, AttentionSummary, CampaignProgressRow, ScheduleDay, WorkloadRow } from '@/api/marketingOverviewApi'
 import { STAGE_LABELS, type Platform } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { PlatformMark, StageChip } from '../ContentBits'
-import { meccaNlAt, meccaNlTime } from '../contentDisplay'
+import { countLabel, meccaNlAt, meccaNlTime, NOUNS } from '../contentDisplay'
 import {
   ATTENTION_LABELS,
   attentionTone,
@@ -116,6 +116,44 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
       </ul>
       <ShowMore left={left} onMore={more} label="ما يحتاج تدخلك" />
     </>
+  )
+}
+
+/**
+ * «عرض الكل» of «يحتاج تدخلك», per kind: each kind's real total (the list above is capped) opens the planner filtered to exactly those
+ * pieces (the server's `filter`, which already carries the overview's campaign / platform narrowing).
+ */
+export function AttentionKindLinks({ summary, base }: { summary: AttentionSummary; base: Base }) {
+  const kinds = summary.kinds
+    .map((k) => ({
+      ...k,
+      href: indicatorHref(k.filter, base),
+      // Held campaigns are worded by campaigns; the link still opens (and counts) their pieces.
+      text: k.kind === 'campaign_on_hold' && k.campaigns !== null ? `حملات معلّقة: ${countLabel(k.campaigns, NOUNS.campaign)}` : k.label || ATTENTION_LABELS[k.kind],
+      countText: k.kind === 'campaign_on_hold' && k.campaigns !== null ? countLabel(k.count, NOUNS.piece) : String(k.count),
+    }))
+    .filter((k) => k.href)
+  if (kinds.length === 0) return null
+
+  return (
+    <nav aria-label="عرض الكل حسب النوع" className="mt-3 border-t border-ink-100 pt-3">
+      <p className="mb-1.5 text-[12px] font-black text-ink-500">عرض الكل حسب النوع</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {kinds.map((k) => (
+          <li key={k.kind}>
+            <Link
+              to={k.href as string}
+              aria-label={`عرض الكل: ${k.text} (${k.countText}) في المخطط`}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring"
+            >
+              <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', TONE_DOT[attentionTone(k.kind)])} />
+              {k.text}
+              <span className="text-ink-500">{k.countText}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 

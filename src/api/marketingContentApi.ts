@@ -986,12 +986,18 @@ export interface PieceFilters {
   overdue?: boolean | null
   unassigned?: UnassignedFilter | null
   assignee_id?: number | null
+  /** One late reason (the overview's per-reason counts and attention kinds). */
+  late_reason?: LateReason | null
   piece_ids?: number[]
   page?: number
   per_page?: number
 }
 
 export const UNASSIGNED_FILTERS = ['content_owner', 'designer', 'platform_owner', 'any'] as const
+
+/** `late_reason` of GET /pieces: exactly the overview's `indicators.overdue.by_reason.*`. */
+export const LATE_REASONS = ['content_due', 'design_due', 'publish_due', 'proposed_due'] as const
+export type LateReason = (typeof LATE_REASONS)[number]
 export type UnassignedFilter = (typeof UNASSIGNED_FILTERS)[number]
 
 /** The query string the server understands; empty values are left out. */
@@ -1010,6 +1016,7 @@ export function pieceQuery(f: PieceFilters): Record<string, string | number> {
   if (typeof f.overdue === 'boolean') q.overdue = f.overdue ? 1 : 0
   if (f.unassigned) q.unassigned = f.unassigned
   if (f.assignee_id) q.assignee_id = f.assignee_id
+  if (f.late_reason) q.late_reason = f.late_reason
   if (f.piece_ids && f.piece_ids.length > 0) q.piece_ids = f.piece_ids.slice(0, 200).join(',')
   if (f.page && f.page > 1) q.page = f.page
   if (f.per_page) q.per_page = f.per_page
