@@ -18,7 +18,7 @@ type Base = { campaign?: number | null; platform?: Platform | null }
 
 const DAYS: CountForms = { one: 'يوم', two: 'يومان', twoAcc: 'يومين', few: 'أيام', many: 'يومًا', masculine: true }
 
-function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode }) {
+function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, className }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode; className?: string }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
@@ -31,7 +31,7 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra }:
       {sub && <span className="mt-2 block text-[12px] font-bold text-ink-500">{sub}</span>}
     </>
   )
-  const cls = 'block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100'
+  const cls = cn('block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100', className)
   const name = `${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. فتح القطع في المخطط`
 
   // A second number of its own (e.g. «بانتظار مراجعتك») sits under the main link, never inside it.
@@ -99,7 +99,8 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
   ])
 
   return (
-    <section aria-label="المؤشرات" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    // The row fits the tiles shown: 4 with the team block (2 × 2 on mobile), 3 without it (the last one full width on mobile).
+    <section aria-label="المؤشرات" className={cn('grid grid-cols-2 gap-3', unassigned ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
       <Tile
         title="بانتظار المراجعة"
         value={review.count}
@@ -144,6 +145,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
         </div>
       )}
       <Tile
+        className={unassigned ? undefined : 'col-span-2 lg:col-span-1'}
         title="النشر في موعده"
         value={rateLabel(onTime.rate)}
         label="النشر في موعده"
@@ -151,7 +153,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
         icon={<CheckCircle2 size={16} />}
         sub={onTime.published > 0 ? `في موعده: ${onTime.onTime} من ${onTime.published} · آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}` : `لا نشر في آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}`}
       />
-      <div className="col-span-2 flex flex-wrap items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3 ring-1 ring-ink-100 lg:col-span-4" role="note" aria-label="التسجيلات من روابط المنصات">
+      <div className={cn('col-span-2 flex flex-wrap items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3 ring-1 ring-ink-100', unassigned ? 'lg:col-span-4' : 'lg:col-span-3')} role="note" aria-label="التسجيلات من روابط المنصات">
         <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-ink-400 ring-1 ring-ink-100"><Users size={16} /></span>
         <span className="text-[13px] font-black text-ink-500">التسجيلات والحضور من روابط المنصات</span>
         <span className="text-[12px] font-bold text-ink-400">

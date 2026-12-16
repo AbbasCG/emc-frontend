@@ -5,7 +5,7 @@ import type { Piece } from '@/api/marketingContentApi'
 import { WEEKDAY_LABELS } from '@/utils/calendarGrid'
 import { cn } from '@/lib/utils'
 import { PlatformMark, StageChip } from '../ContentBits'
-import { viewerTimezone } from '../contentDisplay'
+import { countLabel, NOUNS, viewerTimezone } from '../contentDisplay'
 import PieceCard from './PieceCard'
 import { groupByPlannedDay, monthTitle, pieceHref } from './plannerHelpers'
 
@@ -91,7 +91,7 @@ export default function PlannerCalendar({
               <div
                 key={c.key}
                 role="gridcell"
-                aria-label={`${c.day}${entries.length ? `: ${entries.length} قطعة` : ''}`}
+                aria-label={`${c.day}${entries.length ? `: ${countLabel(entries.length, NOUNS.piece)}` : ''}`}
                 className={cn('min-h-[6.5rem] rounded-xl p-1.5 ring-1', c.inMonth ? 'bg-white ring-ink-100' : 'bg-ink-50/60 ring-transparent', c.isToday && 'ring-2 ring-brand-600')}
               >
                 <p className={cn('text-[11px] font-black', c.inMonth ? 'text-ink-500' : 'text-ink-300')}>{c.day}</p>

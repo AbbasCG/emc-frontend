@@ -49,6 +49,7 @@ import {
   type PieceFilters,
 } from '@/api/marketingContentApi'
 import { errorToast } from '@/lib/toast'
+import { countLabel, NOUNS } from '@/components/marketingContent/contentDisplay'
 
 // The windows over the planner load with their first use (the planner chunk stays small).
 const AddContentDialog = lazy(() => import('@/components/marketingContent/addContent/AddContentDialog'))
@@ -340,7 +341,7 @@ export default function MarketingPlannerPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ViewSwitch view={state.view} onChange={(view) => update({ view })} />
           <p className="text-[13px] font-bold text-ink-400" aria-live="polite">
-            {list.status === 'ready' ? `${total} قطعة` : list.status === 'loading' ? 'جارٍ التحميل…' : ''}
+            {list.status === 'ready' ? countLabel(total, NOUNS.piece) : list.status === 'loading' ? 'جارٍ التحميل…' : ''}
           </p>
         </div>
 

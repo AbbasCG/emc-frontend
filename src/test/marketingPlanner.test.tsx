@@ -387,3 +387,12 @@ describe('browser Back on the card with unsaved input', () => {
     expect((within(dialog).getByLabelText(/^العنوان/) as HTMLInputElement).value).toBe('عنوان لم يُحفظ')
   })
 })
+
+describe('planner count wording', () => {
+  it('says the count in Arabic («قطعتان», not «2 قطعة») when opened from an overview filter', async () => {
+    serve(rawPiece(), [rawPiece({ id: 7 }), rawPiece({ id: 8, title: 'ثانية' })])
+    renderPlanner('/dashboard/marketing/planner?view=list&overdue=1')
+    expect(await screen.findByText('قطعتان')).toBeInTheDocument()
+    expect(screen.queryByText('2 قطعة')).toBeNull()
+  })
+})

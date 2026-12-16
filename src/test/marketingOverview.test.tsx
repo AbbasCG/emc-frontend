@@ -346,3 +346,20 @@ describe('contract v3', () => {
     spy.mockRestore()
   })
 })
+
+describe('indicator row fits its tiles', () => {
+  it('4 columns with the team block, 3 without it (the last tile full width on mobile)', async () => {
+    serve()
+    const { unmount } = renderOverview()
+    const row = await screen.findByRole('region', { name: 'المؤشرات' })
+    expect(row.className).toContain('lg:grid-cols-4')
+    unmount()
+    serve(FULL, { overview: true, overviewTeam: false })
+    renderOverview()
+    const memberRow = await screen.findByRole('region', { name: 'المؤشرات' })
+    expect(memberRow.className).toContain('lg:grid-cols-3')
+    expect(memberRow.className).not.toContain('lg:grid-cols-4')
+    expect(within(memberRow).getByText('النشر في موعده').closest('div.col-span-2')).not.toBeNull()
+    expect(within(memberRow).getByRole('note').className).toContain('lg:col-span-3')
+  })
+})
