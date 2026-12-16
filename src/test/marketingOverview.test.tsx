@@ -64,10 +64,14 @@ const FULL: Raw = {
   workload: [{ user: { id: 5, name: 'أفراح' }, roles: ['designer'], platforms: [], open: 3, by_stage: { design: 3 }, late: 1, filter: { assignee_id: 5 } }],
 }
 
-function serve(overview: Raw | (() => Promise<unknown>) = FULL, can: Raw = { overview: true, createPiece: true, import: true }) {
-  http.get.mockImplementation((url: string) => {
+function serve(overview: Raw | (() => Promise<unknown>) = FULL, can: Raw = { overview: true, overviewTeam: true, createPiece: true, import: true }) {
+  http.get.mockImplementation((url: string, config?: { params?: Raw }) => {
     if (url === '/marketing/content/overview') return typeof overview === 'function' ? overview() : ok(overview, { can })
-    if (url === '/marketing/content/campaigns') return ok([{ id: 3, title: 'الأسطول', status: 'active' }], { current_page: 1, last_page: 1, total: 1, per_page: 100 })
+    if (url === '/marketing/content/campaigns') {
+      const page = Number(config?.params?.page ?? 1)
+
+      return ok([{ id: page === 1 ? 3 : 4, title: page === 1 ? 'الأسطول' : 'التغذية العلاجية', status: 'active' }], { current_page: page, last_page: 2, total: 2, per_page: 50 })
+    }
 
     return ok([])
   })
@@ -126,6 +130,10 @@ describe('overview model and planner filters', () => {
     expect(model.rateLabel(null)).toBe('—')
     expect(model.partsLabel([['أ', 0], ['ب', 2]])).toBe('ب: 2')
     expect(model.attentionTone('review')).toBe('info')
+    expect(model.calendarHref('2026-11-29', { campaign: 3 })).toBe('/dashboard/marketing/planner?view=calendar&campaign=3&month=2026-11')
+    expect(model.attentionCountLabel(12, null)).toBe('12')
+    expect(model.attentionCountLabel(30, null)).toBe('30+')
+    expect(model.attentionCountLabel(20, 20)).toBe('20+')
   })
 
   it('the overview tab is current on its page and the planner tab is not', () => {
@@ -142,6 +150,10 @@ describe('overview model and planner filters', () => {
     expect(o.attention).toEqual([])
     expect(o.campaigns).toEqual([])
     expect(o.workload).toBeNull()
+    expect(o.attentionLimit).toBeNull()
+    expect(overviewApi.normalizeWorkload({ user: { id: 2, name: '  ' }, roles: ['writer', 'x'] })).toMatchObject({ user: { id: 2, name: 'عضو' }, roles: ['writer'] })
+    expect(overviewApi.normalizeOverview({ data: { attention_limit: 30 } }).attentionLimit).toBe(30)
+    expect(contentApi.normalizeModuleCan({ overview: true, overviewTeam: 1 })).toMatchObject({ overview: true, overviewTeam: true })
     expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', weekOf: '2026-12-13', campaign: 3, platform: 'tiktok' })).toEqual({ tz: 'Asia/Riyadh', week_of: '2026-12-13', campaign: 3, platform: 'tiktok' })
   })
 })
@@ -228,5 +240,67 @@ describe('overview page', () => {
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/overview', expect.objectContaining({ params: expect.objectContaining({ week_of: '2026-12-20' }) })))
     const form = screen.getByRole('search', { name: 'نطاق النظرة العامة' })
     expect(within(form).getByRole('button', { name: 'الأسبوع السابق' })).toBeInTheDocument()
+  })
+})
+
+describe('overview review fixes', () => {
+  it('the campaign picker reads every page at 50 per page', async () => {
+    serve()
+    renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    await waitFor(() => expect(screen.getByRole('option', { name: 'التغذية العلاجية' })).toBeInTheDocument())
+    const campaignCalls = http.get.mock.calls.filter(([url]) => url === '/marketing/content/campaigns')
+    expect(campaignCalls.map(([, c]) => (c as { params: Raw }).params)).toEqual([
+      { status: 'active', per_page: 50 },
+      { status: 'active', per_page: 50, page: 2 },
+    ])
+  })
+
+  it('a late count opens only the late pieces of that campaign / person; the row still opens all of them', async () => {
+    serve()
+    renderOverview()
+    fireEvent.click(await screen.findByRole('link', { name: 'المتأخرة في الأسطول: 1. فتح القطع المتأخرة' }))
+    expect(loc()).toBe('/dashboard/marketing/planner?view=list&campaign=3&overdue=1')
+  })
+
+  it.each([
+    [/^الأسطول$/, '/dashboard/marketing/planner?view=list&campaign=3'],
+    ['المتأخرة عند أفراح: 1. فتح القطع المتأخرة', '/dashboard/marketing/planner?view=list&overdue=1&assignee_id=5'],
+    [/أفراح: القطع المفتوحة 3/, '/dashboard/marketing/planner?view=list&assignee_id=5'],
+    [/فتح التقويم/, '/dashboard/marketing/planner?view=calendar&month=2026-12'],
+  ])('%s', async (name, href) => {
+    serve()
+    renderOverview()
+    fireEvent.click(await screen.findByRole('link', { name }))
+    expect(loc()).toBe(href)
+  })
+
+  it('no link inside a link', async () => {
+    serve()
+    const { container } = renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(container.querySelectorAll('a a')).toHaveLength(0)
+  })
+
+  it('a tile reads its detail line too', async () => {
+    serve()
+    renderOverview()
+    expect(await screen.findByRole('link', { name: 'متأخرة: 2 — المحتوى: 1 · التصميم: 1. فتح القطع في المخطط' })).toBeInTheDocument()
+  })
+
+  it('team blocks need overviewTeam', async () => {
+    serve(FULL, { overview: true, overviewTeam: false })
+    renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(screen.queryByText('توزيع الشغل')).toBeNull()
+    expect(screen.queryByRole('link', { name: /غير مُسندة/ })).toBeNull()
+  })
+
+  it('«يحتاج تدخلك» says 30+ when the list reached the cap', async () => {
+    const item = (FULL.attention as Raw[])[0]
+    serve({ ...FULL, attention: Array.from({ length: 30 }, (_, i) => ({ ...item, piece_id: 100 + i })) })
+    renderOverview()
+    const heading = await screen.findByRole('heading', { name: /يحتاج تدخلك/ })
+    expect(heading).toHaveTextContent('30+')
   })
 })

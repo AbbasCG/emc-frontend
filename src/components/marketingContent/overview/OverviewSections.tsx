@@ -24,7 +24,7 @@ import {
 
 type Base = { campaign?: number | null; platform?: Platform | null }
 
-export function Panel({ title, count, action, children, id }: { title: string; count?: number; action?: ReactNode; children: ReactNode; id: string }) {
+export function Panel({ title, count, action, children, id }: { title: string; count?: number | string; action?: ReactNode; children: ReactNode; id: string }) {
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -92,25 +92,34 @@ export function CampaignProgressList({ rows, base }: { rows: CampaignProgressRow
         const href = indicatorHref(c.filter ?? { campaign: c.id }, base)
         const inFlight = (['review', 'design', 'writing'] as const).filter((s) => (c.byStage[s] ?? 0) > 0).map((s) => `${STAGE_LABELS[s]}: ${c.byStage[s]}`)
 
+        const lateHref = c.late > 0 ? indicatorHref({ ...(c.filter ?? { campaign: c.id }), overdue: 1 }, base) : null
+
+        // One card, two links side by side (never nested): the title stretches over the card and opens the campaign's pieces; the
+        // late count is its own link to only the late ones.
         return (
-          <li key={c.id}>
-            <Link to={href ?? '#'} className="block rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 emc-focus-ring">
-              <span className="flex flex-wrap items-start justify-between gap-2">
-                <span className="min-w-0 text-sm font-black text-navy">{c.title}</span>
-                {c.onHold ?
-                  <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">معلّقة</span>
-                : c.late > 0 && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-black text-danger">متأخرة: {c.late}</span>}
-              </span>
-              {c.onHold && c.onHoldReasons.length > 0 && <span className="mt-1 block text-[12px] font-bold text-accent-900">{c.onHoldReasons.join('؛ ')}</span>}
-              <span className="mt-2 block h-2 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
-                <span className="block h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
-              </span>
-              <span className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[12px] font-bold text-ink-500">
-                <span>{c.total > 0 ? `القطع المعتمدة: ${c.approved} من ${c.total}` : 'لا قطع بعد'}</span>
-                {c.program?.startsAt && <span>{meccaNlAt(c.program.startsAt)}{c.program.startConfirmed ? '' : ' (غير معتمد)'}</span>}
-              </span>
-              {inFlight.length > 0 && <span className="mt-0.5 block text-[12px] font-bold text-ink-400">{inFlight.join(' · ')}</span>}
-            </Link>
+          <li key={c.id} className="relative rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-600">
+            <span className="flex flex-wrap items-start justify-between gap-2">
+              <Link to={href ?? '#'} className="min-w-0 text-sm font-black text-navy outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']">
+                {c.title}
+              </Link>
+              {c.onHold ?
+                <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">معلّقة</span>
+              : lateHref && (
+                  <Link to={lateHref} aria-label={`المتأخرة في ${c.title}: ${c.late}. فتح القطع المتأخرة`} className="relative z-10 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-black text-danger hover:bg-danger/20 emc-focus-ring">
+                    متأخرة: {c.late}
+                  </Link>
+                )
+              }
+            </span>
+            {c.onHold && c.onHoldReasons.length > 0 && <span className="mt-1 block text-[12px] font-bold text-accent-900">{c.onHoldReasons.join('؛ ')}</span>}
+            <span className="mt-2 block h-2 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+              <span className="block h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
+            </span>
+            <span className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[12px] font-bold text-ink-500">
+              <span>{c.total > 0 ? `القطع المعتمدة: ${c.approved} من ${c.total}` : 'لا قطع بعد'}</span>
+              {c.program?.startsAt && <span>{meccaNlAt(c.program.startsAt)}{c.program.startConfirmed ? '' : ' (غير معتمد)'}</span>}
+            </span>
+            {inFlight.length > 0 && <span className="mt-0.5 block text-[12px] font-bold text-ink-400">{inFlight.join(' · ')}</span>}
           </li>
         )
       })}
@@ -174,22 +183,32 @@ export function WorkloadList({ rows, base }: { rows: WorkloadRow[]; base: Base }
       {rows.map((w) => {
         const href = indicatorHref(w.filter ?? { assignee_id: w.user.id }, base)
 
+        const lateHref = w.late > 0 ? indicatorHref({ ...(w.filter ?? { assignee_id: w.user.id }), overdue: 1 }, base) : null
+
         return (
-          <li key={w.user.id}>
-            <Link to={href ?? '#'} aria-label={`${w.user.name}: القطع المفتوحة ${w.open}${w.late > 0 ? `، المتأخرة ${w.late}` : ''}. فتح قطعه في المخطط`} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 emc-focus-ring">
-              <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-black text-white">{w.user.name.trim().charAt(0) || '؟'}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-black text-navy">{w.user.name}</span>
-                <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-bold text-ink-500">
-                  {w.roles.map((r) => <span key={r} className="rounded-full bg-ink-50 px-1.5 py-0.5 ring-1 ring-ink-100">{WORK_ROLE_LABELS[r]}</span>)}
-                  {w.platforms.map((p) => <PlatformMark key={p} platform={p} />)}
-                </span>
+          <li key={w.user.id} className="relative flex items-center gap-3 rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-600">
+            <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-black text-white">{w.user.name.trim().charAt(0) || '؟'}</span>
+            <span className="min-w-0 flex-1">
+              <Link
+                to={href ?? '#'}
+                aria-label={`${w.user.name}: القطع المفتوحة ${w.open}. فتح قطعه في المخطط`}
+                className="block truncate text-sm font-black text-navy outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+              >
+                {w.user.name}
+              </Link>
+              <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-bold text-ink-500">
+                {w.roles.map((r) => <span key={r} className="rounded-full bg-ink-50 px-1.5 py-0.5 ring-1 ring-ink-100">{WORK_ROLE_LABELS[r]}</span>)}
+                {w.platforms.map((p) => <PlatformMark key={p} platform={p} />)}
               </span>
-              <span className="shrink-0 text-end text-[12px] font-bold text-ink-500">
-                <span className="block">مفتوحة: <span className="font-latin font-black text-navy">{w.open}</span></span>
-                {w.late > 0 && <span className="block text-danger">متأخرة: <span className="font-latin font-black">{w.late}</span></span>}
-              </span>
-            </Link>
+            </span>
+            <span className="shrink-0 text-end text-[12px] font-bold text-ink-500">
+              <span className="block">مفتوحة: <span className="font-latin font-black text-navy">{w.open}</span></span>
+              {lateHref && (
+                <Link to={lateHref} aria-label={`المتأخرة عند ${w.user.name}: ${w.late}. فتح القطع المتأخرة`} className="relative z-10 block rounded-md text-danger hover:underline emc-focus-ring">
+                  متأخرة: <span className="font-latin font-black">{w.late}</span>
+                </Link>
+              )}
+            </span>
           </li>
         )
       })}

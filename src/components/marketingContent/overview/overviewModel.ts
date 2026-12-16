@@ -54,6 +54,26 @@ export function weekRangeLabel(from: string, to: string): string {
   return `${start} – ${dayMonthLabel(to)} ${year}`
 }
 
+/** «فتح التقويم»: the planner calendar on the month of the shown week's first day, inside the overview's narrowing. */
+export function calendarHref(weekFrom: string, base: { campaign?: number | null; platform?: Platform | null } = {}): string {
+  const p = new URLSearchParams({ view: 'calendar' })
+  if (base.campaign) p.set('campaign', String(base.campaign))
+  if (base.platform) p.set('platform', base.platform)
+  if (/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(weekFrom)) p.set('month', weekFrom.slice(0, 7))
+
+  return `${PLANNER_PATH}?${p.toString()}`
+}
+
+/** The server sends at most this many attention lines when it does not say its own cap. */
+export const ATTENTION_DEFAULT_LIMIT = 30
+
+/** «12», or «30+» when the list reached the server's cap (more exist than are shown). */
+export function attentionCountLabel(length: number, limit: number | null): string {
+  const cap = limit ?? ATTENTION_DEFAULT_LIMIT
+
+  return length >= cap ? `${cap}+` : String(length)
+}
+
 /** Today's `Y-m-d` in a zone. */
 export function todayIn(timezone: string, now: Date = new Date()): string {
   try {

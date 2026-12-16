@@ -155,6 +155,8 @@ export interface ModuleCan {
   assist: boolean
   /** May open «نظرة عامة». */
   overview: boolean
+  /** Sees the team blocks of «نظرة عامة» (unassigned, workload): the marketing manager or an assign holder. */
+  overviewTeam: boolean
   readOnly: boolean
 }
 
@@ -169,6 +171,7 @@ export const NO_MODULE_CAN: ModuleCan = {
   planPieces: false,
   assist: false,
   overview: false,
+  overviewTeam: false,
   readOnly: true,
 }
 
@@ -531,6 +534,7 @@ export function normalizeModuleCan(v: unknown): ModuleCan {
     planPieces: r.planPieces === undefined ? bool(r.import) : bool(r.planPieces),
     assist: bool(r.assist),
     overview: bool(r.overview),
+    overviewTeam: bool(r.overviewTeam),
     readOnly: r.readOnly === undefined ? true : bool(r.readOnly),
   }
 }

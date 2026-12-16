@@ -34,7 +34,7 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label }: { titl
   const cls = 'block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100'
 
   return href ?
-      <Link to={href} aria-label={label} className={cn(cls, 'transition hover:ring-brand-200 hover:shadow-emc-xs emc-focus-ring')}>
+      <Link to={href} aria-label={`${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. فتح القطع في المخطط`} className={cn(cls, 'transition hover:ring-brand-200 hover:shadow-emc-xs emc-focus-ring')}>
         {body}
       </Link>
     : <div className={cls}>{body}</div>
@@ -75,7 +75,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
       <Tile
         title="بانتظار المراجعة"
         value={review.count}
-        label={`بانتظار المراجعة: ${review.count}. فتح القطع في المخطط`}
+        label={`بانتظار المراجعة: ${review.count}`}
         href={href(review.filter)}
         icon={<Clock3 size={16} />}
         tone="brand"
@@ -84,7 +84,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
       <Tile
         title="متأخرة"
         value={overdue.count}
-        label={`متأخرة: ${overdue.count}. فتح القطع في المخطط`}
+        label={`متأخرة: ${overdue.count}`}
         href={href(overdue.filter)}
         icon={<AlertTriangle size={16} />}
         tone={overdue.count > 0 ? 'danger' : 'neutral'}

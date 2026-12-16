@@ -6,7 +6,7 @@ import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import OverviewIndicators from '@/components/marketingContent/overview/OverviewIndicators'
 import { AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
-import { shiftDay, todayIn, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
+import { attentionCountLabel, calendarHref, shiftDay, todayIn, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
 import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Platform } from '@/api/marketingContentApi'
@@ -36,6 +36,9 @@ function Skeleton() {
     </div>
   )
 }
+
+const CAMPAIGNS_PER_PAGE = 50
+const MAX_CAMPAIGN_PAGES = 10
 
 const positiveInt = (raw: string | null): number | null => (raw && /^\d{1,10}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null)
 
@@ -67,15 +70,22 @@ export default function MarketingOverviewPage() {
   }, [tz, weekOf, campaign, platform, attempt])
 
   // The campaign picker lists the active campaigns (not only the ones of the current answer, which a campaign filter narrows).
+  // The server pages at most 50 per request, so every page is read (bounded).
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchCampaigns({ status: 'active', per_page: 100 }, ctrl.signal)
-      .then((page) => {
-        if (!ctrl.signal.aborted) setCampaigns(page.data.map((c) => ({ id: c.id, title: c.title })))
-      })
-      .catch(() => {
-        /* the answer's own campaigns stand in */
-      })
+    void (async () => {
+      const all: { id: number; title: string }[] = []
+      try {
+        for (let page = 1; page <= MAX_CAMPAIGN_PAGES; page++) {
+          const res = await fetchCampaigns({ status: 'active', per_page: CAMPAIGNS_PER_PAGE, page }, ctrl.signal)
+          all.push(...res.data.map((c) => ({ id: c.id, title: c.title })))
+          if (res.meta.current_page >= res.meta.last_page) break
+        }
+      } catch {
+        /* what was read so far, or the answer's own campaigns, stand in */
+      }
+      if (!ctrl.signal.aborted && all.length > 0) setCampaigns(all)
+    })()
 
     return () => ctrl.abort()
   }, [])
@@ -94,6 +104,8 @@ export default function MarketingOverviewPage() {
 
   const data = load.state === 'ready' ? load.data : null
   const can = data?.can
+  // The team blocks (unassigned, workload) need the server's `overviewTeam`; a null block stays hidden either way.
+  const team = can?.overviewTeam === true
   const options = campaigns.length > 0 ? campaigns : (data?.campaigns.map((c) => ({ id: c.id, title: c.title })) ?? [])
   const weekFrom = data?.week.from ?? ''
   const today = data ? todayIn(data.timezone) : ''
@@ -182,9 +194,9 @@ export default function MarketingOverviewPage() {
         )}
         {data && (
           <>
-            <OverviewIndicators indicators={data.indicators} base={base} />
+            <OverviewIndicators indicators={team ? data.indicators : { ...data.indicators, unassigned: null }} base={base} />
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-              <Panel id={`${uid}-att`} title="يحتاج تدخلك" count={data.attention.length}>
+              <Panel id={`${uid}-att`} title="يحتاج تدخلك" count={attentionCountLabel(data.attention.length, data.attentionLimit)}>
                 <AttentionList items={data.attention} base={base} />
               </Panel>
               <Panel id={`${uid}-camp`} title="تقدم الحملات" count={data.campaigns.length}>
@@ -196,7 +208,7 @@ export default function MarketingOverviewPage() {
               title={thisWeek ? 'جدول النشر هذا الأسبوع' : 'جدول النشر في الأسبوع المختار'}
               action={
                 <Link
-                  to={`/dashboard/marketing/planner?view=calendar${campaign ? `&campaign=${campaign}` : ''}${platform ? `&platform=${platform}` : ''}`}
+                  to={calendarHref(data.week.from, base)}
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring"
                 >
                   <CalendarRange size={15} aria-hidden="true" />
@@ -207,7 +219,7 @@ export default function MarketingOverviewPage() {
               <p className="mb-2 text-[12px] font-bold text-ink-400">الأوقات بتوقيت مكة | هولندا.</p>
               <WeekSchedule days={data.schedule} base={base} />
             </Panel>
-            {data.workload !== null && (
+            {team && data.workload !== null && (
               <Panel id={`${uid}-load`} title="توزيع الشغل" count={data.workload.length}>
                 <WorkloadList rows={data.workload} base={base} />
               </Panel>

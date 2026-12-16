@@ -28,6 +28,11 @@ const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : 
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 const int = (v: unknown): number => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.max(0, Math.trunc(Number(v))) : 0)
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.trunc(Number(v)))
+const positiveOrNull = (v: unknown): number | null => {
+  const n = intOrNull(v)
+
+  return n !== null && n > 0 ? n : null
+}
 const bool = (v: unknown): boolean => v === true || v === 1 || v === '1' || v === 'true'
 const platformOf = (v: unknown): Platform | null => ((PLATFORMS as readonly string[]).includes(str(v)) ? (str(v) as Platform) : null)
 const platforms = (v: unknown): Platform[] => arr(v).map(platformOf).filter((p): p is Platform => p !== null)
@@ -141,6 +146,8 @@ export interface Overview {
   week: { from: string; to: string }
   indicators: OverviewIndicators
   attention: AttentionItem[]
+  /** The server's cap on `attention` when it says it (the list is cut there); null: not sent. */
+  attentionLimit: number | null
   campaigns: CampaignProgressRow[]
   schedule: ScheduleDay[]
   /** null: the viewer has no assign right (the block is not shown). */
@@ -285,7 +292,7 @@ export function normalizeWorkload(v: unknown): WorkloadRow | null {
   if (id === null) return null
 
   return {
-    user: { id, name: str(user.name, 'عضو') },
+    user: { id, name: strOrNull(typeof user.name === 'string' ? user.name.trim() : null) ?? 'عضو' },
     roles: arr(r.roles).filter((x): x is WorkRole => (ROLES as readonly unknown[]).includes(x)),
     platforms: platforms(r.platforms),
     open: int(r.open),
@@ -308,6 +315,7 @@ export function normalizeOverview(body: unknown): Overview {
     attention: arr(d.attention)
       .map(normalizeAttention)
       .filter((x): x is AttentionItem => x !== null),
+    attentionLimit: positiveOrNull(d.attention_limit ?? obj(b.meta).attention_limit),
     campaigns: arr(d.campaigns)
       .map(normalizeCampaignProgress)
       .filter((x): x is CampaignProgressRow => x !== null),
