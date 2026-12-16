@@ -81,7 +81,6 @@ export const exactMatchSidebarRoutes = new Set([
   '/dashboard/quality',
   '/dashboard/hr',
   '/dashboard/hr/volunteer-points-approval',
-  '/dashboard/marketing',
   '/dashboard/marketing/materials',
   '/dashboard/support',
   '/dashboard/volunteer',
@@ -420,7 +419,6 @@ function superMasterSidebar(): SidebarNavGroup[] {
         { label: 'الموارد البشرية',         href: '/dashboard/hr',                  icon: Briefcase       },
         { label: 'الجودة والحوكمة',         href: '/dashboard/quality',             icon: ClipboardCheck  },
         { label: 'مؤشرات الجودة',           href: '/dashboard/quality/insights',    icon: BarChart3       },
-        { label: 'الإعلام والتسويق',        href: '/dashboard/marketing',           icon: Megaphone       },
         { label: 'مخطط المحتوى',            href: '/dashboard/marketing/planner',   icon: CalendarRange   },
         { label: 'مواد النشر والروابط',     href: '/dashboard/marketing/materials', icon: Share2          },
         { label: 'الدعم الفني',             href: '/dashboard/support',             icon: ShieldQuestion  },
@@ -919,7 +917,6 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
     return [
       {
         items: [
-          { label: 'التسويق', href: '/dashboard/marketing', icon: Megaphone },
           { label: 'مخطط المحتوى', href: '/dashboard/marketing/planner', icon: CalendarRange },
           { label: 'مواد النشر والروابط', href: '/dashboard/marketing/materials', icon: Share2 },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },

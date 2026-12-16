@@ -14,6 +14,9 @@ import { Link } from 'react-router'
 import type { OperationsDashboardData } from '@/types/operations'
 import { DashboardSection } from '@/components/dashboard'
 
+/** «محتوى قيد المراجعة» opens the content planner's review queue (the old marketing board is gone). */
+const MARKETING_REVIEW_QUEUE_PATH = '/dashboard/marketing/planner?view=list&reviewer_queue=1'
+
 const queueLinks = {
   tasks: '/dashboard/admin/tasks/overdue',
   support: '/dashboard/admin/support-tickets',
@@ -176,7 +179,7 @@ export default function OperationsDashboard({ data }: { data: OperationsDashboar
           icon={Megaphone}
           label="محتوى قيد المراجعة"
           value={data.marketing_in_review}
-          to="/dashboard/admin/marketing"
+          to={MARKETING_REVIEW_QUEUE_PATH}
           accent="orange"
         />
       </div>

@@ -196,7 +196,6 @@ const AcceptedVolunteersPage        = lazy(() => import('./pages/admin/AcceptedV
 const OpsVolunteerDetailPage        = lazy(() => import('./pages/operations/admin/OpsVolunteerDetailPage'))
 const OpsPartnersPage               = lazy(() => import('./pages/operations/admin/OpsPartnersPage'))
 const OpsPartnershipRequestsPage    = lazy(() => import('./pages/operations/admin/OpsPartnershipRequestsPage'))
-const OpsMarketingPage              = lazy(() => import('./pages/operations/admin/OpsMarketingPage'))
 const OpsSupportTicketsPage         = lazy(() => import('./pages/operations/admin/OpsSupportTicketsPage'))
 const OpsSupportTicketDetailPage    = lazy(() => import('./pages/operations/admin/OpsSupportTicketDetailPage'))
 const SupportPage                   = lazy(() => import('./pages/operations/public/SupportPage'))
@@ -307,6 +306,8 @@ const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectio
 const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
 const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
 const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
+/** Where the old marketing board's addresses (/dashboard/marketing, /dashboard/admin/marketing) now land. */
+const MARKETING_OVERVIEW_PATH = '/dashboard/marketing/planner/overview'
 const MarketingOverviewPage       = lazy(() => import('./pages/marketing/MarketingOverviewPage'))
 const MarketingResultsPage        = lazy(() => import('./pages/marketing/MarketingResultsPage'))
 const MarketingPlatformOwnersPage = lazy(() => import('./pages/marketing/MarketingPlatformOwnersPage'))
@@ -718,7 +719,8 @@ function App() {
                   <Route path="/dashboard/hr/onboarding" element={<HrOnboardingPage />} />
                   <Route path="/dashboard/hr/tasks" element={<HrTasksPage />} />
                   <Route path="/dashboard/hr/documents" element={<HrDocumentsPage />} />
-                  <Route path="/dashboard/marketing" element={<OpsMarketingPage />} />
+                  {/* The old marketing board is gone; its addresses land on «نظرة عامة» (the API /operations/marketing stays). */}
+                  <Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
                   <Route path="/dashboard/support" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/support/:id" element={<OpsSupportTicketDetailPage />} />
                   <Route path="/dashboard/volunteer" element={<Suspense fallback={<RouteFallback />}><AcceptedVolunteersPage /></Suspense>} />
@@ -840,7 +842,7 @@ function App() {
                   <Route path="/dashboard/admin/consultant-applications" element={<Suspense fallback={<RouteFallback />}><OpsConsultantApplicationsPage /></Suspense>} />
                   <Route path="/dashboard/admin/visitor-analytics" element={<Suspense fallback={<RouteFallback />}><VisitorAnalyticsPage /></Suspense>} />
                   <Route path="/dashboard/admin/catalog-import" element={<Suspense fallback={<RouteFallback />}><CatalogImportPage /></Suspense>} />
-                  <Route path="/dashboard/admin/marketing" element={<OpsMarketingPage />} />
+                  <Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
                   <Route path="/dashboard/admin/support-tickets" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/admin/support-tickets/:id" element={<OpsSupportTicketDetailPage />} />
 

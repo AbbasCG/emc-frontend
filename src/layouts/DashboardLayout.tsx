@@ -159,7 +159,6 @@ const pageTitles: Record<string, string> = {
   '/dashboard/admin/volunteers': 'المتطوعون',
   '/dashboard/admin/partners': 'الشركاء',
   '/dashboard/admin/partnership-requests': 'طلبات الشراكة',
-  '/dashboard/admin/marketing': 'التسويق',
   '/dashboard/admin/support-tickets': 'تذاكر الدعم',
   '/dashboard/admin/finance': 'لوحة المالية',
   '/dashboard/admin/finance/payments': 'المدفوعات',

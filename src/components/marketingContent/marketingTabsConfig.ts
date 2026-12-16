@@ -17,8 +17,6 @@ export const MARKETING_TABS: ReadonlyArray<{ href: string; label: string; match:
   { href: '/dashboard/marketing/materials', label: 'مواد النشر والروابط', match: ['/dashboard/marketing/materials'], prefix: true, exclude: [] },
   { href: RESULTS_PAGE_PATH, label: 'نتائج الحملات', match: [RESULTS_PAGE_PATH], prefix: false, exclude: [], requires: 'resultsPage' },
   { href: PLATFORM_OWNERS_PAGE_PATH, label: 'صلاحيات المنصات', match: [PLATFORM_OWNERS_PAGE_PATH], prefix: false, exclude: [], requires: 'managePlatformOwners' },
-  // The earlier board (view_marketing holders) stays reachable.
-  { href: '/dashboard/marketing', label: 'اللوحة السابقة', match: ['/dashboard/marketing', '/dashboard/admin/marketing'], prefix: false, exclude: [] },
 ]
 
 export function isMarketingTabActive(tab: (typeof MARKETING_TABS)[number], pathname: string): boolean {
