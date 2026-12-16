@@ -318,7 +318,8 @@ export default function MarketingPlannerPage() {
         </div>
       }
     >
-      <div className="space-y-4">
+      {/* Order: tabs (in the shell) → campaign cards → filters → the stage board; a clear gap under the tabs. */}
+      <div className="space-y-4 pt-2">
         <CampaignStrip
           campaigns={campaigns}
           selected={state.campaign}

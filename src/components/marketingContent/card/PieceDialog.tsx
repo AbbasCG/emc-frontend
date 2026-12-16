@@ -240,6 +240,8 @@ export default function PieceDialog({
       size="xl"
       fixedHeight
       compactMobileHeader
+      // A tab switch shows the new tab from its top (the body is one scroller for every tab).
+      scrollResetKey={tab}
       // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
       // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind.
       bodyClassName="scroll-pb-[5.5rem]"
@@ -273,7 +275,6 @@ export default function PieceDialog({
               <ProgressLabel {...piece.progress} />
               {piece.public_ref && <PublicRef value={piece.public_ref} />}
             </div>
-            <PieceStepper piece={piece} />
             {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
               // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
               // Hidden on a phone: the flags' tooltip and screen-reader text still carry them.
@@ -287,6 +288,10 @@ export default function PieceDialog({
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
+            </div>
+            {/* The stage strip on its own row, apart from the status line (logos, date, reference) and the alerts above it. */}
+            <div className="border-t border-ink-100 pt-2.5 sm:pt-3" data-testid="piece-stage-row">
+              <PieceStepper piece={piece} />
             </div>
             <Tabs tab={tab} onTab={setTab} uid={uid} counts={{ versions: piece.versions.filter((v) => v.is_active).length }} />
           </div>

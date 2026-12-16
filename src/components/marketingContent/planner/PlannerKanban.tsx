@@ -18,6 +18,7 @@ import { FLOW_STAGES, STAGE_LABELS, droppableStages, type ManualStage, type Piec
 import StatusBoard from '@/components/ui/StatusBoard'
 import { errorToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { STAGE_DOT } from '../contentDisplay'
 import PieceCard from './PieceCard'
 import { columnKeyboardCoordinates, dropDecision, isManual, plannerCollision, stageOf } from './plannerHelpers'
 
@@ -159,6 +160,9 @@ export default function PlannerKanban({
             key: s,
             label: STAGE_LABELS[s],
             count: list.length,
+            // A light header tint and the stage's calm EMC status dot (the same as its chip).
+            headerClassName: 'rounded-t-2xl bg-ink-100/60',
+            marker: STAGE_DOT[s],
             renderWhenEmpty: true,
             children: (
               <StageDropZone stage={s} accepting={isManual(s) && allowed.includes(s)} dragging={active !== null} empty={list.length === 0}>

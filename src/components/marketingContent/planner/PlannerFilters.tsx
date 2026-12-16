@@ -70,8 +70,8 @@ export function CampaignStrip({
           const when = c.program?.starts_at ? formatAt(c.program.starts_at, MECCA_TIMEZONE) : ''
 
           return (
-            <li key={c.id} className={cn('flex w-60 flex-col gap-2 rounded-2xl p-3 ring-1 transition', on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-ink-100 hover:ring-brand-200')}>
-              <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : c.id)} className="flex flex-1 flex-col gap-1.5 rounded-xl text-right emc-focus-ring">
+            <li key={c.id} className={cn('flex w-60 flex-col gap-1.5 rounded-2xl px-3 py-2 ring-1 transition', on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-ink-100 hover:ring-brand-200')}>
+              <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : c.id)} className="flex flex-1 flex-col gap-0.5 rounded-xl text-right emc-focus-ring">
                 <span className="line-clamp-1 text-[13px] font-black text-navy">{c.title}</span>
                 {when && <span className="text-[11px] font-bold text-ink-500">{when} مكة</span>}
                 <span className="flex items-center justify-between gap-2 text-[11px] font-bold text-ink-400">
@@ -80,30 +80,35 @@ export function CampaignStrip({
                 </span>
                 {c.progress && <ProgressLabel {...c.progress} label={publishedOfLabel(c.progress.published, c.progress.active)} />}
               </button>
-              {onResults && c.can.viewResults && (
-                <button
-                  type="button"
-                  onClick={() => onResults(c.id)}
-                  aria-label={`نتائج الحملة: ${c.title}`}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
-                >
-                  <BarChart3 size={15} strokeWidth={1.8} aria-hidden="true" />
-                  نتائج الحملة
-                </button>
-              )}
-              {c.can.workshopPlan && (
-                <button
-                  type="button"
-                  onClick={() => onWorkshopPlan(c.id)}
-                  aria-label={`إنشاء خطة الورشة: ${c.title}`}
-                  className={cn(
-                    'inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-[12px] font-black emc-focus-ring',
-                    (c.pieces_count ?? 0) === 0 ? 'bg-navy text-white hover:bg-night' : 'bg-white text-navy ring-1 ring-ink-200 hover:bg-ink-50',
+              {((onResults && c.can.viewResults) || c.can.workshopPlan) && (
+                // The campaign's actions on one row under it (not stacked), so the cards stay short and the board starts higher.
+                <div className="flex flex-wrap gap-1.5">
+                  {onResults && c.can.viewResults && (
+                    <button
+                      type="button"
+                      onClick={() => onResults(c.id)}
+                      aria-label={`نتائج الحملة: ${c.title}`}
+                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg bg-white px-2.5 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
+                    >
+                      <BarChart3 size={14} strokeWidth={1.8} aria-hidden="true" />
+                      نتائج الحملة
+                    </button>
                   )}
-                >
-                  <ListPlus size={15} strokeWidth={1.8} aria-hidden="true" />
-                  إنشاء خطة الورشة
-                </button>
+                  {c.can.workshopPlan && (
+                    <button
+                      type="button"
+                      onClick={() => onWorkshopPlan(c.id)}
+                      aria-label={`إنشاء خطة الورشة: ${c.title}`}
+                      className={cn(
+                        'inline-flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-black emc-focus-ring',
+                        (c.pieces_count ?? 0) === 0 ? 'bg-navy text-white hover:bg-night' : 'bg-white text-navy ring-1 ring-ink-200 hover:bg-ink-50',
+                      )}
+                    >
+                      <ListPlus size={14} strokeWidth={1.8} aria-hidden="true" />
+                      إنشاء خطة الورشة
+                    </button>
+                  )}
+                </div>
               )}
             </li>
           )

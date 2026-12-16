@@ -27,6 +27,10 @@ export interface StatusBoardColumn {
   /** Extra props for the column element on wide screens (drag-and-drop handlers, a highlight). */
   columnProps?: HTMLAttributes<HTMLElement>
   className?: string
+  /** Wide screens: extra classes for the column's header (e.g. a light tint). */
+  headerClassName?: string
+  /** Wide screens: a small status dot before the label (its background class). */
+  marker?: string
   /** Render `children` even when the column is empty (a drag-and-drop target has to exist there); the children show their own empty state. */
   renderWhenEmpty?: boolean
 }
@@ -140,8 +144,11 @@ export default function StatusBoard({
           className={cn('flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-slate-50/60', c.columnProps?.className, c.className)}
           style={layout === 'row' ? { flex: `0 0 ${minColumn}`, width: minColumn } : undefined}
         >
-          <header className="flex items-center justify-between gap-2 border-b border-slate-200/70 p-3">
-            <h3 className="min-w-0 truncate text-xs font-black text-deepBlue">{c.label}</h3>
+          <header className={cn('flex items-center justify-between gap-2 border-b border-slate-200/70 p-3', c.headerClassName)}>
+            <h3 className="flex min-w-0 items-center gap-1.5 truncate text-xs font-black text-deepBlue">
+              {c.marker && <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', c.marker)} />}
+              {c.label}
+            </h3>
             <span className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-black text-slate-500 shadow-sm ring-1 ring-slate-200/60" data-testid="column-count">
               {c.count}
             </span>
