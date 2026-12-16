@@ -14,7 +14,7 @@ import { PLATFORMS, STAGES, UNASSIGNED_FILTERS, type PieceFilters, type Platform
  *   month      YYYY-MM of the calendar view (default: the current month)
  *
  * Opened from an indicator of «نظرة عامة» (the server's `filter` of that indicator, same names as the API):
- *   reviewer_queue  1 = waiting for review (pending versions / revisions)
+ *   reviewer_queue  1 = waiting for review (pending versions / revisions) | mine = only what this viewer may review
  *   overdue         1 | 0 (late, or a proposed publish time passed without a planned time)
  *   unassigned      content_owner | designer | platform_owner | any
  *   assignee_id     user id (content owner, designer or platform owner of the piece)
@@ -39,7 +39,7 @@ export interface PlannerState {
   late: boolean | null
   showCancelled: boolean
   month: string | null
-  reviewerQueue: boolean
+  reviewerQueue: ReviewerQueue | null
   overdue: boolean | null
   unassigned: UnassignedFilter | null
   assignee: number | null
@@ -56,12 +56,17 @@ export const DEFAULT_PLANNER_STATE: PlannerState = {
   late: null,
   showCancelled: false,
   month: null,
-  reviewerQueue: false,
+  reviewerQueue: null,
   overdue: null,
   unassigned: null,
   assignee: null,
   pieceIds: [],
 }
+
+/** `all` = everything waiting for review; `mine` = only what this viewer may review. */
+export type ReviewerQueue = 'all' | 'mine'
+
+const reviewerQueueOf = (raw: string | null): ReviewerQueue | null => (raw === '1' || raw === 'true' ? 'all' : raw === 'mine' ? 'mine' : null)
 
 const MAX_PIECE_IDS = 200
 
@@ -101,7 +106,7 @@ export function parsePlannerParams(params: URLSearchParams): PlannerState {
     late: tri(params.get('late')),
     showCancelled: params.get('cancelled') === '1',
     month: month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null,
-    reviewerQueue: params.get('reviewer_queue') === '1',
+    reviewerQueue: reviewerQueueOf(params.get('reviewer_queue')),
     overdue: tri(params.get('overdue')),
     unassigned: unassigned && (UNASSIGNED_FILTERS as readonly string[]).includes(unassigned) ? (unassigned as UnassignedFilter) : null,
     assignee: positiveInt(params.get('assignee_id')),
@@ -122,7 +127,7 @@ export function plannerSearch(state: PlannerState): string {
   if (state.late !== null) p.set('late', state.late ? '1' : '0')
   if (state.showCancelled) p.set('cancelled', '1')
   if (state.month && state.view === 'calendar') p.set('month', state.month)
-  if (state.reviewerQueue) p.set('reviewer_queue', '1')
+  if (state.reviewerQueue) p.set('reviewer_queue', state.reviewerQueue === 'mine' ? 'mine' : '1')
   if (state.overdue !== null) p.set('overdue', state.overdue ? '1' : '0')
   if (state.unassigned) p.set('unassigned', state.unassigned)
   if (state.assignee) p.set('assignee_id', String(state.assignee))
@@ -159,7 +164,7 @@ export function activeFilterCount(state: PlannerState): number {
 
 /** The filters that come from an overview indicator (shown as removable chips above the planner). */
 export function overviewFilterCount(state: PlannerState): number {
-  return (state.reviewerQueue ? 1 : 0) + [state.overdue, state.unassigned, state.assignee].filter((v) => v !== null).length + (state.pieceIds.length > 0 ? 1 : 0)
+  return (state.reviewerQueue !== null ? 1 : 0) + [state.overdue, state.unassigned, state.assignee].filter((v) => v !== null).length + (state.pieceIds.length > 0 ? 1 : 0)
 }
 
 /** The keys an overview indicator's `filter` may carry; anything else the server sends is ignored. */

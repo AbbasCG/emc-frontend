@@ -226,7 +226,8 @@ export default function MarketingOverviewPage() {
             )}
             {filtersOn && (
               <p className="text-center text-[12px] font-bold text-ink-400">
-                الأرقام مقصورة على {[campaign ? 'الحملة المختارة' : null, platform ? PLATFORM_LABELS[platform] : null].filter(Boolean).join(' و')}.
+                {/* With a platform, the server counts only that platform's versions (review, publishing, unassigned owners, workload). */}
+                الأرقام مقصورة على {[campaign ? 'الحملة المختارة' : null, platform ? `نسخ ${PLATFORM_LABELS[platform]}` : null].filter(Boolean).join(' و')}.
               </p>
             )}
           </>

@@ -49,7 +49,8 @@ export interface CountIndicator {
 }
 
 export interface OverviewIndicators {
-  awaitingReview: CountIndicator & { versions: number; publishingToday: number }
+  /** `mine`: what this viewer may review (null without a review right). */
+  awaitingReview: CountIndicator & { versions: number; publishingToday: number; mine: CountIndicator | null }
   overdue: CountIndicator & { byReason: { content: number; design: number; publish: number; proposed: number } }
   /** null: the viewer has no assign right (the block is not shown). */
   unassigned:
@@ -181,7 +182,7 @@ export function normalizeIndicators(v: unknown): OverviewIndicators {
   const un = isObj(r.unassigned) ? r.unassigned : null
 
   return {
-    awaitingReview: { ...countOf(review), versions: int(review.versions), publishingToday: int(review.publishing_today) },
+    awaitingReview: { ...countOf(review), versions: int(review.versions), publishingToday: int(review.publishing_today), mine: isObj(review.mine) ? countOf(review.mine) : null },
     overdue: {
       ...countOf(overdue),
       byReason: { content: int(reasons.content_due), design: int(reasons.design_due), publish: int(reasons.publish_due), proposed: int(reasons.proposed_due) },

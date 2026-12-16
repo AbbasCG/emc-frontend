@@ -18,7 +18,7 @@ type Base = { campaign?: number | null; platform?: Platform | null }
 
 const DAYS: CountForms = { one: 'يوم', two: 'يومان', twoAcc: 'يومين', few: 'أيام', many: 'يومًا', masculine: true }
 
-function Tile({ title, value, sub, href, icon, tone = 'neutral', label }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string }) {
+function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
@@ -32,9 +32,22 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label }: { titl
     </>
   )
   const cls = 'block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100'
+  const name = `${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. فتح القطع في المخطط`
+
+  // A second number of its own (e.g. «بانتظار مراجعتك») sits under the main link, never inside it.
+  if (extra) {
+    return (
+      <div className={cls}>
+        {href ?
+          <Link to={href} aria-label={name} className="block rounded-xl emc-focus-ring">{body}</Link>
+        : body}
+        <div className="mt-2 border-t border-ink-100 pt-2">{extra}</div>
+      </div>
+    )
+  }
 
   return href ?
-      <Link to={href} aria-label={`${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. فتح القطع في المخطط`} className={cn(cls, 'transition hover:ring-brand-200 hover:shadow-emc-xs emc-focus-ring')}>
+      <Link to={href} aria-label={name} className={cn(cls, 'transition hover:ring-brand-200 hover:shadow-emc-xs emc-focus-ring')}>
         {body}
       </Link>
     : <div className={cls}>{body}</div>
@@ -48,6 +61,21 @@ function MaybeLink({ href, label, children }: { href: string | null; label: stri
       {children}
     </Link>
   )
+}
+
+/** «بانتظار مراجعتك»: what this viewer may review, its own number and its own link (reviewer_queue=mine). */
+function MineLink({ mine, href }: { mine: { count: number }; href: string | null }) {
+  const body = (
+    <>
+      <span className="text-[12px] font-black text-ink-500">بانتظار مراجعتك</span>
+      <span className="font-latin text-lg font-black text-brand-700">{mine.count}</span>
+    </>
+  )
+  const cls = 'flex items-center justify-between gap-2 rounded-lg'
+
+  return href ?
+      <Link to={href} aria-label={`بانتظار مراجعتك: ${mine.count}. فتح القطع في المخطط`} className={cn(cls, 'hover:bg-brand-50 emc-focus-ring')}>{body}</Link>
+    : <div className={cls}>{body}</div>
 }
 
 function SubLink({ href, children }: { href: string | null; children: ReactNode }) {
@@ -80,6 +108,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
         icon={<Clock3 size={16} />}
         tone="brand"
         sub={partsLabel([['نسخ بانتظار المراجعة', review.versions], ['منها يُنشر اليوم', review.publishingToday]]) || 'لا شيء بانتظار المراجعة'}
+        extra={review.mine && <MineLink mine={review.mine} href={href(review.mine.filter)} />}
       />
       <Tile
         title="متأخرة"

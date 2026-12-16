@@ -95,6 +95,19 @@ export const WORK_ROLE_LABELS: Record<WorkRole, string> = {
   platform_owner: 'مسؤول منصة',
 }
 
+/** The reason of an attention line when the server sends no label (a late piece is listed once per reason). */
+export const ATTENTION_LABELS: Record<AttentionKind, string> = {
+  review: 'بانتظار المراجعة',
+  content_late: 'النص متأخر',
+  design_late: 'التصميم متأخر',
+  publish_late: 'النشر متأخر',
+  proposed_late: 'مضى موعد النشر المقترح',
+  no_content_owner: 'بلا مسؤول محتوى',
+  no_designer: 'بلا مصمم',
+  platform_without_owner: 'منصة بلا مسؤول',
+  campaign_on_hold: 'حملة معلّقة',
+}
+
 /** Tone of an attention line: lateness and missing people are urgent, a review or a hold is a notice. */
 export function attentionTone(kind: AttentionKind): 'danger' | 'warn' | 'info' {
   if (kind === 'content_late' || kind === 'design_late' || kind === 'publish_late' || kind === 'proposed_late') return 'danger'

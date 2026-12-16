@@ -936,7 +936,8 @@ export interface PieceFilters {
   planned_from?: string | null
   planned_to?: string | null
   /** Overview indicators («نظرة عامة»): each indicator's `filter` opens exactly the pieces it counted. */
-  reviewer_queue?: boolean
+  /** `all` → 1; `mine` → only what the viewer may review. */
+  reviewer_queue?: 'all' | 'mine' | null
   overdue?: boolean | null
   unassigned?: UnassignedFilter | null
   assignee_id?: number | null
@@ -960,7 +961,7 @@ export function pieceQuery(f: PieceFilters): Record<string, string | number> {
   if (f.include_cancelled) q.include_cancelled = 1
   if (f.planned_from) q.planned_from = f.planned_from
   if (f.planned_to) q.planned_to = f.planned_to
-  if (f.reviewer_queue) q.reviewer_queue = 1
+  if (f.reviewer_queue) q.reviewer_queue = f.reviewer_queue === 'mine' ? 'mine' : 1
   if (typeof f.overdue === 'boolean') q.overdue = f.overdue ? 1 : 0
   if (f.unassigned) q.unassigned = f.unassigned
   if (f.assignee_id) q.assignee_id = f.assignee_id

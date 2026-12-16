@@ -113,7 +113,7 @@ describe('overview model and planner filters', () => {
 
   it('the planner parses, serializes and sends the overview filters', () => {
     const s = q.parsePlannerParams(new URLSearchParams('reviewer_queue=1&overdue=0&unassigned=any&assignee_id=5&piece_ids[]=4&piece_ids[]=x'))
-    expect(s).toMatchObject({ reviewerQueue: true, overdue: false, unassigned: 'any', assignee: 5, pieceIds: [4] })
+    expect(s).toMatchObject({ reviewerQueue: 'all', overdue: false, unassigned: 'any', assignee: 5, pieceIds: [4] })
     expect(q.plannerSearch(s)).toBe('?reviewer_queue=1&overdue=0&unassigned=any&assignee_id=5&piece_ids=4')
     expect(q.activeFilterCount(s)).toBe(5)
     expect(contentApi.pieceQuery(q.toPieceFilters(s))).toMatchObject({ reviewer_queue: 1, overdue: 0, unassigned: 'any', assignee_id: 5, piece_ids: '4' })
@@ -302,5 +302,47 @@ describe('overview review fixes', () => {
     renderOverview()
     const heading = await screen.findByRole('heading', { name: /يحتاج تدخلك/ })
     expect(heading).toHaveTextContent('30+')
+  })
+})
+
+describe('contract v3', () => {
+  it('«بانتظار مراجعتك» is its own number with its own link (reviewer_queue=mine); the planner keeps and shows it', async () => {
+    const indicators = FULL.indicators as Raw
+    serve({ ...FULL, indicators: { ...indicators, awaiting_review: { ...(indicators.awaiting_review as Raw), mine: { count: 2, filter: { reviewer_queue: 'mine' } } } } })
+    renderOverview()
+    fireEvent.click(await screen.findByRole('link', { name: 'بانتظار مراجعتك: 2. فتح القطع في المخطط' }))
+    expect(loc()).toBe('/dashboard/marketing/planner?view=list&reviewer_queue=mine')
+    const s = q.parsePlannerParams(new URLSearchParams('reviewer_queue=mine'))
+    expect(s.reviewerQueue).toBe('mine')
+    expect(q.plannerSearch(s)).toBe('?reviewer_queue=mine')
+    expect(contentApi.pieceQuery(q.toPieceFilters(s)).reviewer_queue).toBe('mine')
+    expect(q.parsePlannerParams(new URLSearchParams('reviewer_queue=yes')).reviewerQueue).toBeNull()
+  })
+
+  it('no «بانتظار مراجعتك» without a review right (mine: null)', async () => {
+    serve()
+    renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(screen.queryByText('بانتظار مراجعتك')).toBeNull()
+    expect(overviewApi.normalizeIndicators({ awaiting_review: { mine: null } }).awaitingReview.mine).toBeNull()
+  })
+
+  it('a late piece listed once per reason: each line shows its reason, keys stay unique', async () => {
+    const base = { piece_id: 12, campaign_id: 3, title: 'كاروسيل تعليمي', campaign_title: 'الأسطول', detail: null, filter: { piece_ids: [12] } }
+    serve({
+      ...FULL,
+      attention: [
+        { ...base, kind: 'content_late', label: '', at: '2026-12-14T09:00:00Z' },
+        { ...base, kind: 'design_late', label: '', at: '2026-12-15T09:00:00Z' },
+        { ...base, kind: 'design_late', label: 'تصميم متأخر', at: '2026-12-15T09:00:00Z' },
+      ],
+    })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderOverview()
+    expect(await screen.findByText('النص متأخر')).toBeInTheDocument()
+    expect(screen.getByText('التصميم متأخر')).toBeInTheDocument()
+    expect(screen.getByText('تصميم متأخر')).toBeInTheDocument()
+    expect(spy.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false)
+    spy.mockRestore()
   })
 })

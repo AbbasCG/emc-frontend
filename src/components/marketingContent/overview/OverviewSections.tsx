@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { PlatformMark } from '../ContentBits'
 import { meccaNlAt, meccaNlTime } from '../contentDisplay'
 import {
+  ATTENTION_LABELS,
   attentionTone,
   dayMonthLabel,
   indicatorHref,
@@ -57,7 +58,7 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
           <>
             <span aria-hidden="true" className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', TONE_DOT[attentionTone(a.kind)])} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-black text-ink-500">{a.label}</span>
+              <span className="block text-[12px] font-black text-ink-500">{a.label || ATTENTION_LABELS[a.kind]}</span>
               <span className="mt-0.5 block truncate text-sm font-black text-navy">{a.title}</span>
               <span className="mt-0.5 block text-[12px] font-bold text-ink-400">
                 {[a.detail, when, a.campaignTitle && a.campaignTitle !== a.title ? a.campaignTitle : null].filter(Boolean).join(' · ')}
@@ -71,7 +72,8 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
         )
 
         return (
-          <li key={`${a.kind}-${a.pieceId ?? a.campaignId ?? i}`}>
+          // A late piece can appear once per late reason, each with its own time: kind + piece + time (+ position) keeps keys unique.
+          <li key={`${a.kind}-${a.pieceId ?? `c${a.campaignId ?? ''}`}-${a.at ?? ''}-${i}`}>
             {href ?
               <Link to={href} className="flex items-start gap-3 rounded-xl px-1 py-2.5 hover:bg-ink-50 emc-focus-ring">{body}</Link>
             : <div className="flex items-start gap-3 px-1 py-2.5">{body}</div>}

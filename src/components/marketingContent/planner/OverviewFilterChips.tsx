@@ -18,7 +18,7 @@ const UNASSIGNED_LABELS: Record<UnassignedFilter, string> = {
 export default function OverviewFilterChips({ state, members, onChange }: { state: PlannerState; members: Member[]; onChange: (patch: Partial<PlannerState>) => void }) {
   if (overviewFilterCount(state) === 0) return null
   const chips: { key: string; label: string; clear: Partial<PlannerState> }[] = []
-  if (state.reviewerQueue) chips.push({ key: 'rq', label: 'بانتظار المراجعة', clear: { reviewerQueue: false } })
+  if (state.reviewerQueue) chips.push({ key: 'rq', label: state.reviewerQueue === 'mine' ? 'بانتظار مراجعتك' : 'بانتظار المراجعة', clear: { reviewerQueue: null } })
   if (state.overdue !== null) chips.push({ key: 'od', label: state.overdue ? 'متأخرة' : 'غير متأخرة', clear: { overdue: null } })
   if (state.unassigned) chips.push({ key: 'un', label: UNASSIGNED_LABELS[state.unassigned], clear: { unassigned: null } })
   if (state.assignee) {
