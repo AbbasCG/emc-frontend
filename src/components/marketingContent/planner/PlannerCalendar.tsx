@@ -106,7 +106,7 @@ export default function PlannerCalendar({
                       >
                         <span className="line-clamp-2">{piece.title}</span>
                         <span className="mt-0.5 flex flex-wrap gap-0.5">
-                          {platforms.map((p) => <PlatformMark key={p} platform={p} className="px-1 text-[9px]" />)}
+                          {platforms.map((p) => <PlatformMark key={p} platform={p} className="size-4 rounded-[4px]" />)}
                         </span>
                       </Link>
                     </li>

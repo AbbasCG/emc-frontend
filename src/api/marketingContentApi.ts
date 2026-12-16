@@ -65,16 +65,6 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   telegram: 'تيليجرام',
 }
 
-/** Short Latin marks for the platform badges (the full Arabic name is the badge's accessible name). */
-export const PLATFORM_CODES: Record<Platform, string> = {
-  instagram: 'IG',
-  facebook: 'FB',
-  linkedin: 'in',
-  whatsapp: 'WA',
-  tiktok: 'TT',
-  telegram: 'TG',
-}
-
 export const PIECE_TYPE_LABELS: Record<PieceType, string> = {
   post: 'بوست',
   story: 'ستوري',

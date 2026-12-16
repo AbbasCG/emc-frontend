@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import type { Pagination, SourceRow } from '@/api/insightsApi'
 import LoadErrorState from '@/components/dashboard/LoadErrorState'
+import PlatformLogo from '@/components/marketingContent/PlatformLogo'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { EmptyNote, SectionSkeleton, StaleNotice, focusRing } from '@/components/programs-manager/dashboard/dashboardUi'
 import { describeLoadError } from '@/lib/describeLoadError'
@@ -125,7 +126,12 @@ export function SourcesTable({
         <tbody>
           {sources.map((s) => (
             <tr key={s.source} data-testid={`source-${s.source}`}>
-              <th scope="row" className={`${td} font-black text-navy`}>{s.label}</th>
+              <th scope="row" className={`${td} font-black text-navy`}>
+                <span className="inline-flex items-center gap-1.5">
+                  <PlatformLogo platform={s.source} decorative />
+                  {s.label}
+                </span>
+              </th>
               <td className={`${td} tabular-nums`}>
                 {onOpen && s.registrations > 0 ? (
                   <CountButton value={s.registrations} label={`تسجيلات ${s.label}`} onOpen={() => onOpen(s.source, false, s.label)} testId={`source-${s.source}-registrations`} />

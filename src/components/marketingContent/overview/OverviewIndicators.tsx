@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { AlertTriangle, CheckCircle2, Clock3, UserX } from 'lucide-react'
 import type { OverviewFilter, OverviewIndicators as Indicators } from '@/api/marketingOverviewApi'
 import type { Platform } from '@/api/marketingContentApi'
-import { PLATFORM_LABELS } from '@/api/marketingContentApi'
+import { PlatformMark } from '../ContentBits'
 import { cn } from '@/lib/utils'
 import { countLabel, type CountForms } from '../contentDisplay'
 import { indicatorHref, partsLabel, rateLabel } from './overviewModel'
@@ -143,8 +143,12 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
               <li>
                 <SubLink href={href(unassigned.platformOwner.filter)}>
                   منصات بلا مسؤول: {unassigned.platformOwner.count}
-                  {unassigned.platformOwner.platforms.length > 0 && ` (${unassigned.platformOwner.platforms.map((p) => PLATFORM_LABELS[p]).join('، ')})`}
                 </SubLink>
+                {unassigned.platformOwner.platforms.length > 0 && (
+                  <span className="ms-1 inline-flex flex-wrap gap-0.5 align-middle">
+                    {unassigned.platformOwner.platforms.map((p) => <PlatformMark key={p} platform={p} className="size-4 rounded-[4px]" />)}
+                  </span>
+                )}
               </li>
             )}
             {unassigned.count === 0 && <li>كل القطع المفتوحة مُسندة</li>}

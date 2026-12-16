@@ -198,7 +198,7 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
             <li key={row.platform} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:gap-3" data-testid={`platform-row-${row.platform}`}>
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
                 {(PLATFORMS as readonly string[]).includes(row.platform) ?
-                  <PlatformMark platform={row.platform} decorative className="mt-0.5 size-8 rounded-xl text-[11px]" />
+                  <PlatformMark platform={row.platform} decorative className="mt-0.5 size-8 rounded-xl" />
                 : <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-customBlue/10 text-customBlue" aria-hidden>
                     <Link2 className="size-4" />
                   </span>

@@ -132,15 +132,16 @@ export default {
           900: "#06182C", // night
         },
 
-        /* ── Social platform marks (marketing): the design's small text badges, a soft tint + a dark ink per platform.
-           Text badges, not brand logos; every ink passes 4.5:1 on its own tint. ── */
+        /* ── Social platform logos (marketing): each platform's official brand colour (simple-icons v16.41.0, CC0;
+           LinkedIn's brand blue, as simple-icons has no LinkedIn). The tile behind the white mark in PlatformLogo.tsx;
+           third-party brand colours, used for nothing else. ── */
         platform: {
-          ig: { DEFAULT: "#9B1C4A", soft: "#FCE8EF" }, // Instagram
-          fb: { DEFAULT: "#1E4FA3", soft: "#E7EEFB" }, // Facebook
-          li: { DEFAULT: "#0A5482", soft: "#E1EDF6" }, // LinkedIn
-          wa: { DEFAULT: "#17603A", soft: "#E3F4EA" }, // WhatsApp
-          tt: { DEFAULT: "#222222", soft: "#EBEBEB" }, // TikTok
-          tg: { DEFAULT: "#0D6390", soft: "#E2F1F9" }, // Telegram
+          ig: "#FF0069", // Instagram
+          fb: "#0866FF", // Facebook
+          li: "#0A66C2", // LinkedIn
+          wa: "#25D366", // WhatsApp
+          tt: "#000000", // TikTok
+          tg: "#26A5E4", // Telegram
         },
 
         /* ── Neutral utility, anchored on #5E6C7D ── */

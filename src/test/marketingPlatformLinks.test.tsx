@@ -19,7 +19,6 @@ vi.mock('@/contexts/PageAccessContext', () => ({ useOptionalPageAccess: () => ({
 
 const api = await import('@/api/marketingContentApi')
 const { PlatformMark, PlatformName } = await import('@/components/marketingContent/ContentBits')
-const { PLATFORM_TONE } = await import('@/components/marketingContent/contentDisplay')
 const links = await import('@/components/marketingContent/card/workshopLinks')
 const { default: VersionsTab } = await import('@/components/marketingContent/card/VersionsTab')
 
@@ -55,18 +54,19 @@ beforeEach(() => {
 
 describe('platform marks', () => {
   it.each([
-    ['instagram', 'IG', 'إنستغرام'],
-    ['facebook', 'FB', 'فيسبوك'],
-    ['linkedin', 'in', 'لينكدإن'],
-    ['whatsapp', 'WA', 'واتساب'],
-    ['tiktok', 'TT', 'تيك توك'],
-    ['telegram', 'TG', 'تيليجرام'],
-  ] as const)('%s: text badge «%s», accessible name «%s», its own tint from tokens', (platform, code, name) => {
+    ['instagram', 'ig', 'إنستغرام'],
+    ['facebook', 'fb', 'فيسبوك'],
+    ['linkedin', 'li', 'لينكدإن'],
+    ['whatsapp', 'wa', 'واتساب'],
+    ['tiktok', 'tt', 'تيك توك'],
+    ['telegram', 'tg', 'تيليجرام'],
+  ] as const)('%s: official logo on its brand token «%s», accessible name «%s»', (platform, token, name) => {
     render(<PlatformMark platform={platform} />)
     const mark = screen.getByRole('img', { name })
-    expect(mark).toHaveTextContent(code)
-    for (const cls of PLATFORM_TONE[platform].split(' ')) expect(mark.className).toContain(cls)
-    expect(PLATFORM_TONE[platform]).toMatch(/^bg-platform-\w\w-soft text-platform-\w\w$/)
+    expect(mark.className).toContain(`bg-platform-${token}`)
+    // simple-icons has no LinkedIn: it keeps the «in» lettermark; the others draw the logo.
+    if (platform === 'linkedin') expect(mark).toHaveTextContent('in')
+    else expect(mark.querySelector('svg path')).not.toBeNull()
   })
 
   it('a muted mark says so; a decorative one is hidden beside a written name; an unknown source renders nothing', () => {
@@ -82,7 +82,8 @@ describe('platform marks', () => {
     expect(screen.queryByRole('img', { name: 'واتساب' })).toBeNull()
     expect(screen.getByText('واتساب')).toBeInTheDocument()
     expect(screen.getByText('الرابط العام')).toBeInTheDocument()
-    expect(container.querySelectorAll('[data-platform]')).toHaveLength(1)
+    // The mark and the decorative logo beside «واتساب»; nothing for «الرابط العام».
+    expect(container.querySelectorAll('[data-platform]')).toHaveLength(2)
   })
 })
 

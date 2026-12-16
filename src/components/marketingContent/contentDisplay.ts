@@ -53,17 +53,6 @@ export const REVISION_TONE: Record<RevisionStatus, string> = {
   discarded: 'bg-ink-50 text-ink-400 ring-ink-100',
 }
 
-/** The platform badge: a neutral chip with the short mark; the accessible name is the Arabic platform name. */
-/** The platform badge's tint and ink (tokens `platform-*` in tailwind.config.js), as in the design's `.pm-*` marks. */
-export const PLATFORM_TONE: Record<Platform, string> = {
-  instagram: 'bg-platform-ig-soft text-platform-ig',
-  facebook: 'bg-platform-fb-soft text-platform-fb',
-  linkedin: 'bg-platform-li-soft text-platform-li',
-  whatsapp: 'bg-platform-wa-soft text-platform-wa',
-  tiktok: 'bg-platform-tt-soft text-platform-tt',
-  telegram: 'bg-platform-tg-soft text-platform-tg',
-}
-
 /** Mecca time: the team's reference clock for publishing. */
 export const MECCA_TIMEZONE = 'Asia/Riyadh'
 

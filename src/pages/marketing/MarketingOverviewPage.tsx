@@ -4,6 +4,7 @@ import { CalendarRange, ChevronLeft, ChevronRight, FileUp, Plus, RotateCcw } fro
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
+import PlatformLogo from '@/components/marketingContent/PlatformLogo'
 import OverviewIndicators from '@/components/marketingContent/overview/OverviewIndicators'
 import { AttentionKindLinks, AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
 import { allCampaignsHref, attentionCountLabel, calendarHref, indicatorHref, scheduleLines, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
@@ -176,10 +177,14 @@ export default function MarketingOverviewPage() {
           </label>
           <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-p`}>
             المنصة
-            <select id={`${uid}-p`} className={selectClass} value={platform ?? ''} onChange={(e) => setParam('platform', e.target.value || null)}>
-              <option value="">كل المنصات</option>
-              {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p]}</option>)}
-            </select>
+            {/* A native list cannot hold images: the chosen platform's logo sits inside the field, beside its name. */}
+            <span className="relative block">
+              {platform && <PlatformLogo platform={platform} decorative className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2" />}
+              <select id={`${uid}-p`} className={cn(selectClass, platform && 'ps-10')} value={platform ?? ''} onChange={(e) => setParam('platform', e.target.value || null)}>
+                <option value="">كل المنصات</option>
+                {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p]}</option>)}
+              </select>
+            </span>
           </label>
         </form>
 
