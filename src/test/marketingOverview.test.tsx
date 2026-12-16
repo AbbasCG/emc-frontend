@@ -1,0 +1,232 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * «نظرة عامة» of «الإعلام والتسويق»: real numbers from GET /marketing/content/overview, every indicator opens the planner with the
+ * server's filter for it, the registrations block stays quiet while `available: false`, and loading / empty / error states.
+ */
+
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() }))
+vi.mock('@/api/axios', () => ({ default: http }))
+const toast = vi.hoisted(() => ({ successToast: vi.fn(), errorToast: vi.fn() }))
+vi.mock('@/lib/toast', () => toast)
+
+const overviewApi = await import('@/api/marketingOverviewApi')
+const contentApi = await import('@/api/marketingContentApi')
+const q = await import('@/components/marketingContent/planner/plannerQuery')
+const model = await import('@/components/marketingContent/overview/overviewModel')
+const tabs = await import('@/components/marketingContent/marketingTabsConfig')
+const { default: MarketingOverviewPage } = await import('@/pages/marketing/MarketingOverviewPage')
+
+type Raw = Record<string, unknown>
+
+const ok = (data: unknown, meta: Raw = {}) => Promise.resolve({ data: { success: true, data, meta } })
+const reject = (status: number, data: Raw) => {
+  const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig
+
+  return Promise.reject(new AxiosError('fail', 'ERR', config, {}, { status, statusText: '', headers: {}, config, data }))
+}
+
+const days = (items: Raw[] = []) =>
+  ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'].map((weekday, i) => ({
+    date: `2026-12-${String(13 + i).padStart(2, '0')}`,
+    weekday,
+    is_today: i === 3,
+    items: i === 4 ? items : [],
+    filter: { piece_ids: i === 4 ? items.map((x) => x.piece_id) : [] },
+  }))
+
+const FULL: Raw = {
+  generated_at: '2026-12-16T08:00:00Z',
+  timezone: 'Asia/Riyadh',
+  week: { from: '2026-12-13', to: '2026-12-19' },
+  indicators: {
+    awaiting_review: { count: 4, versions: 6, publishing_today: 1, filter: { reviewer_queue: 1 } },
+    overdue: { count: 2, by_reason: { content_due: 1, design_due: 1, publish_due: 0, proposed_due: 0 }, filter: { overdue: 1 } },
+    unassigned: {
+      count: 3,
+      content_owner: { count: 1, filter: { unassigned: 'content_owner' } },
+      designer: { count: 1, filter: { unassigned: 'designer' } },
+      platform_owner: { count: 1, filter: { unassigned: 'platform_owner' }, platforms: ['tiktok'] },
+      filter: { unassigned: 'any' },
+    },
+    on_time: { rate: 0.92, published: 25, on_time: 23, window_days: 30 },
+    registrations: { available: false, reason: 'links_phase_pending', note: 'x' },
+  },
+  attention: [
+    { kind: 'design_late', label: 'تصميم متأخر', piece_id: 12, campaign_id: 3, title: 'كاروسيل تعليمي', campaign_title: 'الأسطول', at: '2026-12-15T09:00:00Z', detail: 'كان التسليم 15 ديسمبر', filter: { piece_ids: [12] } },
+    { kind: 'campaign_on_hold', label: 'ينقصها الموعد والرابط', piece_id: null, campaign_id: 9, title: 'الرعاية الصحية', campaign_title: 'الرعاية الصحية', at: null, detail: '5 مسودات معلّقة', filter: { campaign: 9, on_hold: 1 } },
+  ],
+  campaigns: [{ id: 3, title: 'الأسطول', on_hold: false, pieces_total: 5, pieces_approved: 3, pieces_by_stage: { review: 1, design: 1 }, versions: { published: 2, active: 9 }, late: 1, filter: { campaign: 3 } }],
+  schedule: days([{ kind: 'scheduled', piece_id: 12, version_id: 40, platform: 'instagram', at: '2026-12-17T17:00:00Z', title: 'كاروسيل تعليمي', campaign_title: 'الأسطول', stage: 'approved', late: false }]),
+  workload: [{ user: { id: 5, name: 'أفراح' }, roles: ['designer'], platforms: [], open: 3, by_stage: { design: 3 }, late: 1, filter: { assignee_id: 5 } }],
+}
+
+function serve(overview: Raw | (() => Promise<unknown>) = FULL, can: Raw = { overview: true, createPiece: true, import: true }) {
+  http.get.mockImplementation((url: string) => {
+    if (url === '/marketing/content/overview') return typeof overview === 'function' ? overview() : ok(overview, { can })
+    if (url === '/marketing/content/campaigns') return ok([{ id: 3, title: 'الأسطول', status: 'active' }], { current_page: 1, last_page: 1, total: 1, per_page: 100 })
+
+    return ok([])
+  })
+}
+
+function Probe() {
+  const loc = useLocation()
+
+  return <output data-testid="loc">{loc.pathname + loc.search}</output>
+}
+
+function renderOverview(entry = '/dashboard/marketing/planner/overview') {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/dashboard/marketing/planner/overview" element={<MarketingOverviewPage />} />
+        <Route path="*" element={<p>المخطط</p>} />
+      </Routes>
+      <Probe />
+    </MemoryRouter>,
+  )
+}
+
+const loc = () => screen.getByTestId('loc').textContent
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('overview model and planner filters', () => {
+  it('an indicator filter becomes a clean planner URL (list view), invalid keys dropped, overview narrowing kept', () => {
+    expect(model.indicatorHref({ reviewer_queue: 1 })).toBe('/dashboard/marketing/planner?view=list&reviewer_queue=1')
+    expect(model.indicatorHref({ unassigned: 'designer', bogus: 1 }, { campaign: 3, platform: 'tiktok' })).toBe('/dashboard/marketing/planner?view=list&campaign=3&platform=tiktok&unassigned=designer')
+    expect(model.indicatorHref({ piece_ids: [12, 13, 12] })).toBe('/dashboard/marketing/planner?view=list&piece_ids=12%2C13')
+    expect(model.indicatorHref({ campaign: 9, on_hold: true })).toBe('/dashboard/marketing/planner?view=list&campaign=9&on_hold=1')
+    expect(model.indicatorHref({ unassigned: 'nobody' })).toBe('/dashboard/marketing/planner?view=list')
+    expect(model.indicatorHref(null)).toBeNull()
+  })
+
+  it('the planner parses, serializes and sends the overview filters', () => {
+    const s = q.parsePlannerParams(new URLSearchParams('reviewer_queue=1&overdue=0&unassigned=any&assignee_id=5&piece_ids[]=4&piece_ids[]=x'))
+    expect(s).toMatchObject({ reviewerQueue: true, overdue: false, unassigned: 'any', assignee: 5, pieceIds: [4] })
+    expect(q.plannerSearch(s)).toBe('?reviewer_queue=1&overdue=0&unassigned=any&assignee_id=5&piece_ids=4')
+    expect(q.activeFilterCount(s)).toBe(5)
+    expect(contentApi.pieceQuery(q.toPieceFilters(s))).toMatchObject({ reviewer_queue: 1, overdue: 0, unassigned: 'any', assignee_id: 5, piece_ids: '4' })
+    expect(contentApi.pieceQuery(q.toPieceFilters(q.DEFAULT_PLANNER_STATE))).not.toHaveProperty('reviewer_queue')
+  })
+
+  it('week helpers and labels', () => {
+    expect(model.shiftDay('2026-12-13', 7)).toBe('2026-12-20')
+    expect(model.shiftDay('2026-12-27', 7)).toBe('2027-01-03')
+    expect(model.shiftDay('bad', 7)).toBeNull()
+    expect(model.weekRangeLabel('2026-11-29', '2026-12-05')).toContain('نوفمبر')
+    expect(model.progressPercent(3, 5)).toBe(60)
+    expect(model.progressPercent(1, 0)).toBe(0)
+    expect(model.rateLabel(null)).toBe('—')
+    expect(model.partsLabel([['أ', 0], ['ب', 2]])).toBe('ب: 2')
+    expect(model.attentionTone('review')).toBe('info')
+  })
+
+  it('the overview tab is current on its page and the planner tab is not', () => {
+    const [overviewTab, plannerTab] = tabs.MARKETING_TABS
+    expect(tabs.isMarketingTabActive(overviewTab, '/dashboard/marketing/planner/overview')).toBe(true)
+    expect(tabs.isMarketingTabActive(plannerTab, '/dashboard/marketing/planner/overview')).toBe(false)
+    expect(tabs.isMarketingTabActive(plannerTab, '/dashboard/marketing/planner/pieces/7')).toBe(true)
+  })
+
+  it('normalizes the answer defensively (null blocks stay null, junk rows dropped)', () => {
+    const o = overviewApi.normalizeOverview({ data: { indicators: { unassigned: null, registrations: { available: 'yes' } }, attention: [{ kind: 'nope' }], campaigns: [{}], workload: null, schedule: [] } })
+    expect(o.indicators.unassigned).toBeNull()
+    expect(o.indicators.registrations.available).toBe(false)
+    expect(o.attention).toEqual([])
+    expect(o.campaigns).toEqual([])
+    expect(o.workload).toBeNull()
+    expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', weekOf: '2026-12-13', campaign: 3, platform: 'tiktok' })).toEqual({ tz: 'Asia/Riyadh', week_of: '2026-12-13', campaign: 3, platform: 'tiktok' })
+  })
+})
+
+describe('overview page', () => {
+  it('shows real numbers; each indicator opens the planner filtered to exactly those pieces', async () => {
+    serve()
+    renderOverview()
+    const review = await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/overview', expect.objectContaining({ params: expect.objectContaining({ tz: expect.any(String) }) }))
+    fireEvent.click(review)
+    expect(loc()).toBe('/dashboard/marketing/planner?view=list&reviewer_queue=1')
+  })
+
+  it.each([
+    [/متأخرة: 2/, '/dashboard/marketing/planner?view=list&overdue=1'],
+    [/غير مُسندة: 3/, '/dashboard/marketing/planner?view=list&unassigned=any'],
+    [/^بلا مصمم: 1$/, '/dashboard/marketing/planner?view=list&unassigned=designer'],
+    [/أفراح: القطع المفتوحة 3/, '/dashboard/marketing/planner?view=list&assignee_id=5'],
+    [/الخميس .*فتح قطع اليوم/, '/dashboard/marketing/planner?view=list&piece_ids=12'],
+    [/ينقصها الموعد والرابط/, '/dashboard/marketing/planner?view=list&campaign=9&on_hold=1'],
+    [/تصميم متأخر/, '/dashboard/marketing/planner/pieces/12'],
+  ])('%s → its filter', async (name, href) => {
+    serve()
+    renderOverview()
+    fireEvent.click(await screen.findByRole('link', { name }))
+    expect(loc()).toBe(href)
+  })
+
+  it('a campaign narrowing travels with the indicator, and the campaign row opens its pieces', async () => {
+    serve()
+    renderOverview('/dashboard/marketing/planner/overview?campaign=3')
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/overview', expect.objectContaining({ params: expect.objectContaining({ campaign: 3 }) }))
+    fireEvent.click(screen.getByRole('link', { name: /بانتظار المراجعة: 4/ }))
+    expect(loc()).toBe('/dashboard/marketing/planner?view=list&campaign=3&reviewer_queue=1')
+  })
+
+  it('registrations: a quiet sentence while available:false, never numbers', async () => {
+    serve()
+    renderOverview()
+    const note = await screen.findByRole('note', { name: 'التسجيلات من روابط المنصات' })
+    expect(note).toHaveTextContent('تُربط بعد اكتمال مرحلة الروابط والتقارير')
+    expect(note.textContent).not.toMatch(/\d/)
+  })
+
+  it('empty week and lists say so; blocks the viewer may not see are left out', async () => {
+    const empty = {
+      ...FULL,
+      indicators: { ...(FULL.indicators as Raw), unassigned: null, awaiting_review: { count: 0, versions: 0, publishing_today: 0, filter: { reviewer_queue: 1 } } },
+      attention: [],
+      campaigns: [],
+      schedule: days(),
+      workload: null,
+    }
+    serve(empty, { overview: true })
+    renderOverview()
+    expect(await screen.findByText('لا شيء يحتاج تدخلك الآن.')).toBeInTheDocument()
+    expect(screen.getByText('لا حملات نشطة فيها قطع بعد.')).toBeInTheDocument()
+    expect(screen.getByText('لا نشر مجدول أو مقترح في هذا الأسبوع.')).toBeInTheDocument()
+    expect(screen.queryByText('توزيع الشغل')).toBeNull()
+    expect(screen.queryByRole('link', { name: /غير مُسندة/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'إضافة محتوى' })).toBeNull()
+    expect(screen.getByText('لا شيء بانتظار المراجعة')).toBeInTheDocument()
+  })
+
+  it('loading, then the server message on a refusal with a retry', async () => {
+    let fail = true
+    serve(() => (fail ? reject(403, { success: false, code: 'MODULE_FORBIDDEN', message: 'لا تملك صلاحية النظرة العامة.' }) : ok(FULL, { can: {} })))
+    renderOverview()
+    expect(screen.getByRole('status', { name: 'جارٍ تحميل النظرة العامة' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('لا تملك صلاحية النظرة العامة.')
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة' }))
+    expect(await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })).toBeInTheDocument()
+  })
+
+  it('week navigation keeps the week in the URL', async () => {
+    serve()
+    renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    fireEvent.click(screen.getByRole('button', { name: 'الأسبوع التالي' }))
+    await waitFor(() => expect(loc()).toBe('/dashboard/marketing/planner/overview?week=2026-12-20'))
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/overview', expect.objectContaining({ params: expect.objectContaining({ week_of: '2026-12-20' }) })))
+    const form = screen.getByRole('search', { name: 'نطاق النظرة العامة' })
+    expect(within(form).getByRole('button', { name: 'الأسبوع السابق' })).toBeInTheDocument()
+  })
+})

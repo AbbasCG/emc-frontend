@@ -208,6 +208,8 @@ const PREFIX_OWNED: Record<string, string> = {
   '/dashboard/super-admin/crud/programs/:courseId/content': 'CourseContentManagerPage mount under lms.programs (registry cleanup)',
   '/dashboard/marketing/materials/:type/:id/preview':
     'the visitor preview of one item of «مواد النشر والروابط»: same audience as organizational_departments.marketing_materials; its API (GET /marketing/materials/{type}/{id}/preview) sits behind the same MarketingMaterialsGate (marketing_materials.view) as the list',
+  '/dashboard/marketing/planner/overview':
+    '«نظرة عامة» of the marketing section is a page under the content planner (same audience as organizational_departments.marketing_content); GET /marketing/content/overview applies the same rule (MarketingAccess::canOpenPlanner) and hides unassigned / workload without the assign right',
   '/dashboard/marketing/planner/new':
     '«إضافة محتوى» is a window over the content planner (same audience as organizational_departments.marketing_content); POST /marketing/content/pieces decides who may create and who may send planning fields (can.createPiece / can.planPieces)',
   '/dashboard/marketing/planner/import':

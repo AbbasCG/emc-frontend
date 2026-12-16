@@ -307,6 +307,7 @@ const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectio
 const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
 const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
 const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
+const MarketingOverviewPage       = lazy(() => import('./pages/marketing/MarketingOverviewPage'))
 const ProgramsInsightsPage        = lazy(() => import('./pages/insights/ProgramsInsightsPage'))
 const QualityInsightsPage         = lazy(() => import('./pages/insights/QualityInsightsPage'))
 
@@ -909,6 +910,8 @@ function App() {
                   <Route path="/dashboard/marketing/materials" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialsPage /></Suspense>} />
                   <Route path="/dashboard/marketing/materials/:type/:id/preview" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialPreviewPage /></Suspense>} />
                   {/* «مخطط المحتوى»: the card of a piece is a routed window over the planner (deep link /dashboard/marketing/planner/pieces/:id). */}
+                  {/* «نظرة عامة»: the marketing manager's landing page (inside the planner capability, so the same access rule). */}
+                  <Route path="/dashboard/marketing/planner/overview" element={<Suspense fallback={<RouteFallback />}><MarketingOverviewPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/pieces/:id" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   {/* «إضافة محتوى», «استيراد Excel» and «إنشاء خطة الورشة»: routed windows over the planner, under its path (same page access). */}

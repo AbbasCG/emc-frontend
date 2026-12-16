@@ -92,7 +92,7 @@ beforeEach(() => {
 describe('planner URL state', () => {
   it('round-trips filters and drops defaults and garbage', () => {
     const s = q.parsePlannerParams(new URLSearchParams('view=calendar&campaign=3&platform=tiktok&stage=review&owner=x&on_hold=1&late=0&cancelled=1&month=2026-12'))
-    expect(s).toEqual({ view: 'calendar', campaign: 3, platform: 'tiktok', stage: 'review', owner: null, onHold: true, late: false, showCancelled: true, month: '2026-12' })
+    expect(s).toEqual({ view: 'calendar', campaign: 3, platform: 'tiktok', stage: 'review', owner: null, onHold: true, late: false, showCancelled: true, month: '2026-12', reviewerQueue: false, overdue: null, unassigned: null, assignee: null, pieceIds: [] })
     expect(q.plannerSearch(s)).toBe('?view=calendar&campaign=3&platform=tiktok&stage=review&on_hold=1&late=0&cancelled=1&month=2026-12')
     expect(q.plannerSearch(q.DEFAULT_PLANNER_STATE)).toBe('')
     expect(q.parsePlannerParams(new URLSearchParams('view=bogus&platform=myspace&month=2026-13'))).toEqual(q.DEFAULT_PLANNER_STATE)

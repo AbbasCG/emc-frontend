@@ -95,6 +95,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard/partner': 'لوحة الشركاء',
   '/dashboard/marketing': 'التسويق',
   '/dashboard/marketing/planner': 'مخطط المحتوى',
+  '/dashboard/marketing/planner/overview': 'نظرة عامة',
   '/dashboard/support': 'تذاكر الدعم',
   '/dashboard/volunteer': 'المتطوعون',
   '/dashboard/department': 'الإدارات',

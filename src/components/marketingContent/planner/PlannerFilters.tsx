@@ -4,6 +4,7 @@ import { PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type M
 import { cn } from '@/lib/utils'
 import { ProgressLabel } from '../ContentBits'
 import { countLabel, formatAt, MECCA_TIMEZONE, NOUNS, publishedOfLabel } from '../contentDisplay'
+import OverviewFilterChips from './OverviewFilterChips'
 import { activeFilterCount, PLANNER_VIEWS, type PlannerState, type PlannerView } from './plannerQuery'
 
 const selectClass =
@@ -158,6 +159,7 @@ export default function PlannerFilters({
           </select>
         </label>
       </div>
+      <OverviewFilterChips state={state} members={members} onChange={onChange} />
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <label className="inline-flex items-center gap-2 text-[13px] font-bold text-ink-500">
           <input type="checkbox" checked={state.showCancelled} onChange={(e) => onChange({ showCancelled: e.target.checked })} className="h-4 w-4 rounded border-ink-300 accent-navy" />

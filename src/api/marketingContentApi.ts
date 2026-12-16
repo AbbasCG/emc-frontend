@@ -151,6 +151,10 @@ export interface ModuleCan {
   export: boolean
   /** May set a new piece's slot, proposed publish time and starting stage (marketing manager). */
   planPieces: boolean
+  /** The text assistant is on for this viewer (switch on and manager / active member). */
+  assist: boolean
+  /** May open «نظرة عامة». */
+  overview: boolean
   readOnly: boolean
 }
 
@@ -163,6 +167,8 @@ export const NO_MODULE_CAN: ModuleCan = {
   import: false,
   export: false,
   planPieces: false,
+  assist: false,
+  overview: false,
   readOnly: true,
 }
 
@@ -190,6 +196,14 @@ export interface PieceCan {
   cancel: boolean
   assign: boolean
   comment: boolean
+  /** The text assistant: «تحسين النص» on the base fields / the design text, «تكييف النص للمنصة» per version (switch on + edit rights). */
+  assist: AssistCan
+}
+
+export interface AssistCan {
+  base: boolean
+  designText: boolean
+  versions: PlatformFlags
 }
 
 export interface RevisionCan {
@@ -515,6 +529,8 @@ export function normalizeModuleCan(v: unknown): ModuleCan {
     export: bool(r.export),
     // Until the server sends `planPieces`, the manager-only `import` flag stands for it (both are «مدير الإعلام والتسويق»).
     planPieces: r.planPieces === undefined ? bool(r.import) : bool(r.planPieces),
+    assist: bool(r.assist),
+    overview: bool(r.overview),
     readOnly: r.readOnly === undefined ? true : bool(r.readOnly),
   }
 }
@@ -546,7 +562,19 @@ export function normalizePieceCan(v: unknown): PieceCan {
     cancel: bool(r.cancel),
     assign: bool(r.assign),
     comment: bool(r.comment),
+    assist: normalizeAssistCan(r.assist),
   }
+}
+
+/** `{ base, design_text, versions }`; a bare boolean (older answer) counts for every place, a missing value for none. */
+export function normalizeAssistCan(v: unknown): AssistCan {
+  if (!isObj(v)) {
+    const all = bool(v)
+
+    return { base: all, designText: all, versions: all ? Object.fromEntries(PLATFORMS.map((p) => [p, true])) : {} }
+  }
+
+  return { base: bool(v.base), designText: bool(v.design_text ?? v.designText), versions: flags(v.versions) }
 }
 
 export function normalizeRevisionCan(v: unknown): RevisionCan {
@@ -903,9 +931,18 @@ export interface PieceFilters {
   /** ISO instants with offset: pieces having an active version planned in [from, to). */
   planned_from?: string | null
   planned_to?: string | null
+  /** Overview indicators («نظرة عامة»): each indicator's `filter` opens exactly the pieces it counted. */
+  reviewer_queue?: boolean
+  overdue?: boolean | null
+  unassigned?: UnassignedFilter | null
+  assignee_id?: number | null
+  piece_ids?: number[]
   page?: number
   per_page?: number
 }
+
+export const UNASSIGNED_FILTERS = ['content_owner', 'designer', 'platform_owner', 'any'] as const
+export type UnassignedFilter = (typeof UNASSIGNED_FILTERS)[number]
 
 /** The query string the server understands; empty values are left out. */
 export function pieceQuery(f: PieceFilters): Record<string, string | number> {
@@ -919,6 +956,11 @@ export function pieceQuery(f: PieceFilters): Record<string, string | number> {
   if (f.include_cancelled) q.include_cancelled = 1
   if (f.planned_from) q.planned_from = f.planned_from
   if (f.planned_to) q.planned_to = f.planned_to
+  if (f.reviewer_queue) q.reviewer_queue = 1
+  if (typeof f.overdue === 'boolean') q.overdue = f.overdue ? 1 : 0
+  if (f.unassigned) q.unassigned = f.unassigned
+  if (f.assignee_id) q.assignee_id = f.assignee_id
+  if (f.piece_ids && f.piece_ids.length > 0) q.piece_ids = f.piece_ids.slice(0, 200).join(',')
   if (f.page && f.page > 1) q.page = f.page
   if (f.per_page) q.per_page = f.per_page
 
@@ -1050,6 +1092,8 @@ export interface PiecePatch {
   content_due_at?: string | null
   design_due_at?: string | null
   platforms?: Platform[]
+  /** The text came from the assistant («استخدام الاقتراح»); logged in the activity. */
+  ai_assisted?: boolean
 }
 
 export function updatePiece(id: number, patch: PiecePatch, lockVersion: number): Promise<Piece> {
@@ -1085,6 +1129,8 @@ export interface VersionPatch {
   is_active?: boolean
   /** Save and send for review in one write. */
   submit?: boolean
+  /** The text came from the assistant («استخدام الاقتراح»); logged in the activity. */
+  ai_assisted?: boolean
 }
 
 export function updateVersion(versionId: number, patch: VersionPatch, lockVersion: number): Promise<Piece> {
@@ -1119,12 +1165,13 @@ export function requestVersionChanges(versionId: number, note: string, lockVersi
 }
 
 /** A revision of a PUBLISHED version; `lockVersion` is the version's. */
-export function createRevision(versionId: number, text: string, submit: boolean, lockVersion: number): Promise<Piece> {
-  return call(() => apiClient.post(`${BASE}/versions/${versionId}/revisions`, { text, submit, lock_version: lockVersion }, silent), readPiece)
+/** `aiAssisted`: the text came from the assistant («استخدام الاقتراح»); sent only then. */
+export function createRevision(versionId: number, text: string, submit: boolean, lockVersion: number, aiAssisted = false): Promise<Piece> {
+  return call(() => apiClient.post(`${BASE}/versions/${versionId}/revisions`, { text, submit, lock_version: lockVersion, ...(aiAssisted ? { ai_assisted: true } : {}) }, silent), readPiece)
 }
 
-export function updateRevision(revisionId: number, text: string, submit: boolean, lockVersion: number): Promise<Piece> {
-  return call(() => apiClient.patch(`${BASE}/revisions/${revisionId}`, { text, submit, lock_version: lockVersion }, silent), readPiece)
+export function updateRevision(revisionId: number, text: string, submit: boolean, lockVersion: number, aiAssisted = false): Promise<Piece> {
+  return call(() => apiClient.patch(`${BASE}/revisions/${revisionId}`, { text, submit, lock_version: lockVersion, ...(aiAssisted ? { ai_assisted: true } : {}) }, silent), readPiece)
 }
 
 export function revisionAction(revisionId: number, action: RevisionAction, lockVersion: number, note?: string): Promise<Piece> {
