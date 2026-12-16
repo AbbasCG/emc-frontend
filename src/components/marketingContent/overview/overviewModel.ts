@@ -1,4 +1,4 @@
-import type { AttentionKind, OverviewFilter, OverviewRegistrations, ScheduleItem, ScheduleKind, WorkRole } from '@/api/marketingOverviewApi'
+import type { AttentionKind, OverviewFilter, OverviewRegistrations, ScheduleDay, ScheduleItem, ScheduleKind, WorkRole } from '@/api/marketingOverviewApi'
 import { PLATFORMS, type Platform, type Stage } from '@/api/marketingContentApi'
 import { ARABIC_GREGORIAN_LOCALE } from '@/utils/userTimezone'
 import { PLATFORM_ORDER } from '../contentDisplay'
@@ -142,6 +142,11 @@ export function scheduleRows(items: ScheduleItem[]): ScheduleRow[] {
   return [...rows.values()]
     .map((r) => ({ ...r, platforms: [...r.platforms].sort((a, b) => PLATFORM_ORDER.indexOf(a) - PLATFORM_ORDER.indexOf(b)) }))
     .sort((a, b) => (a.at && b.at ? instant(a.at) - instant(b.at) || 0 : a.at ? -1 : b.at ? 1 : 0))
+}
+
+/** The week's lines in publishing order: the days as the server sent them (Sunday → Saturday), each day's pieces by time. */
+export function scheduleLines(days: ScheduleDay[]): { day: ScheduleDay; row: ScheduleRow }[] {
+  return days.flatMap((day) => scheduleRows(day.items).map((row) => ({ day, row })))
 }
 
 /** Today's `Y-m-d` in a zone. */

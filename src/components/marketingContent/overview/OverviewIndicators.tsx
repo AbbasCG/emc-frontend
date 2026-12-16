@@ -10,16 +10,17 @@ import { indicatorHref, partsLabel, rateLabel } from './overviewModel'
 import RegistrationsTile from './RegistrationsTile'
 
 /**
- * The indicator row of «نظرة عامة»: waiting for review, overdue, unassigned (each a real link to the planner filtered to exactly the
- * counted pieces), the on-time publishing rate (a measure, no pieces to open, with its bar), and ONE registrations tile (the platform
- * links' registrations; the detail is in «نتائج الحملات», which `resultsHref` opens), or a plain sentence while `available: false`.
+ * The indicator row of «نظرة عامة», the manager's first screen: waiting for review, overdue (with its reasons), unassigned content
+ * (each a real link to the planner filtered to exactly the counted pieces), the on-time publishing rate (with its bar) and ONE
+ * registrations tile (the platform links' registrations). Both measures open «نتائج الحملات» (`resultsHref`, inside the overview's
+ * campaign / platform) where the viewer may open it; the registrations tile is a plain sentence while `available: false`.
  */
 
 type Base = { campaign?: number | null; platform?: Platform | null }
 
 const DAYS: CountForms = { one: 'يوم', two: 'يومان', twoAcc: 'يومين', few: 'أيام', many: 'يومًا', masculine: true }
 
-function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, className, bar }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode; className?: string; bar?: number | null }) {
+function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, className, bar, opens = 'فتح القطع في المخطط' }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode; className?: string; bar?: number | null; opens?: string }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
@@ -38,7 +39,7 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, c
     </>
   )
   const cls = cn('block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100', className)
-  const name = `${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. فتح القطع في المخطط`
+  const name = `${label}${typeof sub === 'string' && sub ? ` — ${sub}` : ''}. ${opens}`
 
   // A second number of its own (e.g. «بانتظار مراجعتك») sits under the main link, never inside it.
   if (extra) {
@@ -128,9 +129,9 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
       />
       {unassigned && (
         <div className="min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100">
-          <MaybeLink href={href(unassigned.filter)} label={`غير مُسندة: ${unassigned.count}. فتح القطع في المخطط`}>
+          <MaybeLink href={href(unassigned.filter)} label={`محتوى غير مُسند: ${unassigned.count}. فتح القطع في المخطط`}>
             <span className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-black text-ink-500">غير مُسندة</span>
+              <span className="text-[13px] font-black text-ink-500">محتوى غير مُسند</span>
               <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent-50 text-accent-900"><UserX size={16} /></span>
             </span>
             <span className="mt-2 block font-latin text-3xl font-black leading-none text-navy">{unassigned.count}</span>
@@ -151,10 +152,11 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
         </div>
       )}
       <Tile
-        title="النشر في موعده"
+        title="نسبة النشر في موعده"
         value={rateLabel(onTime.rate)}
-        label="النشر في موعده"
-        href={null}
+        label={`نسبة النشر في موعده: ${rateLabel(onTime.rate)}`}
+        href={resultsHref}
+        opens="فتح نتائج الحملات"
         icon={<CheckCircle2 size={16} />}
         sub={onTime.published > 0 ? `في موعده: ${onTime.onTime} من ${onTime.published} · آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}` : `لا نشر في آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}`}
         bar={onTime.rate}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { ChevronDown, ChevronLeft, Clock3 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronUp, Clock3 } from 'lucide-react'
 import type { AttentionItem, AttentionSummary, CampaignProgressRow, ScheduleDay, WorkloadRow } from '@/api/marketingOverviewApi'
 import { STAGE_LABELS, type Platform } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
@@ -15,7 +15,8 @@ import {
   pieceCardHref,
   progressPercent,
   SCHEDULE_KIND_LABELS,
-  scheduleRows,
+  scheduleLines,
+  type ScheduleRow,
   WORK_ROLE_LABELS,
 } from './overviewModel'
 
@@ -49,22 +50,28 @@ function Empty({ children }: { children: ReactNode }) {
 const TONE_DOT = { danger: 'bg-danger', warn: 'bg-accent-500', info: 'bg-brand-600' } as const
 
 /**
- * The first `step` rows, then «عرض المزيد» reveals `step` more in place (the list the server sent is already complete; nothing is
- * fetched). The button names what is left, and the newly shown rows follow the button's own position in the reading order.
+ * The first `first` rows, then «عرض المزيد» reveals `step` more in place (the list the server sent is already complete; nothing is
+ * fetched), and «عرض أقل» folds it back once it was opened. Rows carry `data-more-row={index}` so the newly shown row (or, after
+ * folding, the «عرض المزيد» button) takes the focus the removed button had.
  */
-function useShowMore<T>(items: T[], step = OVERVIEW_LIST_STEP) {
-  const [count, setCount] = useState(step)
-  const listRef = useRef<HTMLUListElement>(null)
-  const focusRow = useRef<number | null>(null)
+function useShowMore<T>(items: T[], { first = OVERVIEW_LIST_STEP, step = OVERVIEW_LIST_STEP }: { first?: number; step?: number } = {}) {
+  const [count, setCount] = useState(first)
+  const listRef = useRef<HTMLElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const focusRow = useRef<number | 'more' | null>(null)
   const shown = items.slice(0, count)
   const left = Math.max(0, items.length - shown.length)
 
-  // The click that reveals the rest also removes the button: focus goes to the first newly shown row instead of being lost.
   useEffect(() => {
     const i = focusRow.current
     if (i === null) return
     focusRow.current = null
-    const row = listRef.current?.children[i] as HTMLElement | undefined
+    if (i === 'more') {
+      moreRef.current?.focus()
+
+      return
+    }
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-more-row="${i}"]`)
     const target = row?.querySelector<HTMLElement>('a[href], button') ?? row
     if (target && target === row) row.tabIndex = -1
     target?.focus()
@@ -74,37 +81,49 @@ function useShowMore<T>(items: T[], step = OVERVIEW_LIST_STEP) {
     shown,
     left,
     listRef,
+    moreRef,
+    canLess: count > first && items.length > first,
     more: () => {
       if (count + step >= items.length) focusRow.current = shown.length
       setCount((n) => n + step)
     },
+    less: () => {
+      focusRow.current = 'more'
+      setCount(first)
+    },
   }
 }
 
-function ShowMore({ left, onMore, label }: { left: number; onMore: () => void; label: string }) {
-  if (left <= 0) return null
+function ShowMore({ left, onMore, onLess, canLess, moreRef, label }: { left: number; onMore: () => void; onLess: () => void; canLess: boolean; moreRef: RefObject<HTMLButtonElement | null>; label: string }) {
+  if (left <= 0 && !canLess) return null
+  const cls = 'inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink-50 px-3 text-[13px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring'
 
   return (
-    <button
-      type="button"
-      onClick={onMore}
-      aria-label={`عرض المزيد من ${label}: ${left} متبقية`}
-      className="mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-ink-50 px-3 text-[13px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring"
-    >
-      عرض المزيد
-      <span className="font-latin text-[12px] text-ink-500">(+{left})</span>
-      <ChevronDown size={15} aria-hidden="true" />
-    </button>
+    <div className="mt-2 flex gap-2">
+      {left > 0 && (
+        <button ref={moreRef} type="button" onClick={onMore} aria-label={`عرض المزيد من ${label}: ${left} متبقية`} className={cls}>
+          عرض المزيد
+          <span className="font-latin text-[12px] text-ink-500">(+{left})</span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+      )}
+      {canLess && (
+        <button type="button" onClick={onLess} aria-label={`عرض أقل من ${label}`} className={cls}>
+          عرض أقل
+          <ChevronUp size={15} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   )
 }
 
 export function AttentionList({ items, base }: { items: AttentionItem[]; base: Base }) {
-  const { shown, left, more, listRef } = useShowMore(items)
+  const { shown, left, more, less, canLess, listRef, moreRef } = useShowMore(items)
   if (items.length === 0) return <Empty>لا شيء يحتاج تدخلك الآن.</Empty>
 
   return (
     <>
-      <ul ref={listRef} className="divide-y divide-ink-100" data-testid="overview-attention">
+      <ul ref={listRef as RefObject<HTMLUListElement>} className="divide-y divide-ink-100" data-testid="overview-attention">
         {shown.map((a, i) => {
           const href = a.pieceId ? pieceCardHref(a.pieceId) : indicatorHref(a.filter, base)
           const when = a.at ? meccaNlAt(a.at) : ''
@@ -127,7 +146,7 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
 
           return (
             // A late piece can appear once per late reason, each with its own time: kind + piece + time (+ position) keeps keys unique.
-            <li key={`${a.kind}-${a.pieceId ?? `c${a.campaignId ?? ''}`}-${a.at ?? ''}-${i}`}>
+            <li key={`${a.kind}-${a.pieceId ?? `c${a.campaignId ?? ''}`}-${a.at ?? ''}-${i}`} data-more-row={i}>
               {href ?
                 <Link to={href} className="flex items-start gap-3 rounded-xl px-1 py-2.5 hover:bg-ink-50 emc-focus-ring">{body}</Link>
               : <div className="flex items-start gap-3 px-1 py-2.5">{body}</div>}
@@ -135,7 +154,7 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
           )
         })}
       </ul>
-      <ShowMore left={left} onMore={more} label="ما يحتاج تدخلك" />
+      <ShowMore left={left} onMore={more} onLess={less} canLess={canLess} moreRef={moreRef} label="ما يحتاج تدخلك" />
     </>
   )
 }
@@ -183,13 +202,13 @@ export function AttentionKindLinks({ summary, base }: { summary: AttentionSummar
  * back here.
  */
 export function CampaignProgressList({ rows, base, resultsHref }: { rows: CampaignProgressRow[]; base: Base; resultsHref?: (id: number) => string | null }) {
-  const { shown, left, more, listRef } = useShowMore(rows)
+  const { shown, left, more, less, canLess, listRef, moreRef } = useShowMore(rows)
   if (rows.length === 0) return <Empty>لا حملات نشطة فيها قطع بعد.</Empty>
 
   return (
     <>
-      <ul ref={listRef} className="space-y-2.5" data-testid="overview-campaigns">
-        {shown.map((c) => {
+      <ul ref={listRef as RefObject<HTMLUListElement>} className="space-y-2.5" data-testid="overview-campaigns">
+        {shown.map((c, i) => {
           const pct = progressPercent(c.approved, c.total)
           const href = indicatorHref(c.filter ?? { campaign: c.id }, base)
           const inFlight = (['review', 'design', 'writing'] as const).filter((s) => (c.byStage[s] ?? 0) > 0).map((s) => `${STAGE_LABELS[s]}: ${c.byStage[s]}`)
@@ -199,7 +218,7 @@ export function CampaignProgressList({ rows, base, resultsHref }: { rows: Campai
           // One card, two links side by side (never nested): the title stretches over the card and opens the campaign's pieces; the
           // late count is its own link to only the late ones.
           return (
-            <li key={c.id} className="relative rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-600">
+            <li key={c.id} data-more-row={i} className="relative rounded-xl p-3 ring-1 ring-ink-100 hover:bg-ink-50 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-600">
               <span className="flex flex-wrap items-start justify-between gap-2">
                 <Link to={href ?? '#'} className="min-w-0 text-sm font-black text-navy outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']">
                   {c.title}
@@ -236,64 +255,77 @@ export function CampaignProgressList({ rows, base, resultsHref }: { rows: Campai
           )
         })}
       </ul>
-      <ShowMore left={left} onMore={more} label="تقدم الحملات" />
+      <ShowMore left={left} onMore={more} onLess={less} canLess={canLess} moreRef={moreRef} label="تقدم الحملات" />
     </>
   )
 }
 
 /**
- * «ما سيُنشر هذا الأسبوع»: one row per day that has something, in the week's order (Sunday → Saturday), and one line per piece on
- * that day (its platforms together), as in the design. Empty days are left out; today is marked.
+ * «جدول النشر هذا الأسبوع»: one line per piece and day (its platforms together), in publishing order across the week (Sunday →
+ * Saturday, then by time). The first 5 lines show, «عرض المزيد» reveals the rest of the same answer in place (so the week, the
+ * campaign and the platform stay as they are) and «عرض أقل» folds it back. Only the days with a shown line appear; today is marked.
  */
 export function WeekSchedule({ days, base }: { days: ScheduleDay[]; base: Base }) {
-  const busy = days.filter((d) => d.items.length > 0)
-  if (busy.length === 0) return <Empty>لا نشر مجدول أو مقترح في هذا الأسبوع.</Empty>
+  const lines = scheduleLines(days)
+  const { shown, left, more, less, canLess, listRef, moreRef } = useShowMore(lines, { step: Number.POSITIVE_INFINITY })
+  if (lines.length === 0) return <Empty>لا نشر مجدول أو مقترح في هذا الأسبوع.</Empty>
+
+  // The shown lines back under their days (the order is already by day, then time).
+  const groups: { day: ScheduleDay; rows: { row: ScheduleRow; index: number }[] }[] = []
+  shown.forEach((l, index) => {
+    const last = groups[groups.length - 1]
+    if (last && last.day.date === l.day.date) last.rows.push({ row: l.row, index })
+    else groups.push({ day: l.day, rows: [{ row: l.row, index }] })
+  })
 
   return (
-    <ol className="divide-y divide-ink-100" data-testid="overview-week">
-      {busy.map((d) => {
-        const dayHref = indicatorHref(d.filter, base)
+    <>
+      <ol ref={listRef as RefObject<HTMLOListElement>} className="divide-y divide-ink-100" data-testid="overview-week">
+        {groups.map(({ day: d, rows }) => {
+          const dayHref = indicatorHref(d.filter, base)
 
-        return (
-          <li key={d.date} aria-current={d.isToday ? 'date' : undefined} className={cn('flex gap-3 px-1 py-3', d.isToday && 'rounded-xl bg-brand-50/60')}>
-            <div className="w-20 shrink-0 leading-tight sm:w-24">
-              {dayHref ?
-                <Link to={dayHref} className="rounded-md text-[13px] font-black text-navy hover:underline emc-focus-ring" aria-label={`${d.weekday} ${dayMonthLabel(d.date)}: فتح قطع اليوم في المخطط`}>
-                  {d.weekday}
-                </Link>
-              : <span className="text-[13px] font-black text-navy">{d.weekday}</span>}
-              <span className="mt-0.5 block text-[12px] font-bold text-ink-500">{dayMonthLabel(d.date)}</span>
-              {d.isToday && <span className="mt-1 inline-flex rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-black text-brand-800">اليوم</span>}
-            </div>
-            <ul className="min-w-0 flex-1 space-y-1.5">
-              {scheduleRows(d.items).map((row) => (
-                <li key={row.pieceId}>
-                  <Link to={pieceCardHref(row.pieceId)} className="block rounded-xl bg-white p-2.5 ring-1 ring-ink-100 hover:ring-brand-200 emc-focus-ring">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 text-[13px] font-black leading-snug text-navy">{row.title}</span>
-                      {row.late ?
-                        <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-black text-danger ring-1 ring-danger/25">متأخر</span>
-                      : row.stage ?
-                        <StageChip stage={row.stage} className="shrink-0" />
-                      : <span className="shrink-0 rounded-full bg-ink-50 px-2 py-0.5 text-[11px] font-black text-ink-500 ring-1 ring-ink-100">{SCHEDULE_KIND_LABELS[row.kind]}</span>}
-                    </span>
-                    <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] font-bold text-ink-500">
-                        <Clock3 size={13} aria-hidden="true" className="shrink-0" />
-                        <span className="truncate">{[row.at ? meccaNlTime(row.at) : null, row.campaignTitle].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      {row.platforms.length > 0 && (
-                        <span className="flex flex-wrap gap-1">{row.platforms.map((p) => <PlatformMark key={p} platform={p} />)}</span>
-                      )}
-                    </span>
+          return (
+            <li key={d.date} aria-current={d.isToday ? 'date' : undefined} className={cn('flex gap-3 px-1 py-3', d.isToday && 'rounded-xl bg-brand-50/60')}>
+              <div className="w-20 shrink-0 leading-tight sm:w-24">
+                {dayHref ?
+                  <Link to={dayHref} className="rounded-md text-[13px] font-black text-navy hover:underline emc-focus-ring" aria-label={`${d.weekday} ${dayMonthLabel(d.date)}: فتح قطع اليوم في المخطط`}>
+                    {d.weekday}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          </li>
-        )
-      })}
-    </ol>
+                : <span className="text-[13px] font-black text-navy">{d.weekday}</span>}
+                <span className="mt-0.5 block text-[12px] font-bold text-ink-500">{dayMonthLabel(d.date)}</span>
+                {d.isToday && <span className="mt-1 inline-flex rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-black text-brand-800">اليوم</span>}
+              </div>
+              <ul className="min-w-0 flex-1 space-y-1.5">
+                {rows.map(({ row, index }) => (
+                  <li key={row.pieceId} data-more-row={index}>
+                    <Link to={pieceCardHref(row.pieceId)} className="block rounded-xl bg-white p-2.5 ring-1 ring-ink-100 hover:ring-brand-200 emc-focus-ring">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 text-[13px] font-black leading-snug text-navy">{row.title}</span>
+                        {row.late ?
+                          <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-black text-danger ring-1 ring-danger/25">متأخر</span>
+                        : row.stage ?
+                          <StageChip stage={row.stage} className="shrink-0" />
+                        : <span className="shrink-0 rounded-full bg-ink-50 px-2 py-0.5 text-[11px] font-black text-ink-500 ring-1 ring-ink-100">{SCHEDULE_KIND_LABELS[row.kind]}</span>}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] font-bold text-ink-500">
+                          <Clock3 size={13} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">{[row.at ? meccaNlTime(row.at) : null, row.campaignTitle].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        {row.platforms.length > 0 && (
+                          <span className="flex flex-wrap gap-1">{row.platforms.map((p) => <PlatformMark key={p} platform={p} />)}</span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )
+        })}
+      </ol>
+      <ShowMore left={left} onMore={more} onLess={less} canLess={canLess} moreRef={moreRef} label="جدول النشر" />
+    </>
   )
 }
 

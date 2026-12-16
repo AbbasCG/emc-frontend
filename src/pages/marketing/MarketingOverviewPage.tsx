@@ -6,7 +6,7 @@ import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import OverviewIndicators from '@/components/marketingContent/overview/OverviewIndicators'
 import { AttentionKindLinks, AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
-import { allCampaignsHref, attentionCountLabel, calendarHref, indicatorHref, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
+import { allCampaignsHref, attentionCountLabel, calendarHref, indicatorHref, scheduleLines, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
 import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
 import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
@@ -15,11 +15,12 @@ import { cn } from '@/lib/utils'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Platform } from '@/api/marketingContentApi'
 
 /**
- * «نظرة عامة» of «الإعلام والتسويق» (/dashboard/marketing/planner/overview), the marketing manager's daily page: what needs the
- * manager (first 5, «عرض المزيد» for the rest), campaign progress (same), this week's publishing schedule (only the days with
- * something, one line per piece, Mecca | Netherlands) and the workload per person. One title with today's date. Real data
- * only (GET /marketing/content/overview); every indicator opens the planner filtered to exactly the counted pieces. The week, the
- * campaign and the platform live in the URL (shareable, restored by Back).
+ * «نظرة عامة» of «الإعلام والتسويق» (/dashboard/marketing/planner/overview), the marketing manager's dashboard and landing page
+ * (ROLE_HOME): the indicator row first (review, overdue, unassigned content, on-time rate, registrations from the platform links),
+ * then what needs the manager and campaign progress side by side (first 5, «عرض المزيد» / «عرض أقل»), then this week's publishing
+ * schedule (first 5 lines by publishing time, the total in its header) beside the workload. Real data only
+ * (GET /marketing/content/overview); every indicator opens its detail (the planner filtered to exactly the counted pieces, or
+ * «نتائج الحملات» for the two measures). The week, the campaign and the platform live in the URL (shareable, restored by Back).
  */
 
 const selectClass =
@@ -199,7 +200,7 @@ export default function MarketingOverviewPage() {
               base={base}
               resultsHref={data.can.resultsPage ? periodResultsHref({ campaign: base.campaign, platform: base.platform, tz: data.timezone }) : null}
             />
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div className="grid items-start gap-3 lg:grid-cols-2">
               <Panel
                 id={`${uid}-att`}
                 title="يحتاج تدخلك"
@@ -234,6 +235,7 @@ export default function MarketingOverviewPage() {
               <Panel
                 id={`${uid}-week`}
                 title={thisWeek ? 'جدول النشر هذا الأسبوع' : 'جدول النشر في الأسبوع المختار'}
+                count={scheduleLines(data.schedule).length}
                 action={
                   <Link
                     to={calendarHref(data.week.from, base)}
