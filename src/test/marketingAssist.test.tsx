@@ -434,3 +434,21 @@ describe('contract v3: corrections, too-long text, assistant switched off', () =
     expect(within(dialog).getByText('الاقتراح أطول من حد المنصة (5).')).toBeInTheDocument()
   })
 })
+
+describe('correction notes are shown once', () => {
+  it('drops a server note that repeats a correction already listed; other notes stay', () => {
+    const s = assistApi.normalizeAssistSuggestion({
+      suggestion: 'x',
+      corrections: [{ type: 'price', action: 'replaced', found: '50', replaced_with: 'مجانًا' }, { type: 'relative_date', action: 'flagged', found: 'غدًا', replaced_with: null }],
+      notes: ['صُحّح السعر إلى «مجانًا» من سجل EMC.', 'تحقّق من كلمة «غدًا» في النص.', 'رابط التسجيل الخاص بلينكدإن غير متاح؛ استُخدم رابط البرنامج العام.'],
+    })
+    expect(s.notes.map((n) => n.message)).toEqual([
+      'تحقّق من التاريخ النسبي (مثل «غدًا») «غدًا» قبل الحفظ؛ تُرك في النص كما هو.',
+      'صُحّح السعر من سجل EMC.',
+      'رابط التسجيل الخاص بلينكدإن غير متاح؛ استُخدم رابط البرنامج العام.',
+    ])
+    // Without a matching correction a note is kept.
+    expect(assistApi.duplicatesCorrection('صُحّح السعر من سجل EMC.', ['link'])).toBe(false)
+    expect(assistApi.duplicatesCorrection('السعر 99 دولارًا', ['price'])).toBe(false)
+  })
+})

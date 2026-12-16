@@ -73,6 +73,26 @@ const CORRECTION_SUBJECTS: Record<string, { label: string; f?: true }> = {
   relative_date: { label: 'التاريخ النسبي (مثل «غدًا»)' },
 }
 
+/** Words that tie a server note to a correction type. */
+const CORRECTION_KEYWORDS: Record<string, string[]> = {
+  link: ['رابط', 'الرابط'],
+  contact: ['تواصل', 'هاتف', 'بريد', 'جوال'],
+  price: ['سعر', 'السعر', 'مجان'],
+  discount: ['خصم', 'الخصم'],
+  date: ['تاريخ', 'التاريخ'],
+  weekday: ['اسم اليوم', 'يوم'],
+  time: ['وقت', 'الوقت', 'الساعة'],
+  relative_date: ['غدًا', 'غدا', 'نسبي', 'بعد غد'],
+}
+
+/** A note that announces a correction (corrected / removed / check) of a type the corrections list already shows. */
+export function duplicatesCorrection(note: string, types: string[]): boolean {
+  if (!note || types.length === 0) return false
+  if (!/صُ?حّ?ح|حُ?ذف|تحقّ?ق|استُ?بدل/.test(note)) return false
+
+  return types.some((t) => (CORRECTION_KEYWORDS[t] ?? []).some((k) => note.includes(k)))
+}
+
 /** The Arabic line of one correction (v3 `action`; older answers: a replacement value means replaced, else removed). */
 export function correctionNote(c: { type: string; action: CorrectionAction; found: string | null }): AssistNote {
   const { label, f } = CORRECTION_SUBJECTS[c.type] ?? { label: 'معلومة' }
@@ -130,8 +150,11 @@ export function normalizeAssistSuggestion(v: unknown, currentFallback = ''): Ass
       return correctionNote({ type: str(c.type), action, found: strOrNull(c.found) })
     })
   for (const n of [...corrections.filter((x) => x.tone === 'check'), ...corrections.filter((x) => x.tone !== 'check')]) add(n.message, n.tone)
+  // A server note that words a correction already listed above is dropped (v4 stops sending them; older answers still do).
+  const correctedTypes = arr(r.corrections).filter(isObj).map((c) => str(c.type))
   for (const n of arr(r.notes)) {
     const message = typeof n === 'string' ? n.trim() : isObj(n) ? str(n.message).trim() : ''
+    if (duplicatesCorrection(message, correctedTypes)) continue
     add(message, /صُحّح|صحّح|غير متاح|غير معتمد|حُذف/.test(message) ? 'warn' : 'info')
   }
   const limits = isObj(r.limits) ? { maxChars: intOrNull(r.limits.max_chars), hashtags: intOrNull(r.limits.hashtags) } : null
