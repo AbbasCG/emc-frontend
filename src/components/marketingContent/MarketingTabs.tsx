@@ -32,7 +32,10 @@ export default function MarketingTabs({ className, can }: { className?: string; 
           if (t.requires && flags?.[t.requires] !== true) {
             return (
               <li key={t.href} aria-hidden="true" className="invisible" data-testid="marketing-tab-placeholder">
-                <span className="inline-flex min-h-[38px] items-center rounded-xl px-4 text-[13px] font-black">{t.label}</span>
+                <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-black">
+                  <t.icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                  {t.label}
+                </span>
               </li>
             )
           }
@@ -44,10 +47,11 @@ export default function MarketingTabs({ className, can }: { className?: string; 
                 to={t.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-[38px] items-center rounded-xl px-4 text-[13px] font-black transition emc-focus-ring',
+                  'inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-black transition emc-focus-ring',
                   active ? 'bg-white text-navy shadow-emc-xs ring-1 ring-ink-200' : 'text-ink-500 hover:bg-white/70 hover:text-navy',
                 )}
               >
+                <t.icon size={16} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
                 {t.label}
               </Link>
             </li>

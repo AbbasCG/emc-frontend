@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { ChevronDown, ChevronLeft, ChevronUp, Clock3 } from 'lucide-react'
+import { BarChart3, ChevronDown, ChevronLeft, ChevronUp, Clock3 } from 'lucide-react'
 import type { AttentionItem, AttentionSummary, CampaignProgressRow, ScheduleDay, WorkloadRow } from '@/api/marketingOverviewApi'
 import { STAGE_LABELS, type Platform } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
@@ -246,8 +246,9 @@ export function CampaignProgressList({ rows, base, resultsHref }: { rows: Campai
                   to={resultsHref(c.id) as string}
                   state={{ fromPlanner: true }}
                   aria-label={`نتائج الحملة: ${c.title}`}
-                  className="relative z-10 mt-1.5 inline-flex rounded-md text-[12px] font-black text-brand-700 hover:underline emc-focus-ring"
+                  className="relative z-10 mt-1.5 inline-flex items-center gap-1 rounded-md text-[12px] font-black text-brand-700 hover:underline emc-focus-ring"
                 >
+                  <BarChart3 size={14} strokeWidth={1.8} aria-hidden="true" />
                   نتائج الحملة
                 </Link>
               )}

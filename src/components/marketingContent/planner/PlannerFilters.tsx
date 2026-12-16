@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { BarChart3, CalendarDays, ChevronDown, Columns3, List, ListPlus, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { PlatformName, ProgressLabel } from '../ContentBits'
@@ -14,7 +14,10 @@ const selectClass =
 const triValue = (v: boolean | null) => (v === null ? '' : v ? '1' : '0')
 const triParse = (raw: string): boolean | null => (raw === '1' ? true : raw === '0' ? false : null)
 
-/** The view switch: three real buttons in a group (aria-pressed). */
+const viewIcon = { size: 16, strokeWidth: 1.8, 'aria-hidden': true, className: 'shrink-0' } as const
+const VIEW_ICONS: Record<PlannerView, ReactNode> = { kanban: <Columns3 {...viewIcon} />, list: <List {...viewIcon} />, calendar: <CalendarDays {...viewIcon} /> }
+
+/** The view switch: three real buttons in a group (aria-pressed), each an icon beside its label. */
 export function ViewSwitch({ view, onChange }: { view: PlannerView; onChange: (v: PlannerView) => void }) {
   return (
     <div role="group" aria-label="طريقة العرض" className="inline-flex gap-1 rounded-2xl bg-ink-50 p-1 ring-1 ring-ink-100">
@@ -25,10 +28,11 @@ export function ViewSwitch({ view, onChange }: { view: PlannerView; onChange: (v
           aria-pressed={view === v.id}
           onClick={() => onChange(v.id)}
           className={cn(
-            'min-h-[36px] rounded-xl px-3.5 text-[13px] font-black transition emc-focus-ring',
+            'inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-black transition emc-focus-ring',
             view === v.id ? 'bg-white text-navy shadow-emc-xs ring-1 ring-ink-200' : 'text-ink-500 hover:text-navy',
           )}
         >
+          {VIEW_ICONS[v.id]}
           {v.label}
         </button>
       ))}
@@ -81,8 +85,9 @@ export function CampaignStrip({
                   type="button"
                   onClick={() => onResults(c.id)}
                   aria-label={`نتائج الحملة: ${c.title}`}
-                  className="min-h-[34px] rounded-xl bg-white px-3 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
                 >
+                  <BarChart3 size={15} strokeWidth={1.8} aria-hidden="true" />
                   نتائج الحملة
                 </button>
               )}
@@ -92,10 +97,11 @@ export function CampaignStrip({
                   onClick={() => onWorkshopPlan(c.id)}
                   aria-label={`إنشاء خطة الورشة: ${c.title}`}
                   className={cn(
-                    'min-h-[34px] rounded-xl px-3 text-[12px] font-black emc-focus-ring',
+                    'inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-[12px] font-black emc-focus-ring',
                     (c.pieces_count ?? 0) === 0 ? 'bg-navy text-white hover:bg-night' : 'bg-white text-navy ring-1 ring-ink-200 hover:bg-ink-50',
                   )}
                 >
+                  <ListPlus size={15} strokeWidth={1.8} aria-hidden="true" />
                   إنشاء خطة الورشة
                 </button>
               )}

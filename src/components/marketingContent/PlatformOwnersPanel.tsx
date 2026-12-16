@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { ShieldCheck } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import EmcDateTimePicker from '@/components/ui/EmcDateTimePicker'
 import { useModalGuard } from '@/components/ui/modalGuard'
@@ -130,7 +131,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
             {(draft.starts || draft.ends) && (
               <EmcButton size="sm" variant="ghost" disabled={busy} onClick={() => setDraft({ ...draft, starts: '', ends: '' })}>مسح النافذة</EmcButton>
             )}
-            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} onClick={() => void save()}>
+            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} leadingIcon={<ShieldCheck size={15} aria-hidden="true" />} onClick={() => void save()}>
               حفظ مسؤول {row.platform_label}
             </EmcButton>
           </div>
