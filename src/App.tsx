@@ -539,6 +539,11 @@ function App() {
               <Route path="/partner/programs" element={<Navigate to="/dashboard/partner/programs" replace />} />
               <Route path="/partner/reports" element={<Navigate to="/dashboard/partner/reports" replace />} />
               <Route path="/partner/documents" element={<Navigate to="/dashboard/partner/documents" replace />} />
+              {/* The old marketing board is gone; its addresses land on «نظرة عامة». Outside DashboardAccessGuard on purpose: the manifest
+                  still maps these paths to «التسويق» (organizational_departments.marketing), which would send anyone without that page to
+                  their home first; the overview itself is guarded as usual. The API /operations/marketing stays. */}
+              <Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
+              <Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
               {/* Forced password change: ProtectedRoute sends every flagged user here and keeps them here; no dashboard shell. */}
               <Route path={PASSWORD_CHANGE_PATH} element={<Suspense fallback={<RouteFallback />}><ChangePasswordRequired /></Suspense>} />
               <Route
@@ -719,8 +724,6 @@ function App() {
                   <Route path="/dashboard/hr/onboarding" element={<HrOnboardingPage />} />
                   <Route path="/dashboard/hr/tasks" element={<HrTasksPage />} />
                   <Route path="/dashboard/hr/documents" element={<HrDocumentsPage />} />
-                  {/* The old marketing board is gone; its addresses land on «نظرة عامة» (the API /operations/marketing stays). */}
-                  <Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
                   <Route path="/dashboard/support" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/support/:id" element={<OpsSupportTicketDetailPage />} />
                   <Route path="/dashboard/volunteer" element={<Suspense fallback={<RouteFallback />}><AcceptedVolunteersPage /></Suspense>} />
@@ -842,7 +845,6 @@ function App() {
                   <Route path="/dashboard/admin/consultant-applications" element={<Suspense fallback={<RouteFallback />}><OpsConsultantApplicationsPage /></Suspense>} />
                   <Route path="/dashboard/admin/visitor-analytics" element={<Suspense fallback={<RouteFallback />}><VisitorAnalyticsPage /></Suspense>} />
                   <Route path="/dashboard/admin/catalog-import" element={<Suspense fallback={<RouteFallback />}><CatalogImportPage /></Suspense>} />
-                  <Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
                   <Route path="/dashboard/admin/support-tickets" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/admin/support-tickets/:id" element={<OpsSupportTicketDetailPage />} />
 

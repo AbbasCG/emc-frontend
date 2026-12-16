@@ -11,7 +11,8 @@ import { saveBlob } from '@/components/marketingContent/planner/downloadFile'
 import CampaignResultsDialog from '@/components/marketingContent/results/CampaignResultsDialog'
 import { rangeError, ZONE_LABELS } from '@/components/marketingContent/results/resultsModel'
 import { periodPreset, periodQuery, programsCrossCheckHref, PROGRAM_TYPE_LABELS, readPeriodState, type PeriodState } from '@/components/marketingContent/results/periodResultsModel'
-import { formatProgramDay, viewerTimezone } from '@/components/marketingContent/contentDisplay'
+import { countLabel, formatProgramDay, NOUNS, viewerTimezone } from '@/components/marketingContent/contentDisplay'
+import { useMarketingModuleCan } from '@/components/marketingContent/useMarketingModuleCan'
 import { formatRate } from '@/components/marketing/materialFormat'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Campaign, type ModuleCan, type Platform } from '@/api/marketingContentApi'
 import { exportPeriodResults, fetchPeriodResults, NOT_COUNTED_LABELS, type OnTime, type PeriodResults, type PeriodResultsAvailable } from '@/api/marketingPeriodResultsApi'
@@ -28,7 +29,7 @@ import { formatEnglishCount } from '@/utils/formatEnglishNumber'
  * with the same period. Real numbers only: what the server does not send is not shown.
  */
 
-type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: PeriodResults }
+type Load = { status: 'loading' } | { status: 'error'; message: string; forbidden: boolean } | { status: 'ready'; data: PeriodResults }
 
 const inputClass =
   'min-h-[40px] w-full rounded-xl border border-ink-200 bg-white px-3 font-latin text-[13px] font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
@@ -57,7 +58,7 @@ function SourcesTable({ data, platform }: { data: PeriodResultsAvailable; platfo
   const max = Math.max(1, ...data.bySource.map((r) => r.registrations))
 
   return (
-    <section aria-labelledby="results-sources-title" className="rounded-2xl bg-white p-4 ring-1 ring-ink-100">
+    <section aria-labelledby="results-sources-title" className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <h2 id="results-sources-title" className="text-sm font-black text-navy">حسب المنصة</h2>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[28rem] text-right text-[13px]" data-testid="results-sources">
@@ -93,11 +94,11 @@ function SourcesTable({ data, platform }: { data: PeriodResultsAvailable; platfo
 
 function CampaignsTable({ data, onQuick }: { data: PeriodResultsAvailable; onQuick: (id: number) => void }) {
   return (
-    <section aria-labelledby="results-campaigns-title" className="rounded-2xl bg-white p-4 ring-1 ring-ink-100">
+    <section aria-labelledby="results-campaigns-title" className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="results-campaigns-title" className="text-sm font-black text-navy">مقارنة الحملات</h2>
         <p className="text-[12px] font-bold text-ink-500">
-          {num(data.campaignsCounted)} حملة · {num(data.programsCounted)} برنامج (كل برنامج مرة واحدة في الإجمالي)
+          {countLabel(data.campaignsCounted, NOUNS.campaign)} · {countLabel(data.programsCounted, NOUNS.program)} (كل برنامج مرة واحدة في الإجمالي)
         </p>
       </div>
       {data.campaigns.length === 0 ?
@@ -153,11 +154,11 @@ function CampaignsTable({ data, onQuick }: { data: PeriodResultsAvailable; onQui
         </div>
       }
       {data.notCounted.length > 0 && (
-        <details className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-500">
+        <details className="mt-3 min-w-0 rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-500" data-testid="results-not-counted">
           <summary className="cursor-pointer font-black text-navy">حملات لم تُحسب ({num(data.notCounted.length)})</summary>
           <ul className="mt-2 space-y-1">
             {data.notCounted.map((n) => (
-              <li key={n.id}>
+              <li key={n.id} className="break-words">
                 <span className="text-navy">{n.title || 'حملة بلا عنوان'}</span>: {NOT_COUNTED_LABELS[n.reason] ?? n.reason}
               </li>
             ))}
@@ -175,7 +176,7 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
   const k = data.kpis
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="results-kpis">
         <Kpi
           testId="kpi-registrations"
@@ -195,9 +196,10 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
         <Kpi testId="kpi-on-time" label="النشر في موعده" icon={<CalendarClock size={15} />} value={formatRate(k.onTime.rate)} sub={onTimeSub(k.onTime)} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <SourcesTable data={data} platform={platform} />
+      {/* One column: the comparison has 8 columns and needs the full width; each table scrolls inside its own card on a phone. */}
+      <div className="grid min-w-0 grid-cols-1 gap-4">
         <CampaignsTable data={data} onQuick={onQuick} />
+        <SourcesTable data={data} platform={platform} />
       </div>
 
       <div role="note" className="flex gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-ink-600 ring-1 ring-brand-100">
@@ -239,7 +241,11 @@ export default function MarketingResultsPage() {
     const ctrl = new AbortController()
     fetchPeriodResults(periodQuery(state), ctrl.signal).then(
       (data) => !ctrl.signal.aborted && setLoad({ status: 'ready', data }),
-      (e: unknown) => !ctrl.signal.aborted && setLoad({ status: 'error', message: toContentError(e).message }),
+      (e: unknown) => {
+        if (ctrl.signal.aborted) return
+        const err = toContentError(e)
+        setLoad({ status: 'error', message: err.message, forbidden: err.status === 403 || err.code === 'RESULTS_FORBIDDEN' })
+      },
     )
 
     return () => ctrl.abort()
@@ -281,7 +287,11 @@ export default function MarketingResultsPage() {
   }
 
   const data = load.status === 'ready' ? load.data : null
-  const can: ModuleCan | null | undefined = data ? data.can : load.status === 'error' ? undefined : null
+  const forbidden = load.status === 'error' && load.forbidden
+  // The page's own `can` once read; while a filter change reloads, the last known flags (no tab flicker, no CSV flip).
+  const given: ModuleCan | null | undefined = data ? data.can : load.status === 'error' ? undefined : null
+  const can = useMarketingModuleCan(given)
+  const mayExport = !forbidden && can?.resultsPage === true
   const platformOptions = useMemo<FilterOption[]>(() => PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p], render: <PlatformName platform={p} /> })), [])
 
   return (
@@ -291,12 +301,19 @@ export default function MarketingResultsPage() {
       density="compact"
       tabs={<MarketingTabs can={can} />}
       actions={
-        <EmcButton size="sm" variant="secondary" leadingIcon={<Download size={15} aria-hidden="true" />} loading={exporting} disabled={Boolean(invalid)} onClick={() => void doExport()}>
-          تصدير CSV
-        </EmcButton>
+        forbidden ? undefined : (
+          <EmcButton size="sm" variant="secondary" leadingIcon={<Download size={15} aria-hidden="true" />} loading={exporting} disabled={Boolean(invalid) || !mayExport} onClick={() => void doExport()}>
+            تصدير CSV
+          </EmcButton>
+        )
       }
     >
-      <div className="space-y-4">
+      {forbidden ? (
+        <p role="alert" data-testid="results-forbidden" className="rounded-2xl bg-white px-4 py-8 text-center text-sm font-black text-ink-600 ring-1 ring-ink-100">
+          {load.status === 'error' ? load.message : ''}
+        </p>
+      ) : (
+      <div className="min-w-0 space-y-4">
         <form role="search" aria-label="تصفية النتائج" onSubmit={(e) => e.preventDefault()} className="rounded-2xl bg-white p-3 ring-1 ring-ink-100">
           <div className="grid grid-cols-2 items-end gap-2.5 lg:grid-cols-4">
             <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-from`}>
@@ -312,7 +329,7 @@ export default function MarketingResultsPage() {
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="فترات جاهزة">
             {([['month', 'هذا الشهر'], ['30', 'آخر 30 يومًا'], ['90', 'آخر 90 يومًا']] as const).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => update(periodPreset(k))} className="min-h-[32px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring">
+              <button key={k} type="button" onClick={() => update(periodPreset(k, state.tz))} className="min-h-[32px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring">
                 {label}
               </button>
             ))}
@@ -350,6 +367,7 @@ export default function MarketingResultsPage() {
         )}
         {!invalid && data && data.available && <Body data={data} platform={state.platform} onQuick={setQuick} />}
       </div>
+      )}
       {quick !== null && <CampaignResultsDialog campaignId={quick} onClose={() => setQuick(null)} />}
     </DashboardPageShell>
   )

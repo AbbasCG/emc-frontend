@@ -48,7 +48,7 @@ function DraggablePiece({ piece, search, onMove, moving }: { piece: Piece; searc
         {...attributes}
         aria-label={`اسحب «${piece.title}» إلى مرحلة أخرى`}
         aria-roledescription="قطعة قابلة للسحب"
-        className="grid h-8 w-8 shrink-0 touch-none place-items-center rounded-lg text-ink-400 hover:bg-ink-50 hover:text-navy emc-focus-ring"
+        className="grid h-8 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-ink-400 hover:bg-ink-50 hover:text-navy active:cursor-grabbing emc-focus-ring"
       >
         <GripVertical size={16} aria-hidden="true" />
       </button>

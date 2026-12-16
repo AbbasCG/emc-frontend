@@ -120,6 +120,8 @@ export const exactMatchSidebarRoutes = new Set([
  */
 const siblingRoutesOfPrefixEntry: Record<string, string[]> = {
   '/dashboard/admin/tasks': ['/dashboard/admin/tasks/my'],
+  // «نظرة عامة» lives under the planner path but has its own entry («التسويق»).
+  '/dashboard/marketing/planner': ['/dashboard/marketing/planner/overview'],
 }
 
 /**
@@ -917,6 +919,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
     return [
       {
         items: [
+          { label: 'التسويق', href: '/dashboard/marketing/planner/overview', icon: Megaphone },
           { label: 'مخطط المحتوى', href: '/dashboard/marketing/planner', icon: CalendarRange },
           { label: 'مواد النشر والروابط', href: '/dashboard/marketing/materials', icon: Share2 },
           { label: 'طلبات البرامج التدريبية', href: '/dashboard/admin/workshop-requests', icon: Presentation },

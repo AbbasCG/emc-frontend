@@ -282,7 +282,10 @@ describe('the item detail', () => {
 
     renderAt('/dashboard/marketing/materials?item=workshop:12')
     await screen.findByRole('button', { name: 'رفع صورة' })
-    const input = screen.getByLabelText('رفع صورة', { selector: 'input' })
+    const input = screen.getByLabelText('ملف الصورة الجديدة', { selector: 'input' })
+    // One control, one name: the visible button and the hidden file field are told apart, and the field is out of the Tab order.
+    expect(screen.getAllByRole('button', { name: 'رفع صورة' })).toHaveLength(1)
+    expect(input).toHaveAttribute('tabindex', '-1')
 
     fireEvent.change(input, { target: { files: [new File(['%PDF'], 'brief.pdf', { type: 'application/pdf' })] } })
     expect(await screen.findByTestId('image-error')).toHaveTextContent('الصورة يجب أن تكون بصيغة JPG أو PNG أو WEBP أو GIF.')

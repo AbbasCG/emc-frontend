@@ -159,7 +159,7 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
         sub={onTime.published > 0 ? `في موعده: ${onTime.onTime} من ${onTime.published} · آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}` : `لا نشر في آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}`}
         bar={onTime.rate}
       />
-      <RegistrationsTile registrations={registrations} href={resultsHref} className={unassigned ? 'col-span-2 lg:col-span-1' : undefined} />
+      <RegistrationsTile registrations={registrations} href={resultsHref} platform={base.platform} className={unassigned ? 'col-span-2 lg:col-span-1' : undefined} />
     </section>
   )
 }

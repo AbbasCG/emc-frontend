@@ -128,7 +128,8 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
     : <ReadValue label={label} value={piece[k]} />
 
   return (
-    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}>
+    // A focused field scrolls clear of the sticky «حفظ المحتوى» bar (scroll margin), and the form ends with room under its last field.
+    <form className="space-y-6 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24 [&_textarea]:scroll-mb-24" data-testid="content-form" onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}>
       <PlanningFacts piece={piece} />
       <section aria-labelledby={`${uid}-base`} className="space-y-3">
         <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>
@@ -214,7 +215,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
       </section>
 
       {(piece.can.editBase || piece.can.editDesignText || piece.can.editPlanning || piece.can.changeRequiresDesign || piece.can.addPlatforms) && (
-        <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 bg-white/95 px-1 py-2">
+        <div className="sticky bottom-0 z-10 -mx-1 flex justify-end gap-2 border-t border-ink-100 bg-white/95 px-1 py-2" data-testid="content-save-bar">
           {dirty && <EmcButton variant="ghost" disabled={busy} onClick={() => setDraft(draftOf(piece))}>تجاهل التعديلات</EmcButton>}
           <EmcButton type="submit" variant="dark" disabled={!dirty || titleMissing !== null} loading={busy}>حفظ المحتوى</EmcButton>
         </div>

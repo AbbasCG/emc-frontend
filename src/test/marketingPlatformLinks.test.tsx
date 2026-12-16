@@ -100,8 +100,13 @@ describe('registration link vs post link, and «إدارة روابط الورش
     expect(screen.getByRole('textbox', { name: /رابط المنشور/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'بعد النشر اليدوي' })).toBeInTheDocument()
 
-    const manage = await within(block).findByRole('link', { name: 'إدارة روابط الورشة' })
+    const manage = await within(block).findByRole('link', { name: /^إدارة روابط الورشة\s*\(تفتح في تبويب جديد\)$/ })
     expect(manage).toHaveAttribute('href', '/dashboard/marketing/materials?item=workshop:12')
+    // A new tab: the card's unsaved text is never lost by leaving it.
+    expect(manage).toHaveAttribute('target', '_blank')
+    expect(manage).toHaveAttribute('rel', 'noopener')
+    // The address has its own line (not squeezed beside the label and the buttons).
+    expect(within(block).getByTestId('version-link-url')).toHaveClass('break-all')
     expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns/3', expect.anything())
     expect(await axeCheck(container)).toHaveNoViolations()
   })
@@ -115,7 +120,7 @@ describe('registration link vs post link, and «إدارة روابط الورش
       </MemoryRouter>,
     )
     await waitFor(() => expect(screen.getByTestId('version-link')).toBeInTheDocument())
-    expect(screen.queryByRole('link', { name: 'إدارة روابط الورشة' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /إدارة روابط/ })).toBeNull()
     expect(http.get).not.toHaveBeenCalled()
     first.unmount()
 
@@ -125,8 +130,20 @@ describe('registration link vs post link, and «إدارة روابط الورش
         <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: false })} detail={detail} />
       </MemoryRouter>,
     )
-    expect(screen.queryByRole('link', { name: 'إدارة روابط الورشة' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /إدارة روابط/ })).toBeNull()
     expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('the link is named by the program kind (course / path)', async () => {
+    serveCampaign({ type: 'learning_path', id: 9, title: 'مسار', kind: 'path' })
+    render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: true })} detail={detail} />
+      </MemoryRouter>,
+    )
+    const manage = await screen.findByRole('link', { name: /^إدارة روابط المسار\s*\(تفتح في تبويب جديد\)$/ })
+    expect(manage).toHaveAttribute('href', '/dashboard/marketing/materials?item=path:9')
+    expect(links.PROGRAM_LINKS_LABELS.course).toBe('إدارة روابط الدورة')
   })
 
   it('workshopLinksHref keeps to the materials kinds', () => {

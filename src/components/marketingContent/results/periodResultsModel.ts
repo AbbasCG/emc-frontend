@@ -31,16 +31,32 @@ export function periodQuery(s: PeriodState): PeriodQuery {
   return { from: s.from, to: s.to, tz: s.tz, campaignId: s.campaign, platform: s.platform }
 }
 
-/** Local `Y-m-d` of a date. */
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** The calendar day (`Y-m-d`) of an instant in a time zone (the browser's own day when the zone is unknown). */
+export function dayIn(at: Date, tz: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at)
+    const get = (t: string) => parts.find((x) => x.type === t)?.value ?? ''
 
-/** Quick periods: this month, last 30 days, last 90 days (local days). */
-export function periodPreset(kind: 'month' | '30' | '90', now: Date = new Date()): { from: string; to: string } {
-  if (kind === 'month') return { from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to: ymd(now) }
-  const back = new Date(now)
-  back.setDate(back.getDate() - (kind === '30' ? 29 : 89))
+    return `${get('year')}-${get('month')}-${get('day')}`
+  } catch {
+    return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
+  }
+}
 
-  return { from: ymd(back), to: ymd(now) }
+/** `Y-m-d` moved by whole days (calendar arithmetic in UTC, so no zone or DST shift). */
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+
+  return d.toISOString().slice(0, 10)
+}
+
+/** Quick periods: this month, last 30 days, last 90 days — days of the page's zone (`tz`), not the browser's. */
+export function periodPreset(kind: 'month' | '30' | '90', tz: string, now: Date = new Date()): { from: string; to: string } {
+  const today = dayIn(now, tz)
+  if (kind === 'month') return { from: `${today.slice(0, 8)}01`, to: today }
+
+  return { from: addDays(today, kind === '30' ? -29 : -89), to: today }
 }
 
 /**

@@ -213,7 +213,7 @@ export default function PlannerFilters({
           </select>
         </label>
         <FilterSelect
-          label="المسؤول"
+          label="مسؤول المحتوى"
           allLabel="الكل"
           value={state.owner ? String(state.owner) : null}
           options={memberOptions}

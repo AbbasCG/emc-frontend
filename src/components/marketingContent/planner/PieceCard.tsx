@@ -67,6 +67,8 @@ export default function PieceCard({
               data-piece-link={piece.id}
               data-card-link=""
               onKeyDown={openOnSpace}
+              // The whole card is a click target; a native link drag would fight the board's own drag (the handle).
+              draggable={false}
               className="rounded-md outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline"
             >
               {piece.title || 'قطعة بلا عنوان'}
@@ -77,13 +79,14 @@ export default function PieceCard({
         {dragHandle && <div className="relative z-10">{dragHandle}</div>}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {/* Above the card-wide link: the flags' and badges' tooltips stay reachable by the pointer. */}
+      <div className="relative z-10 mt-2 flex w-fit max-w-full flex-wrap items-center gap-1.5">
         {showStage && <StageChip stage={piece.stage} label={piece.stage_label} />}
         <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} compact />
       </div>
 
       {versions.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1" aria-label="المنصات">
+        <div className="relative z-10 mt-2 flex w-fit max-w-full flex-wrap gap-1" role="group" aria-label="المنصات">
           {versions.map((v) => (
             <PlatformMark key={v.id} platform={v.platform} muted={!v.is_active} />
           ))}

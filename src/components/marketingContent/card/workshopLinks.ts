@@ -11,6 +11,18 @@ import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 export const MATERIALS_PATH = '/dashboard/marketing/materials'
 const MATERIAL_KINDS = ['workshop', 'course', 'path'] as const
 
+/** The link's name by the program's kind (a workshop, a course or a learning path). */
+export const PROGRAM_LINKS_LABELS: Record<(typeof MATERIAL_KINDS)[number], string> = {
+  workshop: 'إدارة روابط الورشة',
+  course: 'إدارة روابط الدورة',
+  path: 'إدارة روابط المسار',
+}
+
+export interface ProgramLinks {
+  href: string
+  label: string
+}
+
 /** The materials page of a campaign's program, or null (no program, or a kind the materials page does not list). */
 export function workshopLinksHref(item: CampaignItem | null | undefined): string | null {
   if (!item || !item.kind || !(MATERIAL_KINDS as readonly string[]).includes(item.kind) || !(item.id > 0)) return null
@@ -46,17 +58,18 @@ function campaignItem(id: number): Promise<CampaignItem | null> {
  * The «إدارة روابط الورشة» address for a card, or null: only for a campaign tied to a program, and only when the viewer may open
  * «مواد النشر والروابط» (page access; without a manifest opinion the link shows and the page itself authorizes).
  */
-export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: boolean } | null | undefined): string | null {
+export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: boolean } | null | undefined): ProgramLinks | null {
   const access = useOptionalPageAccess()
   const allowed = !access || access.canAccessPath(MATERIALS_PATH) !== false
   const id = campaign && campaign.linked_to_program && allowed ? campaign.id : null
-  const [found, setFound] = useState<{ id: number; href: string | null } | null>(null)
+  const [found, setFound] = useState<{ id: number; links: ProgramLinks | null } | null>(null)
 
   useEffect(() => {
     if (id === null) return
     let live = true
     void campaignItem(id).then((item) => {
-      if (live) setFound({ id, href: workshopLinksHref(item) })
+      const href = workshopLinksHref(item)
+      if (live) setFound({ id, links: href && item?.kind ? { href, label: PROGRAM_LINKS_LABELS[item.kind as keyof typeof PROGRAM_LINKS_LABELS] } : null })
     })
 
     return () => {
@@ -64,5 +77,5 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
     }
   }, [id])
 
-  return id !== null && found?.id === id ? found.href : null
+  return id !== null && found?.id === id ? found.links : null
 }

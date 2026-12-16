@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, ChevronDown, Loader2, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -24,7 +24,8 @@ const fold = (s: string) =>
   s
     .replace(/[\u064B-\u065F\u0670\u0640]/g, '') // tashkeel and tatweel
     .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
     .replace(/ة/g, 'ه')
     .toLowerCase()
     .trim()
@@ -68,6 +69,7 @@ export default function FilterSelect({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
 
   const all: FilterOption = useMemo(() => ({ value: '', label: allLabel }), [allLabel])
   const shown = useMemo(() => {
@@ -76,11 +78,17 @@ export default function FilterSelect({
     return query.trim() ? list : [all, ...list]
   }, [options, query, all])
   const selected = options.find((o) => o.value === value) ?? null
+  // The highlighted row, kept inside the list when it shrinks (a server search answering with fewer options).
+  const current = shown.length > 0 ? Math.min(active, shown.length - 1) : -1
 
-  const close = (focusButton = true) => {
+  // Every way of closing forgets the typed search, here and at the caller (its server search).
+  const dismiss = () => {
     setOpen(false)
     setQuery('')
     onSearch?.('')
+  }
+  const close = (focusButton = true) => {
+    dismiss()
     if (focusButton) buttonRef.current?.focus()
   }
   const pick = (o: FilterOption) => {
@@ -92,14 +100,25 @@ export default function FilterSelect({
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false)
-        setQuery('')
-      }
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) dismiss()
     }
     document.addEventListener('mousedown', onDown)
 
     return () => document.removeEventListener('mousedown', onDown)
+    // `dismiss` only sets state and calls the latest onSearch; re-binding on every render is not needed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  // Keep the list on screen: it opens under the button from its start edge (right in RTL) and is shifted back inside the viewport
+  // when that would cross an edge (a filter in the left column of a phone grid). Measured, so it works in any column.
+  useLayoutEffect(() => {
+    const el = popupRef.current
+    if (!open || !el) return
+    el.style.translate = ''
+    const r = el.getBoundingClientRect()
+    const margin = 8
+    const dx = r.left < margin ? margin - r.left : r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0
+    if (dx) el.style.translate = `${dx}px 0`
   }, [open])
 
   // Opening focuses the search (or the list) and highlights the current value.
@@ -111,8 +130,8 @@ export default function FilterSelect({
 
   useEffect(() => {
     if (!open) return
-    document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [active, open, uid])
+    document.getElementById(`${uid}-opt-${current}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [current, open, uid])
 
   const openList = () => {
     const i = [all, ...options].findIndex((o) => o.value === (value ?? ''))
@@ -123,10 +142,10 @@ export default function FilterSelect({
   const onKeys = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActive((i) => Math.min(shown.length - 1, i + 1))
+      setActive(Math.min(shown.length - 1, current + 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActive((i) => Math.max(0, i - 1))
+      setActive(Math.max(0, current - 1))
     } else if (e.key === 'Home' && !searchable) {
       e.preventDefault()
       setActive(0)
@@ -135,19 +154,18 @@ export default function FilterSelect({
       setActive(shown.length - 1)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      const o = shown[active]
+      const o = shown[current]
       if (o) pick(o)
     } else if (e.key === 'Escape') {
       e.preventDefault()
       close()
     } else if (e.key === 'Tab') {
-      setOpen(false)
-      setQuery('')
+      dismiss()
     }
   }
 
   const listId = `${uid}-list`
-  const activeId = shown[active] ? `${uid}-opt-${active}` : undefined
+  const activeId = current >= 0 ? `${uid}-opt-${current}` : undefined
 
   return (
     <div ref={rootRef} className={cn('relative grid gap-1 text-[12px] font-black text-ink-500', className)}>
@@ -174,7 +192,11 @@ export default function FilterSelect({
       </button>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 min-w-[16rem] rounded-xl bg-white p-1.5 shadow-emc-md ring-1 ring-ink-200" data-testid="filter-select-popup">
+        <div
+          ref={popupRef}
+          className="absolute start-0 top-full z-30 mt-1 w-[max(100%,16rem)] max-w-[calc(100vw-1rem)] rounded-xl bg-white p-1.5 shadow-emc-md ring-1 ring-ink-200"
+          data-testid="filter-select-popup"
+        >
           {searchable && (
             <div className="relative mb-1.5">
               <Search size={15} aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
@@ -207,7 +229,7 @@ export default function FilterSelect({
             tabIndex={searchable ? -1 : 0}
             aria-activedescendant={searchable ? undefined : activeId}
             onKeyDown={searchable ? undefined : onKeys}
-            className="max-h-64 overflow-y-auto outline-none"
+            className="max-h-[min(22rem,60dvh)] overflow-y-auto outline-none"
           >
             {shown.map((o, i) => {
               const on = (value ?? '') === o.value
@@ -223,7 +245,7 @@ export default function FilterSelect({
                   onMouseEnter={() => setActive(i)}
                   className={cn(
                     'flex cursor-pointer items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-bold text-navy',
-                    i === active && 'bg-brand-50',
+                    i === current && 'bg-brand-50',
                   )}
                 >
                   <span className="min-w-0">

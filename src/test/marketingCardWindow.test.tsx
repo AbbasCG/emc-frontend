@@ -134,6 +134,23 @@ describe('card window', () => {
     }
   })
 
+  it('phone: the facts above the tabs are capped; the save bar never hides the field being edited', async () => {
+    renderCard()
+    const dialog = await screen.findByTestId('piece-dialog')
+    await within(dialog).findByRole('heading', { name: 'كاروسيل تجريبي' })
+    const meta = within(dialog).getByTestId('piece-header-meta')
+    expect(meta).toHaveClass('max-h-[22dvh]', 'overflow-y-auto', 'sm:max-h-none')
+    // The stage strip and the status line sit inside the capped block; the tabs stay outside it, always visible.
+    expect(meta).toContainElement(within(dialog).getByTestId('piece-stepper'))
+    expect(meta).not.toContainElement(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' }))
+    expect(within(dialog).getByTestId('piece-flag-reasons')).toHaveClass('hidden', 'sm:flex')
+
+    const form = await within(dialog).findByTestId('content-form')
+    expect(form.className).toContain('[&_textarea]:scroll-mb-24')
+    expect(form.className).toContain('[&_input]:scroll-mb-24')
+    expect(within(dialog).getByTestId('content-save-bar')).toHaveClass('sticky', 'bottom-0', 'z-10')
+  })
+
   it('the main text fields carry the design\'s names', async () => {
     renderCard()
     const dialog = await screen.findByTestId('piece-dialog')

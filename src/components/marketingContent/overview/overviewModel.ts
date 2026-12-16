@@ -116,6 +116,13 @@ export interface ScheduleRow {
 }
 
 /** A day's items folded into one row per piece, ordered by the earliest time (untimed last), platforms in the module's order. */
+/** An ISO time as a number (offsets differ between rows, so strings do not compare); an unreadable one sorts last. */
+const instant = (iso: string) => {
+  const t = Date.parse(iso)
+
+  return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t
+}
+
 export function scheduleRows(items: ScheduleItem[]): ScheduleRow[] {
   const rows = new Map<number, ScheduleRow>()
   for (const it of items) {
@@ -126,7 +133,7 @@ export function scheduleRows(items: ScheduleItem[]): ScheduleRow[] {
     }
     row.late ||= it.late
     row.stage ??= it.stage
-    if (it.at && (!row.at || it.at < row.at)) row.at = it.at
+    if (it.at && (!row.at || instant(it.at) < instant(row.at))) row.at = it.at
     // «منشور» only when every line of the piece that day is published.
     if (it.kind !== 'published' && row.kind === 'published') row.kind = it.kind
     if (it.platform && !row.platforms.includes(it.platform)) row.platforms.push(it.platform)
@@ -134,7 +141,7 @@ export function scheduleRows(items: ScheduleItem[]): ScheduleRow[] {
 
   return [...rows.values()]
     .map((r) => ({ ...r, platforms: [...r.platforms].sort((a, b) => PLATFORM_ORDER.indexOf(a) - PLATFORM_ORDER.indexOf(b)) }))
-    .sort((a, b) => (a.at && b.at ? (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) : a.at ? -1 : b.at ? 1 : 0))
+    .sort((a, b) => (a.at && b.at ? instant(a.at) - instant(b.at) || 0 : a.at ? -1 : b.at ? 1 : 0))
 }
 
 /** Today's `Y-m-d` in a zone. */

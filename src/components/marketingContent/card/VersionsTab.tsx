@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
-import { Copy, Link2 } from 'lucide-react'
+import { Copy, ExternalLink, Link2 } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
 import {
@@ -24,7 +24,7 @@ import { PlatformMark, PlatformName, RevisionStatusChip, VersionStatusChip } fro
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
-import { useWorkshopLinksHref } from './workshopLinks'
+import { useWorkshopLinksHref, type ProgramLinks } from './workshopLinks'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -62,26 +62,37 @@ function CopyButton({ text, label }: { text: string | null; label: string }) {
  * It is NOT «رابط المنشور» (the post's own address, logged after publishing below). «إدارة روابط الورشة» opens the same program in
  * «مواد النشر والروابط». Nothing when there is no public page.
  */
-function VersionLinkBlock({ version, linksHref }: { version: Version; linksHref: string | null }) {
+function VersionLinkBlock({ version, links }: { version: Version; links: ProgramLinks | null }) {
   const link = version.link
   if (!link) return null
   const platform = link.kind === 'platform'
+  // A new tab: the card may hold unsaved text, and leaving it here would skip its «unsaved changes» guard.
   const manage =
-    linksHref ?
-      <Link to={linksHref} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring">
+    links ?
+      <Link
+        to={links.href}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring"
+      >
         <Link2 size={14} aria-hidden="true" />
-        إدارة روابط الورشة
+        {links.label}
+        <ExternalLink size={12} aria-hidden="true" />
+        <span className="sr-only"> (تفتح في تبويب جديد)</span>
       </Link>
     : null
 
   return (
-    <div className="space-y-1.5 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
+    <div className="min-w-0 space-y-1.5 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
+      {/* Label and platform on one line, the address on its own line (never squeezed to a few letters), then the actions. */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[12px] font-black text-ink-500">{platform ? 'رابط التسجيل للمنصة' : 'رابط التسجيل'}</span>
         <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black ring-1', platform ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-600 ring-ink-200')}>
           {platform ? <PlatformName platform={version.platform} label={version.platform_label} /> : 'الصفحة العامة'}
         </span>
-        <span className="min-w-0 flex-1 break-all font-latin text-[12px] font-bold text-navy" dir="ltr">{link.url}</span>
+      </div>
+      <p className="min-w-0 break-all font-latin text-[12px] font-bold text-navy" dir="ltr" data-testid="version-link-url">{link.url}</p>
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={() => void copyText(link.url, 'نُسخ رابط التسجيل.')}
@@ -96,7 +107,7 @@ function VersionLinkBlock({ version, linksHref }: { version: Version; linksHref:
       <p className="text-[11px] font-bold text-ink-400">
         {platform ?
           `تشترك فيه كل منشورات ${version.platform_label} لهذا البرنامج، وتُحسب تسجيلاته لـ${version.platform_label}. لا تخلطه بـ«رابط المنشور» الذي تسجّله بعد النشر.`
-        : 'لا رابط تسجيل مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله من «إدارة روابط الورشة».'}
+        : `لا رابط تسجيل مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله من «${links?.label ?? 'إدارة روابط الورشة'}».`}
       </p>
     </div>
   )
@@ -327,7 +338,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
   )
 }
 
-function VersionPanel({ piece, version, detail, linksHref }: { piece: Piece; version: Version; detail: PieceDetail; linksHref: string | null }) {
+function VersionPanel({ piece, version, detail, links }: { piece: Piece; version: Version; detail: PieceDetail; links: ProgramLinks | null }) {
   const canEdit = piece.can.editVersion[version.platform] === true && version.status !== 'published'
   const canToggle = piece.can.toggleVersion[version.platform] === true
   const toggleKey = `toggle-${version.id}`
@@ -366,7 +377,7 @@ function VersionPanel({ piece, version, detail, linksHref }: { piece: Piece; ver
         </div>
       </div>
 
-      <VersionLinkBlock version={version} linksHref={linksHref} />
+      <VersionLinkBlock version={version} links={links} />
 
       {version.base_changed_since_approval && (
         <p role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">
@@ -397,7 +408,7 @@ function VersionPanel({ piece, version, detail, linksHref }: { piece: Piece; ver
 
 export default function VersionsTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   const uid = useId()
-  const linksHref = useWorkshopLinksHref(piece.campaign)
+  const links = useWorkshopLinksHref(piece.campaign)
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
   const mine = versions.find((v) => v.platform_role !== null)
   const [chosen, setChosen] = useState<number | null>(mine?.id ?? versions[0]?.id ?? null)
@@ -441,7 +452,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
         .filter((v) => opened.has(v.id))
         .map((v) => (
           <div key={v.id} hidden={v.id !== current.id}>
-            <VersionPanel piece={piece} version={v} detail={detail} linksHref={linksHref} />
+            <VersionPanel piece={piece} version={v} detail={detail} links={links} />
           </div>
         ))}
     </div>

@@ -205,6 +205,11 @@ describe('registrations and attendance by source (design round)', () => {
     const table = within(panel).getByTestId('qi-sources-table')
     expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(MARKETING.map(([, label]) => label))
     expect(within(table).getByTestId('source-linkedin-rate')).toHaveTextContent('62.1%')
+    // Every program of the period, not only campaign-linked ones: said once, so a different total from «نتائج الحملات» is expected.
+    expect(within(panel).getByTestId('qi-sources-scope')).toHaveTextContent('لا البرامج المرتبطة بحملات فقط')
+    // The marketing module's percent format (no trailing «.0»).
+    expect(within(table).getByTestId('source-telegram-rate')).toHaveTextContent('—')
+    expect(within(panel).getByTestId('tile-source-rate-value')).toHaveTextContent('46.5%')
   })
 
   it('an older server without the blocks shows no panel; the normalizer reads them', async () => {

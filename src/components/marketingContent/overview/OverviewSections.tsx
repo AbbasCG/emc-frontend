@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronDown, ChevronLeft, Clock3 } from 'lucide-react'
 import type { AttentionItem, AttentionSummary, CampaignProgressRow, ScheduleDay, WorkloadRow } from '@/api/marketingOverviewApi'
@@ -54,10 +54,31 @@ const TONE_DOT = { danger: 'bg-danger', warn: 'bg-accent-500', info: 'bg-brand-6
  */
 function useShowMore<T>(items: T[], step = OVERVIEW_LIST_STEP) {
   const [count, setCount] = useState(step)
+  const listRef = useRef<HTMLUListElement>(null)
+  const focusRow = useRef<number | null>(null)
   const shown = items.slice(0, count)
   const left = Math.max(0, items.length - shown.length)
 
-  return { shown, left, more: () => setCount((n) => n + step) }
+  // The click that reveals the rest also removes the button: focus goes to the first newly shown row instead of being lost.
+  useEffect(() => {
+    const i = focusRow.current
+    if (i === null) return
+    focusRow.current = null
+    const row = listRef.current?.children[i] as HTMLElement | undefined
+    const target = row?.querySelector<HTMLElement>('a[href], button') ?? row
+    if (target && target === row) row.tabIndex = -1
+    target?.focus()
+  }, [count])
+
+  return {
+    shown,
+    left,
+    listRef,
+    more: () => {
+      if (count + step >= items.length) focusRow.current = shown.length
+      setCount((n) => n + step)
+    },
+  }
 }
 
 function ShowMore({ left, onMore, label }: { left: number; onMore: () => void; label: string }) {
@@ -78,12 +99,12 @@ function ShowMore({ left, onMore, label }: { left: number; onMore: () => void; l
 }
 
 export function AttentionList({ items, base }: { items: AttentionItem[]; base: Base }) {
-  const { shown, left, more } = useShowMore(items)
+  const { shown, left, more, listRef } = useShowMore(items)
   if (items.length === 0) return <Empty>لا شيء يحتاج تدخلك الآن.</Empty>
 
   return (
     <>
-      <ul className="divide-y divide-ink-100" data-testid="overview-attention">
+      <ul ref={listRef} className="divide-y divide-ink-100" data-testid="overview-attention">
         {shown.map((a, i) => {
           const href = a.pieceId ? pieceCardHref(a.pieceId) : indicatorHref(a.filter, base)
           const when = a.at ? meccaNlAt(a.at) : ''
@@ -162,12 +183,12 @@ export function AttentionKindLinks({ summary, base }: { summary: AttentionSummar
  * back here.
  */
 export function CampaignProgressList({ rows, base, resultsHref }: { rows: CampaignProgressRow[]; base: Base; resultsHref?: (id: number) => string | null }) {
-  const { shown, left, more } = useShowMore(rows)
+  const { shown, left, more, listRef } = useShowMore(rows)
   if (rows.length === 0) return <Empty>لا حملات نشطة فيها قطع بعد.</Empty>
 
   return (
     <>
-      <ul className="space-y-2.5" data-testid="overview-campaigns">
+      <ul ref={listRef} className="space-y-2.5" data-testid="overview-campaigns">
         {shown.map((c) => {
           const pct = progressPercent(c.approved, c.total)
           const href = indicatorHref(c.filter ?? { campaign: c.id }, base)

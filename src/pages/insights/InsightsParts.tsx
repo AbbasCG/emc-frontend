@@ -103,10 +103,13 @@ export function SourcesTable({
   sources,
   onOpen,
   testId = 'sources-table',
+  rate = formatRatio,
 }: {
   sources: SourceRow[]
   onOpen?: (source: string, attendedOnly: boolean, label: string) => void
   testId?: string
+  /** The percent format (the quality page uses the marketing module's, so the same numbers read the same on both pages). */
+  rate?: (ratio: number | null) => string
 }) {
   return (
     <div data-testid={testId}>
@@ -133,7 +136,7 @@ export function SourcesTable({
                   <CountButton value={s.attendees} label={`حضور ${s.label}`} onOpen={() => onOpen(s.source, true, s.label)} testId={`source-${s.source}-attendees`} />
                 ) : formatCount(s.attendees)}
               </td>
-              <td className={`${td} tabular-nums`} data-testid={`source-${s.source}-rate`}>{formatRatio(s.attendance_rate)}</td>
+              <td className={`${td} tabular-nums`} data-testid={`source-${s.source}-rate`}>{rate(s.attendance_rate)}</td>
             </tr>
           ))}
         </tbody>

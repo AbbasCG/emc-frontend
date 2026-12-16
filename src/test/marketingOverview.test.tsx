@@ -396,9 +396,13 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من ما يحتاج تدخلك: 7 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+    // Not the last click: focus stays on the button (it is still there).
+    expect(screen.getByRole('button', { name: 'عرض المزيد من ما يحتاج تدخلك: 2 متبقية' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من ما يحتاج تدخلك: 2 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(12)
     expect(screen.queryByRole('button', { name: /عرض المزيد من ما يحتاج تدخلك/ })).toBeNull()
+    // The button is gone: focus moves to the first newly shown row (the 11th) instead of being lost.
+    expect(within(within(list).getAllByRole('listitem')[10]).getByRole('link')).toHaveFocus()
     expect(loc()).toBe('/dashboard/marketing/planner/overview')
   })
 
@@ -455,6 +459,8 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدم الحملات: 2 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    expect(list.contains(document.activeElement)).toBe(true)
+    expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true)
     expect(screen.getByRole('link', { name: 'كل الحملات (7)' })).toHaveAttribute('href', '/dashboard/marketing/planner?platform=tiktok')
     expect(model.allCampaignsHref()).toBe('/dashboard/marketing/planner')
   })
@@ -494,5 +500,17 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toMatchObject({ pieceId: 1, kind: 'scheduled', at: '2026-12-17T09:00:00Z', platforms: ['instagram', 'tiktok'] })
     expect(rows[1]).toMatchObject({ pieceId: 2, at: null })
+  })
+
+  it('scheduleRows compares instants, not strings (different offsets)', () => {
+    const base = { versionId: 1, platform: 'tiktok' as const, title: 'أ', campaignTitle: null, stage: null, late: false, kind: 'scheduled' as const }
+    // 09:00+03:00 = 06:00Z comes before 07:00Z, although its string sorts after.
+    const rows = model.scheduleRows([
+      { ...base, pieceId: 1, at: '2026-12-17T07:00:00Z' },
+      { ...base, pieceId: 2, at: '2026-12-17T09:00:00+03:00' },
+      { ...base, pieceId: 1, versionId: 2, at: '2026-12-17T09:30:00+03:00' },
+    ])
+    expect(rows.map((r) => r.pieceId)).toEqual([2, 1])
+    expect(rows[1].at).toBe('2026-12-17T09:30:00+03:00')
   })
 })

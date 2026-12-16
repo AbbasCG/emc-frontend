@@ -123,13 +123,18 @@ export function nextPlannedAt(piece: Piece): string | null {
 
 /**
  * The date a planner card shows: the next planned publish time («النشر»), else the publish time proposed at creation («مقترح»),
- * else the earliest of its text / design due dates («تسليم»); null when the piece has none.
+ * else — by stage — the due date of the step it is in («تسليم»: the text's in idea / writing, the design's in design); null when the
+ * piece has none, and for a cancelled piece (a published one shows only a planned publish).
  */
 export function cardDate(piece: Piece): { label: string; iso: string } | null {
+  if (piece.stage === 'cancelled') return null
   const planned = nextPlannedAt(piece)
   if (planned) return { label: 'النشر', iso: planned }
+  if (piece.stage === 'published') return null
   if (piece.proposed_publish_at) return { label: 'مقترح', iso: piece.proposed_publish_at }
-  const due = [piece.content_due_at, piece.design_due_at].filter((d): d is string => Boolean(d)).sort()[0]
+  // A due date belongs to the step it is for: the text's while it is written, the design's while it is designed; past those steps
+  // (review, approved, scheduled) an old due date would only mislead.
+  const due = piece.stage === 'idea' || piece.stage === 'writing' ? piece.content_due_at : piece.stage === 'design' ? piece.design_due_at : null
 
   return due ? { label: 'تسليم', iso: due } : null
 }

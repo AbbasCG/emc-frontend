@@ -153,7 +153,7 @@ function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) =
             onClick={() => onTab(t.id)}
             onKeyDown={(e) => keys(e, i)}
             className={cn(
-              'min-h-[40px] whitespace-nowrap border-b-2 px-3 text-[13px] font-black transition emc-focus-ring',
+              'min-h-[40px] whitespace-nowrap border-b-2 px-2 text-[13px] font-black transition emc-focus-ring sm:px-3',
               on ? 'border-navy text-navy' : 'border-transparent text-ink-400 hover:text-navy',
             )}
           >
@@ -245,7 +245,9 @@ export default function PieceDialog({
       returnFocusTo={() => document.querySelector<HTMLElement>(`[data-piece-link="${id}"]`)}
       headerExtra={
         piece ?
-          <div className="space-y-2.5">
+          <div className="space-y-2 sm:space-y-2.5">
+            {/* On a phone the facts above the tabs are capped (they scroll on their own) so the body keeps most of the height. */}
+            <div className="max-h-[22dvh] space-y-2 overflow-y-auto overscroll-contain sm:max-h-none sm:space-y-2.5 sm:overflow-visible" data-testid="piece-header-meta">
             {/* The design's status line: stage and its flags, the date, the platforms, «منشور X من N», the reference. */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="piece-status-line">
               <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -269,7 +271,8 @@ export default function PieceDialog({
             <PieceStepper piece={piece} />
             {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
               // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
-              <ul aria-hidden="true" className="flex flex-wrap gap-x-3 text-[12px] font-bold text-ink-500" data-testid="piece-flag-reasons">
+              // Hidden on a phone: the flags' tooltip and screen-reader text still carry them.
+              <ul aria-hidden="true" className="hidden flex-wrap gap-x-3 text-[12px] font-bold text-ink-500 sm:flex" data-testid="piece-flag-reasons">
                 {piece.on_hold && piece.on_hold_reasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
                 {piece.late && piece.late_reasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
               </ul>
@@ -279,6 +282,7 @@ export default function PieceDialog({
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
+            </div>
             <Tabs tab={tab} onTab={setTab} uid={uid} counts={{ versions: piece.versions.filter((v) => v.is_active).length }} />
           </div>
         : null

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Users } from 'lucide-react'
 import type { OverviewRegistrations } from '@/api/marketingOverviewApi'
+import { PLATFORM_LABELS, type Platform } from '@/api/marketingContentApi'
 import { formatEnglishCount } from '@/utils/formatEnglishNumber'
 import { cn } from '@/lib/utils'
 import { registrationSplit } from './overviewModel'
@@ -17,7 +18,18 @@ const REGISTRATIONS_NONE = 'لا حملة مرتبطة ببرنامج في هذ�
 
 const TITLE = 'التسجيلات من روابط المنصات'
 
-export default function RegistrationsTile({ registrations: reg, href, className }: { registrations: OverviewRegistrations; href: string | null; className?: string }) {
+export default function RegistrationsTile({
+  registrations: reg,
+  href,
+  platform = null,
+  className,
+}: {
+  registrations: OverviewRegistrations
+  href: string | null
+  /** The overview's platform filter: the number is that platform's link only, and the public / unknown sources are not measured. */
+  platform?: Platform | null
+  className?: string
+}) {
   const shell = cn('block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100', className)
   const head = (
     <span className="flex items-center justify-between gap-2">
@@ -38,7 +50,9 @@ export default function RegistrationsTile({ registrations: reg, href, className 
   }
 
   const { platforms, others } = registrationSplit(reg)
-  const sub = others > 0 ? `+ ${formatEnglishCount(others)} من الرابط العام وغير معروف` : 'لا تسجيلات من الرابط العام أو من مصدر غير معروف'
+  const sub =
+    platform ? `من رابط ${PLATFORM_LABELS[platform]} فقط`
+    : others > 0 ? `+ ${formatEnglishCount(others)} من الرابط العام وغير معروف` : 'لا تسجيلات من الرابط العام أو من مصدر غير معروف'
   const body = (
     <>
       {head}

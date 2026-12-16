@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { errorToast } from '@/lib/toast'
 import InsightsFilterBar from './InsightsFilterBar'
 import { BLOCK_MISSING, formatCount, formatHours, formatInstant, formatRatio, periodBasisLabel } from './insightsFormat'
+import { formatRate } from '@/components/marketing/materialFormat'
 import { CountButton, Definitions, GuardedLink, MetricTile, Panel, RecordsDialog, ScrollTable, SourcesTable, SummaryGate, td, th } from './InsightsParts'
 import { ItemRowsTable, REASON_UNAVAILABLE, RequestRowsTable, StepRowsTable } from './InsightsRowTables'
 import QualityItemDialog from './QualityItemDialog'
@@ -390,23 +391,26 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
 
       {(s.registrations || s.sources.length > 0) && (
         <Panel id="qi-sources" eyebrow="التسويق" title="التسجيلات والحضور حسب المصدر" testId="qi-sources" note={`البرامج ضمن الفترة (حسب ${periodBasisLabel(s.period_basis?.programs)})؛ المصادر نفسها التي يعرضها قسم الإعلام والتسويق.`}>
+          <p className="mb-3 text-[12px] font-bold text-ink-500" data-testid="qi-sources-scope">
+            يُحسب هنا كل برنامج في الفترة، لا البرامج المرتبطة بحملات فقط؛ لذلك قد يختلف الإجمالي عن «نتائج الحملات».
+          </p>
           {s.registrations && (
             <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
               <MetricTile label="التسجيلات" value={formatCount(s.registrations.registrations)} testId="tile-source-registrations" />
               <MetricTile label="الحضور" value={formatCount(s.registrations.attendees)} testId="tile-source-attendees" />
-              <MetricTile label="نسبة الحضور" value={formatRatio(s.registrations.attendance_rate)} testId="tile-source-rate" />
+              <MetricTile label="نسبة الحضور" value={formatRate(s.registrations.attendance_rate)} testId="tile-source-rate" />
               {unknown && (
                 <MetricTile
                   label="تسجيلات بلا مصدر"
                   value={formatCount(unknown.count)}
-                  hint={`${formatRatio(unknown.share)} من كل التسجيلات`}
+                  hint={`${formatRate(unknown.share)} من كل التسجيلات`}
                   testId="tile-source-unknown"
                   tone={unknown.count > 0 ? 'attention' : 'plain'}
                 />
               )}
             </div>
           )}
-          {s.sources.length > 0 ? <SourcesTable sources={s.sources} testId="qi-sources-table" /> : missing}
+          {s.sources.length > 0 ? <SourcesTable sources={s.sources} testId="qi-sources-table" rate={formatRate} /> : missing}
         </Panel>
       )}
 

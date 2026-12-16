@@ -443,6 +443,14 @@ describe('the overview registrations block', () => {
     renderAt('/dashboard/marketing/planner/overview')
     expect((await screen.findByTestId('overview-registrations')).tagName).not.toBe('A')
   })
+  it('under a platform filter the tile says it counts that platform\'s link only (public / unknown are not measured)', async () => {
+    serveOverview()
+    renderAt('/dashboard/marketing/planner/overview?platform=whatsapp')
+    const tile = await screen.findByTestId('overview-registrations')
+    expect(tile).toHaveTextContent('من رابط واتساب فقط')
+    expect(tile).not.toHaveTextContent('لا تسجيلات من الرابط العام')
+  })
+
 
   it('the campaign progress row still opens «نتائج الحملة» (the quick view), and closing comes back', async () => {
     serveOverview()

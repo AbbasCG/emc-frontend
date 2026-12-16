@@ -138,7 +138,13 @@ export interface CoverageReport {
 export function auditCoverage(
   routes: readonly RouteDecl[],
   catalog: readonly CatalogRow[],
-  documented: { unregistered: Record<string, string>; prefixOwned: Record<string, string>; deadPatterns: Record<string, string> },
+  documented: {
+    unregistered: Record<string, string>
+    prefixOwned: Record<string, string>
+    deadPatterns: Record<string, string>
+    /** Redirects (never pages) that must run before the guard; their target is a guarded page. */
+    redirectsOutsideGuard?: Record<string, string>
+  },
 ): CoverageReport {
   const dashboard = routes.filter((r) => r.path.startsWith('/dashboard') && r.kind !== 'dev-only')
   const pages = dashboard.filter((r) => r.kind === 'page')
@@ -173,17 +179,27 @@ export function auditCoverage(
     }
   }
 
+  const allowedOutside = documented.redirectsOutsideGuard ?? {}
+  const outsideGuard: string[] = []
+  for (const r of dashboard.filter((x) => !x.underGuard)) {
+    // Only a documented REDIRECT may sit outside: it renders nothing, and where it lands is guarded as usual.
+    if (r.kind === 'redirect' && r.path in allowedOutside) used.add(`redirect:${r.path}`)
+    else outsideGuard.push(r.path)
+  }
+
   const staleExceptions = [
     ...Object.keys(documented.unregistered),
     ...Object.keys(documented.prefixOwned),
     ...Object.keys(documented.deadPatterns),
-  ].filter((p) => !used.has(p))
+  ]
+    .filter((p) => !used.has(p))
+    .concat(Object.keys(allowedOutside).filter((p) => !used.has(`redirect:${p}`)).map((p) => `redirect outside the guard: ${p}`))
 
   return {
     unregistered,
     staleExceptions,
     deadPatterns,
-    outsideGuard: dashboard.filter((r) => !r.underGuard).map((r) => r.path),
+    outsideGuard,
   }
 }
 
@@ -244,7 +260,17 @@ const SIDEBAR_EXCEPTIONS: Record<string, string> = {
 // ── the gate ──────────────────────────────────────────────────────────────────
 
 const ROUTES = extractRoutes(appSource)
-const DOCUMENTED = { unregistered: UNREGISTERED, prefixOwned: PREFIX_OWNED, deadPatterns: DEAD_PATTERNS }
+/**
+ * Redirects declared before DashboardAccessGuard on purpose. The old marketing board's addresses are still mapped by the manifest to
+ * «التسويق» (organizational_departments.marketing, kept on the backend); under the guard, anyone without that page would be sent to
+ * their home before the redirect ran. Outside it, everyone lands on «نظرة عامة», which the guard then checks as any page.
+ */
+const REDIRECTS_OUTSIDE_GUARD: Record<string, string> = {
+  '/dashboard/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
+  '/dashboard/admin/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
+}
+
+const DOCUMENTED = { unregistered: UNREGISTERED, prefixOwned: PREFIX_OWNED, deadPatterns: DEAD_PATTERNS, redirectsOutsideGuard: REDIRECTS_OUTSIDE_GUARD }
 
 describe('router ↔ Access Control registry coverage', () => {
   it('reads a believable router (guards against the scanner silently finding nothing)', () => {

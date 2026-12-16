@@ -280,3 +280,75 @@ describe('flag-gated tabs', () => {
     expect(names()).not.toContain('نتائج الحملات')
   })
 })
+
+describe('review fixes — results page and the tabs', () => {
+  it('a refused visit shows the message only: no filters, no CSV, no «إعادة المحاولة»', async () => {
+    serve(() => reject(403, { success: false, code: 'RESULTS_FORBIDDEN', message: 'هذه الصفحة لمدير الإعلام والتسويق.' }))
+    renderAt('/dashboard/marketing/planner/results')
+    expect(await screen.findByTestId('results-forbidden')).toHaveTextContent('هذه الصفحة لمدير الإعلام والتسويق.')
+    expect(screen.queryByRole('search', { name: 'تصفية النتائج' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /تصدير CSV/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /إعادة المحاولة/ })).toBeNull()
+  })
+
+  it('CSV stays disabled until can.resultsPage is known', async () => {
+    let answer: (v: unknown) => void = () => undefined
+    http.get.mockImplementation((url: string) => {
+      if (url === '/marketing/content/results') return new Promise((resolve) => { answer = resolve })
+      // The module flags are not known yet either.
+      if (url === '/marketing/content/campaigns') return new Promise(() => undefined)
+
+      return ok([])
+    })
+    renderAt('/dashboard/marketing/planner/results')
+    const csv = await screen.findByRole('button', { name: /تصدير CSV/ })
+    expect(csv).toBeDisabled()
+    answer({ data: { success: true, data: RESULTS, meta: { can: CAN } } })
+    await waitFor(() => expect(screen.getByRole('button', { name: /تصدير CSV/ })).toBeEnabled())
+  })
+
+  it('a filter change keeps the flagged tabs (the last known can) while it reloads', async () => {
+    renderAt('/dashboard/marketing/planner/results')
+    await screen.findByTestId('results-kpis')
+    expect(screen.getByRole('link', { name: 'نتائج الحملات' })).toBeInTheDocument()
+    http.get.mockImplementation((url: string) => (url === '/marketing/content/results' ? new Promise(() => undefined) : ok([])))
+    fireEvent.click(screen.getByRole('button', { name: 'آخر 30 يومًا' }))
+    expect(await screen.findByRole('status', { name: 'جارٍ تحميل نتائج الحملات' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'نتائج الحملات' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'صلاحيات المنصات' })).toBeInTheDocument()
+  })
+
+  it('a failed flags read is not kept: the next page reads again', async () => {
+    http.get.mockImplementation(() => reject(500, { success: false }))
+    const first = renderAt('/dashboard/marketing/planner/platform-owners', <MarketingPlatformOwnersPage />)
+    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns', expect.anything()))
+    expect(screen.queryByRole('link', { name: 'نتائج الحملات' })).toBeNull()
+    first.unmount()
+
+    serve()
+    renderAt('/dashboard/marketing/planner/platform-owners', <MarketingPlatformOwnersPage />)
+    expect(await screen.findByRole('link', { name: 'نتائج الحملات' })).toBeInTheDocument()
+    expect(http.get.mock.calls.filter((c) => c[0] === '/marketing/content/campaigns')).toHaveLength(2)
+  })
+
+  it('the comparison is full width and scrolls inside its card; the counts agree in Arabic', async () => {
+    renderAt('/dashboard/marketing/planner/results')
+    const table = await screen.findByTestId('results-campaigns')
+    const section = table.closest('section')!
+    expect(section).toHaveClass('min-w-0')
+    expect(table.parentElement).toHaveClass('overflow-x-auto')
+    expect(screen.getByTestId('results-not-counted')).toHaveClass('min-w-0')
+    expect(section).toHaveTextContent('حملتان · برنامجان')
+    // One column (no half-width cell): the platforms card comes after the comparison.
+    expect(section.parentElement).toHaveClass('grid-cols-1')
+  })
+
+  it('period presets count the days of the chosen zone, not the browser\'s', () => {
+    // 22:00 UTC on 30 Nov is already 1 Dec in Riyadh.
+    const at = new Date('2026-11-30T22:00:00Z')
+    expect(model.periodPreset('month', 'Asia/Riyadh', at)).toEqual({ from: '2026-12-01', to: '2026-12-01' })
+    expect(model.periodPreset('30', 'Asia/Riyadh', at)).toEqual({ from: '2026-11-02', to: '2026-12-01' })
+    expect(model.periodPreset('month', 'UTC', at)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(model.periodPreset('90', 'UTC', at)).toEqual({ from: '2026-09-02', to: '2026-11-30' })
+  })
+})

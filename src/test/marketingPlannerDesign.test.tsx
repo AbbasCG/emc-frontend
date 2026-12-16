@@ -20,6 +20,7 @@ const q = await import('@/components/marketingContent/planner/plannerQuery')
 const helpers = await import('@/components/marketingContent/planner/plannerHelpers')
 const { resetMembersCache } = await import('@/components/marketingContent/useMarketingMembers')
 const { default: MarketingPlannerPage } = await import('@/pages/marketing/MarketingPlannerPage')
+const { default: FilterSelect } = await import('@/components/marketingContent/planner/FilterSelect')
 
 type Raw = Record<string, unknown>
 
@@ -118,7 +119,7 @@ describe('planner filters', () => {
   it('four primary filters; معلّقة / متأخرة / إظهار الملغاة behind «مزيد من الفلاتر», opened by itself when one is on', async () => {
     const { container, unmount } = renderPlanner('/dashboard/marketing/planner')
     const form = await screen.findByRole('search', { name: 'تصفية القطع' })
-    for (const name of [/^الحملة/, /^المنصة/, /^المسؤول/]) expect(within(form).getByRole('button', { name })).toBeInTheDocument()
+    for (const name of [/^الحملة/, /^المنصة/, /^مسؤول المحتوى/]) expect(within(form).getByRole('button', { name })).toBeInTheDocument()
     expect(within(form).getByLabelText('المرحلة')).toBeInTheDocument()
 
     const more = within(form).getByRole('button', { name: /مزيد من الفلاتر/ })
@@ -159,21 +160,21 @@ describe('planner filters', () => {
 
   it('owner: typed search filters the list; arrows + Enter pick; Escape closes back on the button', async () => {
     renderPlanner('/dashboard/marketing/planner')
-    const button = await screen.findByRole('button', { name: /^المسؤول/ })
+    const button = await screen.findByRole('button', { name: /^مسؤول المحتوى/ })
     await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/members', expect.anything()))
     fireEvent.click(button)
-    const search = screen.getByRole('combobox', { name: 'بحث في المسؤول' })
+    const search = screen.getByRole('combobox', { name: 'بحث في مسؤول المحتوى' })
     fireEvent.change(search, { target: { value: 'سام' } })
-    const list = screen.getByRole('listbox', { name: 'المسؤول' })
+    const list = screen.getByRole('listbox', { name: 'مسؤول المحتوى' })
     await waitFor(() => expect(within(list).getAllByRole('option')).toHaveLength(1))
     expect(search).toHaveAttribute('aria-activedescendant', within(list).getByRole('option', { name: 'سامر' }).id)
     fireEvent.keyDown(search, { key: 'Enter' })
     await waitFor(() => expect(loc()).toContain('owner=12'))
 
-    fireEvent.click(screen.getByRole('button', { name: /^المسؤول/ }))
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'بحث في المسؤول' }), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /^مسؤول المحتوى/ }))
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'بحث في مسؤول المحتوى' }), { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
-    expect(screen.getByRole('button', { name: /^المسؤول/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^مسؤول المحتوى/ })).toHaveFocus()
   })
 
   it('platform: each option is the badge AND the name; the URL drives the selection', async () => {
@@ -221,16 +222,68 @@ describe('planner board', () => {
     expect(loc()).toBe('/dashboard/marketing/planner')
     const next = within(card).getByRole('button', { name: /^الخطوة التالية/ })
     expect(next.className).toContain('z-10')
+    // The stretched link never starts a browser URL drag; the handle shows the grab cursor; flags and badges sit above the link.
+    expect(link).toHaveAttribute('draggable', 'false')
+    expect(handle).toHaveClass('cursor-grab', 'active:cursor-grabbing')
+    expect(within(card).getByRole('group', { name: 'المنصات' })).toHaveClass('relative', 'z-10')
 
     fireEvent.keyDown(link, { key: ' ' })
     await waitFor(() => expect(loc()).toBe('/dashboard/marketing/planner/pieces/7'))
   })
 
-  it('cardDate: planned publish, else proposed, else the earliest due date, else none', () => {
+  it('cardDate: planned publish, else proposed, else the due date of the step the piece is in, else none', () => {
     const p = (over: Raw) => api.normalizePiece(rawPiece(over))
+    const dues = { versions: [], design_due_at: '2026-12-19T10:00:00Z', content_due_at: '2026-12-18T10:00:00Z' }
     expect(helpers.cardDate(p({}))).toEqual({ label: 'النشر', iso: '2026-12-20T15:00:00Z' })
     expect(helpers.cardDate(p({ versions: [], proposed_publish_at: '2026-12-22T10:00:00Z' }))).toEqual({ label: 'مقترح', iso: '2026-12-22T10:00:00Z' })
-    expect(helpers.cardDate(p({ versions: [], design_due_at: '2026-12-19T10:00:00Z', content_due_at: '2026-12-18T10:00:00Z' }))).toEqual({ label: 'تسليم', iso: '2026-12-18T10:00:00Z' })
+    expect(helpers.cardDate(p({ ...dues, stage: 'writing' }))).toEqual({ label: 'تسليم', iso: '2026-12-18T10:00:00Z' })
+    expect(helpers.cardDate(p({ ...dues, stage: 'design', requires_design: true }))).toEqual({ label: 'تسليم', iso: '2026-12-19T10:00:00Z' })
+    // Past those steps an old due date is not shown.
+    for (const stage of ['review', 'approved', 'scheduled', 'published', 'cancelled']) expect(helpers.cardDate(p({ ...dues, stage })), stage).toBeNull()
     expect(helpers.cardDate(p({ versions: [] }))).toBeNull()
+  })
+})
+
+describe('FilterSelect (review fixes)', () => {
+  const OPTIONS = [
+    { value: '1', label: 'مؤسسة الرؤية' },
+    { value: '2', label: 'شؤون الطلاب' },
+    { value: '3', label: 'هيئة البيانات' },
+  ]
+
+  it('the popup opens from its start edge, never wider than the screen; the list is tall enough for six platforms', () => {
+    render(<FilterSelect label="المنصة" allLabel="كل المنصات" value={null} options={OPTIONS} onChange={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /^المنصة/ }))
+    const popup = screen.getByTestId('filter-select-popup')
+    expect(popup).toHaveClass('start-0', 'max-w-[calc(100vw-1rem)]')
+    expect(popup.className).not.toContain('inset-x-0')
+    expect(screen.getByRole('listbox', { name: 'المنصة' })).toHaveClass('max-h-[min(22rem,60dvh)]')
+  })
+
+  it('search folds ؤ / ئ / hamza forms; the highlight stays inside a shrinking list; closing clears the search', () => {
+    const onSearch = vi.fn()
+    const onChange = vi.fn()
+    render(
+      <div>
+        <FilterSelect label="الحملة" allLabel="كل الحملات" value={null} options={OPTIONS} searchable onSearch={onSearch} onChange={onChange} />
+        <p>خارج</p>
+      </div>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^الحملة/ }))
+    const search = screen.getByRole('combobox', { name: 'بحث في الحملة' })
+    // Highlight the last row (index 3 with «كل الحملات»), then narrow the list to one row: Enter still picks a real option.
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.change(search, { target: { value: 'شوون' } })
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['شؤون الطلاب'])
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledWith('2')
+
+    fireEvent.click(screen.getByRole('button', { name: /^الحملة/ }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'بحث في الحملة' }), { target: { value: 'هييه' } })
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['هيئة البيانات'])
+    onSearch.mockClear()
+    fireEvent.mouseDown(screen.getByText('خارج'))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(onSearch).toHaveBeenCalledWith('')
   })
 })

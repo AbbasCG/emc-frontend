@@ -1,11 +1,28 @@
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
 import appSource from '../App.tsx?raw'
+
+const who = vi.hoisted(() => ({ role: 'admin' }))
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 1, role: who.role }, isLoading: false }),
+  useOptionalAuth: () => ({ user: { id: 1, role: who.role }, isLoading: false }),
+}))
+// The manifest still maps the old addresses to «التسويق» (organizational_departments.marketing), which this viewer lacks.
+const pageAccess = vi.hoisted(() => ({
+  canAccessPath: (p: string): boolean | null =>
+    p.startsWith('/dashboard/marketing/planner') ? true : p === '/dashboard/marketing' || p === '/dashboard/admin/marketing' ? false : null,
+}))
+vi.mock('@/contexts/PageAccessContext', () => ({
+  usePageAccess: () => ({ status: 'ready', canAccessPath: pageAccess.canAccessPath }),
+  useOptionalPageAccess: () => ({ status: 'ready', canAccessPath: pageAccess.canAccessPath }),
+}))
+
+const { default: DashboardAccessGuard } = await import('@/components/DashboardAccessGuard')
 import OperationsDashboard from '@/components/operations/OperationsDashboard'
 import type { OperationsDashboardData } from '@/types/operations'
 import { MARKETING_TABS } from '@/components/marketingContent/marketingTabsConfig'
-import { exactMatchSidebarRoutes, getSidebarByRole } from '@/layouts/dashboardSidebar'
+import { exactMatchSidebarRoutes, getSidebarByRole, isSidebarItemActive } from '@/layouts/dashboardSidebar'
 
 /**
  * «اللوحة السابقة» is removed: no tab, no sidebar entry, the old addresses redirect (replace) to «نظرة عامة», and the operations
@@ -15,12 +32,62 @@ import { exactMatchSidebarRoutes, getSidebarByRole } from '@/layouts/dashboardSi
 
 const OVERVIEW = '/dashboard/marketing/planner/overview'
 
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>
+}
+
+/** The App's shape: the two redirects BEFORE DashboardAccessGuard, the overview and the role homes behind it. */
+function renderRouted(entry: string, redirectsUnderGuard = false) {
+  const redirects = [
+    <Route key="m" path="/dashboard/marketing" element={<Navigate to={OVERVIEW} replace />} />,
+    <Route key="a" path="/dashboard/admin/marketing" element={<Navigate to={OVERVIEW} replace />} />,
+  ]
+
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        {!redirectsUnderGuard && redirects}
+        <Route element={<DashboardAccessGuard />}>
+          {redirectsUnderGuard && redirects}
+          <Route path={OVERVIEW} element={<p>نظرة عامة</p>} />
+          <Route path="/dashboard/admin" element={<p>الإدارة العامة</p>} />
+          <Route path="/dashboard/marketing/planner" element={<p>مخطط المحتوى</p>} />
+        </Route>
+      </Routes>
+      <Where />
+    </MemoryRouter>,
+  )
+}
+
 describe('old marketing board removed', () => {
-  it('the two old addresses redirect to «نظرة عامة» with replace; the old page is gone from the router', () => {
+  it('the two old addresses redirect to «نظرة عامة» with replace, declared before DashboardAccessGuard; the old page is gone', () => {
     expect(appSource).toContain(`const MARKETING_OVERVIEW_PATH = '${OVERVIEW}'`)
-    expect(appSource).toContain('<Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />')
-    expect(appSource).toContain('<Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />')
+    const guardAt = appSource.indexOf('<Route element={<DashboardAccessGuard />}>')
+    for (const path of ['/dashboard/marketing', '/dashboard/admin/marketing']) {
+      const at = appSource.indexOf(`<Route path="${path}" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />`)
+      expect(at, path).toBeGreaterThan(0)
+      expect(at, path).toBeLessThan(guardAt)
+      expect(appSource.indexOf(`<Route path="${path}"`, at + 1), `${path} declared once`).toBe(-1)
+    }
     expect(appSource).not.toContain('OpsMarketingPage')
+  })
+
+  it.each([
+    ['admin', '/dashboard/marketing'],
+    ['admin', '/dashboard/admin/marketing'],
+    ['marketing_manager', '/dashboard/marketing'],
+    ['support_agent', '/dashboard/admin/marketing'],
+  ])('%s opening %s lands on «نظرة عامة» (routed through DashboardAccessGuard)', (role, entry) => {
+    who.role = role
+    renderRouted(entry)
+    expect(screen.getByTestId('where')).toHaveTextContent(OVERVIEW)
+    expect(screen.getByText('نظرة عامة')).toBeInTheDocument()
+  })
+
+  it('under the guard the same redirect would never run (why it sits before it): the admin lands on their home', () => {
+    who.role = 'admin'
+    renderRouted('/dashboard/marketing', true)
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard/admin')
   })
 
   it('no «اللوحة السابقة» tab and no sidebar entry to the old board', () => {
@@ -32,6 +99,12 @@ describe('old marketing board removed', () => {
       expect(hrefs, role).not.toContain('/dashboard/marketing')
       expect(hrefs, role).toContain('/dashboard/marketing/planner')
     }
+    // The marketing manager's «التسويق» opens the overview.
+    const mm = getSidebarByRole('marketing_manager').flatMap((g) => g.items)
+    expect(mm.find((i) => i.label === 'التسويق')?.href).toBe(OVERVIEW)
+    expect(isSidebarItemActive(OVERVIEW, '/dashboard/marketing/planner')).toBe(false)
+    expect(isSidebarItemActive(OVERVIEW, OVERVIEW)).toBe(true)
+    expect(isSidebarItemActive('/dashboard/marketing/planner/pieces/7', '/dashboard/marketing/planner')).toBe(true)
   })
 
   it('«محتوى قيد المراجعة» opens the planner filtered to the review queue', () => {
