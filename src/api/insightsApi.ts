@@ -1,5 +1,6 @@
 import axios from 'axios'
 import apiClient from '@/api/axios'
+import { SOURCE_LABELS } from './marketingResultsApi'
 import { unwrapData } from '@/api/unwrap'
 
 /**
@@ -250,6 +251,10 @@ export interface QualitySummary {
       coverage_rate: number | null
     } | null
   } | null
+  /** Every program in scope for the filters (same computation as the programs summary); null from an older server. */
+  registrations: { registrations: number; attendees: number; attendance_rate: number | null } | null
+  /** Registrations and attendance by registration-link source: the 8 buckets with the marketing labels. */
+  sources: SourceRow[]
   definitions: Record<string, string>
 }
 
@@ -396,8 +401,20 @@ export function normalizeQualitySummary(raw: unknown): QualitySummary {
     cycle: block(o.cycle),
     programs: block(o.programs),
     completeness: block(o.completeness, [], ['attendance', 'evaluation']),
+    registrations: block(o.registrations),
+    // The marketing module's bucket names when the server leaves one out (the same 8 buckets on both sides).
+    sources: list<SourceRow>(o.sources).map((r) => ({ ...r, label: r.label || SOURCE_LABELS[r.source] || r.source })),
     definitions: strings(o.definitions),
   }
+}
+
+/** «تسجيلات بلا مصدر»: the `unknown` bucket's share of all registrations (null when there are none). */
+export function unknownSourceShare(summary: Pick<QualitySummary, 'registrations' | 'sources'>): { count: number; share: number | null } | null {
+  const unknown = summary.sources.find((s) => s.source === 'unknown')
+  if (!unknown || !summary.registrations) return null
+  const total = summary.registrations.registrations
+
+  return { count: unknown.registrations, share: total > 0 ? unknown.registrations / total : null }
 }
 
 export function normalizeQualityItem(raw: unknown): QualityItemDetail {
