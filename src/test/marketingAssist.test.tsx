@@ -1,0 +1,251 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * The card's text assistant: «تحسين النص» on the base fields and «تكييف النص للمنصة» per platform version. Shown only from
+ * `can.assist`; «استخدام الاقتراح» saves through the field's / version's existing path (piece PATCH, version PATCH, revision);
+ * «تعديل» puts the suggestion into the editor unsaved; «تجاهل» sends nothing.
+ */
+
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() }))
+vi.mock('@/api/axios', () => ({ default: http }))
+const toast = vi.hoisted(() => ({ successToast: vi.fn(), errorToast: vi.fn() }))
+vi.mock('@/lib/toast', () => toast)
+
+const api = await import('@/api/marketingContentApi')
+const assistApi = await import('@/api/marketingAssistApi')
+const { default: ContentTab } = await import('@/components/marketingContent/card/ContentTab')
+const { default: VersionsTab } = await import('@/components/marketingContent/card/VersionsTab')
+
+type Raw = Record<string, unknown>
+type Detail = Parameters<typeof ContentTab>[0]['detail']
+
+const ok = (data: unknown, meta: Raw = {}) => Promise.resolve({ data: { success: true, data, meta } })
+const reject = (status: number, data: Raw) => {
+  const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig
+
+  return Promise.reject(new AxiosError('fail', 'ERR', config, {}, { status, statusText: '', headers: {}, config, data }))
+}
+
+const rawPiece = (over: Raw = {}): Raw => ({
+  id: 7,
+  campaign: { id: 3, title: 'حملة' },
+  type: 'post',
+  title: 'إعلان الورشة',
+  stage: 'writing',
+  caption: 'نص قديم',
+  audience: 'الطلاب',
+  lock_version: 4,
+  versions: [
+    { id: 70, platform: 'instagram', is_active: true, status: 'draft', text: 'نص إنستغرام', lock_version: 2 },
+    { id: 71, platform: 'linkedin', is_active: true, status: 'published', text: 'نص منشور', lock_version: 3, revisions: [] },
+  ],
+  can: {
+    editBase: true,
+    editVersion: { instagram: true, linkedin: true },
+    createRevision: { linkedin: true },
+    assist: { base: true, design_text: false, versions: { instagram: true, linkedin: true } },
+  },
+  ...over,
+})
+
+const SUGGESTION = {
+  target: 'caption',
+  mode: 'improve',
+  current: 'نص قديم',
+  suggestion: 'نص محسّن بموعد الورشة',
+  facts_used: {
+    program_title: 'حوكمة الأسطول',
+    date: { mecca: '2026-12-10', nl: '2026-12-10', label: 'الخميس 10 ديسمبر 2026' },
+    time: { mecca: '18:00', nl: '16:00', label: '6:00 م بتوقيت مكة (4:00 م بتوقيت هولندا)' },
+    price: { is_free: true, amount: null, currency: null, label: 'مجانًا' },
+    link: 'https://edumc.nl/courses/x',
+  },
+  corrections: [{ type: 'price', found: '50 دولار', replaced_with: 'مجانًا' }],
+  notes: ['رابط التسجيل الخاص بلينكدإن غير متاح؛ استُخدم رابط البرنامج العام.'],
+  limits: null,
+  mock: true,
+}
+
+/** The card's single write path, minus the shared hook: run the write, hand back the fresh piece (null on a refusal). */
+function makeDetail(): Detail {
+  return {
+    piece: null,
+    status: 'ready',
+    loadError: null,
+    busy: null,
+    stale: null,
+    reload: vi.fn(),
+    accept: vi.fn(),
+    markStale: vi.fn(),
+    run: async (_key: string, write: () => Promise<unknown>) => {
+      try {
+        return (await write()) as never
+      } catch {
+        return null
+      }
+    },
+  } as unknown as Detail
+}
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open') }
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('assist API', () => {
+  it('normalizes facts (Mecca | NL), corrections as warnings, notes and limits', () => {
+    const s = assistApi.normalizeAssistSuggestion({ ...SUGGESTION, limits: { max_chars: 2200, hashtags: 5 }, platform: 'linkedin' })
+    expect(s.facts.map((f) => f.key)).toEqual(['program', 'date', 'time', 'price', 'link'])
+    expect(s.facts.find((f) => f.key === 'time')?.value).toContain('بتوقيت هولندا')
+    expect(s.notes[0]).toEqual({ message: 'صُحّح السعر من سجل EMC.', tone: 'warn' })
+    expect(s.notes[1].tone).toBe('warn')
+    expect(s.limits).toEqual({ maxChars: 2200, hashtags: 5 })
+    expect(s.platform).toBe('linkedin')
+    expect(s.mock).toBe(true)
+    // Bare / missing values never invent facts.
+    const empty = assistApi.normalizeAssistSuggestion({ facts_used: null, corrections: [{ type: 'link', replaced_with: null }], notes: [' '] }, 'ق')
+    expect(empty).toMatchObject({ suggestion: '', current: 'ق', facts: [], limits: null, mock: false })
+    expect(empty.notes).toEqual([{ message: 'حُذف الرابط غير الموجود في سجل EMC.', tone: 'warn' }])
+    const timeOnly = assistApi.normalizeAssistSuggestion({ facts_used: { time: { mecca: '18:00', nl: '16:00' } } })
+    expect(timeOnly.facts[0].value).toBe('18:00 بتوقيت مكة | 16:00 بتوقيت هولندا')
+  })
+
+  it('posts to the piece or the version endpoint; an empty editor sends no `current`', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    await assistApi.requestAssist({ kind: 'improve', pieceId: 7, field: 'caption', text: 'نص' })
+    expect(http.post).toHaveBeenLastCalledWith('/marketing/content/pieces/7/assist', { target: 'caption', mode: 'improve', current: 'نص' }, expect.anything())
+    await assistApi.requestAssist({ kind: 'adapt', versionId: 70, text: '  ' })
+    expect(http.post).toHaveBeenLastCalledWith('/marketing/content/versions/70/assist', { mode: 'adapt' }, expect.anything())
+    http.post.mockReturnValueOnce(reject(429, { success: false, code: 'ai_draft_throttled', message: 'تجاوزت الحد؛ حاول بعد قليل.' }))
+    await expect(assistApi.requestAssist({ kind: 'adapt', versionId: 70, text: 'x' })).rejects.toMatchObject({ message: 'تجاوزت الحد؛ حاول بعد قليل.' })
+  })
+
+  it('reads can.assist as places (object), a bare boolean, or nothing', () => {
+    expect(api.normalizeAssistCan({ base: 1, design_text: false, versions: { tiktok: true, nope: true } })).toEqual({ base: true, designText: false, versions: { tiktok: true } })
+    expect(api.normalizeAssistCan(undefined)).toEqual({ base: false, designText: false, versions: {} })
+    expect(api.normalizeAssistCan(true).versions.instagram).toBe(true)
+    expect(api.normalizeModuleCan({ assist: true, overview: 1 })).toMatchObject({ assist: true, overview: true })
+  })
+})
+
+describe('«تحسين النص» on the base fields', () => {
+  it('shows the buttons only where can.assist allows it', () => {
+    const { unmount } = render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    expect(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'تحسين النص: الجمهور' })).toBeInTheDocument()
+    // design_text: false in can.assist → no button there.
+    expect(screen.queryByRole('button', { name: 'تحسين النص: نص التصميم' })).toBeNull()
+    unmount()
+    render(<ContentTab piece={api.normalizePiece(rawPiece({ can: { editBase: true } }))} detail={makeDetail()} />)
+    expect(screen.queryByRole('button', { name: /تحسين النص/ })).toBeNull()
+  })
+
+  it('no button on a read-only field even with can.assist', () => {
+    render(<ContentTab piece={api.normalizePiece(rawPiece({ can: { editBase: false, assist: { base: true } } }))} detail={makeDetail()} />)
+    expect(screen.queryByRole('button', { name: /تحسين النص/ })).toBeNull()
+  })
+
+  it('shows current text vs suggestion, the facts and the notes; «استخدام الاقتراح» saves that field through the piece PATCH', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    http.patch.mockReturnValue(ok(rawPiece({ caption: SUGGESTION.suggestion, lock_version: 5 })))
+    render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.change(screen.getByLabelText('الجمهور'), { target: { value: 'تعديل غير محفوظ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    await within(dialog).findByText(SUGGESTION.suggestion)
+    expect(http.post).toHaveBeenCalledWith('/marketing/content/pieces/7/assist', { target: 'caption', mode: 'improve', current: 'نص قديم' }, expect.anything())
+    expect(within(dialog).getByRole('region', { name: 'النص الحالي' })).toHaveTextContent('نص قديم')
+    expect(within(dialog).getByText('6:00 م بتوقيت مكة (4:00 م بتوقيت هولندا)')).toBeInTheDocument()
+    expect(within(dialog).getByText('مجانًا')).toBeInTheDocument()
+    expect(within(dialog).getByText('https://edumc.nl/courses/x')).toBeInTheDocument()
+    expect(within(dialog).getByText('صُحّح السعر من سجل EMC.')).toBeInTheDocument()
+    expect(within(dialog).getByText(SUGGESTION.notes[0])).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استخدام الاقتراح' }))
+    await waitFor(() => expect(http.patch).toHaveBeenCalledTimes(1))
+    // Only that field (the unsaved audience edit is not sent), with the piece's lock version.
+    expect(http.patch).toHaveBeenCalledWith('/marketing/content/pieces/7', { caption: SUGGESTION.suggestion, ai_assisted: true, lock_version: 4 }, expect.anything())
+    await waitFor(() => expect(screen.queryByTestId('mkt-assist-dialog')).toBeNull())
+  })
+
+  it('«تعديل» puts the suggestion into the field, unsaved (the form becomes dirty); nothing is sent', async () => {
+    http.post.mockReturnValue(ok(SUGGESTION))
+    render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    expect(screen.queryByRole('button', { name: 'تجاهل التعديلات' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'تعديل' }))
+    expect(screen.getByLabelText('النص المرافق (الكابشن)')).toHaveValue(SUGGESTION.suggestion)
+    expect(screen.getByRole('button', { name: 'تجاهل التعديلات' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'حفظ المحتوى' })).toBeEnabled()
+    expect(http.patch).not.toHaveBeenCalled()
+  })
+
+  it('«تجاهل» closes and sends nothing; a refused request shows the server message', async () => {
+    http.post.mockReturnValueOnce(ok(SUGGESTION))
+    render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    let dialog = await screen.findByTestId('mkt-assist-dialog')
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'تجاهل' }))
+    await waitFor(() => expect(screen.queryByTestId('mkt-assist-dialog')).toBeNull())
+    expect(http.patch).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('النص المرافق (الكابشن)')).toHaveValue('نص قديم')
+
+    http.post.mockReturnValueOnce(reject(403, { success: false, code: 'ASSIST_FORBIDDEN', message: 'لا يمكنك طلب اقتراح لهذا الحقل.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    dialog = await screen.findByTestId('mkt-assist-dialog')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('لا يمكنك طلب اقتراح لهذا الحقل.')
+    expect(within(dialog).queryByRole('button', { name: 'استخدام الاقتراح' })).toBeNull()
+  })
+})
+
+describe('«تكييف النص للمنصة» in the versions', () => {
+  it('a draft version: «استخدام الاقتراح» goes through the version PATCH', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, target: 'version', mode: 'adapt', current: 'نص إنستغرام', suggestion: 'نص إنستغرام مكيّف', platform: 'instagram', limits: { max_chars: 2200, hashtags: 5 } }))
+    http.patch.mockReturnValue(ok(rawPiece()))
+    render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    await within(dialog).findByText('نص إنستغرام مكيّف')
+    expect(http.post).toHaveBeenCalledWith('/marketing/content/versions/70/assist', { mode: 'adapt', current: 'نص إنستغرام' }, expect.anything())
+    expect(within(dialog).getByText(/الأحرف: 17 من 2200/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'استخدام الاقتراح' }))
+    await waitFor(() => expect(http.patch).toHaveBeenCalledWith('/marketing/content/versions/70', { text: 'نص إنستغرام مكيّف', ai_assisted: true, lock_version: 2 }, expect.anything()))
+  })
+
+  it('«تعديل» fills the version editor unsaved (save as draft becomes possible)', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص إنستغرام', suggestion: 'نص جديد' }))
+    render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    expect(screen.getByRole('button', { name: 'حفظ كمسودة' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
+    fireEvent.click(await within(await screen.findByTestId('mkt-assist-dialog')).findByRole('button', { name: 'تعديل' }))
+    expect(screen.getByLabelText('نص إنستغرام')).toHaveValue('نص جديد')
+    expect(screen.getByRole('button', { name: 'حفظ كمسودة' })).toBeEnabled()
+    expect(http.patch).not.toHaveBeenCalled()
+  })
+
+  it('a published version: «استخدام الاقتراح» creates a revision (never a version PATCH)', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص منشور', suggestion: 'نص منشور مكيّف' }))
+    http.post.mockImplementation((url: string) => (url.endsWith('/assist') ? ok({ ...SUGGESTION, current: 'نص منشور', suggestion: 'نص منشور مكيّف' }) : ok(rawPiece())))
+    render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: /لينكدإن/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة لينكدإن' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'استخدام الاقتراح' }))
+    await waitFor(() =>
+      expect(http.post).toHaveBeenCalledWith('/marketing/content/versions/71/revisions', { text: 'نص منشور مكيّف', submit: false, lock_version: 3, ai_assisted: true }, expect.anything()),
+    )
+    expect(http.patch).not.toHaveBeenCalled()
+  })
+
+  it('no adapt button without can.assist for that platform', () => {
+    render(<VersionsTab piece={api.normalizePiece(rawPiece({ can: { editVersion: { instagram: true }, assist: { base: true, versions: { linkedin: true } } } }))} detail={makeDetail()} />)
+    expect(screen.queryByRole('button', { name: /تكييف النص للمنصة/ })).toBeNull()
+  })
+})

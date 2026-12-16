@@ -12,6 +12,8 @@ import {
   type Piece,
   type PieceType,
 } from '@/api/marketingContentApi'
+import type { AssistField } from '@/api/marketingAssistApi'
+import AssistAction from '../assist/AssistAction'
 import { meccaNlAt } from '../contentDisplay'
 import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
@@ -96,12 +98,33 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
     if (fresh) setDraft(draftOf(fresh))
   }
   const missing = PLATFORMS.filter((p) => !piece.versions.some((v) => v.platform === p))
+  // «تحسين النص»: only with `can.assist` (base / design text) and an editable field. «استخدام الاقتراح» saves that one field through the same PATCH as
+  // «حفظ المحتوى» (other unsaved fields stay unsaved); «تعديل» puts the suggestion into the field, unsaved (the form becomes dirty).
+  const assist = (k: AssistField, subject: string) =>
+    (k === 'design_text' ? piece.can.assist.designText : piece.can.assist.base) ?
+      <AssistAction
+        label="تحسين النص"
+        subject={subject}
+        disabled={busy}
+        request={() => ({ kind: 'improve', pieceId: piece.id, field: k, text: draft[k] })}
+        onEdit={(text) => set(k, text)}
+        onUse={async (text) => {
+          const fresh = await detail.run('content', () => updatePiece(piece.id, { [k]: text, ai_assisted: true }, piece.lock_version), `حُفظ الاقتراح في «${subject}».`)
+          if (fresh) set(k, fresh[k] ?? '')
+
+          return fresh !== null
+        }}
+      />
+    : null
   const field = (k: 'audience' | 'message' | 'caption' | 'cta', label: string) =>
     piece.can.editBase ?
-      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-${k}`}>
-        {label}
+      <div className="grid content-start gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-${k}`}>{label}</label>
+          {assist(k, label)}
+        </div>
         <textarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
-      </label>
+      </div>
     : <ReadValue label={label} value={piece[k]} />
 
   return (
@@ -135,7 +158,10 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
       </section>
 
       <section aria-labelledby={`${uid}-design`} className="space-y-3">
-        <h3 id={`${uid}-design`} className="text-sm font-black text-navy">نص التصميم</h3>
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <h3 id={`${uid}-design`} className="text-sm font-black text-navy">نص التصميم</h3>
+          {(piece.can.editDesignText || piece.can.editBase) && assist('design_text', 'نص التصميم')}
+        </div>
         {piece.can.editDesignText || piece.can.editBase ?
           <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-dt`}>
             <span className="sr-only">نص التصميم</span>

@@ -18,6 +18,7 @@ import {
 } from '@/api/marketingContentApi'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import AssistAction from '../assist/AssistAction'
 import { PlatformMark, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
@@ -53,6 +54,25 @@ function CopyButton({ text, label }: { text: string | null; label: string }) {
   )
 }
 
+/**
+ * «تكييف النص للمنصة» for one version, only with `can.assist` (the caller already checked the text is editable by the user).
+ * `onUse` is the existing save path of the place it sits in (version draft, revision draft or a new revision).
+ */
+function AdaptAction({ piece, version, text, busy, onUse, onEdit }: { piece: Piece; version: Version; text: string; busy: boolean; onUse: (text: string) => Promise<boolean>; onEdit: (text: string) => void }) {
+  if (piece.can.assist.versions[version.platform] !== true) return null
+
+  return (
+    <AssistAction
+      label="تكييف النص للمنصة"
+      subject={`نسخة ${version.platform_label}`}
+      disabled={busy}
+      request={() => ({ kind: 'adapt', versionId: version.id, text })}
+      onUse={onUse}
+      onEdit={onEdit}
+    />
+  )
+}
+
 function VersionEditor({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
   const uid = useId()
   const [text, setText] = useState(version.text ?? '')
@@ -78,12 +98,23 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
     void detail.run(`version-${version.id}`, () => updateVersion(version.id, patch, version.lock_version), submit ? `حُفظ نص ${version.platform_label} وأُرسل للمراجعة.` : `حُفظ نص ${version.platform_label} كمسودة.`)
   }
 
+  // «استخدام الاقتراح»: the same draft PATCH as «حفظ كمسودة», text only (an unsaved format change stays unsaved).
+  const useSuggestion = async (suggestion: string) => {
+    const fresh = await detail.run(`version-${version.id}`, () => updateVersion(version.id, { text: suggestion, ai_assisted: true }, version.lock_version), `حُفظ الاقتراح في نص ${version.platform_label} كمسودة.`)
+    if (fresh) setText(suggestion)
+
+    return fresh !== null
+  }
+
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(false) }}>
-      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>
-        نص {version.platform_label}
+      <div className="grid gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+        </div>
         <textarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
-      </label>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-f`}>
           الصيغة
@@ -105,10 +136,11 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
   )
 }
 
-function RevisionEditor({ version, revision, detail }: { version: Version; revision: Revision | null; detail: PieceDetail }) {
+function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Piece; version: Version; revision: Revision | null; detail: PieceDetail; seed?: string }) {
   const uid = useId()
   const initial = revision?.text ?? version.text ?? ''
-  const [text, setText] = useState(initial)
+  // A suggestion taken with «تعديل» starts the new revision's text (unsaved, so the guard holds it).
+  const [text, setText] = useState(seed ?? initial)
   const key = revision ? `revision-${revision.id}` : `revision-new-${version.id}`
   const busy = detail.busy === key
   const dirty = text !== initial
@@ -123,12 +155,27 @@ function RevisionEditor({ version, revision, detail }: { version: Version; revis
     }
   }
 
+  // «استخدام الاقتراح» on a published text: the revision path (save the open revision, or create one), as a draft.
+  const useSuggestion = async (suggestion: string) => {
+    const fresh = await detail.run(
+      key,
+      () => (revision ? updateRevision(revision.id, suggestion, false, revision.lock_version, true) : createRevision(version.id, suggestion, false, version.lock_version, true)),
+      revision ? `حُفظ الاقتراح في مراجعة نص ${version.platform_label} كمسودة.` : `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`,
+    )
+    if (fresh) setText(suggestion)
+
+    return fresh !== null
+  }
+
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save(false) }}>
-      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>
-        النص المعدَّل
+      <div className="grid gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>النص المعدَّل</label>
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+        </div>
         <textarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
-      </label>
+      </div>
       <div className="flex flex-wrap justify-end gap-2">
         <EmcButton type="submit" variant="secondary" loading={busy} disabled={text.trim() === '' || (revision !== null && !dirty)}>
           {revision ? 'حفظ المراجعة كمسودة' : 'إنشاء المراجعة كمسودة'}
@@ -145,6 +192,7 @@ function RevisionEditor({ version, revision, detail }: { version: Version; revis
 
 function RevisionsSection({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
   const [creating, setCreating] = useState(false)
+  const [seed, setSeed] = useState<string | undefined>(undefined)
   const open = version.revisions.find((r) => r.id === version.open_revision_id) ?? null
   const history = version.revisions.filter((r) => r.id !== open?.id)
   const canCreate = piece.can.createRevision[version.platform] === true && open === null
@@ -160,7 +208,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
             <p className="text-[12px] text-ink-400">{open.author ? `كتبها ${open.author.name}` : ''}</p>
           </div>
           {open.changes_note && open.status === 'changes' && <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">مطلوب تعديل: {open.changes_note}</p>}
-          {open.can.edit ? <RevisionEditor key={open.id} version={version} revision={open} detail={detail} /> : <p className="whitespace-pre-wrap text-sm text-navy">{open.text}</p>}
+          {open.can.edit ? <RevisionEditor key={open.id} piece={piece} version={version} revision={open} detail={detail} /> : <p className="whitespace-pre-wrap text-sm text-navy">{open.text}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             {open.can.submit && !open.can.edit && (
               <EmcButton size="sm" variant="dark" loading={detail.busy === `rev-submit-${open.id}`} onClick={() => void detail.run(`rev-submit-${open.id}`, () => revisionAction(open.id, 'submit', open.lock_version), 'أُرسلت المراجعة للاعتماد.')}>
@@ -176,9 +224,24 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
         </div>
       )}
       {canCreate && !creating && (
-        <EmcButton size="sm" variant="secondary" onClick={() => setCreating(true)}>مراجعة النص المنشور</EmcButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <EmcButton size="sm" variant="secondary" onClick={() => setCreating(true)}>مراجعة النص المنشور</EmcButton>
+          <AdaptAction
+            piece={piece}
+            version={version}
+            text={version.text ?? ''}
+            busy={detail.busy === `revision-new-${version.id}`}
+            onUse={async (suggestion) =>
+              (await detail.run(`revision-new-${version.id}`, () => createRevision(version.id, suggestion, false, version.lock_version, true), `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`)) !== null
+            }
+            onEdit={(suggestion) => {
+              setSeed(suggestion)
+              setCreating(true)
+            }}
+          />
+        </div>
       )}
-      {canCreate && creating && <RevisionEditor version={version} revision={null} detail={detail} />}
+      {canCreate && creating && <RevisionEditor piece={piece} version={version} revision={null} detail={detail} seed={seed} />}
       {history.length > 0 && (
         <details className="text-[13px]">
           <summary className="cursor-pointer font-black text-ink-500">المراجعات السابقة ({history.length})</summary>
