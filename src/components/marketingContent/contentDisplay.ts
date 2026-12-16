@@ -93,6 +93,17 @@ export function formatDay(iso: string | null | undefined, timezone: string = vie
   return m ? m.dateLabel : ''
 }
 
+/**
+ * A program's start day: a date-only value («2026-07-07», no time yet) is that calendar day as written (never shifted by a zone);
+ * a full ISO instant is its day in Mecca time. '' when missing or unreadable.
+ */
+export function formatProgramDay(value: string | null | undefined): string {
+  if (!value) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDay(`${value}T12:00:00Z`, 'UTC')
+
+  return formatDay(value, MECCA_TIMEZONE)
+}
+
 /** The instant in the viewer's zone and, when it differs, in Mecca time. */
 export function dualClock(iso: string | null | undefined, timezone: string = viewerTimezone()): { local: string; mecca: string | null } {
   const local = formatAt(iso, timezone)

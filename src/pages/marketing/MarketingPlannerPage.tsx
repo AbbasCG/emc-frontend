@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
-import { CalendarRange, Download, FileUp, FolderPlus, ListPlus, Plus, RotateCcw, UsersRound } from 'lucide-react'
+import { Download, FileUp, FolderPlus, ListPlus, Plus, RotateCcw, UsersRound } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
@@ -287,12 +287,6 @@ export default function MarketingPlannerPage() {
     <DashboardPageShell
       title="مخطط المحتوى"
       description="القطع ونسخها لكل منصة، من الفكرة حتى النشر."
-      eyebrow={
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarRange className="size-3.5" aria-hidden />
-          الإعلام والتسويق
-        </span>
-      }
       density="compact"
       tabs={<MarketingTabs />}
       actions={

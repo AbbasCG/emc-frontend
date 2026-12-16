@@ -27,7 +27,8 @@ import { columnKeyboardCoordinates, dropDecision, isManual, plannerCollision, st
  * (true) in the dragged piece's `can.move` accept a drop; approved / scheduled / published / cancelled never do (they follow from
  * the versions or from cancelling). The drop target is the column really under the pointer (never the nearest accepting one): a
  * drop on a refused column is refused here with an Arabic reason and sends nothing. Every card also has a visible «الخطوة التالية» button, so dragging is never the only way.
- * Under 768px the board shows one column at a time with stage tabs (StatusBoard).
+ * Wide screens: every stage in ONE horizontal row that scrolls sideways (the pipeline reads in order). Under 768px the board shows
+ * one column at a time with stage tabs (StatusBoard). The whole card opens the piece; dragging starts only from its handle.
  */
 
 const A11Y_INSTRUCTIONS = {
@@ -149,7 +150,8 @@ export default function PlannerKanban({
       <StatusBoard
         ariaLabel="مراحل القطع"
         testId="planner-board"
-        minColumn="15rem"
+        layout="row"
+        minColumn="16rem"
         columns={stages.map((s) => {
           const list = byStage.get(s) ?? []
 

@@ -121,6 +121,19 @@ export function nextPlannedAt(piece: Piece): string | null {
   return times[0] ?? null
 }
 
+/**
+ * The date a planner card shows: the next planned publish time («النشر»), else the publish time proposed at creation («مقترح»),
+ * else the earliest of its text / design due dates («تسليم»); null when the piece has none.
+ */
+export function cardDate(piece: Piece): { label: string; iso: string } | null {
+  const planned = nextPlannedAt(piece)
+  if (planned) return { label: 'النشر', iso: planned }
+  if (piece.proposed_publish_at) return { label: 'مقترح', iso: piece.proposed_publish_at }
+  const due = [piece.content_due_at, piece.design_due_at].filter((d): d is string => Boolean(d)).sort()[0]
+
+  return due ? { label: 'تسليم', iso: due } : null
+}
+
 /** The column under the pointer; with no pointer (keyboard) or between columns, the column the card overlaps most. */
 export const plannerCollision: CollisionDetection = (args) => {
   const under = pointerWithin(args)

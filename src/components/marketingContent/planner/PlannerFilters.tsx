@@ -1,9 +1,10 @@
-import { useId } from 'react'
-import { RotateCcw } from 'lucide-react'
-import { PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { ProgressLabel } from '../ContentBits'
-import { countLabel, formatAt, MECCA_TIMEZONE, NOUNS, publishedOfLabel } from '../contentDisplay'
+import { PlatformName, ProgressLabel } from '../ContentBits'
+import { countLabel, formatAt, formatProgramDay, MECCA_TIMEZONE, NOUNS, publishedOfLabel } from '../contentDisplay'
+import FilterSelect, { type FilterOption } from './FilterSelect'
 import OverviewFilterChips from './OverviewFilterChips'
 import { activeFilterCount, PLANNER_VIEWS, type PlannerState, type PlannerView } from './plannerQuery'
 
@@ -106,6 +107,73 @@ export function CampaignStrip({
   )
 }
 
+/** Campaign options with the program's date as a second line, so two campaigns with the same title can be told apart. */
+function campaignOption(c: Campaign): FilterOption {
+  const when = formatProgramDay(c.program?.starts_at ?? c.program?.start_date)
+  const programTitle = c.item?.title || c.program?.title || ''
+  const program = programTitle && programTitle.trim() !== c.title.trim() ? programTitle : ''
+
+  return { value: String(c.id), label: c.title, sub: [program, when].filter(Boolean).join(' · ') || undefined }
+}
+
+/**
+ * «الحملة» with a typed search: the planner's campaigns at once, and the server's title search (GET /campaigns?search=) for the
+ * ones not loaded yet (debounced).
+ */
+function CampaignFilter({ value, campaigns, onChange }: { value: number | null; campaigns: Campaign[]; onChange: (id: number | null) => void }) {
+  const [query, setQuery] = useState('')
+  const [found, setFound] = useState<{ query: string; list: Campaign[] }>({ query: '', list: [] })
+  const q = query.trim()
+
+  useEffect(() => {
+    if (q.length < 2) return
+    const ctrl = new AbortController()
+    const t = window.setTimeout(() => {
+      fetchCampaigns({ search: q, per_page: 50 }, ctrl.signal).then(
+        (res) => setFound({ query: q, list: res.data }),
+        () => !ctrl.signal.aborted && setFound({ query: q, list: [] }),
+      )
+    }, 300)
+
+    return () => {
+      window.clearTimeout(t)
+      ctrl.abort()
+    }
+  }, [q])
+
+  const options = useMemo(() => {
+    const seen = new Set<number>()
+    const list = [...campaigns, ...(found.query === q ? found.list : [])].filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
+
+    return list.map(campaignOption)
+  }, [campaigns, found, q])
+  // A campaign chosen from a search answer stays named after the search is cleared.
+  const [chosen, setChosen] = useState<FilterOption | null>(null)
+  const withChosen = chosen && value !== null && String(value) === chosen.value && !options.some((o) => o.value === chosen.value) ? [chosen, ...options] : options
+
+  return (
+    <FilterSelect
+      label="الحملة"
+      allLabel="كل الحملات"
+      value={value ? String(value) : null}
+      options={withChosen}
+      searchable
+      searchPlaceholder="اكتب اسم الحملة…"
+      onSearch={setQuery}
+      loading={q.length >= 2 && found.query !== q}
+      onChange={(v) => {
+        setChosen(withChosen.find((o) => o.value === v) ?? null)
+        onChange(v ? Number(v) : null)
+      }}
+    />
+  )
+}
+
+/** «معلّقة» / «متأخرة» / «إظهار الملغاة»: the secondary filters, behind «مزيد من الفلاتر». */
+function secondaryCount(state: PlannerState): number {
+  return [state.onHold, state.late].filter((v) => v !== null).length + (state.showCancelled ? 1 : 0)
+}
+
 export default function PlannerFilters({
   state,
   campaigns,
@@ -121,25 +189,22 @@ export default function PlannerFilters({
 }) {
   const uid = useId()
   const count = activeFilterCount(state)
+  const secondary = secondaryCount(state)
+  // Open by itself when a secondary filter is on (a shared link with «المتأخرة فقط» shows why the list is short).
+  const [moreOpen, setMoreOpen] = useState(secondary > 0)
+  const platformOptions = useMemo<FilterOption[]>(() => PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p], render: <PlatformName platform={p} /> })), [])
+  const memberOptions = useMemo<FilterOption[]>(() => {
+    const list = members.map((m) => ({ value: String(m.id), label: m.name }))
+    if (state.owner && !members.some((m) => m.id === state.owner)) list.push({ value: String(state.owner), label: 'المسؤول المختار' })
+
+    return list
+  }, [members, state.owner])
 
   return (
     <form role="search" aria-label="تصفية القطع" onSubmit={(e) => e.preventDefault()} className="rounded-2xl bg-white p-3 ring-1 ring-ink-100">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-c`}>
-          الحملة
-          <select id={`${uid}-c`} className={selectClass} value={state.campaign ?? ''} onChange={(e) => onChange({ campaign: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">كل الحملات</option>
-            {campaigns.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-            {state.campaign && !campaigns.some((c) => c.id === state.campaign) && <option value={state.campaign}>الحملة المختارة</option>}
-          </select>
-        </label>
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-p`}>
-          المنصة
-          <select id={`${uid}-p`} className={selectClass} value={state.platform ?? ''} onChange={(e) => onChange({ platform: (e.target.value || null) as Platform | null })}>
-            <option value="">كل المنصات</option>
-            {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p]}</option>)}
-          </select>
-        </label>
+      <div className="grid grid-cols-2 items-end gap-2.5 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <CampaignFilter value={state.campaign} campaigns={campaigns} onChange={(campaign) => onChange({ campaign })} />
+        <FilterSelect label="المنصة" allLabel="كل المنصات" value={state.platform} options={platformOptions} onChange={(v) => onChange({ platform: (v || null) as Platform | null })} />
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-s`}>
           المرحلة
           <select id={`${uid}-s`} className={selectClass} value={state.stage ?? ''} onChange={(e) => onChange({ stage: (e.target.value || null) as Stage | null })}>
@@ -147,44 +212,60 @@ export default function PlannerFilters({
             {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-o`}>
-          مسؤول المحتوى
-          <select id={`${uid}-o`} className={selectClass} value={state.owner ?? ''} onChange={(e) => onChange({ owner: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">الكل</option>
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            {state.owner && !members.some((m) => m.id === state.owner) && <option value={state.owner}>المسؤول المختار</option>}
-          </select>
-        </label>
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-h`}>
-          التعليق
-          <select id={`${uid}-h`} className={selectClass} value={triValue(state.onHold)} onChange={(e) => onChange({ onHold: triParse(e.target.value) })}>
-            <option value="">الكل</option>
-            <option value="1">المعلّقة فقط</option>
-            <option value="0">غير المعلّقة</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-l`}>
-          التأخر
-          <select id={`${uid}-l`} className={selectClass} value={triValue(state.late)} onChange={(e) => onChange({ late: triParse(e.target.value) })}>
-            <option value="">الكل</option>
-            <option value="1">المتأخرة فقط</option>
-            <option value="0">غير المتأخرة</option>
-          </select>
-        </label>
+        <FilterSelect
+          label="المسؤول"
+          allLabel="الكل"
+          value={state.owner ? String(state.owner) : null}
+          options={memberOptions}
+          searchable
+          searchPlaceholder="اكتب اسم المسؤول…"
+          onChange={(v) => onChange({ owner: v ? Number(v) : null })}
+        />
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          aria-controls={`${uid}-more`}
+          onClick={() => setMoreOpen((o) => !o)}
+          className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-black text-navy ring-1 ring-ink-200 hover:bg-ink-50 emc-focus-ring lg:col-span-1"
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          مزيد من الفلاتر{secondary > 0 ? ` (${secondary})` : ''}
+          <ChevronDown size={15} aria-hidden="true" className={cn('transition', moreOpen && 'rotate-180')} />
+        </button>
+      </div>
+      <div id={`${uid}-more`} hidden={!moreOpen} className="mt-2.5 rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100">
+        <div className="grid grid-cols-2 items-end gap-2.5 sm:grid-cols-3">
+          <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-h`}>
+            معلّقة
+            <select id={`${uid}-h`} className={selectClass} value={triValue(state.onHold)} onChange={(e) => onChange({ onHold: triParse(e.target.value) })}>
+              <option value="">الكل</option>
+              <option value="1">المعلّقة فقط</option>
+              <option value="0">غير المعلّقة</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-l`}>
+            متأخرة
+            <select id={`${uid}-l`} className={selectClass} value={triValue(state.late)} onChange={(e) => onChange({ late: triParse(e.target.value) })}>
+              <option value="">الكل</option>
+              <option value="1">المتأخرة فقط</option>
+              <option value="0">غير المتأخرة</option>
+            </select>
+          </label>
+          <label className="col-span-2 inline-flex min-h-[40px] items-center gap-2 text-[13px] font-bold text-ink-500 sm:col-span-1">
+            <input type="checkbox" checked={state.showCancelled} onChange={(e) => onChange({ showCancelled: e.target.checked })} className="h-4 w-4 rounded border-ink-300 accent-navy" />
+            إظهار الملغاة
+          </label>
+        </div>
       </div>
       <OverviewFilterChips state={state} members={members} onChange={onChange} />
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-        <label className="inline-flex items-center gap-2 text-[13px] font-bold text-ink-500">
-          <input type="checkbox" checked={state.showCancelled} onChange={(e) => onChange({ showCancelled: e.target.checked })} className="h-4 w-4 rounded border-ink-300 accent-navy" />
-          إظهار القطع الملغاة
-        </label>
-        {count > 0 && (
+      {count > 0 && (
+        <div className="mt-2.5 flex justify-end">
           <button type="button" onClick={onReset} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-[13px] font-black text-navy hover:bg-ink-50 emc-focus-ring">
             <RotateCcw size={14} aria-hidden="true" />
             إعادة ضبط التصفية ({count})
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </form>
   )
 }

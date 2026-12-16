@@ -12,6 +12,9 @@ import { cn } from '@/lib/utils'
  *    status with its count, so every state stays reachable without a clipped strip.
  *
  * Columns with no items still render (every state stays reachable, and an empty state is information).
+ *
+ * `layout="row"` (wide screens only): every column in ONE horizontal row of fixed-width columns that scrolls sideways inside the
+ * board (a pipeline read left-to-right in order, e.g. the content planner's stages), instead of wrapping onto more rows.
  */
 
 export interface StatusBoardColumn {
@@ -36,12 +39,14 @@ export default function StatusBoard({
   minColumn = '15.5rem',
   testId = 'status-board',
   emptyText = 'لا عناصر هنا',
+  layout = 'wrap',
 }: {
   columns: StatusBoardColumn[]
   ariaLabel: string
   minColumn?: string
   testId?: string
   emptyText?: string
+  layout?: 'wrap' | 'row'
 }) {
   const narrow = useMediaQuery(NARROW_BOARD_QUERY, false)
   const uid = useId()
@@ -120,9 +125,11 @@ export default function StatusBoard({
       role="group"
       aria-label={ariaLabel}
       data-testid={testId}
-      data-layout="grid"
-      className="grid min-w-0 gap-4"
-      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minColumn}), 1fr))` }}
+      data-layout={layout === 'row' ? 'row' : 'grid'}
+      // A sideways-scrolling row must be reachable by keyboard (arrow keys scroll it once focused).
+      tabIndex={layout === 'row' ? 0 : undefined}
+      className={layout === 'row' ? 'flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain rounded-2xl pb-2 emc-focus-ring' : 'grid min-w-0 gap-4'}
+      style={layout === 'row' ? undefined : { gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minColumn}), 1fr))` }}
     >
       {columns.map((c) => (
         <section
@@ -131,6 +138,7 @@ export default function StatusBoard({
           data-status={c.key}
           {...c.columnProps}
           className={cn('flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-slate-50/60', c.columnProps?.className, c.className)}
+          style={layout === 'row' ? { flex: `0 0 ${minColumn}`, width: minColumn } : undefined}
         >
           <header className="flex items-center justify-between gap-2 border-b border-slate-200/70 p-3">
             <h3 className="min-w-0 truncate text-xs font-black text-deepBlue">{c.label}</h3>
