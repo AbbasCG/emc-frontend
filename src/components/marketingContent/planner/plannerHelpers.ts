@@ -16,7 +16,7 @@ export const addContentHref = (search: string) => `${PLANNER_PATH}/new${search}`
 export const importHref = (search: string) => `${PLANNER_PATH}/import${search}`
 export const workshopPlanHref = (campaignId: number, search: string) => `${PLANNER_PATH}/campaigns/${campaignId}/workshop-plan${search}`
 
-export type PlannerWindow = { kind: 'piece'; id: number } | { kind: 'new' } | { kind: 'import' } | { kind: 'plan'; id: number }
+export type PlannerWindow = { kind: 'piece'; id: number } | { kind: 'new' } | { kind: 'import' } | { kind: 'plan'; id: number } | { kind: 'results'; id: number }
 
 /** Which window a planner address opens (null = the planner alone). Ids are digits only. */
 export function plannerWindowOf(pathname: string): PlannerWindow | null {
@@ -28,6 +28,8 @@ export function plannerWindowOf(pathname: string): PlannerWindow | null {
   if (m) return { kind: 'piece', id: Number(m[1]) }
   m = /^\/campaigns\/(\d{1,10})\/workshop-plan$/.exec(rest)
   if (m) return { kind: 'plan', id: Number(m[1]) }
+  m = /^\/campaigns\/(\d{1,10})\/results$/.exec(rest)
+  if (m) return { kind: 'results', id: Number(m[1]) }
 
   return null
 }
@@ -36,14 +38,14 @@ export function plannerWindowOf(pathname: string): PlannerWindow | null {
 export function windowKey(w: PlannerWindow | null): string | null {
   if (!w) return null
 
-  return w.kind === 'piece' || w.kind === 'plan' ? `${w.kind}:${w.id}` : w.kind
+  return w.kind === 'piece' || w.kind === 'plan' || w.kind === 'results' ? `${w.kind}:${w.id}` : w.kind
 }
 
 export function parseWindowKey(key: string | null): PlannerWindow | null {
   if (!key) return null
   const [kind, id] = key.split(':')
   if (kind === 'new' || kind === 'import') return { kind }
-  if ((kind === 'piece' || kind === 'plan') && /^\d+$/.test(id ?? '')) return { kind, id: Number(id) }
+  if ((kind === 'piece' || kind === 'plan' || kind === 'results') && /^\d+$/.test(id ?? '')) return { kind, id: Number(id) }
 
   return null
 }

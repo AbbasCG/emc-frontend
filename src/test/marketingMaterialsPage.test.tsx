@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   uploadMaterialImage: vi.fn(),
   downloadPresenterPhoto: vi.fn(),
   fetchRegistrationSourceReport: vi.fn(),
+  fetchMaterialLinks: vi.fn(),
+  setMaterialLinkActive: vi.fn(),
 }))
 vi.mock('@/api/marketingMaterialsApi', async (orig) => ({ ...(await orig<object>()), ...api }))
 
@@ -85,6 +87,7 @@ beforeEach(() => {
   Object.values(toasts).forEach((f) => f.mockReset())
   clipboard.copyText.mockReset()
   api.fetchRegistrationSourceReport.mockResolvedValue(null)
+  api.fetchMaterialLinks.mockResolvedValue({ links: [], can: null, attributionWindowDays: 30, results: null })
   Object.assign(URL, { createObjectURL, revokeObjectURL })
 })
 

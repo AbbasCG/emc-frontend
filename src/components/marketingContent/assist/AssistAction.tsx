@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
-import { requestAssist, type AssistRequest, type AssistSuggestion } from '@/api/marketingAssistApi'
+import { LINK_KIND_LABELS, requestAssist, type AssistRequest, type AssistSuggestion } from '@/api/marketingAssistApi'
 import { toContentError } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { useAssistOff } from './assistState'
@@ -71,7 +71,14 @@ function SuggestionBody({ data }: { data: AssistSuggestion }) {
             {data.facts.map((f) => (
               <div key={f.key} className="contents">
                 <dt className="font-black text-ink-500">{f.label}</dt>
-                <dd className="min-w-0 break-words font-bold text-navy" dir="auto">{f.value}</dd>
+                <dd className="min-w-0 break-words font-bold text-navy">
+                  <span dir="auto">{f.value}</span>
+                  {f.key === 'link' && f.linkKind && (
+                    <span className="ms-2 inline-flex rounded-full bg-ink-50 px-2 py-0.5 align-middle text-[11px] font-black text-ink-600 ring-1 ring-ink-100" data-testid="assist-link-kind">
+                      {LINK_KIND_LABELS[f.linkKind]}
+                    </span>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>

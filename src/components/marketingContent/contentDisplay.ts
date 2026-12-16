@@ -164,6 +164,8 @@ export const NOUNS = {
   version: { one: 'نسخة', two: 'نسختان', twoAcc: 'نسختين', few: 'نسخ', many: 'نسخة' },
   row: { one: 'صف', two: 'صفان', twoAcc: 'صفين', few: 'صفوف', many: 'صفًا', masculine: true },
   campaign: { one: 'حملة', two: 'حملتان', twoAcc: 'حملتين', few: 'حملات', many: 'حملة' },
+  program: { one: 'برنامج', two: 'برنامجان', twoAcc: 'برنامجين', few: 'برامج', many: 'برنامجًا', masculine: true },
+  day: { one: 'يوم', two: 'يومان', twoAcc: 'يومين', few: 'أيام', many: 'يومًا', masculine: true },
 } satisfies Record<string, CountForms>
 
 /** 'nom' after a passive verb («أُنشئت قطعتان»); 'acc' after a verb noun or a preposition («استيراد مسودتين», «من نسختين»). */

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import apiClient from './axios'
+import { normalizeCampaignResults, rateOrNull, SOURCE_LABELS, type ResultsBlock } from './marketingResultsApi'
 
 /**
  * «مواد النشر والروابط» (media & marketing) and the «مصدر رابط التسجيل» report.
@@ -11,7 +12,7 @@ import apiClient from './axios'
 const silent = { skipErrorToast: true as const }
 
 export type MaterialType = 'workshop' | 'course' | 'path'
-export type PlatformKey = 'whatsapp' | 'instagram' | 'telegram' | 'linkedin' | 'tiktok'
+export type PlatformKey = 'whatsapp' | 'instagram' | 'telegram' | 'linkedin' | 'tiktok' | 'facebook'
 export type RegistrationState = 'open' | 'closed' | 'none'
 
 export const MATERIAL_TYPES: readonly MaterialType[] = ['workshop', 'course', 'path']
@@ -25,6 +26,8 @@ export interface MaterialAbilities {
   manage_images: boolean
   manage_links: boolean
   view_registration_sources: boolean
+  /** Activate / deactivate a platform link: the marketing manager only. */
+  activate_links?: boolean
 }
 
 export interface MaterialLink {
@@ -33,6 +36,16 @@ export interface MaterialLink {
   code: string | null
   url: string | null
   created_at: string | null
+  /** The fields below come with the links list (GET …/links); an older answer leaves them out. */
+  exists?: boolean
+  /** null: no link for this platform yet. A deactivated link still opens the page but attributes new registrations to «الرابط العام». */
+  active?: boolean | null
+  deactivated_at?: string | null
+  deactivated_by?: { id: number; name: string } | null
+  /** null when the viewer may not see results (`can.viewResults`). */
+  registrations?: number | null
+  attendees?: number | null
+  attendance_rate?: number | null
 }
 
 export interface MaterialItem {
@@ -79,7 +92,49 @@ export interface MaterialDetailResponse {
   meta: { platforms: MaterialPlatform[]; abilities: MaterialAbilities }
 }
 
-export const NO_ABILITIES: MaterialAbilities = { manage_images: false, manage_links: false, view_registration_sources: false }
+export const NO_ABILITIES: MaterialAbilities = { manage_images: false, manage_links: false, view_registration_sources: false, activate_links: false }
+
+type Raw = Record<string, unknown>
+const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
+const textOr = (v: unknown, fallback: string | null): string | null => (typeof v === 'string' && v.trim() !== '' ? v : fallback)
+const countOrNull = (v: unknown): number | null =>
+  v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.trunc(Number(v)))
+
+/** One link row read defensively (the list, a create, an activate / deactivate answer). */
+export function normalizeMaterialLink(v: unknown): MaterialLink | null {
+  if (!isObj(v)) return null
+  const platform = textOr(v.platform, null)
+  if (!platform) return null
+  const code = textOr(v.code, null)
+  const by = isObj(v.deactivated_by) && Number.isInteger(Number(v.deactivated_by.id)) ? v.deactivated_by : null
+  const exists = typeof v.exists === 'boolean' ? v.exists : code !== null
+
+  return {
+    platform,
+    platform_label: textOr(v.platform_label, null) ?? SOURCE_LABELS[platform] ?? platform,
+    code,
+    url: textOr(v.url, null),
+    created_at: textOr(v.created_at, null),
+    exists,
+    active: !exists ? null : typeof v.active === 'boolean' ? v.active : true,
+    deactivated_at: textOr(v.deactivated_at, null),
+    deactivated_by: by ? { id: Number(by.id), name: textOr(by.name, null) ?? 'عضو' } : null,
+    registrations: countOrNull(v.registrations),
+    attendees: countOrNull(v.attendees),
+    attendance_rate: rateOrNull(v.attendance_rate),
+  }
+}
+
+function normalizeAbilities(v: unknown): MaterialAbilities {
+  const r = isObj(v) ? v : {}
+
+  return {
+    manage_images: r.manage_images === true,
+    manage_links: r.manage_links === true,
+    view_registration_sources: r.view_registration_sources === true,
+    activate_links: r.activate_links === true,
+  }
+}
 
 /** `workshop:12` → `{type, id}`; anything else → null (a hand-typed deep link never reaches the API). */
 export function parseMaterialKey(raw: string | null | undefined): { type: MaterialType; id: number } | null {
@@ -122,7 +177,7 @@ export async function fetchMaterials(params: {
       per_page: meta.per_page ?? query.per_page,
       total: meta.total ?? 0,
       platforms: meta.platforms ?? [],
-      abilities: { ...NO_ABILITIES, ...(meta.abilities ?? {}) },
+      abilities: normalizeAbilities(meta.abilities),
       link_query_param: meta.link_query_param ?? 'via',
     },
   }
@@ -134,27 +189,73 @@ export async function fetchMaterial(type: MaterialType, id: number): Promise<Mat
 
   return {
     data: body.data,
-    meta: { platforms: body.meta?.platforms ?? [], abilities: { ...NO_ABILITIES, ...(body.meta?.abilities ?? {}) } },
+    meta: { platforms: body.meta?.platforms ?? [], abilities: normalizeAbilities(body.meta?.abilities) },
   }
 }
 
-export async function fetchMaterialLinks(type: MaterialType, id: number): Promise<MaterialLink[]> {
-  const res = await apiClient.get(`/marketing/materials/${type}/${id}/links`, silent)
-  const rows = (res.data as { data?: MaterialLink[] }).data
-
-  return Array.isArray(rows) ? rows : []
+export interface MaterialLinksCan {
+  manageLinks: boolean
+  /** The marketing manager only. */
+  activateLinks: boolean
+  viewResults: boolean
 }
 
-/** The ONE link of this item for that platform (created the first time, the same one afterwards). */
+export interface MaterialLinksResponse {
+  links: MaterialLink[]
+  /** null with an older answer (no `meta.can`): the caller keeps the item's abilities. */
+  can: MaterialLinksCan | null
+  attributionWindowDays: number | null
+  /** The program's full results (no campaign); null when the viewer may not see them or the answer has none. */
+  results: ResultsBlock | null
+}
+
+/** One row per platform with its state and (for those allowed) its registrations and attendance, and the window shown to staff. */
+export async function fetchMaterialLinks(type: MaterialType, id: number): Promise<MaterialLinksResponse> {
+  const res = await apiClient.get(`/marketing/materials/${type}/${id}/links`, silent)
+  const body = (isObj(res.data) ? res.data : {}) as Raw
+  const meta = isObj(body.meta) ? body.meta : null
+  const can = meta && isObj(meta.can) ? meta.can : null
+  const days = meta ? countOrNull(meta.attribution_window_days) : null
+  const results = meta && isObj(meta.results) ? normalizeCampaignResults(meta.results) : null
+
+  return {
+    links: (Array.isArray(body.data) ? body.data : []).map(normalizeMaterialLink).filter((l): l is MaterialLink => l !== null),
+    can: can ? { manageLinks: can.manageLinks === true, activateLinks: can.activateLinks === true, viewResults: can.viewResults === true } : null,
+    attributionWindowDays: days && days > 0 ? days : null,
+    results: results && results.available ? results : null,
+  }
+}
+
+function linkFrom(body: unknown, platform: string): MaterialLink {
+  const data = isObj(body) ? body.data : null
+
+  return normalizeMaterialLink(data) ?? { platform, platform_label: SOURCE_LABELS[platform] ?? platform, code: null, url: null, created_at: null }
+}
+
+/** The ONE link of this item for that platform (created the first time, the same one afterwards — never re-activated). */
 export async function createMaterialLink(
   type: MaterialType,
   id: number,
   platform: string,
 ): Promise<{ created: boolean; link: MaterialLink }> {
   const res = await apiClient.post(`/marketing/materials/${type}/${id}/links`, { platform }, silent)
-  const body = res.data as { created?: boolean; data: MaterialLink }
 
-  return { created: body.created === true, link: body.data }
+  return { created: isObj(res.data) && res.data.created === true, link: linkFrom(res.data, platform) }
+}
+
+/**
+ * Activate or deactivate this item's link for a platform (the marketing manager only). `changed: false` = it already was in that state.
+ * A deactivated link keeps opening the page; new registrations through it count under «الرابط العام».
+ */
+export async function setMaterialLinkActive(
+  type: MaterialType,
+  id: number,
+  platform: string,
+  active: boolean,
+): Promise<{ changed: boolean; link: MaterialLink }> {
+  const res = await apiClient.post(`/marketing/materials/${type}/${id}/links/${encodeURIComponent(platform)}/${active ? 'activate' : 'deactivate'}`, {}, silent)
+
+  return { changed: isObj(res.data) && res.data.changed === true, link: linkFrom(res.data, platform) }
 }
 
 /**

@@ -918,6 +918,8 @@ function App() {
                   <Route path="/dashboard/marketing/planner/new" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/import" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  {/* «نتائج الحملة»: a window over the planner, opened from its campaign bar and from the overview's campaign rows. */}
+                  <Route path="/dashboard/marketing/planner/campaigns/:campaignId/results" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/programs/insights" element={<Suspense fallback={<RouteFallback />}><ProgramsInsightsPage /></Suspense>} />
                   <Route path="/dashboard/quality/insights" element={<Suspense fallback={<RouteFallback />}><QualityInsightsPage /></Suspense>} />
                   </Route>

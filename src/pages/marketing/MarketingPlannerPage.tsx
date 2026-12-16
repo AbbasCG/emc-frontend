@@ -35,6 +35,7 @@ import {
   type PlannerState,
 } from '@/components/marketingContent/planner/plannerQuery'
 import { usePieceMove } from '@/components/marketingContent/planner/usePieceMove'
+import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
 import { useMarketingMembers } from '@/components/marketingContent/useMarketingMembers'
 import {
   exportPlan,
@@ -55,6 +56,7 @@ import { countLabel, NOUNS } from '@/components/marketingContent/contentDisplay'
 const AddContentDialog = lazy(() => import('@/components/marketingContent/addContent/AddContentDialog'))
 const WorkshopPlanDialog = lazy(() => import('@/components/marketingContent/workshopPlan/WorkshopPlanDialog'))
 const ImportDialog = lazy(() => import('@/components/marketingContent/import/ImportDialog'))
+const CampaignResultsDialog = lazy(() => import('@/components/marketingContent/results/CampaignResultsDialog'))
 
 /**
  * «مخطط المحتوى» (/dashboard/marketing/planner). Campaign strip, filters in the URL, three views (stage board, list, month), and
@@ -334,6 +336,7 @@ export default function MarketingPlannerPage() {
           selected={state.campaign}
           onSelect={(c) => update({ campaign: c })}
           onWorkshopPlan={(id) => openWindow(workshopPlanHref(id, search))}
+          onResults={(id) => openWindow(campaignResultsHref(id, search))}
           loading={campaignsLoading}
         />
         <PlannerFilters state={state} campaigns={campaigns} members={members} onChange={update} onReset={() => update({ ...DEFAULT_PLANNER_STATE, view: state.view, month: state.month })} />
@@ -443,6 +446,7 @@ export default function MarketingPlannerPage() {
             closeSignal={closeSignal}
           />
         )}
+        {shown?.kind === 'results' && <CampaignResultsDialog key={shown.id} campaignId={shown.id} onClose={closeWindow} />}
         {shown?.kind === 'import' && <ImportDialog canImport={canKnown ? can.import : null} onClose={closeWindow} onImported={refreshAll} onGuardChange={setWindowGuard} closeSignal={closeSignal} />}
       </Suspense>
     </DashboardPageShell>

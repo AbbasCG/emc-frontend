@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertTriangle, CheckCircle2, Clock3, UserX, Users } from 'lucide-react'
-import type { OverviewFilter, OverviewIndicators as Indicators } from '@/api/marketingOverviewApi'
+import { AlertTriangle, CheckCircle2, Clock3, UserX } from 'lucide-react'
+import type { OverviewFilter, OverviewIndicators as Indicators, RegistrationsPeriod } from '@/api/marketingOverviewApi'
 import type { Platform } from '@/api/marketingContentApi'
 import { PLATFORM_LABELS } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { countLabel, type CountForms } from '../contentDisplay'
 import { indicatorHref, partsLabel, rateLabel } from './overviewModel'
+import RegistrationsBlock from './RegistrationsBlock'
 
 /**
  * The indicator row of «نظرة عامة»: waiting for review, overdue, unassigned (each a real link to the planner filtered to exactly the
- * counted pieces), the on-time publishing rate (a measure, no pieces to open), and the registrations block, which stays quiet until
- * the links and reports phase lands (`available: false` → a plain sentence, never numbers).
+ * counted pieces), the on-time publishing rate (a measure, no pieces to open), and the registrations block: real numbers by platform,
+ * each opening «نتائج الحملة» with the same scope, or a plain sentence while `available: false` (never numbers).
  */
 
 type Base = { campaign?: number | null; platform?: Platform | null }
@@ -88,7 +89,7 @@ function SubLink({ href, children }: { href: string | null; children: ReactNode 
   )
 }
 
-export default function OverviewIndicators({ indicators, base }: { indicators: Indicators; base: Base }) {
+export default function OverviewIndicators({ indicators, base, onRegistrationsPeriod = () => {} }: { indicators: Indicators; base: Base; onRegistrationsPeriod?: (period: RegistrationsPeriod) => void }) {
   const href = (f: OverviewFilter | null) => indicatorHref(f, base)
   const { awaitingReview: review, overdue, unassigned, onTime, registrations } = indicators
   const overdueParts = partsLabel([
@@ -153,13 +154,7 @@ export default function OverviewIndicators({ indicators, base }: { indicators: I
         icon={<CheckCircle2 size={16} />}
         sub={onTime.published > 0 ? `في موعده: ${onTime.onTime} من ${onTime.published} · آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}` : `لا نشر في آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}`}
       />
-      <div className={cn('col-span-2 flex flex-wrap items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3 ring-1 ring-ink-100', unassigned ? 'lg:col-span-4' : 'lg:col-span-3')} role="note" aria-label="التسجيلات من روابط المنصات">
-        <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-ink-400 ring-1 ring-ink-100"><Users size={16} /></span>
-        <span className="text-[13px] font-black text-ink-500">التسجيلات والحضور من روابط المنصات</span>
-        <span className="text-[12px] font-bold text-ink-400">
-          {registrations.available ? (registrations.note ?? 'تُعرض في «نتائج الحملات».') : 'تُربط بعد اكتمال مرحلة الروابط والتقارير'}
-        </span>
-      </div>
+      <RegistrationsBlock registrations={registrations} onPeriod={onRegistrationsPeriod} className={unassigned ? 'lg:col-span-4' : 'lg:col-span-3'} />
     </section>
   )
 }

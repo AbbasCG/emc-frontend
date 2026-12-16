@@ -23,7 +23,7 @@ import { UNDER_REVIEW_LABEL, UNDER_REVIEW_NOTICE } from '@/utils/publicCourseDet
 import { absolutePublicUrl, learningPathPublicPath } from '@/utils/programLinks'
 import toast from '@/lib/toast'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
-import { forgetViaCode, rememberViaFromVisit } from '@/utils/registrationSource'
+import { captureViaVisit } from '@/api/sourceClaimsApi'
 
 /**
  * EMC-WEB-001 §6.2 — the track detail template.
@@ -48,7 +48,8 @@ export default function LearningPathDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, isLoading: authLoading } = useAuth()
+  const claimsSignedIn = !authLoading && Boolean(user)
   const [path, setPath] = useState<LearningPath | null>(null)
   const [loading, setLoading] = useState(true)
   const [enrollStatus, setEnrollStatus] = useState<EnrollmentStatus>({ enrolled: false, enrollment: null })
@@ -91,12 +92,8 @@ export default function LearningPathDetail() {
   const pathId = path?.id
   const locationSearch = location.search
   useEffect(() => {
-    if (typeof pathId === 'number') rememberViaFromVisit('path', pathId, locationSearch)
-  }, [pathId, locationSearch])
-  // enrolled now (a paid enrolment confirmed after Stripe, or one made elsewhere): nothing left to carry
-  useEffect(() => {
-    if (enrollStatus.enrolled && typeof pathId === 'number') forgetViaCode('path', pathId)
-  }, [enrollStatus.enrolled, pathId])
+    if (typeof pathId === 'number') captureViaVisit('path', pathId, locationSearch, claimsSignedIn)
+  }, [pathId, locationSearch, claimsSignedIn])
 
   /** Imperative re-check after enrolling — called from an event handler. */
   const refreshEnrollStatus = useCallback(async () => {

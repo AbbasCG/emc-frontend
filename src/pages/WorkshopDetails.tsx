@@ -12,9 +12,9 @@ import { sameSlug, workshopOpensProgramPage } from '@/utils/programLinks'
 import {
   enteredOnProgramPage,
   rememberRegistrationSourceFromVisit,
-  rememberViaFromVisit,
   sourceFromPublicPageVisit,
 } from '@/utils/registrationSource'
+import { captureViaVisit } from '@/api/sourceClaimsApi'
 import { fetchStudentRegistrations } from '@/api/studentApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
@@ -53,7 +53,8 @@ export default function WorkshopDetailsPage() {
   /** The canonical slug the API named, with the route slug it was loaded for (an older answer never moves the address). */
   const [canonical, setCanonical] = useState<{ forSlug: string; slug: string } | null>(null)
   const movedFromSlug = useRef<string | null>(null)
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user, isLoading: authLoading } = useAuth()
+  const claimsSignedIn = !authLoading && Boolean(user)
   const enrollRef = useRef<HTMLDivElement>(null)
   const nowMs = useNow()
 
@@ -123,8 +124,8 @@ export default function WorkshopDetailsPage() {
   // the older workshop page register through that course id); the register / checkout call sends it as `source_code`
   const workshopCourseId = workshop?.course_id
   useEffect(() => {
-    if (typeof workshopCourseId === 'number' && workshopCourseId > 0) rememberViaFromVisit('course', workshopCourseId, locationSearch)
-  }, [workshopCourseId, locationSearch])
+    if (typeof workshopCourseId === 'number' && workshopCourseId > 0) captureViaVisit('course', workshopCourseId, locationSearch, claimsSignedIn)
+  }, [workshopCourseId, locationSearch, claimsSignedIn])
 
   // Clear the enrolment flag during render when the viewer signs out or the workshop
   // loses its course, then let the effect below only handle the fetching case.

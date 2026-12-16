@@ -5,7 +5,7 @@ import { AlertCircle, Ban, CalendarClock, CheckCircle2, Clock, Copy, ExternalLin
 import PublicSeo from '@/components/public/PublicSeo'
 import TimezonePrompt from '@/components/profile/TimezonePrompt'
 import TimezoneSelect from '@/components/profile/TimezoneSelect'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth, useOptionalAuth } from '@/contexts/AuthContext'
 import { saveProfileTimezone } from '@/api/profileApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { resendMyVerification } from '@/api/authApi'
@@ -18,7 +18,8 @@ import {
 } from '@/api/programJourneyApi'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { useProgramJoin } from '@/hooks/useProgramJoin'
-import { rememberRegistrationSourceFromVisit, rememberViaFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
+import { rememberRegistrationSourceFromVisit, sourceFromProgramPageSearch } from '@/utils/registrationSource'
+import { captureViaVisit } from '@/api/sourceClaimsApi'
 import { displayProgramUrl, programPath, programUrl, publicProgramPath, sameSlug } from '@/utils/programLinks'
 import { rememberAfterVerify } from '@/utils/afterVerifyReturn'
 import { safeEnrollmentRedirect } from '@/utils/enrollmentRedirect'
@@ -151,6 +152,9 @@ export default function ProgramSharePage() {
   const location = useLocation()
   const navigate = useNavigate()
   const here = location.pathname + location.search
+  const auth = useOptionalAuth()
+  // the session is known (not a stale local hint): only then may a `?via=` view hand the stored claim to the server
+  const claimsSignedIn = Boolean(auth && !auth.isLoading && auth.user)
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [reload, setReload] = useState(0)
   /** A zone the visitor just saved: it replaces the one the share was loaded with, without waiting for a refetch. */
@@ -193,9 +197,9 @@ export default function ProgramSharePage() {
   // a registration that starts from this page (on the course page it links to) records where the visitor came in from
   useEffect(() => {
     if (programId > 0) rememberRegistrationSourceFromVisit(programId, sourceFromProgramPageSearch(search))
-    // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) is remembered for THIS program; its registration sends it as `source_code`
-    if (programId > 0) rememberViaFromVisit('course', programId, search)
-  }, [programId, search])
+    // «مصدر رابط التسجيل»: the first platform link (`?via=CODE`) opened for THIS program is its claim; its registration sends it
+    if (programId > 0) captureViaVisit('course', programId, search, claimsSignedIn)
+  }, [programId, search, claimsSignedIn])
 
   // Someone who must verify their email will leave for their inbox: remember where to come back to.
   useEffect(() => {

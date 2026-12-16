@@ -84,7 +84,11 @@ export function AttentionList({ items, base }: { items: AttentionItem[]; base: B
   )
 }
 
-export function CampaignProgressList({ rows, base }: { rows: CampaignProgressRow[]; base: Base }) {
+/**
+ * `resultsHref`: «نتائج الحملة» of a row (null = no link). Its own link beside the title link, never nested; closing the window comes
+ * back here.
+ */
+export function CampaignProgressList({ rows, base, resultsHref }: { rows: CampaignProgressRow[]; base: Base; resultsHref?: (id: number) => string | null }) {
   if (rows.length === 0) return <Empty>لا حملات نشطة فيها قطع بعد.</Empty>
 
   return (
@@ -122,6 +126,16 @@ export function CampaignProgressList({ rows, base }: { rows: CampaignProgressRow
               {c.program?.startsAt && <span>{meccaNlAt(c.program.startsAt)}{c.program.startConfirmed ? '' : ' (غير معتمد)'}</span>}
             </span>
             {inFlight.length > 0 && <span className="mt-0.5 block text-[12px] font-bold text-ink-400">{inFlight.join(' · ')}</span>}
+            {resultsHref?.(c.id) && (
+              <Link
+                to={resultsHref(c.id) as string}
+                state={{ fromPlanner: true }}
+                aria-label={`نتائج الحملة: ${c.title}`}
+                className="relative z-10 mt-1.5 inline-flex rounded-md text-[12px] font-black text-brand-700 hover:underline emc-focus-ring"
+              >
+                نتائج الحملة
+              </Link>
+            )}
           </li>
         )
       })}

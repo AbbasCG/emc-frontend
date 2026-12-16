@@ -34,10 +34,10 @@ import type { PieceDetail } from './usePieceDetail'
 const areaClass =
   'min-h-[160px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold leading-relaxed text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
 
-async function copyText(text: string) {
+async function copyText(text: string, done = 'نُسخ النص.') {
   try {
     await navigator.clipboard.writeText(text)
-    successToast('نُسخ النص.')
+    successToast(done)
   } catch {
     errorToast('تعذّر نسخ النص؛ حدّده وانسخه يدويًا.')
   }
@@ -51,6 +51,40 @@ function CopyButton({ text, label }: { text: string | null; label: string }) {
       <Copy size={14} aria-hidden="true" />
       نسخ النص
     </button>
+  )
+}
+
+/**
+ * The link to publish with this version (contract §5): the platform's own `?via=` link (its registrations count for the platform), or
+ * the plain public page when the platform has no active link (counted as «الرابط العام»). Nothing when there is no public page.
+ */
+function VersionLinkBlock({ version }: { version: Version }) {
+  const link = version.link
+  if (!link) return null
+  const platform = link.kind === 'platform'
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
+      <span className="text-[12px] font-black text-ink-500">رابط النشر</span>
+      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-black ring-1', platform ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-600 ring-ink-200')}>
+        {platform ? `رابط ${version.platform_label} (?via=)` : 'الصفحة العامة'}
+      </span>
+      <span className="min-w-0 flex-1 break-all font-latin text-[12px] font-bold text-navy" dir="ltr">{link.url}</span>
+      <button
+        type="button"
+        onClick={() => void copyText(link.url, 'نُسخ الرابط.')}
+        aria-label={`نسخ رابط النشر لـ${version.platform_label}`}
+        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-white hover:text-navy emc-focus-ring"
+      >
+        <Copy size={14} aria-hidden="true" />
+        نسخ الرابط
+      </button>
+      {!platform && (
+        <p className="w-full text-[11px] font-bold text-ink-400">
+          لا رابط مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله في «مواد النشر والروابط».
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -317,6 +351,8 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
           )}
         </div>
       </div>
+
+      <VersionLinkBlock version={version} />
 
       {version.base_changed_since_approval && (
         <p role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">

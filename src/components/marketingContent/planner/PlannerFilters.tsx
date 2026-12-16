@@ -44,12 +44,15 @@ export function CampaignStrip({
   selected,
   onSelect,
   onWorkshopPlan,
+  onResults,
   loading,
 }: {
   campaigns: Campaign[]
   selected: number | null
   onSelect: (id: number | null) => void
   onWorkshopPlan: (id: number) => void
+  /** «نتائج الحملة»: shown for a campaign whose `can.viewResults` is true. */
+  onResults?: (id: number) => void
   loading: boolean
 }) {
   if (!loading && campaigns.length === 0) return null
@@ -72,6 +75,16 @@ export function CampaignStrip({
                 </span>
                 {c.progress && <ProgressLabel {...c.progress} label={publishedOfLabel(c.progress.published, c.progress.active)} />}
               </button>
+              {onResults && c.can.viewResults && (
+                <button
+                  type="button"
+                  onClick={() => onResults(c.id)}
+                  aria-label={`نتائج الحملة: ${c.title}`}
+                  className="min-h-[34px] rounded-xl bg-white px-3 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
+                >
+                  نتائج الحملة
+                </button>
+              )}
               {c.can.workshopPlan && (
                 <button
                   type="button"

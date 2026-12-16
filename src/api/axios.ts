@@ -147,8 +147,9 @@ apiClient.interceptors.response.use(
       console.log('LMS API ERROR', error.config?.method, error.config?.url, error.response?.status, error.response?.data)
     }
 
-    // 401: restore impersonation backup if active, otherwise clear session
-    if (status === 401 && !isAuthAttempt) {
+    // 401: restore impersonation backup if active, otherwise clear session.
+    // `skipAuthRedirect`: a background call (source claims) whose 401 must not clear the session or leave the page.
+    if (status === 401 && !isAuthAttempt && !error.config?.skipAuthRedirect) {
       const impersonating = sessionStorage.getItem(IMPERSONATION_ACTIVE_KEY) === '1'
       const originalToken = sessionStorage.getItem(IMPERSONATION_ORIGINAL_TOKEN_KEY)?.trim()
       const originalUser = sessionStorage.getItem(IMPERSONATION_ORIGINAL_USER_KEY)

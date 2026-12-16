@@ -1,4 +1,5 @@
 import apiClient from '@/api/axios'
+import { rememberViaWindowFrom } from '@/utils/registrationSource'
 import { unwrapData } from '@/api/unwrap'
 import { normalizePublicCertificateName } from '@/utils/programCertificateAvailability'
 import { toProgramJoinPath } from '@/utils/programJoinPath'
@@ -293,6 +294,7 @@ export async function fetchPublicWorkshopBySlug(slug: string): Promise<{ worksho
 
   try {
     const res = await apiClient.get<unknown>(`/workshops/${encodeURIComponent(key)}`, silent)
+    rememberViaWindowFrom(res.data) // the platform-link window the visitor's claims are kept for
     const inner = unwrapData<unknown>(res.data)
     const row =
       inner && typeof inner === 'object' && !Array.isArray(inner) ?

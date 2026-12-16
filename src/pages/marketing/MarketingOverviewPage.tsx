@@ -8,7 +8,8 @@ import OverviewIndicators from '@/components/marketingContent/overview/OverviewI
 import { AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
 import { attentionCountLabel, calendarHref, shiftDay, todayIn, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
-import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
+import { fetchOverview, type Overview, type RegistrationsPeriod } from '@/api/marketingOverviewApi'
+import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Platform } from '@/api/marketingContentApi'
 
 /**
@@ -51,6 +52,7 @@ export default function MarketingOverviewPage() {
   const rawPlatform = params.get('platform')
   const platform = rawPlatform && (PLATFORMS as readonly string[]).includes(rawPlatform) ? (rawPlatform as Platform) : null
   const base = useMemo(() => ({ campaign, platform }), [campaign, platform])
+  const registrationsPeriod: RegistrationsPeriod = params.get('reg') === 'week' ? 'week' : 'all'
 
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -58,7 +60,7 @@ export default function MarketingOverviewPage() {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchOverview({ tz, weekOf, campaign, platform }, ctrl.signal)
+    fetchOverview({ tz, weekOf, campaign, platform, registrationsPeriod }, ctrl.signal)
       .then((data) => {
         if (!ctrl.signal.aborted) setLoad({ state: 'ready', data })
       })
@@ -67,7 +69,7 @@ export default function MarketingOverviewPage() {
       })
 
     return () => ctrl.abort()
-  }, [tz, weekOf, campaign, platform, attempt])
+  }, [tz, weekOf, campaign, platform, registrationsPeriod, attempt])
 
   // The campaign picker lists the active campaigns (not only the ones of the current answer, which a campaign filter narrows).
   // The server pages at most 50 per request, so every page is read (bounded).
@@ -115,6 +117,9 @@ export default function MarketingOverviewPage() {
     if (next) setParam('week', next)
   }
   const filtersOn = campaign !== null || platform !== null
+  // «نتائج الحملة» from a campaign row opens with the registrations block's scope (all time, or the selected week) in the viewer's zone.
+  const regRange = data?.indicators.registrations.range ?? null
+  const resultsScope = registrationsPeriod === 'week' && regRange ? { from: regRange.from, to: regRange.to, tz: regRange.tz } : { tz }
 
   return (
     <DashboardPageShell
@@ -194,13 +199,17 @@ export default function MarketingOverviewPage() {
         )}
         {data && (
           <>
-            <OverviewIndicators indicators={team ? data.indicators : { ...data.indicators, unassigned: null }} base={base} />
+            <OverviewIndicators
+              indicators={team ? data.indicators : { ...data.indicators, unassigned: null }}
+              base={base}
+              onRegistrationsPeriod={(p) => setParam('reg', p === 'week' ? 'week' : null)}
+            />
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               <Panel id={`${uid}-att`} title="يحتاج تدخلك" count={attentionCountLabel(data.attention.length, data.attentionLimit)}>
                 <AttentionList items={data.attention} base={base} />
               </Panel>
               <Panel id={`${uid}-camp`} title="تقدم الحملات" count={data.campaigns.length}>
-                <CampaignProgressList rows={data.campaigns} base={base} />
+                <CampaignProgressList rows={data.campaigns} base={base} resultsHref={can?.viewResults ? (id) => campaignResultsHref(id, '', { ...resultsScope, platform }) : undefined} />
               </Panel>
             </div>
             <Panel

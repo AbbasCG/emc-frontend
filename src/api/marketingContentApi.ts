@@ -157,6 +157,12 @@ export interface ModuleCan {
   overview: boolean
   /** Sees the team blocks of «نظرة عامة» (unassigned, workload): the marketing manager or an assign holder. */
   overviewTeam: boolean
+  /** May create a program's platform link (the materials «روابط المنصات» rule). */
+  manageLinks: boolean
+  /** May activate / deactivate a platform link: the marketing manager only. */
+  activateLinks: boolean
+  /** May open «نتائج الحملة» (every module viewer). */
+  viewResults: boolean
   readOnly: boolean
 }
 
@@ -172,6 +178,9 @@ export const NO_MODULE_CAN: ModuleCan = {
   assist: false,
   overview: false,
   overviewTeam: false,
+  manageLinks: false,
+  activateLinks: false,
+  viewResults: false,
   readOnly: true,
 }
 
@@ -256,7 +265,13 @@ export interface Version {
   approved_at: string | null
   approved_by: Person | null
   base_changed_since_approval: boolean
+  /** The ACTIVE platform link of (campaign program, this platform), read live; null when there is none. */
   platform_link_id: number | null
+  /**
+   * The link to publish with this version (contract §5): that platform's `?via=` link (`kind: platform`), else the plain public page
+   * (`kind: public`); null when there is no public page or no program.
+   */
+  link: VersionLink | null
   lock_version: number
   open_revision_id: number | null
   /** Detail-only fields (empty defaults in the list shape). */
@@ -267,6 +282,21 @@ export interface Version {
   changes_note: string | null
   publications: Publication[]
   revisions: Revision[]
+}
+
+export interface VersionLink {
+  url: string
+  kind: 'platform' | 'public'
+  code: string | null
+}
+
+export function normalizeVersionLink(v: unknown): VersionLink | null {
+  const r = obj(v)
+  const url = strOrNull(r.url)
+  const kind = oneOf(['platform', 'public'] as const, r.kind)
+  if (!url || !kind || !/^https?:\/\//i.test(url)) return null
+
+  return { url, kind, code: kind === 'platform' ? strOrNull(r.code) : null }
 }
 
 export interface Progress {
@@ -396,6 +426,11 @@ export interface ProgramBlock {
 export interface CampaignCan {
   createPieces: boolean
   workshopPlan: boolean
+  /** May open «نتائج الحملة» (the viewer sees the campaign; a campaign without a program answers `available: false`). */
+  viewResults?: boolean
+  /** Links of the campaign's program: create (`manageLinks`) and activate / deactivate (`activateLinks`, marketing manager only). */
+  manageLinks?: boolean
+  activateLinks?: boolean
 }
 
 export interface Campaign {
@@ -535,6 +570,9 @@ export function normalizeModuleCan(v: unknown): ModuleCan {
     assist: bool(r.assist),
     overview: bool(r.overview),
     overviewTeam: bool(r.overviewTeam),
+    manageLinks: bool(r.manageLinks),
+    activateLinks: bool(r.activateLinks),
+    viewResults: bool(r.viewResults),
     readOnly: r.readOnly === undefined ? true : bool(r.readOnly),
   }
 }
@@ -641,6 +679,7 @@ export function normalizeVersion(v: unknown): Version | null {
     approved_by: normalizePerson(r.approved_by),
     base_changed_since_approval: bool(r.base_changed_since_approval),
     platform_link_id: intOrNull(r.platform_link_id),
+    link: normalizeVersionLink(r.link),
     lock_version: int(r.lock_version),
     open_revision_id: intOrNull(r.open_revision_id),
     text: typeof r.text === 'string' ? r.text : null,
@@ -747,7 +786,13 @@ export function normalizeCampaign(v: unknown): Campaign {
     pieces_count: intOrNull(r.pieces_count),
     progress: isObj(r.progress) ? normalizeProgress(r.progress, []) : null,
     program: normalizeProgram(r.program),
-    can: { createPieces: bool(obj(r.can).createPieces), workshopPlan: bool(obj(r.can).workshopPlan) },
+    can: {
+      createPieces: bool(obj(r.can).createPieces),
+      workshopPlan: bool(obj(r.can).workshopPlan),
+      viewResults: bool(obj(r.can).viewResults),
+      manageLinks: bool(obj(r.can).manageLinks),
+      activateLinks: bool(obj(r.can).activateLinks),
+    },
     created_by: normalizePerson(r.created_by),
     created_at: strOrNull(r.created_at),
   }

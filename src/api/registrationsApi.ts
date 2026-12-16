@@ -3,7 +3,6 @@ import apiClient from './axios'
 import { unwrapData } from './unwrap'
 import {
   forgetRegistrationSource,
-  forgetViaCode,
   rememberedRegistrationSource,
   withViaSourceCode,
   type RegistrationSource,
@@ -49,14 +48,6 @@ function withSource<T extends { source?: RegistrationSource }>(courseId: number,
 }
 
 /**
- * The platform link code is kept until the registration is active: a paid registration (it answers with a checkout page) keeps it for
- * the checkout and a retried payment; anything else (free, pending approval, already registered) is done with it.
- */
-function settleViaCode(courseId: number, checkoutUrl: string | null | undefined): void {
-  if (!checkoutUrl) forgetViaCode('course', courseId)
-}
-
-/**
  * Preferred: POST /courses/{course}/register (under configured `/api` base).
  * Falls back to legacy POST /register if the route is missing (404) or not allowed (405).
  */
@@ -76,7 +67,6 @@ export async function registerForCourse(
   const res = await apiClient.post<{ data: RegistrationResponse }>(path, withSource(courseId, body), silent)
   const out = unwrapData<RegistrationResponse>(res.data)
   forgetRegistrationSource(courseId)
-  settleViaCode(courseId, out?.checkout_url)
   if (import.meta.env.DEV) {
     console.log('[EMC registration submit] response', { httpStatus: res.status, id: out?.id })
   }
@@ -104,9 +94,7 @@ export async function submitCourseRegistration(
     }
     const res = await apiClient.post<{ data: RegistrationResponse }>('/register', withSource(course_id, payload), silent)
     forgetRegistrationSource(course_id)
-    const out = unwrapData<RegistrationResponse>(res.data)
-    settleViaCode(course_id, out?.checkout_url)
-    return out
+    return unwrapData<RegistrationResponse>(res.data)
   }
 }
 
@@ -140,13 +128,11 @@ export async function registerSignedInForCourse(courseId: number, source: Regist
     const b = rec(res.data) ?? {}
     const checkout = typeof b.checkout_url === 'string' && b.checkout_url ? b.checkout_url : null
     forgetRegistrationSource(courseId)
-    settleViaCode(courseId, checkout)
 
     return { status: statusOf(res.data), checkoutUrl: checkout, alreadyRegistered: false }
   } catch (e) {
     if (axios.isAxiosError(e) && e.response?.status === 409) {
       forgetRegistrationSource(courseId)
-      forgetViaCode('course', courseId)
       return { status: statusOf(e.response.data), checkoutUrl: null, alreadyRegistered: true }
     }
     throw e

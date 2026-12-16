@@ -216,6 +216,8 @@ const PREFIX_OWNED: Record<string, string> = {
     '«استيراد Excel» is a window over the content planner (same audience as organizational_departments.marketing_content); the import API is marketing-manager only (can.import) and the window shows a read-only notice to anyone else',
   '/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan':
     '«إنشاء خطة الورشة» is a window over the content planner (same audience as organizational_departments.marketing_content); GET/POST /marketing/content/campaigns/{id}/workshop-plan are marketing-manager only (campaign can.workshopPlan)',
+  '/dashboard/marketing/planner/campaigns/:campaignId/results':
+    '«نتائج الحملة» is a read-only window over the content planner (same audience as organizational_departments.marketing_content); GET /marketing/content/campaigns/{id}/results sits in the same read group (mkt-content-read) with campaign visibility, and answers available:false for a campaign without a program',
 }
 
 /** Catalog URLs no router path serves (historic aliases). */

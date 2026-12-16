@@ -253,7 +253,11 @@ describe('phase 3: program block, workshop plan, import, export', () => {
   it('campaign: program block, campaign can, module can import/export', async () => {
     const c = api.normalizeCampaign({ id: 3, title: 'ح', program, can: { createPieces: true, workshopPlan: 1 } })
     expect(c.program).toMatchObject({ starts_at: '2026-12-20T18:00:00Z', start_confirmed: true, duration_minutes: 120, is_free: true, trainer: 'عاصم', link_available: true })
-    expect(c.can).toEqual({ createPieces: true, workshopPlan: true })
+    expect(c.can).toEqual({ createPieces: true, workshopPlan: true, viewResults: false, manageLinks: false, activateLinks: false })
+    // links phase: the campaign's own results / links flags
+    expect(api.normalizeCampaign({ id: 5, can: { viewResults: true, manageLinks: 1, activateLinks: false } }).can).toMatchObject({ viewResults: true, manageLinks: true, activateLinks: false })
+    expect(api.normalizeModuleCan({ manageLinks: true, activateLinks: 1, viewResults: true })).toMatchObject({ manageLinks: true, activateLinks: true, viewResults: true })
+    expect(api.normalizeModuleCan({})).toMatchObject({ manageLinks: false, activateLinks: false, viewResults: false })
     expect(api.normalizeCampaign({ id: 4 })).toMatchObject({ program: null, can: { createPieces: false, workshopPlan: false } })
     expect(api.normalizeProgram({ duration_minutes: 0 })?.duration_minutes).toBeNull()
     expect(api.normalizeProgram({ start_date: '2026-12-27', currency: 'EUR', price: '10' })).toMatchObject({ starts_at: null, start_date: '2026-12-27', currency: 'EUR' })

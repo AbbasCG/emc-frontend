@@ -1,63 +1,140 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { Copy, Link2, Loader2, Plus } from 'lucide-react'
+import { Copy, Link2, Loader2, Plus, Power, PowerOff, RotateCcw } from 'lucide-react'
 import {
   createMaterialLink,
+  fetchMaterialLinks,
+  setMaterialLinkActive,
   type MaterialItem,
   type MaterialLink,
+  type MaterialLinksResponse,
   type MaterialPlatform,
 } from '@/api/marketingMaterialsApi'
+import type { ResultsBlock } from '@/api/marketingResultsApi'
+import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
+import { countLabel, meccaNlAt, NOUNS } from '@/components/marketingContent/contentDisplay'
 import { errorToast, successToast } from '@/lib/toast'
-import { LINK_UNAVAILABLE_LABEL, linksAvailable } from './materialFormat'
+import { formatEnglishCount } from '@/utils/formatEnglishNumber'
+import { formatRate, LINK_UNAVAILABLE_LABEL, linksAvailable } from './materialFormat'
 
 type Props = {
   item: MaterialItem
   platforms: MaterialPlatform[]
+  /** From the item's abilities until the links list answers with its own `can`. */
   canManageLinks: boolean
-  /** A link was created (or the existing one returned): the parent keeps the item in step. */
+  canActivateLinks: boolean
+  /** The detail is loaded (the list's row alone never offers actions). */
+  ready: boolean
+  /** A link was created, activated or deactivated: the parent keeps the item in step. */
   onLinkSaved: (link: MaterialLink) => void
   /** The server said the item has no public registration page (422 NO_PUBLIC_REGISTRATION). */
   onNoPublicRegistration: () => void
 }
 
 type Row = { platform: string; label: string; link: MaterialLink | null }
+type ListLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: MaterialLinksResponse }
+
+const hasLink = (l: MaterialLink | null | undefined): l is MaterialLink => Boolean(l && (l.exists ?? Boolean(l.code)) && l.url)
 
 /** One row per platform, in the server's order; a platform the meta does not name but a link carries still shows. */
-function rowsOf(item: MaterialItem, platforms: MaterialPlatform[]): Row[] {
-  const byPlatform = new Map(item.links.map((l) => [l.platform, l]))
+function rowsOf(links: MaterialLink[], platforms: MaterialPlatform[]): Row[] {
+  const byPlatform = new Map(links.map((l) => [l.platform, l]))
   const rows: Row[] = platforms.map((p) => ({ platform: p.key, label: p.label, link: byPlatform.get(p.key) ?? null }))
-  for (const l of item.links) {
+  for (const l of links) {
     if (!rows.some((r) => r.platform === l.platform)) rows.push({ platform: l.platform, label: l.platform_label, link: l })
   }
 
   return rows
 }
 
-/** «روابط المنصات»: one stable registration link per platform, created once and copied as often as needed. */
-export default function MaterialLinksSection({ item, platforms, canManageLinks, onLinkSaved, onNoPublicRegistration }: Props) {
-  const [creating, setCreating] = useState<string | null>(null)
+function errorMessage(error: unknown, fallback: string): { code: string | null; message: string } {
+  const data = axios.isAxiosError(error) ? (error.response?.data as { code?: string; message?: string } | undefined) : undefined
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  const code = data?.code ?? null
+  if (code === 'LINKS_ACTIVATE_FORBIDDEN') return { code, message: 'تفعيل الروابط وإيقافها لمدير الإعلام والتسويق فقط.' }
+  if (code === 'LINKS_MANAGE_FORBIDDEN') return { code, message: 'لا تملك صلاحية إنشاء روابط المنصات.' }
+  if (code === 'LINK_NOT_FOUND') return { code, message: 'لا يوجد رابط لهذه المنصة بعد.' }
+  if (status === 403 && !data?.message) return { code, message: 'لا تملك صلاحية هذا الإجراء.' }
+
+  return { code, message: data?.message || fallback }
+}
+
+const chip = 'inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-black'
+
+/** «روابط المنصات»: one stable registration link per platform, its state, and (for those allowed) what came through it. */
+export default function MaterialLinksSection({ item, platforms, canManageLinks, canActivateLinks, ready, onLinkSaved, onNoPublicRegistration }: Props) {
+  const [busy, setBusy] = useState<string | null>(null)
   const [rowError, setRowError] = useState<{ platform: string; message: string } | null>(null)
+  const [confirmOff, setConfirmOff] = useState<Row | null>(null)
+  const [list, setList] = useState<ListLoad>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!ready) return
+    let alive = true
+    fetchMaterialLinks(item.type, item.id).then(
+      (data) => alive && setList({ status: 'ready', data }),
+      () => alive && setList({ status: 'error' }),
+    )
+
+    return () => {
+      alive = false
+    }
+  }, [ready, item.type, item.id, attempt])
+
+  const fresh = list.status === 'ready' ? list.data : null
+  // The list's own rows win for the state and counts; the item's rows (kept in step on every change) stand in until it answers.
+  const merged: MaterialLink[] = (() => {
+    const base = fresh?.links ?? []
+    const out = item.links.map((l) => {
+      const f = base.find((x) => x.platform === l.platform)
+      // the list's row wins (state, deactivation, counts); the item's row only fills what an older list answer lacks
+      return f ? { ...l, ...f } : l
+    })
+    for (const f of base) if (!out.some((l) => l.platform === f.platform)) out.push(f)
+
+    return out
+  })()
+  const rows = rowsOf(merged, platforms)
   const available = linksAvailable(item)
-  const rows = rowsOf(item, platforms)
+  const mayCreate = ready && (fresh?.can ? fresh.can.manageLinks : canManageLinks)
+  const mayActivate = ready && (fresh?.can ? fresh.can.activateLinks : canActivateLinks)
+
+  function save(link: MaterialLink) {
+    onLinkSaved(link)
+    setList((s) => (s.status === 'ready' ? { status: 'ready', data: { ...s.data, links: s.data.links.map((l) => (l.platform === link.platform ? { ...l, ...link, registrations: l.registrations, attendees: l.attendees, attendance_rate: l.attendance_rate } : l)) } } : s))
+  }
 
   async function create(row: Row) {
-    setCreating(row.platform)
+    setBusy(row.platform)
     setRowError(null)
     try {
       const { created, link } = await createMaterialLink(item.type, item.id, row.platform)
-      onLinkSaved(link)
+      save(link)
       successToast(created ? `تم إنشاء رابط ${link.platform_label || row.label}` : `رابط ${link.platform_label || row.label} موجود مسبقًا`)
     } catch (error) {
-      const data = axios.isAxiosError(error) ? (error.response?.data as { code?: string; message?: string } | undefined) : undefined
-      if (data?.code === 'NO_PUBLIC_REGISTRATION') {
-        // the banner above says it once for every platform
-        onNoPublicRegistration()
-      } else {
-        setRowError({ platform: row.platform, message: data?.message || 'تعذّر إنشاء الرابط. حاول مرة أخرى.' })
-      }
+      const { code, message } = errorMessage(error, 'تعذّر إنشاء الرابط. حاول مرة أخرى.')
+      // the banner above says it once for every platform
+      if (code === 'NO_PUBLIC_REGISTRATION') onNoPublicRegistration()
+      else setRowError({ platform: row.platform, message })
     } finally {
-      setCreating(null)
+      setBusy(null)
+    }
+  }
+
+  async function setActive(row: Row, active: boolean) {
+    setConfirmOff(null)
+    setBusy(row.platform)
+    setRowError(null)
+    try {
+      const { link } = await setMaterialLinkActive(item.type, item.id, row.platform, active)
+      save(link)
+      successToast(active ? `تم تفعيل رابط ${row.label}` : `تم إيقاف رابط ${row.label}`)
+    } catch (error) {
+      setRowError({ platform: row.platform, message: errorMessage(error, active ? 'تعذّر تفعيل الرابط. حاول مرة أخرى.' : 'تعذّر إيقاف الرابط. حاول مرة أخرى.').message })
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -68,11 +145,15 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
     else errorToast('تعذّر النسخ. انسخ الرابط يدويًا.')
   }
 
+  const days = fresh?.attributionWindowDays ?? 30
+
   return (
     <section aria-labelledby="material-links-heading" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="material-links-heading" className="text-sm font-black text-deepBlue">روابط المنصات</h3>
-        <p className="text-[11px] font-semibold text-slate-500">رابط ثابت لكل منصة يُحتسب به مصدر التسجيل.</p>
+        <p className="text-[11px] font-semibold text-slate-500">
+          رابط ثابت لكل منصة. يُحتسب للتسجيل أول رابط يفتحه الزائر خلال {countLabel(days, NOUNS.day, 'acc')}.
+        </p>
       </div>
 
       {!available ?
@@ -81,31 +162,82 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
         </p>
       : null}
 
+      {ready && list.status === 'loading' ?
+        <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500" role="status">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          جارٍ تحميل حالة الروابط ونتائجها…
+        </p>
+      : null}
+      {list.status === 'error' ?
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-50 px-3 py-2">
+          <p className="text-[11px] font-bold text-accent-800">تعذّر تحميل حالة الروابط ونتائجها.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setList({ status: 'loading' })
+              setAttempt((n) => n + 1)
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-accent-200 bg-white px-2.5 py-1 text-[11px] font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
+          >
+            <RotateCcw className="size-3" aria-hidden />
+            إعادة المحاولة
+          </button>
+        </div>
+      : null}
+
       <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
         {rows.map((row) => {
-          const url = row.link?.url ?? null
-          const busy = creating === row.platform
+          const link = hasLink(row.link) ? row.link : null
+          const inactive = link?.active === false
+          const rowBusy = busy === row.platform
           const error = rowError?.platform === row.platform ? rowError.message : null
 
           return (
-            <li key={row.platform} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:gap-3" data-testid={`platform-row-${row.platform}`}>
+            <li key={row.platform} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:gap-3" data-testid={`platform-row-${row.platform}`}>
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-customBlue/10 text-customBlue" aria-hidden>
                   <Link2 className="size-4" />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-deepBlue">{row.label}</p>
-                  {url ?
-                    <p className="break-all text-[11px] font-semibold text-slate-500" dir="ltr">{url}</p>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black text-deepBlue">{row.label}</span>
+                    {link ?
+                      inactive ?
+                        <span className={`${chip} border-accent-200 bg-accent-50 text-accent-800`}>موقوف</span>
+                      : <span className="emc-chip-success shrink-0 px-2 py-0.5 text-[11px]">مفعّل</span>
+                    : null}
+                    {link?.code ?
+                      <span className="text-[11px] font-bold text-slate-500">
+                        الرمز: <span className="font-latin" dir="ltr">{link.code}</span>
+                      </span>
+                    : null}
+                  </p>
+                  {link ?
+                    <p className={`break-all text-[11px] font-semibold ${inactive ? 'text-slate-400 line-through decoration-slate-300' : 'text-slate-500'}`} dir="ltr">
+                      {link.url}
+                    </p>
                   : <p className="text-[11px] font-semibold text-slate-500">{available ? 'لم يُنشأ الرابط بعد' : 'لا يوجد رابط'}</p>}
+                  {inactive ?
+                    <p className="text-[11px] font-bold leading-5 text-accent-800" data-testid={`link-inactive-note-${row.platform}`}>
+                      {link?.deactivated_at ? `أُوقف ${meccaNlAt(link.deactivated_at)}` : 'أُوقف'}
+                      {link?.deactivated_by ? ` بواسطة ${link.deactivated_by.name}` : ''}. ما زال يفتح الصفحة، لكن التسجيلات الجديدة عبره تُحسب «الرابط العام».
+                    </p>
+                  : null}
+                  {link && link.registrations !== null && link.registrations !== undefined ?
+                    <p className="text-[11px] font-bold text-slate-600" data-testid={`link-counts-${row.platform}`}>
+                      المسجلون <span className="tabular-nums" dir="ltr">{formatEnglishCount(link.registrations)}</span>
+                      {' · '}الحاضرون <span className="tabular-nums" dir="ltr">{formatEnglishCount(link.attendees ?? 0)}</span>
+                      {' · '}نسبة الحضور <span className="tabular-nums" dir="ltr">{formatRate(link.attendance_rate)}</span>
+                    </p>
+                  : null}
                   {error ?
-                    <p role="alert" className="mt-1 text-[11px] font-bold text-accent-800">{error}</p>
+                    <p role="alert" className="text-[11px] font-bold text-accent-800">{error}</p>
                   : null}
                 </div>
               </div>
 
-              <div className="flex shrink-0 justify-end">
-                {url ?
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {link && !inactive ?
                   <button
                     type="button"
                     onClick={() => void copy(row)}
@@ -115,16 +247,33 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
                     <Copy className="size-3.5" aria-hidden />
                     نسخ الرابط
                   </button>
-                : available && canManageLinks ?
+                : null}
+                {link && mayActivate ?
+                  <button
+                    type="button"
+                    onClick={() => (inactive ? void setActive(row, true) : setConfirmOff(row))}
+                    disabled={busy !== null}
+                    aria-label={inactive ? `تفعيل رابط ${row.label}` : `إيقاف رابط ${row.label}`}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+                  >
+                    {rowBusy ?
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    : inactive ?
+                      <Power className="size-3.5" aria-hidden />
+                    : <PowerOff className="size-3.5" aria-hidden />}
+                    {inactive ? 'تفعيل' : 'إيقاف'}
+                  </button>
+                : null}
+                {!link && available && mayCreate ?
                   <button
                     type="button"
                     onClick={() => void create(row)}
-                    disabled={creating !== null}
+                    disabled={busy !== null}
                     aria-label={`إنشاء رابط ${row.label}`}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-deepBlue px-3 py-1.5 text-xs font-black text-white hover:bg-customBlue disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
                   >
-                    {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
-                    {busy ? 'جارٍ الإنشاء…' : 'إنشاء الرابط'}
+                    {rowBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
+                    {rowBusy ? 'جارٍ الإنشاء…' : 'إنشاء الرابط'}
                   </button>
                 : null}
               </div>
@@ -132,6 +281,45 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
           )
         })}
       </ul>
+
+      {fresh?.results ? <OtherSources results={fresh.results} /> : null}
+
+      <ConfirmDialog
+        open={confirmOff !== null}
+        title={confirmOff ? `إيقاف رابط ${confirmOff.label}؟` : 'إيقاف الرابط؟'}
+        description="سيبقى الرابط يفتح صفحة البرنامج، لكن التسجيلات الجديدة عبره تُحسب «الرابط العام». التسجيلات السابقة تبقى لمنصتها، ويمكنك تفعيله لاحقًا."
+        confirmLabel="إيقاف الرابط"
+        cancelLabel="إلغاء"
+        variant="danger"
+        onConfirm={() => confirmOff && void setActive(confirmOff, false)}
+        onCancel={() => setConfirmOff(null)}
+      />
     </section>
+  )
+}
+
+/** Under the platform rows: what did not come through a platform link («الرابط العام», «غير معروف») and the program's totals. */
+function OtherSources({ results }: { results: ResultsBlock }) {
+  const others = results.rows.filter((r) => r.kind !== 'platform')
+
+  return (
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600" data-testid="links-other-sources">
+      {others.map((r) => (
+        <div key={r.source} className="flex gap-1">
+          <dt>{r.label}:</dt>
+          <dd className="tabular-nums" dir="ltr">{formatEnglishCount(r.registrations)}</dd>
+        </div>
+      ))}
+      <div className="flex gap-1 text-deepBlue">
+        <dt>كل المسجلين:</dt>
+        <dd className="tabular-nums" dir="ltr">{formatEnglishCount(results.totals.registrations)}</dd>
+      </div>
+      <div className="flex gap-1 text-deepBlue">
+        <dt>الحاضرون:</dt>
+        <dd className="tabular-nums" dir="ltr">
+          {formatEnglishCount(results.totals.attendees)} ({formatRate(results.totals.attendanceRate)})
+        </dd>
+      </div>
+    </dl>
   )
 }

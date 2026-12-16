@@ -452,3 +452,47 @@ describe('correction notes are shown once', () => {
     expect(assistApi.duplicatesCorrection('السعر 99 دولارًا', ['price'])).toBe(false)
   })
 })
+
+describe('contract §5: the link a version is published with', () => {
+  it('reads the version link defensively', () => {
+    expect(api.normalizeVersionLink({ url: 'https://emc.test/workshops/t?via=ig12code', kind: 'platform', code: 'ig12code' })).toEqual({ url: 'https://emc.test/workshops/t?via=ig12code', kind: 'platform', code: 'ig12code' })
+    expect(api.normalizeVersionLink({ url: 'https://emc.test/workshops/t', kind: 'public', code: 'zz' })).toEqual({ url: 'https://emc.test/workshops/t', kind: 'public', code: null })
+    expect(api.normalizeVersionLink({ url: null, kind: null, code: null })).toBeNull()
+    expect(api.normalizeVersionLink({ url: 'javascript:alert(1)', kind: 'platform' })).toBeNull()
+    expect(api.normalizeVersion({ id: 1, platform: 'instagram' })?.link).toBeNull()
+  })
+
+  it('the version tab shows its ?via= link (or the plain page, said so) with a copy button', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const withLink = (link: Raw | null) =>
+      rawPiece({ versions: [{ id: 70, platform: 'instagram', is_active: true, status: 'draft', text: 'نص إنستغرام', lock_version: 2, link }] })
+
+    const { unmount } = render(<VersionsTab piece={api.normalizePiece(withLink({ url: 'https://emc.test/workshops/t?via=ig12code', kind: 'platform', code: 'ig12code' }))} detail={makeDetail()} />)
+    const block = screen.getByTestId('version-link')
+    expect(block).toHaveTextContent('رابط إنستغرام (?via=)')
+    expect(block).toHaveTextContent('https://emc.test/workshops/t?via=ig12code')
+    fireEvent.click(within(block).getByRole('button', { name: 'نسخ رابط النشر لـإنستغرام' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://emc.test/workshops/t?via=ig12code'))
+    expect(toast.successToast).toHaveBeenCalledWith('نُسخ الرابط.')
+    unmount()
+
+    const second = render(<VersionsTab piece={api.normalizePiece(withLink({ url: 'https://emc.test/workshops/t', kind: 'public', code: null }))} detail={makeDetail()} />)
+    expect(screen.getByTestId('version-link')).toHaveTextContent('الصفحة العامة')
+    expect(screen.getByTestId('version-link')).toHaveTextContent('«الرابط العام»')
+    second.unmount()
+
+    render(<VersionsTab piece={api.normalizePiece(withLink(null))} detail={makeDetail()} />)
+    expect(screen.queryByTestId('version-link')).toBeNull()
+  })
+
+  it('the assistant window says which link it used (link_kind)', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, target: 'version', mode: 'adapt', current: 'نص إنستغرام', suggestion: 'نص مكيّف', platform: 'instagram', facts_used: { ...SUGGESTION.facts_used, link: 'https://emc.test/workshops/t?via=ig12code', link_kind: 'platform' } }))
+    render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    expect(await within(dialog).findByTestId('assist-link-kind')).toHaveTextContent('رابط المنصة (?via=)')
+    expect(assistApi.normalizeAssistSuggestion({ facts_used: { link: 'https://emc.test/p', link_kind: 'public' } }).facts[0]).toMatchObject({ key: 'link', linkKind: 'public' })
+    expect(assistApi.normalizeAssistSuggestion({ facts_used: { link: 'https://emc.test/p', link_kind: 'odd' } }).facts[0]).toMatchObject({ linkKind: null })
+  })
+})

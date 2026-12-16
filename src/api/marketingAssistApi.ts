@@ -35,6 +35,17 @@ export interface AssistFact {
   key: 'program' | 'date' | 'time' | 'price' | 'link'
   label: string
   value: string
+  /**
+   * The link fact only (contract §5 `facts_used.link_kind`): `platform` = that platform's active `?via=` link (its registrations are
+   * counted for the platform), `public` = the plain public page («الرابط العام»), null = not said (older answer).
+   */
+  linkKind?: 'platform' | 'public' | null
+}
+
+/** How the assistant window names the link it used. */
+export const LINK_KIND_LABELS: Record<'platform' | 'public', string> = {
+  platform: 'رابط المنصة (?via=)',
+  public: 'الصفحة العامة (بلا رابط منصة)',
 }
 
 /**
@@ -124,7 +135,8 @@ function factsOf(v: unknown): AssistFact[] {
   const price = isObj(f.price) ? strOrNull(f.price.label) : strOrNull(f.price)
   if (price) out.push({ key: 'price', label: 'السعر', value: price })
   const link = strOrNull(f.link)
-  if (link) out.push({ key: 'link', label: 'الرابط', value: link })
+  const linkKind = f.link_kind === 'platform' || f.link_kind === 'public' ? f.link_kind : null
+  if (link) out.push({ key: 'link', label: 'الرابط', value: link, linkKind })
 
   return out
 }
