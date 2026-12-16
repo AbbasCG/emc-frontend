@@ -1,5 +1,6 @@
+import axios from 'axios'
 import apiClient from './axios'
-import { toContentError, type Platform } from './marketingContentApi'
+import { ContentApiError, toContentError, type Platform } from './marketingContentApi'
 
 /**
  * The card's text assistant («تحسين النص» / «تكييف النص للمنصة»):
@@ -36,10 +37,13 @@ export interface AssistFact {
   value: string
 }
 
-/** A note shown with the suggestion; `warn` for a correction made from the EMC record («صُحّح السعر من سجل EMC»). */
+/**
+ * A note shown with the suggestion: `check` = something left in the text for the user to verify («تحقّق من …»), `warn` = the
+ * suggestion was changed against the EMC record («صُحّح السعر من سجل EMC.»), `info` = anything else.
+ */
 export interface AssistNote {
   message: string
-  tone: 'info' | 'warn'
+  tone: 'info' | 'warn' | 'check'
 }
 
 export interface AssistSuggestion {
@@ -55,7 +59,33 @@ export interface AssistSuggestion {
   mock: boolean
 }
 
-const CORRECTION_LABELS: Record<string, string> = { link: 'الرابط', price: 'السعر', date: 'التاريخ', weekday: 'اسم اليوم', time: 'الوقت' }
+export type CorrectionAction = 'replaced' | 'removed' | 'flagged'
+
+/** What a correction is about; `f` = the subject is feminine / plural (the verb agrees). */
+const CORRECTION_SUBJECTS: Record<string, { label: string; f?: true }> = {
+  link: { label: 'الرابط' },
+  contact: { label: 'بيانات التواصل', f: true },
+  price: { label: 'السعر' },
+  discount: { label: 'الخصم' },
+  date: { label: 'التاريخ' },
+  weekday: { label: 'اسم اليوم' },
+  time: { label: 'الوقت' },
+  relative_date: { label: 'التاريخ النسبي (مثل «غدًا»)' },
+}
+
+/** The Arabic line of one correction (v3 `action`; older answers: a replacement value means replaced, else removed). */
+export function correctionNote(c: { type: string; action: CorrectionAction; found: string | null }): AssistNote {
+  const { label, f } = CORRECTION_SUBJECTS[c.type] ?? { label: 'معلومة' }
+  if (c.action === 'flagged') {
+    // A masked link is never echoed back; any other value is quoted so the user can find it in the text.
+    const quoted = c.found && !c.found.startsWith('[') ? ` «${c.found}»` : ''
+
+    return { message: `تحقّق من ${label}${quoted} قبل الحفظ؛ تُرك في النص كما هو.`, tone: 'check' }
+  }
+  if (c.action === 'replaced') return { message: `${f ? 'صُحّحت' : 'صُحّح'} ${label} من سجل EMC.`, tone: 'warn' }
+
+  return { message: c.type === 'contact' ? 'حُذفت بيانات التواصل من الاقتراح.' : `${f ? 'حُذفت' : 'حُذف'} ${label}: لا يطابق سجل EMC.`, tone: 'warn' }
+}
 
 function factsOf(v: unknown): AssistFact[] {
   const f = obj(v)
@@ -88,12 +118,18 @@ export function normalizeAssistSuggestion(v: unknown, currentFallback = ''): Ass
     seen.add(message)
     notes.push({ message, tone })
   }
-  // Each correction is its own warning line, then the server's notes (a note wording the same line is shown once).
-  for (const c of arr(r.corrections)) {
-    if (!isObj(c)) continue
-    const label = CORRECTION_LABELS[str(c.type)] ?? 'معلومة'
-    add(strOrNull(c.replaced_with) ? `صُحّح ${label} من سجل EMC.` : `حُذف ${label} غير الموجود في سجل EMC.`, 'warn')
-  }
+  // Each correction is its own line («تحقّق من …» first: those need the user), then the server's notes (a same line shows once).
+  const corrections = arr(r.corrections)
+    .filter(isObj)
+    .map((c) => {
+      const action: CorrectionAction =
+        c.action === 'replaced' || c.action === 'removed' || c.action === 'flagged' ? c.action
+        : strOrNull(c.replaced_with) ? 'replaced'
+        : 'removed'
+
+      return correctionNote({ type: str(c.type), action, found: strOrNull(c.found) })
+    })
+  for (const n of [...corrections.filter((x) => x.tone === 'check'), ...corrections.filter((x) => x.tone !== 'check')]) add(n.message, n.tone)
   for (const n of arr(r.notes)) {
     const message = typeof n === 'string' ? n.trim() : isObj(n) ? str(n.message).trim() : ''
     add(message, /صُحّح|صحّح|غير متاح|غير معتمد|حُذف/.test(message) ? 'warn' : 'info')
@@ -111,8 +147,56 @@ export function normalizeAssistSuggestion(v: unknown, currentFallback = ''): Ass
   }
 }
 
+/** The longest text the assistant reads (server cap; a 422 ASSIST_TEXT_TOO_LONG answer updates it). */
+export const ASSIST_DEFAULT_MAX_INPUT = 6000
+let maxInput = ASSIST_DEFAULT_MAX_INPUT
+
+export function assistMaxInput(): number {
+  return maxInput
+}
+
+export function tooLongMessage(max: number, length?: number): string {
+  return `النص أطول مما يقبله المساعد (الحد الأقصى للأحرف: ${max}${length ? `؛ نصك: ${length}` : ''}). اختصره ثم أعد المحاولة.`
+}
+
+export const ASSIST_OFF_MESSAGE = 'مساعد المحتوى غير مفعّل حاليًا.'
+
+// «feature_disabled» (404): the assistant is off for everyone, so every button on the page goes quiet until the next load.
+let assistOff = false
+const listeners = new Set<() => void>()
+
+export function isAssistOff(): boolean {
+  return assistOff
+}
+
+export function subscribeAssistOff(listener: () => void): () => void {
+  listeners.add(listener)
+
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Tests / a fresh page: the assistant counts as on again and the default cap returns. */
+export function resetAssistState(): void {
+  maxInput = ASSIST_DEFAULT_MAX_INPUT
+  if (assistOff) {
+    assistOff = false
+    listeners.forEach((l) => l())
+  }
+}
+
+function markAssistOff() {
+  if (assistOff) return
+  assistOff = true
+  listeners.forEach((l) => l())
+}
+
 /** Ask for a suggestion. Nothing is written; the answer is only shown until the user accepts, edits or ignores it. */
 export async function requestAssist(req: AssistRequest, signal?: AbortSignal): Promise<AssistSuggestion> {
+  if (assistOff) throw new ContentApiError({ status: 404, code: 'feature_disabled', message: ASSIST_OFF_MESSAGE })
+  // Over the known cap: the server would refuse it, so nothing is sent.
+  if (req.text.length > maxInput) throw new ContentApiError({ status: 422, code: 'ASSIST_TEXT_TOO_LONG', message: tooLongMessage(maxInput, req.text.length) })
   // An empty editor sends no `current`, so the server falls back to the saved text (or, for an empty version, the caption).
   const current = req.text.trim() === '' ? {} : { current: req.text }
   const [url, body] =
@@ -124,6 +208,17 @@ export async function requestAssist(req: AssistRequest, signal?: AbortSignal): P
 
     return normalizeAssistSuggestion(obj(res.data).data, req.text)
   } catch (e) {
-    throw toContentError(e)
+    const err = toContentError(e)
+    if (err.code === 'feature_disabled') {
+      markAssistOff()
+      throw new ContentApiError({ status: err.status, code: err.code, message: ASSIST_OFF_MESSAGE })
+    }
+    if (err.code === 'ASSIST_TEXT_TOO_LONG') {
+      const data = axios.isAxiosError(e) ? obj(e.response?.data) : {}
+      const max = intOrNull(data.max_chars)
+      if (max !== null && max > 0) maxInput = max
+      throw new ContentApiError({ status: err.status, code: err.code, message: tooLongMessage(maxInput, req.text.length) })
+    }
+    throw err
   }
 }

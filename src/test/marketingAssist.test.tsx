@@ -135,6 +135,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  assistApi.resetAssistState()
 })
 
 describe('assist API', () => {
@@ -150,7 +151,7 @@ describe('assist API', () => {
     // Bare / missing values never invent facts.
     const empty = assistApi.normalizeAssistSuggestion({ facts_used: null, corrections: [{ type: 'link', replaced_with: null }], notes: [' '] }, 'ق')
     expect(empty).toMatchObject({ suggestion: '', current: 'ق', facts: [], limits: null, mock: false })
-    expect(empty.notes).toEqual([{ message: 'حُذف الرابط غير الموجود في سجل EMC.', tone: 'warn' }])
+    expect(empty.notes).toEqual([{ message: 'حُذف الرابط: لا يطابق سجل EMC.', tone: 'warn' }])
     const timeOnly = assistApi.normalizeAssistSuggestion({ facts_used: { time: { mecca: '18:00', nl: '16:00' } } })
     expect(timeOnly.facts[0].value).toBe('18:00 بتوقيت مكة | 16:00 بتوقيت هولندا')
   })
@@ -360,5 +361,76 @@ describe('after «استخدام الاقتراح» the editor holds the SAVED t
     expect(screen.queryByLabelText('النص المعدَّل')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'مراجعة النص المنشور' }))
     expect(screen.getByLabelText('النص المعدَّل')).toHaveValue('نص منشور')
+  })
+})
+
+describe('contract v3: corrections, too-long text, assistant switched off', () => {
+  it('words each correction by its action and type (flagged = «تحقّق من …», shown first)', () => {
+    const s = assistApi.normalizeAssistSuggestion({
+      suggestion: 'x',
+      corrections: [
+        { type: 'price', action: 'replaced', found: '50 دولار', replaced_with: 'مجانًا' },
+        { type: 'contact', action: 'removed', found: '0555', replaced_with: null },
+        { type: 'link', action: 'removed', found: '[رابط غير معتمد]', replaced_with: null },
+        { type: 'discount', action: 'flagged', found: '20%', replaced_with: null },
+        { type: 'relative_date', action: 'flagged', found: 'غدًا', replaced_with: null },
+        { type: 'link', action: 'flagged', found: '[رابط غير معتمد]', replaced_with: null },
+      ],
+    })
+    expect(s.notes).toEqual([
+      { message: 'تحقّق من الخصم «20%» قبل الحفظ؛ تُرك في النص كما هو.', tone: 'check' },
+      { message: 'تحقّق من التاريخ النسبي (مثل «غدًا») «غدًا» قبل الحفظ؛ تُرك في النص كما هو.', tone: 'check' },
+      { message: 'تحقّق من الرابط قبل الحفظ؛ تُرك في النص كما هو.', tone: 'check' },
+      { message: 'صُحّح السعر من سجل EMC.', tone: 'warn' },
+      { message: 'حُذفت بيانات التواصل من الاقتراح.', tone: 'warn' },
+      { message: 'حُذف الرابط: لا يطابق سجل EMC.', tone: 'warn' },
+    ])
+    expect(assistApi.correctionNote({ type: 'contact', action: 'replaced', found: null }).message).toBe('صُحّحت بيانات التواصل من سجل EMC.')
+  })
+
+  it('a text over the known cap is not sent; a server 422 ASSIST_TEXT_TOO_LONG shows the limit and lowers the cap', async () => {
+    await expect(assistApi.requestAssist({ kind: 'adapt', versionId: 70, text: 'ن'.repeat(6001) })).rejects.toMatchObject({
+      code: 'ASSIST_TEXT_TOO_LONG',
+      message: 'النص أطول مما يقبله المساعد (الحد الأقصى للأحرف: 6000؛ نصك: 6001). اختصره ثم أعد المحاولة.',
+    })
+    expect(http.post).not.toHaveBeenCalled()
+
+    http.post.mockReturnValueOnce(reject(422, { success: false, code: 'ASSIST_TEXT_TOO_LONG', message: 'too long', max_chars: 50 }))
+    await expect(assistApi.requestAssist({ kind: 'adapt', versionId: 70, text: 'ن'.repeat(60) })).rejects.toMatchObject({ message: expect.stringContaining('الحد الأقصى للأحرف: 50') })
+    expect(assistApi.assistMaxInput()).toBe(50)
+    await expect(assistApi.requestAssist({ kind: 'adapt', versionId: 70, text: 'ن'.repeat(55) })).rejects.toMatchObject({ code: 'ASSIST_TEXT_TOO_LONG' })
+    expect(http.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('in the window: a too-long text shows the limit, no request and no retry', async () => {
+    render(<ContentTab piece={api.normalizePiece(rawPiece({ caption: 'ك'.repeat(6100) }))} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('الحد الأقصى للأحرف: 6000')
+    expect(within(dialog).queryByRole('button', { name: 'إعادة المحاولة' })).toBeNull()
+    expect(http.post).not.toHaveBeenCalled()
+  })
+
+  it('feature_disabled: a quiet message, then every assistant button goes quiet and nothing more is sent', async () => {
+    http.post.mockReturnValueOnce(reject(404, { success: false, code: 'feature_disabled', message: 'Not found' }))
+    render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: النص المرافق (الكابشن)' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('مساعد المحتوى غير مفعّل حاليًا.')
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق' }))
+    await waitFor(() => expect(screen.queryByTestId('mkt-assist-dialog')).toBeNull())
+    expect(screen.queryByRole('button', { name: /تحسين النص/ })).toBeNull()
+    expect(screen.getAllByText('المساعد غير مفعّل').length).toBeGreaterThan(0)
+    expect(http.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('a suggestion longer than the platform limit says so', async () => {
+    http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص إنستغرام', suggestion: 'طويل جدًا', limits: { max_chars: 5, hashtags: null }, notes: ['الاقتراح أطول من حد المنصة (5).'] }))
+    render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
+    const dialog = await screen.findByTestId('mkt-assist-dialog')
+    expect(await within(dialog).findByText(/الاقتراح أطول من حد المنصة؛ اختصره قبل النشر/)).toBeInTheDocument()
+    expect(within(dialog).getByText('الاقتراح أطول من حد المنصة (5).')).toBeInTheDocument()
   })
 })

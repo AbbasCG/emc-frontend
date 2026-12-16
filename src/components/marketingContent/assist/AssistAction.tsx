@@ -5,6 +5,7 @@ import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { requestAssist, type AssistRequest, type AssistSuggestion } from '@/api/marketingAssistApi'
 import { toContentError } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
+import { useAssistOff } from './assistState'
 
 /**
  * The text assistant of the card: a small button («تحسين النص» next to a base field, «تكييف النص للمنصة» in a platform version)
@@ -33,7 +34,13 @@ export interface AssistActionProps {
   disabled?: boolean
 }
 
-type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: AssistSuggestion }
+type Load = { state: 'loading' } | { state: 'error'; message: string; code: string } | { state: 'ready'; data: AssistSuggestion }
+
+const NOTE_TONE = {
+  check: 'bg-danger/10 text-danger',
+  warn: 'bg-accent-50 text-accent-900',
+  info: 'bg-ink-50 text-ink-600',
+} as const
 
 function TextBlock({ title, text, tone }: { title: string; text: string; tone: 'current' | 'suggestion' }) {
   return (
@@ -48,6 +55,7 @@ function TextBlock({ title, text, tone }: { title: string; text: string; tone: '
 
 function SuggestionBody({ data }: { data: AssistSuggestion }) {
   const same = data.suggestion.trim() === data.current.trim()
+  const overLimit = data.limits?.maxChars != null && data.suggestion.length > data.limits.maxChars
 
   return (
     <div className="space-y-4">
@@ -70,10 +78,11 @@ function SuggestionBody({ data }: { data: AssistSuggestion }) {
         </section>
       )}
       {data.limits && (data.limits.maxChars !== null || data.limits.hashtags !== null) && (
-        <p className={cn('text-[12px] font-bold', data.limits.maxChars !== null && data.suggestion.length > data.limits.maxChars ? 'text-danger' : 'text-ink-500')}>
+        <p className={cn('text-[12px] font-bold', overLimit ? 'text-danger' : 'text-ink-500')}>
           حدود المنصة
           {data.limits.maxChars !== null && ` · الأحرف: ${data.suggestion.length} من ${data.limits.maxChars}`}
           {data.limits.hashtags !== null && ` · الوسوم: حتى ${data.limits.hashtags}`}
+          {overLimit && ' · الاقتراح أطول من حد المنصة؛ اختصره قبل النشر.'}
         </p>
       )}
       {data.notes.length > 0 && (
@@ -81,7 +90,7 @@ function SuggestionBody({ data }: { data: AssistSuggestion }) {
           {data.notes.map((n, i) => (
             <li
               key={`${i}-${n.message}`}
-              className={cn('rounded-xl px-3 py-2 text-[13px] font-bold', n.tone === 'warn' ? 'bg-accent-50 text-accent-900' : 'bg-ink-50 text-ink-600')}
+              className={cn('rounded-xl px-3 py-2 text-[13px] font-bold', NOTE_TONE[n.tone])}
             >
               {n.message}
             </li>
@@ -94,6 +103,7 @@ function SuggestionBody({ data }: { data: AssistSuggestion }) {
 
 export default function AssistAction({ label, subject, request, onUse, onEdit, disabled }: AssistActionProps) {
   const uid = useId()
+  const off = useAssistOff()
   const [open, setOpen] = useState(false)
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [saving, setSaving] = useState(false)
@@ -108,7 +118,10 @@ export default function AssistAction({ label, subject, request, onUse, onEdit, d
         if (!ctrl.signal.aborted) setLoad({ state: 'ready', data })
       })
       .catch((e: unknown) => {
-        if (!ctrl.signal.aborted) setLoad({ state: 'error', message: toContentError(e).message })
+        if (!ctrl.signal.aborted) {
+          const err = toContentError(e)
+          setLoad({ state: 'error', message: err.message, code: err.code })
+        }
       })
 
     return () => ctrl.abort()
@@ -144,16 +157,23 @@ export default function AssistAction({ label, subject, request, onUse, onEdit, d
 
   return (
     <>
-      <button
-        type="button"
-        onClick={start}
-        disabled={disabled}
-        aria-label={`${label}: ${subject}`}
-        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-600 hover:bg-brand-50 disabled:opacity-50 emc-focus-ring"
-      >
-        <Sparkles size={14} aria-hidden="true" />
-        {label}
-      </button>
+      {off && !open ?
+        // The server switched the assistant off: a quiet, inert line instead of a button that would only fail.
+        <span className="inline-flex min-h-[32px] items-center gap-1 px-2 text-[12px] font-bold text-ink-400">
+          <Sparkles size={14} aria-hidden="true" />
+          المساعد غير مفعّل
+        </span>
+      : <button
+          type="button"
+          onClick={start}
+          disabled={disabled}
+          aria-label={`${label}: ${subject}`}
+          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-600 hover:bg-brand-50 disabled:opacity-50 emc-focus-ring"
+        >
+          <Sparkles size={14} aria-hidden="true" />
+          {label}
+        </button>
+      }
       <CenteredDialog
         open={open}
         onClose={close}
@@ -184,10 +204,14 @@ export default function AssistAction({ label, subject, request, onUse, onEdit, d
           {load.state === 'loading' && (
             <p role="status" className="py-10 text-center text-sm font-bold text-ink-500">يُجهَّز الاقتراح…</p>
           )}
-          {load.state === 'error' && (
+          {load.state === 'error' && load.code === 'feature_disabled' && (
+            <p role="status" className="py-8 text-center text-sm font-bold text-ink-500">{load.message}</p>
+          )}
+          {load.state === 'error' && load.code !== 'feature_disabled' && (
             <div role="alert" className="space-y-3 py-6 text-center">
               <p className="text-sm font-bold text-danger">{load.message}</p>
-              <EmcButton size="sm" variant="secondary" onClick={retry}>إعادة المحاولة</EmcButton>
+              {/* A too-long text fails the same way again: the user shortens it first. */}
+              {load.code !== 'ASSIST_TEXT_TOO_LONG' && <EmcButton size="sm" variant="secondary" onClick={retry}>إعادة المحاولة</EmcButton>}
             </div>
           )}
           {ready && <SuggestionBody data={ready} />}
