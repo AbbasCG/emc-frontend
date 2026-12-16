@@ -211,6 +211,8 @@ async function serveContent(page: Page, store: ReturnType<typeof makeStore>, app
     if (method === 'GET' && path === '/marketing/content/campaigns') {
       return json({ success: true, data: [CAMPAIGN], meta: { ...pageMeta(1), can: MODULE_CAN } })
     }
+    // The card reads its campaign once for «إدارة روابط الورشة» (the program's page in «مواد النشر والروابط»).
+    if (method === 'GET' && path === `/marketing/content/campaigns/${CAMPAIGN.id}`) return json({ success: true, data: CAMPAIGN, meta: { can: MODULE_CAN } })
     if (method === 'GET' && path === '/marketing/content/pieces/7') return json({ success: true, data: piece(store, true), meta: {} })
     if (method === 'GET' && path === '/marketing/content/pieces/7/comments') {
       return json({ success: true, data: [], meta: { ...pageMeta(0), can_comment: true } })
@@ -254,6 +256,8 @@ test('the marketing manager opens a card, opens a platform version and approves 
 
   // «نسخ المنصات»: the Instagram text waiting for review, with the platform's own ?via= link
   await card.getByRole('tab', { name: 'نسخ المنصات' }).click()
+  // The registration-link block links to the program's page in «مواد النشر والروابط».
+  await expect(card.getByRole('link', { name: 'إدارة روابط الورشة' }).filter({ visible: true }).first()).toHaveAttribute('href', '/dashboard/marketing/materials?item=workshop:812')
   const picker = card.getByRole('group', { name: 'اختر المنصة' })
   await picker.getByRole('button', { name: /إنستغرام/ }).click()
   await expect(picker.getByRole('button', { name: /إنستغرام/ })).toHaveAttribute('aria-pressed', 'true')
