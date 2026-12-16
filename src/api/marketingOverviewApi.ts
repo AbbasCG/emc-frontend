@@ -66,8 +66,6 @@ export interface OverviewIndicators {
   registrations: OverviewRegistrations
 }
 
-export type RegistrationsPeriod = 'all' | 'week'
-
 export interface SourceTally extends Tally {
   source: string
   label: string
@@ -79,8 +77,6 @@ export interface RegistrationsCampaign {
   program: { itemType: string; itemId: number; title: string } | null
   totals: Tally
   bySource: SourceTally[]
-  /** The scope «نتائج الحملة» opens with (from, to, tz): the same numbers. */
-  resultsQuery: Record<string, string>
 }
 
 export interface OverviewRegistrations {
@@ -88,7 +84,6 @@ export interface OverviewRegistrations {
   /** The server's quiet sentence when unavailable. */
   note: string | null
   reason: string | null
-  period: RegistrationsPeriod
   range: { from: string; to: string; tz: string } | null
   platform: string | null
   campaignsCounted: number
@@ -278,15 +273,6 @@ function sourceTally(v: unknown): SourceTally | null {
 
 const sourceTallies = (v: unknown): SourceTally[] => arr(v).map(sourceTally).filter((x): x is SourceTally => x !== null)
 
-function rangeQuery(v: unknown): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [k, val] of Object.entries(obj(v))) {
-    if ((k === 'from' || k === 'to' || k === 'tz') && typeof val === 'string' && val !== '') out[k] = val
-  }
-
-  return out
-}
-
 export function normalizeRegistrations(v: unknown): OverviewRegistrations {
   const r = obj(v)
   const rg = obj(r.range)
@@ -297,7 +283,6 @@ export function normalizeRegistrations(v: unknown): OverviewRegistrations {
     available,
     note: strOrNull(r.note),
     reason: strOrNull(r.reason),
-    period: r.period === 'week' ? 'week' : 'all',
     range,
     platform: strOrNull(r.platform),
     campaignsCounted: int(r.campaigns_counted),
@@ -320,7 +305,6 @@ export function normalizeRegistrations(v: unknown): OverviewRegistrations {
               program: programId !== null ? { itemType: str(program.item_type, 'course'), itemId: programId, title: str(program.title) } : null,
               totals: normalizeTally(c.totals),
               bySource: sourceTallies(c.by_source),
-              resultsQuery: rangeQuery(obj(c.results).query),
             }
           })
           .filter((x): x is RegistrationsCampaign => x !== null)
@@ -455,8 +439,6 @@ export interface OverviewQuery {
   weekOf?: string | null
   campaign?: number | null
   platform?: Platform | null
-  /** The registrations block's period: all time (default) or the overview week. */
-  registrationsPeriod?: RegistrationsPeriod | null
 }
 
 export function overviewParams(q: OverviewQuery): Record<string, string | number> {
@@ -464,7 +446,6 @@ export function overviewParams(q: OverviewQuery): Record<string, string | number
   if (q.weekOf && /^\d{4}-\d{2}-\d{2}$/.test(q.weekOf)) p.week_of = q.weekOf
   if (q.campaign) p.campaign = q.campaign
   if (q.platform) p.platform = q.platform
-  if (q.registrationsPeriod === 'week') p.registrations_period = 'week'
 
   return p
 }

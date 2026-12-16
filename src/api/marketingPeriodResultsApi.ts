@@ -57,8 +57,6 @@ export interface PeriodCampaignRow extends Tally {
   versions: { active: number; published: number }
   bestPlatform: BestPlatform | null
   bySource: ResultsRow[]
-  /** The campaign window's query (from, to, tz) for «نتائج الحملة». */
-  resultsQuery: Record<string, string>
 }
 
 export interface PeriodFilters {
@@ -184,7 +182,6 @@ function campaignRow(v: unknown): PeriodCampaignRow | null {
     ...normalizeTally(r),
     bestPlatform: bestOf(r.best_platform),
     bySource: rows(r.by_source),
-    resultsQuery: stringQuery(obj(r.results).query),
   }
 }
 

@@ -659,28 +659,6 @@ export type PartnershipRequest = {
   converted_user?: { id: number; name: string; email: string } | null
 }
 
-/** ── Marketing ─────────────────────────────────────────────────────────── */
-
-export type MarketingContentStatus =
-  | 'idea'
-  | 'writing'
-  | 'design'
-  | 'review'
-  | 'approval'
-  | 'scheduled'
-  | 'published'
-  | 'archived'
-
-export type MarketingItem = {
-  id: number
-  title: string
-  platform?: string | null
-  status: MarketingContentStatus
-  publish_at?: string | null
-  owner_name?: string | null
-  related_program?: string | null
-}
-
 /** ── Support ───────────────────────────────────────────────────────────── */
 
 export type SupportTicketStatus = 'new' | 'in_progress' | 'waiting_response' | 'resolved' | 'closed'

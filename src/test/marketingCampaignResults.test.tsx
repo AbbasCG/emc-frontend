@@ -408,13 +408,12 @@ function serveOverview(reg: Raw = REG, moduleCan: Raw = { overview: true, viewRe
 describe('the overview registrations block', () => {
   it('normalizes the block (and a nothing-to-count answer) defensively', () => {
     const r = overviewApi.normalizeRegistrations(REG)
-    expect(r).toMatchObject({ available: true, period: 'all', campaignsCounted: 2, programsCounted: 2, totals: { registrations: 14, attendees: 9, attendanceRate: 0.6429 } })
+    expect(r).toMatchObject({ available: true, campaignsCounted: 2, programsCounted: 2, totals: { registrations: 14, attendees: 9, attendanceRate: 0.6429 } })
     expect(r.bySource.map((s) => s.source)).toEqual(['whatsapp', 'instagram', 'public', 'unknown'])
-    expect(r.campaigns[0]).toMatchObject({ campaignId: 3, program: { itemId: 12 }, resultsQuery: { tz: 'Asia/Riyadh' } })
+    expect(r.campaigns[0]).toMatchObject({ campaignId: 3, program: { itemId: 12 } })
     expect(overviewApi.normalizeRegistrations({ available: false, reason: 'no_program_campaigns', note: 'لا حملات.' })).toMatchObject({ available: false, reason: 'no_program_campaigns', note: 'لا حملات.', campaigns: [] })
     expect(overviewApi.normalizeRegistrations({ available: true, campaigns: [{ campaign_id: 0 }, { campaign_id: 2, program: { item_id: 0 } }], range: { from: '2026-12-13' } })).toMatchObject({ range: null, campaigns: [{ campaignId: 2, program: null }] })
-    expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', registrationsPeriod: 'week' })).toEqual({ tz: 'Asia/Riyadh', registrations_period: 'week' })
-    expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', registrationsPeriod: 'all' })).toEqual({ tz: 'Asia/Riyadh' })
+    expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', platform: 'instagram' })).toEqual({ tz: 'Asia/Riyadh', platform: 'instagram' })
   })
 
   it('ONE tile: the platform links\' registrations, plus the public link and unknown on its line; no campaign rows on the overview', async () => {
@@ -443,6 +442,7 @@ describe('the overview registrations block', () => {
     renderAt('/dashboard/marketing/planner/overview')
     expect((await screen.findByTestId('overview-registrations')).tagName).not.toBe('A')
   })
+
   it('under a platform filter the tile says it counts that platform\'s link only (public / unknown are not measured)', async () => {
     serveOverview()
     renderAt('/dashboard/marketing/planner/overview?platform=whatsapp')
@@ -450,7 +450,6 @@ describe('the overview registrations block', () => {
     expect(tile).toHaveTextContent('من رابط واتساب فقط')
     expect(tile).not.toHaveTextContent('لا تسجيلات من الرابط العام')
   })
-
 
   it('the campaign progress row still opens «نتائج الحملة» (the quick view), and closing comes back', async () => {
     serveOverview()

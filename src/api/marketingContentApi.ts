@@ -1678,7 +1678,6 @@ export function dispositionFilename(header: unknown, fallback: string): string {
   return plain ? plain[1].trim() : fallback
 }
 
-/** A refusal of a blob request arrives as a Blob: read its JSON so the server's Arabic message is shown. */
 /** A failed blob download read as the module's error (the JSON body arrives as a Blob). */
 export async function blobErrorOf(e: unknown): Promise<ContentApiError> {
   if (axios.isAxiosError(e) && e.response && typeof Blob !== 'undefined' && e.response.data instanceof Blob) {

@@ -1,5 +1,4 @@
 import type {
-  MarketingContentStatus,
   MeetingType,
   SupportTicketStatus,
   TaskPriority,
@@ -66,16 +65,6 @@ export const SUPPORT_STATUS_AR: Record<SupportTicketStatus, string> = {
   closed: 'مغلقة',
 }
 
-export const MARKETING_STATUS_AR: Record<MarketingContentStatus, string> = {
-  idea: 'فكرة',
-  writing: 'كتابة',
-  design: 'تصميم',
-  review: 'مراجعة',
-  approval: 'موافقة',
-  scheduled: 'مجدول',
-  published: 'منشور',
-  archived: 'مؤرشف',
-}
 
 export const FORM_TYPE_AR: Record<string, string> = {
   student_register: 'تسجيل طالب',
