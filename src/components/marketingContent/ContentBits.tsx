@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Clock3, PauseCircle } from 'lucide-react'
 import {
   PLATFORM_CODES,
   PLATFORM_LABELS,
+  PLATFORMS,
   REVISION_STATUS_LABELS,
   STAGE_LABELS,
   VERSION_STATUS_LABELS,
@@ -12,7 +13,7 @@ import {
   type VersionStatus,
 } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { isPast, PLATFORM_MARK, PLATFORM_ORDER, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+import { isPast, PLATFORM_ORDER, PLATFORM_TONE, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
 
 /** Small presentational pieces shared by the planner and the content card. */
 
@@ -42,22 +43,54 @@ export function RevisionStatusChip({ status }: { status: RevisionStatus }) {
   )
 }
 
-export function PlatformMark({ platform, muted = false, className }: { platform: Platform; muted?: boolean; className?: string }) {
+/**
+ * The design's platform mark: a small coloured text badge (IG, FB, in, WA, TT, TG), not a logo. Its accessible name is the platform's
+ * Arabic name (role="img"), so a screen reader says «إنستغرام», never «IG». An unknown key (a source the module does not list) renders
+ * nothing.
+ */
+export function PlatformMark({ platform, muted = false, decorative = false, className }: { platform: Platform | string; muted?: boolean; decorative?: boolean; className?: string }) {
+  if (!isPlatform(platform)) return null
+  const name = `${PLATFORM_LABELS[platform]}${muted ? ' (غير مفعّلة)' : ''}`
+
   return (
     <span
-      title={PLATFORM_LABELS[platform]}
+      // `decorative`: the platform's name is written right beside the badge, so the badge is not read twice.
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : name}
+      aria-hidden={decorative || undefined}
+      title={name}
+      dir="ltr"
+      data-platform={platform}
       className={cn(
-        'inline-flex min-w-[1.75rem] items-center justify-center rounded-md px-1.5 py-0.5 font-latin text-[10px] font-black ring-1',
-        PLATFORM_MARK,
+        'inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[7px] px-1 font-latin text-[10px] font-black leading-none',
+        PLATFORM_TONE[platform],
         muted && 'opacity-50 line-through',
         className,
       )}
     >
-      <span aria-hidden="true">{PLATFORM_CODES[platform]}</span>
-      <span className="sr-only">{PLATFORM_LABELS[platform]}{muted ? ' (غير مفعّلة)' : ''}</span>
+      {PLATFORM_CODES[platform]}
     </span>
   )
 }
+
+/**
+ * A badge and the platform's name together (filters, tables): the name is the text, the badge only echoes it. A source that is not a
+ * platform («الرابط العام», «غير معروف») shows its `label` alone.
+ */
+export function PlatformName({ platform, label, className }: { platform: Platform | string; label?: string; className?: string }) {
+  if (!isPlatform(platform)) return label ? <span className={className}>{label}</span> : null
+
+  return (
+    <span className={cn('inline-flex items-center gap-1.5', className)}>
+      <span aria-hidden="true" className={cn('inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-[7px] px-1 font-latin text-[10px] font-black leading-none', PLATFORM_TONE[platform])} dir="ltr">
+        {PLATFORM_CODES[platform]}
+      </span>
+      {label || PLATFORM_LABELS[platform]}
+    </span>
+  )
+}
+
+const isPlatform = (p: string): p is Platform => (PLATFORMS as readonly string[]).includes(p)
 
 /** «معلّقة» / «متأخر» with their reasons (as a tooltip in compact mode, as a list otherwise). */
 export function PieceFlags({
@@ -157,8 +190,7 @@ export function PlatformPicker({
               on ? 'border border-brand-600 bg-brand-50 text-navy' : 'border border-dashed border-ink-300 bg-white text-ink-500 hover:text-navy',
             )}
           >
-            <span aria-hidden="true" className="font-latin text-[10px] font-black">{PLATFORM_CODES[p]}</span>
-            {PLATFORM_LABELS[p]}
+            <PlatformName platform={p} />
             {on && <Check size={14} aria-hidden="true" className="text-brand-600" />}
           </button>
         )

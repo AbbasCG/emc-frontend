@@ -14,6 +14,8 @@ import type { ResultsBlock } from '@/api/marketingResultsApi'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { countLabel, meccaNlAt, NOUNS } from '@/components/marketingContent/contentDisplay'
+import { PlatformMark } from '@/components/marketingContent/ContentBits'
+import { PLATFORMS } from '@/api/marketingContentApi'
 import { errorToast, successToast } from '@/lib/toast'
 import { formatEnglishCount } from '@/utils/formatEnglishNumber'
 import { formatRate, LINK_UNAVAILABLE_LABEL, linksAvailable } from './materialFormat'
@@ -150,9 +152,9 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
   return (
     <section aria-labelledby="material-links-heading" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="material-links-heading" className="text-sm font-black text-deepBlue">روابط المنصات</h3>
+        <h3 id="material-links-heading" className="text-sm font-black text-deepBlue">روابط التسجيل حسب المنصة</h3>
         <p className="text-[11px] font-semibold text-slate-500">
-          رابط ثابت لكل منصة. يُحتسب للتسجيل أول رابط يفتحه الزائر خلال {countLabel(days, NOUNS.day, 'acc')}.
+          «رابط التسجيل للمنصة» ثابت تشترك فيه كل منشوراتها. يُحتسب للتسجيل أول رابط يفتحه الزائر خلال {countLabel(days, NOUNS.day, 'acc')}. أما «رابط المنشور» فيسجّله المسؤول في بطاقة المحتوى بعد النشر.
         </p>
       </div>
 
@@ -195,9 +197,12 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
           return (
             <li key={row.platform} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:gap-3" data-testid={`platform-row-${row.platform}`}>
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-customBlue/10 text-customBlue" aria-hidden>
-                  <Link2 className="size-4" />
-                </span>
+                {(PLATFORMS as readonly string[]).includes(row.platform) ?
+                  <PlatformMark platform={row.platform} decorative className="mt-0.5 size-8 rounded-xl text-[11px]" />
+                : <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-customBlue/10 text-customBlue" aria-hidden>
+                    <Link2 className="size-4" />
+                  </span>
+                }
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-black text-deepBlue">{row.label}</span>

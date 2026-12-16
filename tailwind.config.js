@@ -132,6 +132,17 @@ export default {
           900: "#06182C", // night
         },
 
+        /* ── Social platform marks (marketing): the design's small text badges, a soft tint + a dark ink per platform.
+           Text badges, not brand logos; every ink passes 4.5:1 on its own tint. ── */
+        platform: {
+          ig: { DEFAULT: "#9B1C4A", soft: "#FCE8EF" }, // Instagram
+          fb: { DEFAULT: "#1E4FA3", soft: "#E7EEFB" }, // Facebook
+          li: { DEFAULT: "#0A5482", soft: "#E1EDF6" }, // LinkedIn
+          wa: { DEFAULT: "#17603A", soft: "#E3F4EA" }, // WhatsApp
+          tt: { DEFAULT: "#222222", soft: "#EBEBEB" }, // TikTok
+          tg: { DEFAULT: "#0D6390", soft: "#E2F1F9" }, // Telegram
+        },
+
         /* ── Neutral utility, anchored on #5E6C7D ── */
         muted: {
           50: "#F7F8F9", 100: "#EEF0F2", 200: "#D8DCDF", 300: "#B6BCC1", 400: "#909598",

@@ -7,7 +7,6 @@ import {
   PIECE_TYPE_LABELS,
   PLAN_SLOT_LABELS,
   PLATFORMS,
-  PLATFORM_LABELS,
   updatePiece,
   type Piece,
   type PieceType,
@@ -16,6 +15,7 @@ import type { AssistField } from '@/api/marketingAssistApi'
 import AssistAction from '../assist/AssistAction'
 import { meccaNlAt } from '../contentDisplay'
 import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './cardModel'
+import { PlatformName } from '../ContentBits'
 import type { PieceDetail } from './usePieceDetail'
 
 /**
@@ -204,7 +204,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
                     onChange={() => set('addPlatforms', draft.addPlatforms.includes(p) ? draft.addPlatforms.filter((x) => x !== p) : [...draft.addPlatforms, p])}
                     className="h-4 w-4 accent-navy"
                   />
-                  {PLATFORM_LABELS[p]}
+                  <PlatformName platform={p} />
                 </label>
               ))}
             </div>

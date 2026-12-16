@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
-import { Copy } from 'lucide-react'
+import { Link } from 'react-router'
+import { Copy, Link2 } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
 import {
@@ -19,10 +20,11 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import AssistAction from '../assist/AssistAction'
-import { PlatformMark, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
+import { PlatformMark, PlatformName, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
+import { useWorkshopLinksHref } from './workshopLinks'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -55,35 +57,47 @@ function CopyButton({ text, label }: { text: string | null; label: string }) {
 }
 
 /**
- * The link to publish with this version (contract §5): the platform's own `?via=` link (its registrations count for the platform), or
- * the plain public page when the platform has no active link (counted as «الرابط العام»). Nothing when there is no public page.
+ * «رابط التسجيل للمنصة» of this version (the platform's own `?via=` link, shared by every post of that platform for this program; its
+ * registrations count for the platform), or the plain public page when the platform has no active link (counted as «الرابط العام»).
+ * It is NOT «رابط المنشور» (the post's own address, logged after publishing below). «إدارة روابط الورشة» opens the same program in
+ * «مواد النشر والروابط». Nothing when there is no public page.
  */
-function VersionLinkBlock({ version }: { version: Version }) {
+function VersionLinkBlock({ version, linksHref }: { version: Version; linksHref: string | null }) {
   const link = version.link
   if (!link) return null
   const platform = link.kind === 'platform'
+  const manage =
+    linksHref ?
+      <Link to={linksHref} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring">
+        <Link2 size={14} aria-hidden="true" />
+        إدارة روابط الورشة
+      </Link>
+    : null
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
-      <span className="text-[12px] font-black text-ink-500">رابط النشر</span>
-      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-black ring-1', platform ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-600 ring-ink-200')}>
-        {platform ? `رابط ${version.platform_label} (?via=)` : 'الصفحة العامة'}
-      </span>
-      <span className="min-w-0 flex-1 break-all font-latin text-[12px] font-bold text-navy" dir="ltr">{link.url}</span>
-      <button
-        type="button"
-        onClick={() => void copyText(link.url, 'نُسخ الرابط.')}
-        aria-label={`نسخ رابط النشر لـ${version.platform_label}`}
-        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-white hover:text-navy emc-focus-ring"
-      >
-        <Copy size={14} aria-hidden="true" />
-        نسخ الرابط
-      </button>
-      {!platform && (
-        <p className="w-full text-[11px] font-bold text-ink-400">
-          لا رابط مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله في «مواد النشر والروابط».
-        </p>
-      )}
+    <div className="space-y-1.5 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12px] font-black text-ink-500">{platform ? 'رابط التسجيل للمنصة' : 'رابط التسجيل'}</span>
+        <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black ring-1', platform ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-600 ring-ink-200')}>
+          {platform ? <PlatformName platform={version.platform} label={version.platform_label} /> : 'الصفحة العامة'}
+        </span>
+        <span className="min-w-0 flex-1 break-all font-latin text-[12px] font-bold text-navy" dir="ltr">{link.url}</span>
+        <button
+          type="button"
+          onClick={() => void copyText(link.url, 'نُسخ رابط التسجيل.')}
+          aria-label={`نسخ رابط التسجيل لـ${version.platform_label}`}
+          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-white hover:text-navy emc-focus-ring"
+        >
+          <Copy size={14} aria-hidden="true" />
+          نسخ الرابط
+        </button>
+        {manage}
+      </div>
+      <p className="text-[11px] font-bold text-ink-400">
+        {platform ?
+          `تشترك فيه كل منشورات ${version.platform_label} لهذا البرنامج، وتُحسب تسجيلاته لـ${version.platform_label}. لا تخلطه بـ«رابط المنشور» الذي تسجّله بعد النشر.`
+        : 'لا رابط تسجيل مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله من «إدارة روابط الورشة».'}
+      </p>
     </div>
   )
 }
@@ -313,7 +327,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
   )
 }
 
-function VersionPanel({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
+function VersionPanel({ piece, version, detail, linksHref }: { piece: Piece; version: Version; detail: PieceDetail; linksHref: string | null }) {
   const canEdit = piece.can.editVersion[version.platform] === true && version.status !== 'published'
   const canToggle = piece.can.toggleVersion[version.platform] === true
   const toggleKey = `toggle-${version.id}`
@@ -352,7 +366,7 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
         </div>
       </div>
 
-      <VersionLinkBlock version={version} />
+      <VersionLinkBlock version={version} linksHref={linksHref} />
 
       {version.base_changed_since_approval && (
         <p role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">
@@ -383,6 +397,7 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
 
 export default function VersionsTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   const uid = useId()
+  const linksHref = useWorkshopLinksHref(piece.campaign)
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
   const mine = versions.find((v) => v.platform_role !== null)
   const [chosen, setChosen] = useState<number | null>(mine?.id ?? versions[0]?.id ?? null)
@@ -414,7 +429,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
                 !v.is_active && !on && 'opacity-60',
               )}
             >
-              <PlatformMark platform={v.platform} className={on ? 'bg-white' : undefined} />
+              <PlatformMark platform={v.platform} decorative />
               <span>{v.platform_label}</span>
               <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', VERSION_DOT[v.status])} />
               <span className="sr-only">: {v.is_active ? '' : 'غير مفعّلة، '}{VERSION_STATUS_LABELS[v.status]}</span>
@@ -426,7 +441,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
         .filter((v) => opened.has(v.id))
         .map((v) => (
           <div key={v.id} hidden={v.id !== current.id}>
-            <VersionPanel piece={piece} version={v} detail={detail} />
+            <VersionPanel piece={piece} version={v} detail={detail} linksHref={linksHref} />
           </div>
         ))}
     </div>

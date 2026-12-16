@@ -89,7 +89,7 @@ function VersionRow({ piece, version, detail, canReview }: { piece: Piece; versi
     <li className="rounded-2xl bg-white p-3 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <PlatformMark platform={version.platform} muted={!version.is_active} />
+          <PlatformMark platform={version.platform} muted={!version.is_active} decorative />
           <span className="text-[13px] font-black text-navy">{version.platform_label}</span>
           <VersionStatusChip status={version.status} />
           {!version.is_active && <span className="text-[12px] font-bold text-ink-400">غير مفعّلة</span>}

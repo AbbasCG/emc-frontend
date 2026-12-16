@@ -44,7 +44,7 @@ export interface AssistFact {
 
 /** How the assistant window names the link it used. */
 export const LINK_KIND_LABELS: Record<'platform' | 'public', string> = {
-  platform: 'رابط المنصة (?via=)',
+  platform: 'رابط التسجيل للمنصة',
   public: 'الصفحة العامة (بلا رابط منصة)',
 }
 

@@ -88,7 +88,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
     <li className="rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="inline-flex items-center gap-2 text-sm font-black text-navy">
-          <PlatformMark platform={row.platform} />
+          <PlatformMark platform={row.platform} decorative />
           {row.platform_label}
         </h3>
         <p className="text-[12px] font-bold text-ink-400">

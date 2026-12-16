@@ -1,0 +1,138 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axeCheck } from './axe'
+
+/**
+ * Design round — platforms and links: the six platform marks are coloured TEXT badges (IG, FB, in, WA, TT, TG) whose accessible name
+ * is the Arabic platform name; the `?via=` link is «رابط التسجيل للمنصة» (never «رابط النشر», never «(?via=)»), the post's own address
+ * is «رابط المنشور»; «إدارة روابط الورشة» opens the same program in «مواد النشر والروابط» (`?item=<kind:id>`), only for a viewer who
+ * may open that page. Fake data only.
+ */
+
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() }))
+vi.mock('@/api/axios', () => ({ default: http }))
+const toast = vi.hoisted(() => ({ successToast: vi.fn(), errorToast: vi.fn() }))
+vi.mock('@/lib/toast', () => toast)
+const access = vi.hoisted(() => ({ allowed: (_p: string): boolean | null => null }))
+vi.mock('@/contexts/PageAccessContext', () => ({ useOptionalPageAccess: () => ({ canAccessPath: (p: string) => access.allowed(p) }) }))
+
+const api = await import('@/api/marketingContentApi')
+const { PlatformMark, PlatformName } = await import('@/components/marketingContent/ContentBits')
+const { PLATFORM_TONE } = await import('@/components/marketingContent/contentDisplay')
+const links = await import('@/components/marketingContent/card/workshopLinks')
+const { default: VersionsTab } = await import('@/components/marketingContent/card/VersionsTab')
+
+type Raw = Record<string, unknown>
+type Detail = Parameters<typeof VersionsTab>[0]['detail']
+
+const ok = (data: unknown, meta: Raw = {}) => Promise.resolve({ data: { success: true, data, meta } })
+
+const detail = { piece: null, status: 'ready', loadError: null, busy: null, stale: null, reload: vi.fn(), accept: vi.fn(), markStale: vi.fn(), run: vi.fn() } as unknown as Detail
+
+const piece = (campaign: Raw | null, over: Raw = {}) =>
+  api.normalizePiece({
+    id: 7,
+    campaign,
+    type: 'post',
+    title: 'إعلان تجريبي',
+    stage: 'scheduled',
+    lock_version: 1,
+    versions: [{ id: 70, platform: 'instagram', is_active: true, status: 'approved', text: 'نص', lock_version: 1, link: { url: 'https://emc.test/workshops/t?via=ab12', kind: 'platform', code: 'ab12' } }],
+    can: { logPublish: { instagram: true } },
+    ...over,
+  })
+
+function serveCampaign(item: Raw | null) {
+  http.get.mockImplementation((url: string) => (url === '/marketing/content/campaigns/3' ? ok({ id: 3, title: 'حملة تجريبية', status: 'active', item }) : ok([])))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  links.resetWorkshopLinksCache()
+  access.allowed = () => null
+})
+
+describe('platform marks', () => {
+  it.each([
+    ['instagram', 'IG', 'إنستغرام'],
+    ['facebook', 'FB', 'فيسبوك'],
+    ['linkedin', 'in', 'لينكدإن'],
+    ['whatsapp', 'WA', 'واتساب'],
+    ['tiktok', 'TT', 'تيك توك'],
+    ['telegram', 'TG', 'تيليجرام'],
+  ] as const)('%s: text badge «%s», accessible name «%s», its own tint from tokens', (platform, code, name) => {
+    render(<PlatformMark platform={platform} />)
+    const mark = screen.getByRole('img', { name })
+    expect(mark).toHaveTextContent(code)
+    for (const cls of PLATFORM_TONE[platform].split(' ')) expect(mark.className).toContain(cls)
+    expect(PLATFORM_TONE[platform]).toMatch(/^bg-platform-\w\w-soft text-platform-\w\w$/)
+  })
+
+  it('a muted mark says so; a decorative one is hidden beside a written name; an unknown source renders nothing', () => {
+    const { container } = render(
+      <>
+        <PlatformMark platform="tiktok" muted />
+        <PlatformName platform="whatsapp" />
+        <PlatformName platform="public" label="الرابط العام" />
+        <PlatformMark platform="public" />
+      </>,
+    )
+    expect(screen.getByRole('img', { name: 'تيك توك (غير مفعّلة)' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'واتساب' })).toBeNull()
+    expect(screen.getByText('واتساب')).toBeInTheDocument()
+    expect(screen.getByText('الرابط العام')).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-platform]')).toHaveLength(1)
+  })
+})
+
+describe('registration link vs post link, and «إدارة روابط الورشة»', () => {
+  it('names the ?via= link «رابط التسجيل للمنصة» and the post address «رابط المنشور»; opens the same workshop in the materials page', async () => {
+    serveCampaign({ type: 'course', id: 12, title: 'ورشة تجريبية', kind: 'workshop' })
+    const { container } = render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة تجريبية', linked_to_program: true })} detail={detail} />
+      </MemoryRouter>,
+    )
+    const block = screen.getByTestId('version-link')
+    expect(block).toHaveTextContent('رابط التسجيل للمنصة')
+    expect(block.textContent).not.toMatch(/رابط النشر|\(\?via=\)/)
+    expect(screen.getByRole('textbox', { name: /رابط المنشور/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'بعد النشر اليدوي' })).toBeInTheDocument()
+
+    const manage = await within(block).findByRole('link', { name: 'إدارة روابط الورشة' })
+    expect(manage).toHaveAttribute('href', '/dashboard/marketing/materials?item=workshop:12')
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns/3', expect.anything())
+    expect(await axeCheck(container)).toHaveNoViolations()
+  })
+
+  it('no button without page access to the materials page, nor for a campaign without a program', async () => {
+    serveCampaign({ type: 'course', id: 12, title: 'ورشة', kind: 'workshop' })
+    access.allowed = (p) => (p === '/dashboard/marketing/materials' ? false : null)
+    const first = render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: true })} detail={detail} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('version-link')).toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'إدارة روابط الورشة' })).toBeNull()
+    expect(http.get).not.toHaveBeenCalled()
+    first.unmount()
+
+    access.allowed = () => true
+    render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: false })} detail={detail} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: 'إدارة روابط الورشة' })).toBeNull()
+    expect(http.get).not.toHaveBeenCalled()
+  })
+
+  it('workshopLinksHref keeps to the materials kinds', () => {
+    expect(links.workshopLinksHref({ type: 'learning_path', id: 4, title: null, kind: 'path' })).toBe('/dashboard/marketing/materials?item=path:4')
+    expect(links.workshopLinksHref({ type: 'course', id: 5, title: null, kind: 'course' })).toBe('/dashboard/marketing/materials?item=course:5')
+    expect(links.workshopLinksHref({ type: 'course', id: 5, title: null, kind: null })).toBeNull()
+    expect(links.workshopLinksHref(null)).toBeNull()
+  })
+})

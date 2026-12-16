@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 import { meccaNlAt, viewerTimezone } from '../contentDisplay'
 import { rangeError, readResultsPlatform, readResultsRange, ZONE_LABELS } from './resultsModel'
+import { PlatformName } from '../ContentBits'
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: CampaignResults }
 
@@ -215,7 +216,7 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
                 aria-current={row.source === platform ? 'true' : undefined}
                 className={cn(row.kind !== 'platform' && 'bg-ink-50/50', row.source === platform && 'bg-brand-50 ring-1 ring-inset ring-brand-200')}
               >
-                <th scope="row" className="px-3 py-2.5 font-black">{row.label}</th>
+                <th scope="row" className="px-3 py-2.5 font-black"><PlatformName platform={row.source} label={row.label} /></th>
                 <td className="px-3 py-2.5"><LinkState row={row} /></td>
                 <td className="px-3 py-2.5 font-latin tabular-nums" dir="ltr">{formatEnglishCount(row.registrations)}</td>
                 <td className="px-3 py-2.5 font-latin tabular-nums" dir="ltr">{formatEnglishCount(row.attendees)}</td>

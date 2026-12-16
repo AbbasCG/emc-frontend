@@ -472,7 +472,7 @@ describe('contract §5: the link a version is published with', () => {
     expect(api.normalizeVersion({ id: 1, platform: 'instagram' })?.link).toBeNull()
   })
 
-  it('the version tab shows its ?via= link (or the plain page, said so) with a copy button', async () => {
+  it('the version tab shows «رابط التسجيل للمنصة» (or the plain page, said so) with a copy button; never «رابط النشر» or (?via=)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const withLink = (link: Raw | null) =>
@@ -480,11 +480,14 @@ describe('contract §5: the link a version is published with', () => {
 
     const { unmount } = render(<VersionsTab piece={api.normalizePiece(withLink({ url: 'https://emc.test/workshops/t?via=ig12code', kind: 'platform', code: 'ig12code' }))} detail={makeDetail()} />)
     const block = screen.getByTestId('version-link')
-    expect(block).toHaveTextContent('رابط إنستغرام (?via=)')
+    expect(block).toHaveTextContent('رابط التسجيل للمنصة')
+    expect(block).toHaveTextContent('لا تخلطه بـ«رابط المنشور»')
+    expect(block.textContent).not.toContain('(?via=)')
+    expect(block.textContent).not.toContain('رابط النشر')
     expect(block).toHaveTextContent('https://emc.test/workshops/t?via=ig12code')
-    fireEvent.click(within(block).getByRole('button', { name: 'نسخ رابط النشر لـإنستغرام' }))
+    fireEvent.click(within(block).getByRole('button', { name: 'نسخ رابط التسجيل لـإنستغرام' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://emc.test/workshops/t?via=ig12code'))
-    expect(toast.successToast).toHaveBeenCalledWith('نُسخ الرابط.')
+    expect(toast.successToast).toHaveBeenCalledWith('نُسخ رابط التسجيل.')
     unmount()
 
     const second = render(<VersionsTab piece={api.normalizePiece(withLink({ url: 'https://emc.test/workshops/t', kind: 'public', code: null }))} detail={makeDetail()} />)
@@ -501,7 +504,7 @@ describe('contract §5: the link a version is published with', () => {
     render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
     fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
     const dialog = await screen.findByTestId('mkt-assist-dialog')
-    expect(await within(dialog).findByTestId('assist-link-kind')).toHaveTextContent('رابط المنصة (?via=)')
+    expect(await within(dialog).findByTestId('assist-link-kind')).toHaveTextContent('رابط التسجيل للمنصة')
     expect(assistApi.normalizeAssistSuggestion({ facts_used: { link: 'https://emc.test/p', link_kind: 'public' } }).facts[0]).toMatchObject({ key: 'link', linkKind: 'public' })
     expect(assistApi.normalizeAssistSuggestion({ facts_used: { link: 'https://emc.test/p', link_kind: 'odd' } }).facts[0]).toMatchObject({ linkKind: null })
   })
