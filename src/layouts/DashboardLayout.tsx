@@ -93,9 +93,9 @@ const pageTitles: Record<string, string> = {
   '/dashboard/quality/team':               'فريق الجودة',
   '/dashboard/hr': 'لوحة الموارد البشرية',
   '/dashboard/partner': 'لوحة الشركاء',
-  '/dashboard/marketing': 'التسويق',
-  '/dashboard/marketing/planner': 'مخطط المحتوى',
-  '/dashboard/marketing/planner/overview': 'نظرة عامة',
+  // Every page of the section (overview, planner, materials, results, permissions) carries the section's name here; the page's own
+  // title and the section tabs say which page it is.
+  '/dashboard/marketing': 'الإعلام والتسويق',
   '/dashboard/support': 'تذاكر الدعم',
   '/dashboard/volunteer': 'المتطوعون',
   '/dashboard/department': 'الإدارات',

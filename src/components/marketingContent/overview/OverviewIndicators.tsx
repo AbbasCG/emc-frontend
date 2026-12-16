@@ -1,25 +1,25 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertTriangle, CheckCircle2, Clock3, UserX } from 'lucide-react'
-import type { OverviewFilter, OverviewIndicators as Indicators, RegistrationsPeriod } from '@/api/marketingOverviewApi'
+import type { OverviewFilter, OverviewIndicators as Indicators } from '@/api/marketingOverviewApi'
 import type { Platform } from '@/api/marketingContentApi'
 import { PLATFORM_LABELS } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { countLabel, type CountForms } from '../contentDisplay'
 import { indicatorHref, partsLabel, rateLabel } from './overviewModel'
-import RegistrationsBlock from './RegistrationsBlock'
+import RegistrationsTile from './RegistrationsTile'
 
 /**
  * The indicator row of «نظرة عامة»: waiting for review, overdue, unassigned (each a real link to the planner filtered to exactly the
- * counted pieces), the on-time publishing rate (a measure, no pieces to open), and the registrations block: real numbers by platform,
- * each opening «نتائج الحملة» with the same scope, or a plain sentence while `available: false` (never numbers).
+ * counted pieces), the on-time publishing rate (a measure, no pieces to open, with its bar), and ONE registrations tile (the platform
+ * links' registrations; the detail is in «نتائج الحملات», which `resultsHref` opens), or a plain sentence while `available: false`.
  */
 
 type Base = { campaign?: number | null; platform?: Platform | null }
 
 const DAYS: CountForms = { one: 'يوم', two: 'يومان', twoAcc: 'يومين', few: 'أيام', many: 'يومًا', masculine: true }
 
-function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, className }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode; className?: string }) {
+function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, className, bar }: { title: string; value: ReactNode; sub?: ReactNode; href: string | null; icon: ReactNode; tone?: 'neutral' | 'danger' | 'brand'; label: string; extra?: ReactNode; className?: string; bar?: number | null }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
@@ -29,6 +29,11 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, c
         </span>
       </span>
       <span className={cn('mt-2 block font-latin text-3xl font-black leading-none', tone === 'danger' ? 'text-danger' : 'text-navy')}>{value}</span>
+      {typeof bar === 'number' && (
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+          <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round(Math.min(1, Math.max(0, bar)) * 100)}%` }} />
+        </span>
+      )}
       {sub && <span className="mt-2 block text-[12px] font-bold text-ink-500">{sub}</span>}
     </>
   )
@@ -89,7 +94,7 @@ function SubLink({ href, children }: { href: string | null; children: ReactNode 
   )
 }
 
-export default function OverviewIndicators({ indicators, base, onRegistrationsPeriod = () => {} }: { indicators: Indicators; base: Base; onRegistrationsPeriod?: (period: RegistrationsPeriod) => void }) {
+export default function OverviewIndicators({ indicators, base, resultsHref = null }: { indicators: Indicators; base: Base; resultsHref?: string | null }) {
   const href = (f: OverviewFilter | null) => indicatorHref(f, base)
   const { awaitingReview: review, overdue, unassigned, onTime, registrations } = indicators
   const overdueParts = partsLabel([
@@ -100,8 +105,8 @@ export default function OverviewIndicators({ indicators, base, onRegistrationsPe
   ])
 
   return (
-    // The row fits the tiles shown: 4 with the team block (2 × 2 on mobile), 3 without it (the last one full width on mobile).
-    <section aria-label="المؤشرات" className={cn('grid grid-cols-2 gap-3', unassigned ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+    // The row fits the tiles shown: 5 with the team block (the last one full width on mobile), 4 without it (2 × 2 on mobile).
+    <section aria-label="المؤشرات" className={cn('grid grid-cols-2 gap-3', unassigned ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
       <Tile
         title="بانتظار المراجعة"
         value={review.count}
@@ -146,15 +151,15 @@ export default function OverviewIndicators({ indicators, base, onRegistrationsPe
         </div>
       )}
       <Tile
-        className={unassigned ? undefined : 'col-span-2 lg:col-span-1'}
         title="النشر في موعده"
         value={rateLabel(onTime.rate)}
         label="النشر في موعده"
         href={null}
         icon={<CheckCircle2 size={16} />}
         sub={onTime.published > 0 ? `في موعده: ${onTime.onTime} من ${onTime.published} · آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}` : `لا نشر في آخر ${countLabel(onTime.windowDays, DAYS, 'acc')}`}
+        bar={onTime.rate}
       />
-      <RegistrationsBlock registrations={registrations} onPeriod={onRegistrationsPeriod} className={unassigned ? 'lg:col-span-4' : 'lg:col-span-3'} />
+      <RegistrationsTile registrations={registrations} href={resultsHref} className={unassigned ? 'col-span-2 lg:col-span-1' : undefined} />
     </section>
   )
 }

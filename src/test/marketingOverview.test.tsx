@@ -356,18 +356,104 @@ describe('contract v3', () => {
 })
 
 describe('indicator row fits its tiles', () => {
-  it('4 columns with the team block, 3 without it (the last tile full width on mobile)', async () => {
+  it('5 tiles with the team block (registrations full width on mobile), 4 without it', async () => {
     serve()
     const { unmount } = renderOverview()
     const row = await screen.findByRole('region', { name: 'المؤشرات' })
-    expect(row.className).toContain('lg:grid-cols-4')
+    expect(row.className).toContain('lg:grid-cols-5')
+    expect(within(row).getByRole('note').className).toContain('col-span-2')
     unmount()
     serve(FULL, { overview: true, overviewTeam: false })
     renderOverview()
     const memberRow = await screen.findByRole('region', { name: 'المؤشرات' })
-    expect(memberRow.className).toContain('lg:grid-cols-3')
-    expect(memberRow.className).not.toContain('lg:grid-cols-4')
-    expect(within(memberRow).getByText('النشر في موعده').closest('div.col-span-2')).not.toBeNull()
-    expect(within(memberRow).getByRole('note').className).toContain('lg:col-span-3')
+    expect(memberRow.className).toContain('lg:grid-cols-4')
+    expect(memberRow.className).not.toContain('lg:grid-cols-5')
+    expect(within(memberRow).getByRole('note').className).not.toContain('col-span-2')
+  })
+})
+
+describe('design round: header, capped lists, schedule rows', () => {
+  const attention = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ kind: 'design_late', label: `بند ${i + 1}`, piece_id: 100 + i, campaign_id: 3, title: `قطعة ${i + 1}`, campaign_title: 'الأسطول', at: null, detail: null, filter: { piece_ids: [100 + i] } }))
+  const campaignRows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: 50 + i, title: `حملة ${i + 1}`, on_hold: false, pieces_total: 5, pieces_approved: 1, pieces_by_stage: {}, versions: { published: 0, active: 5 }, late: 0, filter: { campaign: 50 + i } }))
+
+  it('one title with today\'s date line; no eyebrow repeating the section; the top bar carries the section name', async () => {
+    serve()
+    renderOverview()
+    await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('نظرة عامة')
+    expect(screen.getByText(/ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع/).textContent).toContain(model.todayLongLabel('Asia/Riyadh'))
+    expect(screen.queryByText('الإعلام والتسويق')).toBeNull()
+    expect(model.todayLongLabel('Asia/Riyadh', new Date('2026-12-02T09:00:00Z'))).toBe('الأربعاء 2 ديسمبر 2026')
+  })
+
+  it('«يحتاج تدخلك» shows 5 first; «عرض المزيد» reveals 5 more in place until none is left', async () => {
+    serve({ ...FULL, attention: attention(12) })
+    renderOverview()
+    const list = await screen.findByTestId('overview-attention')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من ما يحتاج تدخلك: 7 متبقية' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من ما يحتاج تدخلك: 2 متبقية' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(12)
+    expect(screen.queryByRole('button', { name: /عرض المزيد من ما يحتاج تدخلك/ })).toBeNull()
+    expect(loc()).toBe('/dashboard/marketing/planner/overview')
+  })
+
+  it('no «عرض المزيد» when 5 or fewer', async () => {
+    serve({ ...FULL, attention: attention(5), campaigns: campaignRows(5) })
+    renderOverview()
+    await screen.findByTestId('overview-attention')
+    expect(screen.queryByRole('button', { name: /عرض المزيد/ })).toBeNull()
+  })
+
+  it('«تقدم الحملات» shows 5 first, «عرض المزيد» reveals the rest; «كل الحملات» opens the planner inside the narrowing', async () => {
+    serve({ ...FULL, campaigns: campaignRows(7) })
+    renderOverview('/dashboard/marketing/planner/overview?platform=tiktok')
+    const list = await screen.findByTestId('overview-campaigns')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدم الحملات: 2 متبقية' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    expect(screen.getByRole('link', { name: 'كل الحملات (7)' })).toHaveAttribute('href', '/dashboard/marketing/planner?platform=tiktok')
+    expect(model.allCampaignsHref()).toBe('/dashboard/marketing/planner')
+  })
+
+  it('the week: only days with something, one row per piece with all its platforms, earliest time first', async () => {
+    const item = (over: Raw) => ({ kind: 'scheduled', piece_id: 12, version_id: 40, platform: 'instagram', at: '2026-12-17T17:00:00Z', title: 'كاروسيل تعليمي', campaign_title: 'الأسطول', stage: 'approved', late: false, ...over })
+    serve({
+      ...FULL,
+      schedule: days([
+        item({}),
+        item({ version_id: 41, platform: 'facebook', at: '2026-12-17T16:00:00Z' }),
+        item({ piece_id: 13, version_id: 42, platform: 'whatsapp', at: '2026-12-17T08:00:00Z', title: 'تذكير', late: true }),
+      ]),
+    })
+    renderOverview()
+    const week = await screen.findByTestId('overview-week')
+    const dayRows = week.querySelectorAll(':scope > li')
+    expect(dayRows).toHaveLength(1)
+    expect(dayRows[0]).toHaveTextContent('الخميس')
+    const pieces = within(dayRows[0] as HTMLElement).getAllByRole('link', { name: /كاروسيل تعليمي|تذكير/ })
+    expect(pieces).toHaveLength(2)
+    expect(pieces[0]).toHaveTextContent('تذكير')
+    expect(pieces[0]).toHaveTextContent('متأخر')
+    expect(within(pieces[1]).getByRole('img', { name: 'إنستغرام' })).toBeInTheDocument()
+    expect(within(pieces[1]).getByRole('img', { name: 'فيسبوك' })).toBeInTheDocument()
+    expect(pieces[1]).toHaveTextContent('معتمدة')
+    expect(screen.queryByText('لا نشر')).toBeNull()
+  })
+
+  it('scheduleRows folds a piece\'s versions and keeps «منشور» only when all are published', () => {
+    const base = { pieceId: 1, versionId: 1, platform: 'tiktok' as const, at: '2026-12-17T10:00:00Z', title: 'أ', campaignTitle: null, stage: null, late: false }
+    const rows = model.scheduleRows([
+      { ...base, kind: 'published' },
+      { ...base, versionId: 2, platform: 'instagram', kind: 'scheduled', at: '2026-12-17T09:00:00Z' },
+      { ...base, pieceId: 2, versionId: 3, kind: 'proposed', at: null },
+    ])
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ pieceId: 1, kind: 'scheduled', at: '2026-12-17T09:00:00Z', platforms: ['instagram', 'tiktok'] })
+    expect(rows[1]).toMatchObject({ pieceId: 2, at: null })
   })
 })

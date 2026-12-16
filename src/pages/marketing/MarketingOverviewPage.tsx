@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { CalendarRange, ChevronLeft, ChevronRight, FileUp, LayoutDashboard, Plus, RotateCcw } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, FileUp, Plus, RotateCcw } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import OverviewIndicators from '@/components/marketingContent/overview/OverviewIndicators'
 import { AttentionList, CampaignProgressList, Panel, WeekSchedule, WorkloadList } from '@/components/marketingContent/overview/OverviewSections'
-import { attentionCountLabel, calendarHref, shiftDay, todayIn, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
+import { allCampaignsHref, attentionCountLabel, calendarHref, shiftDay, todayIn, todayLongLabel, weekRangeLabel } from '@/components/marketingContent/overview/overviewModel'
 import { viewerTimezone } from '@/components/marketingContent/contentDisplay'
-import { fetchOverview, type Overview, type RegistrationsPeriod } from '@/api/marketingOverviewApi'
+import { fetchOverview, type Overview } from '@/api/marketingOverviewApi'
 import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
+import { cn } from '@/lib/utils'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Platform } from '@/api/marketingContentApi'
 
 /**
- * «نظرة عامة» of «الإعلام والتسويق» (/dashboard/marketing/planner/overview), the marketing manager's landing page: what needs the
- * manager, this week's publishing schedule by day (Mecca | Netherlands), campaign progress and the workload per person. Real data
+ * «نظرة عامة» of «الإعلام والتسويق» (/dashboard/marketing/planner/overview), the marketing manager's daily page: what needs the
+ * manager (first 5, «عرض المزيد» for the rest), campaign progress (same), this week's publishing schedule (only the days with
+ * something, one line per piece, Mecca | Netherlands) and the workload per person. One title with today's date. Real data
  * only (GET /marketing/content/overview); every indicator opens the planner filtered to exactly the counted pieces. The week, the
  * campaign and the platform live in the URL (shareable, restored by Back).
  */
@@ -52,7 +54,6 @@ export default function MarketingOverviewPage() {
   const rawPlatform = params.get('platform')
   const platform = rawPlatform && (PLATFORMS as readonly string[]).includes(rawPlatform) ? (rawPlatform as Platform) : null
   const base = useMemo(() => ({ campaign, platform }), [campaign, platform])
-  const registrationsPeriod: RegistrationsPeriod = params.get('reg') === 'week' ? 'week' : 'all'
 
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -60,7 +61,7 @@ export default function MarketingOverviewPage() {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchOverview({ tz, weekOf, campaign, platform, registrationsPeriod }, ctrl.signal)
+    fetchOverview({ tz, weekOf, campaign, platform }, ctrl.signal)
       .then((data) => {
         if (!ctrl.signal.aborted) setLoad({ state: 'ready', data })
       })
@@ -69,7 +70,7 @@ export default function MarketingOverviewPage() {
       })
 
     return () => ctrl.abort()
-  }, [tz, weekOf, campaign, platform, registrationsPeriod, attempt])
+  }, [tz, weekOf, campaign, platform, attempt])
 
   // The campaign picker lists the active campaigns (not only the ones of the current answer, which a campaign filter narrows).
   // The server pages at most 50 per request, so every page is read (bounded).
@@ -117,20 +118,13 @@ export default function MarketingOverviewPage() {
     if (next) setParam('week', next)
   }
   const filtersOn = campaign !== null || platform !== null
-  // «نتائج الحملة» from a campaign row opens with the registrations block's scope (all time, or the selected week) in the viewer's zone.
-  const regRange = data?.indicators.registrations.range ?? null
-  const resultsScope = registrationsPeriod === 'week' && regRange ? { from: regRange.from, to: regRange.to, tz: regRange.tz } : { tz }
+  // «نتائج الحملة» from a campaign row opens with all time in the viewer's zone.
+  const resultsScope = { tz }
 
   return (
     <DashboardPageShell
       title="نظرة عامة"
-      description="ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع."
-      eyebrow={
-        <span className="inline-flex items-center gap-1.5">
-          <LayoutDashboard className="size-3.5" aria-hidden />
-          الإعلام والتسويق
-        </span>
-      }
+      description={`${todayLongLabel(data?.timezone ?? tz)} · ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع`}
       density="compact"
       tabs={<MarketingTabs />}
       actions={
@@ -199,40 +193,49 @@ export default function MarketingOverviewPage() {
         )}
         {data && (
           <>
-            <OverviewIndicators
-              indicators={team ? data.indicators : { ...data.indicators, unassigned: null }}
-              base={base}
-              onRegistrationsPeriod={(p) => setParam('reg', p === 'week' ? 'week' : null)}
-            />
+            <OverviewIndicators indicators={team ? data.indicators : { ...data.indicators, unassigned: null }} base={base} />
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               <Panel id={`${uid}-att`} title="يحتاج تدخلك" count={attentionCountLabel(data.attention.length, data.attentionLimit)}>
                 <AttentionList items={data.attention} base={base} />
               </Panel>
-              <Panel id={`${uid}-camp`} title="تقدم الحملات" count={data.campaigns.length}>
+              <Panel
+                id={`${uid}-camp`}
+                title="تقدم الحملات"
+                count={data.campaigns.length}
+                action={
+                  data.campaigns.length > 0 && (
+                    <Link to={allCampaignsHref(base)} className="inline-flex min-h-[36px] items-center rounded-xl px-2.5 text-[13px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring">
+                      كل الحملات ({data.campaigns.length})
+                    </Link>
+                  )
+                }
+              >
                 <CampaignProgressList rows={data.campaigns} base={base} resultsHref={can?.viewResults ? (id) => campaignResultsHref(id, '', { ...resultsScope, platform }) : undefined} />
               </Panel>
             </div>
-            <Panel
-              id={`${uid}-week`}
-              title={thisWeek ? 'جدول النشر هذا الأسبوع' : 'جدول النشر في الأسبوع المختار'}
-              action={
-                <Link
-                  to={calendarHref(data.week.from, base)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring"
-                >
-                  <CalendarRange size={15} aria-hidden="true" />
-                  فتح التقويم
-                </Link>
-              }
-            >
-              <p className="mb-2 text-[12px] font-bold text-ink-400">الأوقات بتوقيت مكة | هولندا.</p>
-              <WeekSchedule days={data.schedule} base={base} />
-            </Panel>
-            {team && data.workload !== null && (
-              <Panel id={`${uid}-load`} title="توزيع الشغل" count={data.workload.length}>
-                <WorkloadList rows={data.workload} base={base} />
+            <div className={cn('grid items-start gap-3', team && data.workload !== null && 'lg:grid-cols-2')}>
+              <Panel
+                id={`${uid}-week`}
+                title={thisWeek ? 'جدول النشر هذا الأسبوع' : 'جدول النشر في الأسبوع المختار'}
+                action={
+                  <Link
+                    to={calendarHref(data.week.from, base)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring"
+                  >
+                    <CalendarRange size={15} aria-hidden="true" />
+                    فتح التقويم
+                  </Link>
+                }
+              >
+                <p className="mb-2 text-[12px] font-bold text-ink-400">الأوقات بتوقيت مكة | هولندا.</p>
+                <WeekSchedule days={data.schedule} base={base} />
               </Panel>
-            )}
+              {team && data.workload !== null && (
+                <Panel id={`${uid}-load`} title="توزيع الشغل" count={data.workload.length}>
+                  <WorkloadList rows={data.workload} base={base} />
+                </Panel>
+              )}
+            </div>
             {filtersOn && (
               <p className="text-center text-[12px] font-bold text-ink-400">
                 {/* With a platform, the server counts only that platform's versions (review, publishing, unassigned owners, workload). */}

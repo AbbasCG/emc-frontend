@@ -24,6 +24,7 @@ vi.mock('@/contexts/PageAccessContext', async (importOriginal) => ({
 const resultsApi = await import('@/api/marketingResultsApi')
 const overviewApi = await import('@/api/marketingOverviewApi')
 const model = await import('@/components/marketingContent/results/resultsModel')
+const overviewModel = await import('@/components/marketingContent/overview/overviewModel')
 const helpers = await import('@/components/marketingContent/planner/plannerHelpers')
 const { resetMembersCache } = await import('@/components/marketingContent/useMarketingMembers')
 const { default: MarketingPlannerPage } = await import('@/pages/marketing/MarketingPlannerPage')
@@ -416,58 +417,36 @@ describe('the overview registrations block', () => {
     expect(overviewApi.overviewParams({ tz: 'Asia/Riyadh', registrationsPeriod: 'all' })).toEqual({ tz: 'Asia/Riyadh' })
   })
 
-  it('shows real numbers by platform; each campaign number opens its results with the same scope, and closing comes back', async () => {
+  it('ONE tile: the platform links\' registrations, plus the public link and unknown on its line; no campaign rows on the overview', async () => {
     serveOverview()
     renderAt('/dashboard/marketing/planner/overview')
 
-    const block = await screen.findByTestId('overview-registrations')
-    expect(block).toHaveTextContent('14')
-    expect(within(block).getByTestId('overview-source-whatsapp')).toHaveTextContent('واتساب: 6')
-    expect(within(block).getByTestId('overview-source-public')).toHaveTextContent('الرابط العام: 3')
-    expect(within(block).queryByTestId('overview-source-instagram')).not.toBeInTheDocument()
-    // two campaigns: the overall number is not one campaign's
-    expect(within(block).queryByRole('link', { name: /كل الحملات/ })).not.toBeInTheDocument()
+    const tile = await screen.findByTestId('overview-registrations')
+    // whatsapp 6 + instagram 0 = 6 from platform links; public 3 + unknown 5 = 8 others
+    expect(tile).toHaveTextContent('التسجيلات من روابط المنصات')
+    expect(tile).toHaveTextContent('6')
+    expect(tile).toHaveTextContent('+ 8 من الرابط العام وغير معروف')
+    expect(screen.queryByTestId('overview-registrations-campaign-3')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'الأسبوع المختار' })).not.toBeInTheDocument()
+    expect(overviewModel.registrationSplit(overviewApi.normalizeRegistrations(REG))).toEqual({ platforms: 6, others: 8 })
+  })
 
-    fireEvent.click(within(block).getByRole('link', { name: /حملة تجريبية: 10 مسجل، 6 حاضر/ }))
-    expect(loc()).toBe('/dashboard/marketing/planner/campaigns/3/results?tz=Asia%2FRiyadh')
+  it('the campaign progress row still opens «نتائج الحملة» (the quick view), and closing comes back', async () => {
+    serveOverview()
+    renderAt('/dashboard/marketing/planner/overview')
+
+    fireEvent.click(await screen.findByRole('link', { name: 'نتائج الحملة: حملة تجريبية' }))
+    expect(loc()).toMatch(/^\/dashboard\/marketing\/planner\/campaigns\/3\/results\?tz=/)
     const dialog = await screen.findByTestId('campaign-results-dialog')
     expect(await within(dialog).findByTestId('results-row-totals')).toHaveTextContent('10')
-
     fireEvent.click(within(dialog).getByRole('button', { name: 'إغلاق' }))
     await waitFor(() => expect(loc()).toBe('/dashboard/marketing/planner/overview'))
   })
 
-  it('the week period is asked of the server and carried into the campaign links', async () => {
-    serveOverview()
-    renderAt('/dashboard/marketing/planner/overview')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'الأسبوع المختار' }))
-    await waitFor(() => expect(loc()).toBe('/dashboard/marketing/planner/overview?reg=week'))
-    await waitFor(() => expect(http.get).toHaveBeenCalledWith('/marketing/content/overview', expect.objectContaining({ params: expect.objectContaining({ registrations_period: 'week' }) })))
-    expect(await screen.findByRole('button', { name: 'الأسبوع المختار' })).toHaveAttribute('aria-pressed', 'true')
-
-    // the campaign progress row opens the results with the week's range
-    fireEvent.click(screen.getByRole('link', { name: 'نتائج الحملة: حملة تجريبية' }))
-    expect(loc()).toBe('/dashboard/marketing/planner/campaigns/3/results?from=2026-12-13&to=2026-12-19&tz=Asia%2FRiyadh')
-  })
-
-  it('a single counted campaign makes the overall numbers a link too', async () => {
-    serveOverview({ ...REG, campaigns_counted: 1, programs_counted: 1, campaigns: [(REG.campaigns as Raw[])[0]] })
-    renderAt('/dashboard/marketing/planner/overview')
-    expect(await screen.findByRole('link', { name: /كل الحملات: 14 مسجل/ })).toHaveAttribute('href', '/dashboard/marketing/planner/campaigns/3/results?tz=Asia%2FRiyadh')
-  })
-
-  it('a platform narrowing travels into the results (highlighted there); each campaign row is one link; counts agree in Arabic', async () => {
+  it('a platform narrowing travels into the campaign results link', async () => {
     serveOverview({ ...REG, platform: 'instagram', by_source: [{ source: 'instagram', label: 'إنستغرام', registrations: 0, attendees: 0, attendance_rate: null }] })
     renderAt('/dashboard/marketing/planner/overview?platform=instagram')
-
-    const block = await screen.findByTestId('overview-registrations')
-    expect(block).toHaveTextContent('برنامجان في حملتين')
-    expect(within(block).getByTestId('overview-source-instagram')).toHaveTextContent('إنستغرام: 0')
-    const row = within(block).getByTestId('overview-registrations-campaign-3')
-    expect(within(row).getAllByRole('link')).toHaveLength(1)
-    expect(within(row).getByRole('link')).toHaveAttribute('href', '/dashboard/marketing/planner/campaigns/3/results?tz=Asia%2FRiyadh&platform=instagram')
-    expect(screen.getByRole('link', { name: 'نتائج الحملة: حملة تجريبية' }).getAttribute('href')).toContain('platform=instagram')
+    expect((await screen.findByRole('link', { name: 'نتائج الحملة: حملة تجريبية' })).getAttribute('href')).toContain('platform=instagram')
   })
 
   it('unavailable: the server’s quiet sentence, never numbers', async () => {
