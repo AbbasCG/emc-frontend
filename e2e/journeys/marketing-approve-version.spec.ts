@@ -213,6 +213,10 @@ async function serveContent(page: Page, store: ReturnType<typeof makeStore>, app
     }
     // The card reads its campaign once for «إدارة روابط الورشة» (the program's page in «مواد النشر والروابط»).
     if (method === 'GET' && path === `/marketing/content/campaigns/${CAMPAIGN.id}`) return json({ success: true, data: CAMPAIGN, meta: { can: MODULE_CAN } })
+    // A version without an active platform link says which (paused / never created): one read of the program's links per campaign.
+    if (method === 'GET' && path === `/marketing/materials/${CAMPAIGN.item.kind}/${CAMPAIGN.item.id}/links`) {
+      return json({ success: true, data: [{ platform: 'instagram', platform_label: PLATFORM_LABELS.instagram, code: 'ig7test', url: 'https://emc.test/workshops/test-workshop?via=ig7test', exists: true, active: true }], meta: {} })
+    }
     if (method === 'GET' && path === '/marketing/content/pieces/7') return json({ success: true, data: piece(store, true), meta: {} })
     if (method === 'GET' && path === '/marketing/content/pieces/7/comments') {
       return json({ success: true, data: [], meta: { ...pageMeta(0), can_comment: true } })

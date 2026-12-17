@@ -203,7 +203,15 @@ describe('registrations and attendance by source (design round)', () => {
     expect(within(panel).getByTestId('tile-source-unknown-value')).toHaveTextContent('43')
     expect(within(panel).getByTestId('tile-source-unknown')).toHaveTextContent('21.5%')
     const table = within(panel).getByTestId('qi-sources-table')
-    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(MARKETING.map(([, label]) => label))
+    // the platform logo beside the name is decorative (aria-hidden; LinkedIn's mark is the letters «in»): read the spoken text
+    const spoken = (h: HTMLElement) => {
+      const c = h.cloneNode(true) as HTMLElement
+      c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+
+      return c.textContent
+    }
+    expect(within(table).getAllByRole('rowheader').map(spoken)).toEqual(MARKETING.map(([, label]) => label))
+    expect(within(table).getByRole('rowheader', { name: 'لينكدإن' })).toBeInTheDocument()
     expect(within(table).getByTestId('source-linkedin-rate')).toHaveTextContent('62.1%')
     // Every program of the period, not only campaign-linked ones: said once, so a different total from «نتائج الحملات» is expected.
     expect(within(panel).getByTestId('qi-sources-scope')).toHaveTextContent('لا البرامج المرتبطة بحملات فقط')
