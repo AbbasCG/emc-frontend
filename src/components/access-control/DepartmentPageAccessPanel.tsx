@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Crown, RotateCcw, Save, Users } from 'lucide-react'
 import {
   fetchDepartmentPageAccess,
@@ -9,7 +9,9 @@ import { fetchPageAccessCatalog, type PageAccessCatalog } from '@/api/pageAccess
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { PageAccessScopeNotice } from '@/components/access-control/AccessBadges'
 import { PageAccessSelector } from '@/components/access-control/PageAccessSelector'
-import { buildSelectorRows, sameKeySet } from '@/components/access-control/selectorRows'
+import { OwnerPageGrantsPanel } from '@/components/access-control/OwnerPageGrantsPanel'
+import { applyOwnerGrantLocks, buildSelectorRows, rebaseKeyDraft, sameKeySet } from '@/components/access-control/selectorRows'
+import type { OwnerGrant } from '@/api/ownerPageGrantsApi'
 import { ErrorPanel } from '@/pages/super-admin/crud/shared/States'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -33,6 +35,9 @@ type Audience = 'member' | 'leader'
  * a page is locked purely because the backend omitted it for that audience.
  *
  * Both audiences save in ONE atomic request.
+ *
+ * Pages the platform owner granted to an audience show LOCKED in that audience for every viewer and are never part of an
+ * ordinary save; the owner alone also gets OwnerPageGrantsPanel below the editor (`can_owner_grant`).
  */
 export function DepartmentPageAccessPanel({
   departmentId,
@@ -52,9 +57,16 @@ export function DepartmentPageAccessPanel({
   const [draftLeader, setDraftLeader] = useState<string[]>([])
   const [audience, setAudience] = useState<Audience>('member')
   const [status, setStatus] = useState('')
+  const [ownerGrants, setOwnerGrants] = useState<OwnerGrant[]>([])
+  const [canOwnerGrant, setCanOwnerGrant] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // the saved sets as of the last render, for re-basing the drafts after an owner grant / withdrawal
+  const savedRef = useRef<{ member: string[]; leader: string[] }>({ member: [], leader: [] })
+  useEffect(() => {
+    savedRef.current = { member: savedMember, leader: savedLeader }
+  }, [savedMember, savedLeader])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,6 +82,8 @@ export function DepartmentPageAccessPanel({
       setDraftMember(access.memberDefaults)
       setDraftLeader(access.leaderDefaults)
       setStatus(access.department.status)
+      setOwnerGrants(access.ownerGrants ?? [])
+      setCanOwnerGrant(access.canOwnerGrant === true)
       setCatalog(cat)
     } catch (e) {
       setError(getApiErrorMessage(e))
@@ -78,6 +92,35 @@ export function DepartmentPageAccessPanel({
     }
   }, [departmentId])
 
+  /**
+   * After an owner grant / withdrawal: re-read the department and re-sync both audiences' saved + draft sets from the server,
+   * keeping an unsaved ordinary edit only for a key the server still reports as ordinary for that audience.
+   */
+  const refreshOwnerGrants = useCallback(async () => {
+    try {
+      const access = await fetchDepartmentPageAccess(departmentId)
+      const grants = access.ownerGrants ?? []
+      const owned = (a: Audience) => grants.filter((g) => g.audience === a).map((g) => g.pageKey)
+      const old = savedRef.current
+      setEligible(access.eligible)
+      setSavedMember(access.memberDefaults)
+      setSavedLeader(access.leaderDefaults)
+      setDraftMember((d) =>
+        rebaseKeyDraft(old.member, d, access.memberDefaults, access.eligible.member.map((e) => e.key), owned('member')),
+      )
+      setDraftLeader((d) =>
+        rebaseKeyDraft(old.leader, d, access.leaderDefaults, access.eligible.leader.map((e) => e.key), owned('leader')),
+      )
+      setOwnerGrants(grants)
+      setCanOwnerGrant(access.canOwnerGrant === true)
+    } catch (e) {
+      errorToast(getApiErrorMessage(e))
+    }
+  }, [departmentId])
+
+  const memberOwnerGrants = useMemo(() => ownerGrants.filter((g) => g.audience === 'member'), [ownerGrants])
+  const leaderOwnerGrants = useMemo(() => ownerGrants.filter((g) => g.audience === 'leader'), [ownerGrants])
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the loading flag must flip before the request starts, whenever its inputs change
     void load()
@@ -85,43 +128,64 @@ export function DepartmentPageAccessPanel({
 
   const memberRows = useMemo(
     () =>
-      buildSelectorRows(
-        catalog,
-        eligible.member,
-        'غير قابلة للإسناد كافتراضي لأعضاء الإدارة — بحسب تصنيف الخادم.',
-        'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
+      applyOwnerGrantLocks(
+        buildSelectorRows(
+          catalog,
+          eligible.member,
+          'غير قابلة للإسناد كافتراضي لأعضاء الإدارة — بحسب تصنيف الخادم.',
+          'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
+        ),
+        memberOwnerGrants,
       ),
-    [catalog, eligible.member],
+    [catalog, eligible.member, memberOwnerGrants],
   )
 
   const leaderRows = useMemo(
     () =>
-      buildSelectorRows(
-        catalog,
-        eligible.leader,
-        'غير قابلة للإسناد كإضافة للقائد — بحسب تصنيف الخادم.',
-        'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
+      applyOwnerGrantLocks(
+        buildSelectorRows(
+          catalog,
+          eligible.leader,
+          'غير قابلة للإسناد كإضافة للقائد — بحسب تصنيف الخادم.',
+          'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
+        ),
+        leaderOwnerGrants,
       ),
-    [catalog, eligible.leader],
+    [catalog, eligible.leader, leaderOwnerGrants],
   )
 
   const dirty = !sameKeySet(savedMember, draftMember) || !sameKeySet(savedLeader, draftLeader)
 
-  /** What a canonical leader actually ends up with: member ∪ leader. */
+  /** Member pages the leader inherits: the ordinary member defaults plus the owner's (effective) member grants. */
+  const inheritedKeys = useMemo(
+    () => [...new Set([...draftMember, ...memberOwnerGrants.filter((g) => g.effective).map((g) => g.pageKey)])],
+    [draftMember, memberOwnerGrants],
+  )
+
+  /** What a canonical leader actually ends up with: member ∪ leader, owner grants included. */
   const leaderEffectiveCount = useMemo(
-    () => new Set([...draftMember, ...draftLeader]).size,
-    [draftMember, draftLeader],
+    () =>
+      new Set([...inheritedKeys, ...draftLeader, ...leaderOwnerGrants.filter((g) => g.effective).map((g) => g.pageKey)])
+        .size,
+    [inheritedKeys, draftLeader, leaderOwnerGrants],
   )
 
   const inheritedLabels = useMemo(() => {
     const byKey = new Map(memberRows.map((r) => [r.key, r.labelAr || r.key]))
-    return draftMember.map((k) => byKey.get(k) ?? k)
-  }, [draftMember, memberRows])
+    return inheritedKeys.map((k) => byKey.get(k) ?? k)
+  }, [inheritedKeys, memberRows])
 
   async function onSave() {
     setSaving(true)
     try {
-      const res = await saveDepartmentPageAccess(departmentId, draftMember, draftLeader)
+      // an owner-granted page is never part of an ordinary save
+      const memberOwned = new Set(memberOwnerGrants.map((g) => g.pageKey))
+      const leaderOwned = new Set(leaderOwnerGrants.map((g) => g.pageKey))
+      const res = await saveDepartmentPageAccess(
+        departmentId,
+        draftMember.filter((k) => !memberOwned.has(k)),
+        draftLeader.filter((k) => !leaderOwned.has(k)),
+      )
       setSavedMember(res.memberDefaults)
       setSavedLeader(res.leaderDefaults)
       setDraftMember(res.memberDefaults)
@@ -174,7 +238,7 @@ export function DepartmentPageAccessPanel({
       {audience === 'leader' ?
         <div className="rounded-2xl border border-teal-200/80 bg-teal-50/50 px-3 py-2.5">
           <p className="text-[11px] font-black text-teal-900">
-            القائد يرث أولاً كل صفحات الأعضاء ({draftMember.length})، ثم تُضاف إليها الصفحات أدناه.
+            القائد يرث أولاً كل صفحات الأعضاء ({inheritedKeys.length})، ثم تُضاف إليها الصفحات أدناه.
           </p>
           {inheritedLabels.length > 0 ?
             <p className="mt-1.5 text-[10px] font-semibold leading-relaxed text-teal-800/90">
@@ -244,6 +308,21 @@ export function DepartmentPageAccessPanel({
             </button>
           </div>
         </div>
+      : null}
+
+      {canOwnerGrant ?
+        <OwnerPageGrantsPanel
+          subjectType="department"
+          subjectId={departmentId}
+          subjectLabelAr={`إدارة «${departmentName}»`}
+          assignableKeys={[]}
+          audienceAssignableKeys={{
+            member: eligible.member.map((e) => e.key),
+            leader: eligible.leader.map((e) => e.key),
+          }}
+          audienceSavedKeys={{ member: savedMember, leader: savedLeader }}
+          onChanged={() => void refreshOwnerGrants()}
+        />
       : null}
     </div>
   )

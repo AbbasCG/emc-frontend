@@ -2,6 +2,7 @@ import apiClient from './axios'
 import { unwrapData } from './unwrap'
 import type { PageAccessCategoryKey, PageAccessRiskLevel } from './pageAccessCatalogApi'
 import { effectiveActionPermissionsFromUnknown, type EffectiveActionPermission } from './actionPermissionsApi'
+import { ownerGrantList, type OwnerGrant } from './ownerPageGrantsApi'
 
 /**
  * EMC Access Control — typed clients for the Phase 2A–2D backend.
@@ -106,6 +107,13 @@ export type RolePageAccess = {
   /** Platform owner viewing the super_admin / tech_admin role: may withdraw pages from every such account but the owner. */
   canWithdraw: boolean
   withdrawn: string[]
+  /**
+   * Pages the platform owner granted (or, for a user, denied) to this subject. Read-only for every viewer: never part of the
+   * ordinary defaults / overrides and never sent back in an ordinary save. Empty when the server does not report any.
+   */
+  ownerGrants: OwnerGrant[]
+  /** True only for the platform owner: the owner grant tools are offered. */
+  canOwnerGrant: boolean
 }
 
 function normalizeRolePageAccess(payload: unknown): RolePageAccess {
@@ -124,6 +132,8 @@ function normalizeRolePageAccess(payload: unknown): RolePageAccess {
     baselineExcluded: asStringList(d.baseline_excluded),
     canWithdraw: bool(d.can_withdraw),
     withdrawn: asStringList(d.withdrawn),
+    ownerGrants: ownerGrantList(d.owner_grants),
+    canOwnerGrant: bool(d.can_owner_grant),
   }
 }
 
@@ -180,6 +190,13 @@ export type DepartmentPageAccess = {
   /** ADDITIONAL defaults the canonical leader receives ON TOP of memberDefaults — never a replacement. */
   leaderDefaults: string[]
   eligible: { member: EligiblePageEntry[]; leader: EligiblePageEntry[] }
+  /**
+   * Pages the platform owner granted (or, for a user, denied) to this subject. Read-only for every viewer: never part of the
+   * ordinary defaults / overrides and never sent back in an ordinary save. Empty when the server does not report any.
+   */
+  ownerGrants: OwnerGrant[]
+  /** True only for the platform owner: the owner grant tools are offered. */
+  canOwnerGrant: boolean
 }
 
 function normalizeDepartmentPageAccess(payload: unknown): DepartmentPageAccess {
@@ -198,6 +215,8 @@ function normalizeDepartmentPageAccess(payload: unknown): DepartmentPageAccess {
       member: eligibleList(eligible.member),
       leader: eligibleList(eligible.leader),
     },
+    ownerGrants: ownerGrantList(d.owner_grants),
+    canOwnerGrant: bool(d.can_owner_grant),
   }
 }
 
@@ -247,6 +266,13 @@ export type UserPageAccessOverrides = {
   /** Platform owner viewing another super_admin / tech_admin account: may withdraw pages from it. */
   canWithdraw: boolean
   withdrawn: string[]
+  /**
+   * Pages the platform owner granted (or, for a user, denied) to this subject. Read-only for every viewer: never part of the
+   * ordinary defaults / overrides and never sent back in an ordinary save. Empty when the server does not report any.
+   */
+  ownerGrants: OwnerGrant[]
+  /** True only for the platform owner: the owner grant tools are offered. */
+  canOwnerGrant: boolean
 }
 
 function normalizeOverrideMap(raw: unknown): Record<string, UserPageAccessState> {
@@ -274,6 +300,8 @@ function normalizeUserOverrides(payload: unknown): UserPageAccessOverrides {
     grantable: eligibleList(d.grantable),
     canWithdraw: bool(d.can_withdraw),
     withdrawn: asStringList(d.withdrawn),
+    ownerGrants: ownerGrantList(d.owner_grants),
+    canOwnerGrant: bool(d.can_owner_grant),
   }
 }
 

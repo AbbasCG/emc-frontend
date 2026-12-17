@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import {
   fetchRolePageAccess,
@@ -10,7 +10,9 @@ import { getApiErrorMessage } from '@/api/apiErrors'
 import { PageAccessScopeNotice } from '@/components/access-control/AccessBadges'
 import { PageAccessSelector } from '@/components/access-control/PageAccessSelector'
 import { OwnerWithdrawalEditor } from '@/components/access-control/OwnerWithdrawalEditor'
-import { buildSelectorRows, sameKeySet } from '@/components/access-control/selectorRows'
+import { OwnerPageGrantsPanel } from '@/components/access-control/OwnerPageGrantsPanel'
+import { applyOwnerGrantLocks, buildSelectorRows, rebaseKeyDraft, sameKeySet } from '@/components/access-control/selectorRows'
+import type { OwnerGrant } from '@/api/ownerPageGrantsApi'
 import { ErrorPanel } from '@/pages/super-admin/crud/shared/States'
 import { errorToast, successToast } from '@/lib/toast'
 
@@ -26,6 +28,9 @@ import { errorToast, successToast } from '@/lib/toast'
  * `baseline_excluded` (e.g. «مهامي ومسؤولياتي» for the student role), instead of denying it user by user.
  *
  * On the super_admin / tech_admin role the platform owner gets the withdrawal editor instead (OwnerWithdrawalEditor).
+ *
+ * Pages the platform owner granted to the role show LOCKED here for every viewer and are never part of an ordinary save; the
+ * owner alone also gets OwnerPageGrantsPanel below the editor (`can_owner_grant`).
  *
  * Saving is an ATOMIC FULL REPLACE in one request, so a category bulk action is
  * never a burst of per-page calls.
@@ -46,9 +51,16 @@ export function RolePageAccessPanel({
   const [storedDefaults, setStoredDefaults] = useState<string[]>([])
   const [baselineKeys, setBaselineKeys] = useState<string[]>([])
   const [withdrawal, setWithdrawal] = useState<{ withdrawn: string[] } | null>(null)
+  const [ownerGrants, setOwnerGrants] = useState<OwnerGrant[]>([])
+  const [canOwnerGrant, setCanOwnerGrant] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // the saved set as of the last render, for re-basing the draft after an owner grant / withdrawal
+  const savedRef = useRef<string[]>([])
+  useEffect(() => {
+    savedRef.current = saved
+  }, [saved])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -68,11 +80,38 @@ export function RolePageAccessPanel({
       setSaved(checked)
       setDraft(checked)
       setWithdrawal(access.canWithdraw ? { withdrawn: access.withdrawn } : null)
+      setOwnerGrants(access.ownerGrants ?? [])
+      setCanOwnerGrant(access.canOwnerGrant === true)
       setCatalog(cat)
     } catch (e) {
       setError(getApiErrorMessage(e))
     } finally {
       setLoading(false)
+    }
+  }, [roleId])
+
+  /**
+   * After an owner grant / withdrawal: re-read the role and re-sync saved + draft from the server, keeping an unsaved ordinary
+   * edit only for a key the server still reports as ordinary.
+   */
+  const refreshOwnerGrants = useCallback(async () => {
+    try {
+      const access = await fetchRolePageAccess(roleId)
+      const grants = access.ownerGrants ?? []
+      const checked = checkedSet(access.pageDefaults, access.baselineKeys, access.baselineExcluded)
+      const ordinary = [...access.eligible.map((e) => e.key), ...access.baselineKeys]
+      const oldSaved = savedRef.current
+      setEligible(access.eligible)
+      setStoredDefaults(access.pageDefaults)
+      setBaselineKeys(access.baselineKeys)
+      setSaved(checked)
+      setDraft((oldDraft) =>
+        rebaseKeyDraft(oldSaved, oldDraft, checked, ordinary, grants.map((g) => g.pageKey)),
+      )
+      setOwnerGrants(grants)
+      setCanOwnerGrant(access.canOwnerGrant === true)
+    } catch (e) {
+      errorToast(getApiErrorMessage(e))
     }
   }, [roleId])
 
@@ -83,15 +122,18 @@ export function RolePageAccessPanel({
 
   const rows = useMemo(
     () =>
-      buildSelectorRows(
-        catalog,
-        eligible,
-        'محمية من النظام — لا يمكن إسنادها كوصول افتراضي لأي دور.',
-        // a root role reports no baseline keys: it opens every page with full system authority,
-        // so its baseline rows are not something this editor can switch off
-        !loading && baselineKeys.length === 0 ? 'هذا الدور يفتح كل الصفحات بصلاحية النظام الكاملة.' : undefined,
+      applyOwnerGrantLocks(
+        buildSelectorRows(
+          catalog,
+          eligible,
+          'محمية من النظام — لا يمكن إسنادها كوصول افتراضي لأي دور.',
+          // a root role reports no baseline keys: it opens every page with full system authority,
+          // so its baseline rows are not something this editor can switch off
+          !loading && baselineKeys.length === 0 ? 'هذا الدور يفتح كل الصفحات بصلاحية النظام الكاملة.' : undefined,
+        ),
+        ownerGrants,
       ),
-    [catalog, eligible, loading, baselineKeys],
+    [catalog, eligible, loading, baselineKeys, ownerGrants],
   )
 
   const dirty = !sameKeySet(saved, draft)
@@ -99,9 +141,13 @@ export function RolePageAccessPanel({
   async function onSave() {
     setSaving(true)
     try {
+      const ownerKeys = new Set(ownerGrants.map((g) => g.pageKey))
       const result = await saveRolePageAccessSettings(roleId, {
-        // a baseline page is never re-stored as a default; one stored earlier is kept only while it stays checked
-        pageDefaults: draft.filter((k) => !baselineKeys.includes(k) || storedDefaults.includes(k)),
+        // a baseline page is never re-stored as a default; one stored earlier is kept only while it stays checked.
+        // An owner-granted page is never part of an ordinary save.
+        pageDefaults: draft.filter(
+          (k) => !ownerKeys.has(k) && (!baselineKeys.includes(k) || storedDefaults.includes(k)),
+        ),
         baselineExcluded: baselineKeys.filter((k) => !draft.includes(k)),
       })
       const checked = checkedSet(result.pageDefaults, baselineKeys, result.baselineExcluded)
@@ -192,6 +238,17 @@ export function RolePageAccessPanel({
             </button>
           </div>
         </div>
+      : null}
+
+      {canOwnerGrant ?
+        <OwnerPageGrantsPanel
+          subjectType="role"
+          subjectId={roleId}
+          subjectLabelAr={`دور «${roleLabelAr}»`}
+          assignableKeys={eligible.map((e) => e.key)}
+          savedKeys={storedDefaults}
+          onChanged={() => void refreshOwnerGrants()}
+        />
       : null}
     </div>
   )
