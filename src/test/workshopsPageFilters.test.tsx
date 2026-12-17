@@ -93,11 +93,11 @@ describe('WorkshopsPage filters', () => {
     expect(titles()).toEqual(['w1'])
   })
 
-  it('a passed end date counts as past (like the card badge), and the hour is padded before sorting', async () => {
+  it('a passed end date counts as past when the server sends no ended word (like the card badge), and the hour is padded before sorting', async () => {
     renderPage([
       ws(1, { start_date: '2099-01-05', start_time: '10:00' }),
       ws(2, { start_date: '2099-01-05', start_time: '9:00' }),
-      ws(3, { start_date: '2020-01-01', end_date: '2020-01-01', is_ended: false, computed_status: 'published' }),
+      ws(3, { start_date: '2020-01-01', end_date: '2020-01-01', is_ended: undefined, computed_status: undefined }),
     ])
     await waitFor(() => expect(titles()).toEqual(['w2', 'w1', 'w3']))
     expect(within(screen.getByTestId('workshops-timing-past')).getByText('1')).toBeInTheDocument()

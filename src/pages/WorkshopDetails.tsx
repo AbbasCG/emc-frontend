@@ -28,7 +28,8 @@ import PublicMobileEnrollBar from '@/components/public/detail/PublicMobileEnroll
 import WorkshopDetailView from '@/components/public/workshop-detail/WorkshopDetailView'
 import PublicPageJoinPanel from '@/components/programJoin/PublicPageJoinPanel'
 import { workshopPriceLabel } from '@/components/public/workshop-detail/workshopPrice'
-import { useNow } from '@/hooks/useNow'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 
 const PAGE_TOP = 'pt-[calc(4rem+1rem)] sm:pt-[calc(4.25rem+1.25rem)]'
 
@@ -57,7 +58,7 @@ export default function WorkshopDetailsPage() {
   const { isAuthenticated, user, isLoading: authLoading } = useAuth()
   const claimsSignedIn = !authLoading && Boolean(user)
   const enrollRef = useRef<HTMLDivElement>(null)
-  const nowMs = useNow()
+  const nowMs = useScheduleNow()
 
   const [workshop, setWorkshop] = useState<PublicWorkshop | null>(null)
   // Seeded from the initial slug so the "missing slug" case is already settled on the
@@ -161,12 +162,11 @@ export default function WorkshopDetailsPage() {
 
   const redirectPath = slug ? `/workshops/${slug}` : '/workshops'
   const externalUrl = workshop?.external_registration_url ?? null
-  const isEnded = Boolean(
-    workshop?.is_ended ||
-    workshop?.computed_status === 'ended' ||
-    (workshop?.end_date && new Date(workshop.end_date).getTime() < nowMs)
-  )
-  const registrationOpen = !isEnded && workshop?.registration_open !== false
+  // when: the shared schedule (re-read every 30 s); whether one can register: the server's registration_open (it already closes an
+  // ended workshop) — never the badge
+  const scheduleStatus = workshop ? resolveProgramSchedule(workshop, nowMs, { singleDay: true }).status : 'unscheduled'
+  const isEnded = scheduleStatus === 'ended'
+  const registrationOpen = workshop?.registration_open !== false
   const seatsFull = (workshop?.seats_remaining ?? 1) <= 0 && (workshop?.seats_total ?? 0) > 0
 
   async function handleShare() {
@@ -184,7 +184,7 @@ export default function WorkshopDetailsPage() {
   }
 
   function scrollToEnroll() {
-    if (isEnded) return
+    if (!registrationOpen) return
     gatePublicEnrollClick({
       isAuthenticated,
       redirectPath,
@@ -200,7 +200,7 @@ export default function WorkshopDetailsPage() {
       sm ? 'px-5 py-2.5 text-sm' : 'px-7 py-3.5 text-sm'
     }`
 
-    if (isEnded) {
+    if (isEnded && !registrationOpen) {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
           {t('workshopDetailsPage.statusEnded')}
@@ -302,6 +302,7 @@ export default function WorkshopDetailsPage() {
       workshop={w}
       coverUrl={coverUrl}
       isEnded={isEnded}
+      scheduleStatus={scheduleStatus}
       registrationOpen={registrationOpen}
       seatsFull={seatsFull}
       renderCta={renderCta}

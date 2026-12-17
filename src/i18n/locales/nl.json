@@ -2185,6 +2185,13 @@
       "published": "Gepubliceerd",
       "archived": "Gearchiveerd",
       "draft": "Concept"
+    },
+    "schedule": {
+      "upcoming": "Binnenkort",
+      "live": "Nu bezig",
+      "ended": "Afgelopen",
+      "unscheduled": "Datum nog niet bekend",
+      "nextMeeting": "Volgende bijeenkomst"
     }
   },
   "commandPalette": {

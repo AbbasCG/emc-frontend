@@ -5,6 +5,8 @@ import type { CourseItem, CourseLevel } from '@/services/coursesApi'
 import CoursesGrid from '@/pages/Courses/CoursesGrid'
 import FilterBar from '@/pages/Courses/FilterBar'
 import ProgramsHero from './ProgramsHero'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { DEFAULT_PROGRAM_SORT, matchesProgramTiming, normalizeProgramTiming, resolveProgramSchedule, sortProgramsBySchedule } from '@/utils/programSchedule'
 import ProgramsHelpCTA from './ProgramsHelpCTA'
 
 export default function ProgramsPage() {
@@ -24,7 +26,8 @@ export default function ProgramsPage() {
   const [activeLanguage, setActiveLanguage] = useState('all')
   const [activeInstructor, setActiveInstructor] = useState('all')
   const [activeCategory, setActiveCategory] = useState('all')
-  const [sortBy, setSortBy] = useState('popular')
+  const [sortBy, setSortBy] = useState(DEFAULT_PROGRAM_SORT)
+  const nowMs = useScheduleNow()
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
 
   useEffect(() => {
@@ -152,18 +155,17 @@ export default function ProgramsPage() {
     // Category
     if (activeCategory !== 'all') result = result.filter((c) => c.category_key === activeCategory)
 
-    // Availability
-    if (activeAvailability === 'ended') result = result.filter((c) => c.is_ended)
-    else if (activeAvailability === 'active') result = result.filter((c) => !c.is_ended)
+    // Status: the shared schedule timing, on this page's clock (the same rule as the cards and /courses)
+    const timing = normalizeProgramTiming(activeAvailability)
+    if (timing !== 'all') result = result.filter((c) => matchesProgramTiming(resolveProgramSchedule(c, nowMs), timing))
 
-    // Sort
+    // Sort: the default «حسب الموعد» is the schedule order on the WHOLE list; an explicit choice keeps its own order
     switch (sortBy) {
-      case 'popular':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return b.registrations_count - a.registrations_count
-        })
+      case 'popular': {
+        const ended = (c: CourseItem) => Number(resolveProgramSchedule(c, nowMs).status === 'ended')
+        result.sort((a, b) => ended(a) - ended(b) || b.registrations_count - a.registrations_count)
         break
+      }
       case 'newest':
         result.sort((a, b) => b.id - a.id)
         break
@@ -176,15 +178,14 @@ export default function ProgramsPage() {
       case 'duration':
         result.sort((a, b) => a.duration_weeks - b.duration_weeks)
         break
-      case 'soonest': {
-        const ts = (x: CourseItem) =>
-          x.start_date ? new Date(x.start_date).getTime() : Number.POSITIVE_INFINITY
-        result.sort((a, b) => ts(a) - ts(b))
+      case 'soonest':
+        result = sortProgramsBySchedule(result, nowMs, 'upcoming')
         break
-      }
       case 'name_az':
         result.sort((a, b) => a.title.localeCompare(b.title, 'ar'))
         break
+      default:
+        result = sortProgramsBySchedule(result, nowMs, timing === 'upcoming' ? 'upcoming' : 'all')
     }
 
     return result
@@ -199,6 +200,7 @@ export default function ProgramsPage() {
     activeCategory,
     activeAvailability,
     sortBy,
+    nowMs,
   ])
 
   return (

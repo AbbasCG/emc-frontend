@@ -1,3 +1,4 @@
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 import { useEffect, useState } from 'react'
 import { useNow } from '@/hooks/useNow'
 import { Link } from 'react-router'
@@ -490,9 +491,11 @@ export default function SuperAdminOverviewPage() {
   )
   const coursesNoInstr = courses.filter((c) => !c.instructor_name).length
   const nowMs = useNow()
+  // starting within 14 days: the shared schedule (Amsterdam wall time, never UTC midnight)
   const soonCourses = courses.filter((c) => {
-    const t = c.start_date ? Date.parse(c.start_date) : NaN
-    return Number.isFinite(t) && t >= nowMs && t <= nowMs + 14 * 86_400_000
+    const schedule = resolveProgramSchedule(c, nowMs)
+    const t = schedule.startsAt
+    return schedule.status === 'upcoming' && t != null && t <= nowMs + 14 * 86_400_000
   }).length
 
   /* ── بيانات المخططات ──────────────────────────────────────────── */

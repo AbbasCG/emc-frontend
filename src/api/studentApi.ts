@@ -17,6 +17,7 @@ import type {
 import type { Course } from '@/types'
 import { normalizeAssignmentStatus, resolveLmsAssignmentSubmitId } from '@/utils/lmsAssignment'
 import { normalizeAssignmentAttachments } from '@/utils/assignmentAttachments'
+import { pickProgramScheduleFields } from '@/utils/programSchedule'
 import {
   FALLBACK_UPLOAD_RULES,
   parseAssignmentUploadRules,
@@ -136,6 +137,13 @@ export type StudentListedCourse = {
   is_ended?: boolean | null
   computed_status?: string | null
   lifecycle_status?: string | null
+  /** The program schedule (resolveProgramSchedule). */
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
   meeting_link?: string | null
   /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
   join_url?: string | null
@@ -308,6 +316,7 @@ function normalizeListedCourse(raw: unknown): StudentListedCourse | null {
     is_ended: isEndedRaw != null ? !!isEndedRaw : null,
     computed_status: computedStatusRaw != null ? String(computedStatusRaw) : null,
     lifecycle_status: lifecycleStatusRaw != null ? String(lifecycleStatusRaw) : null,
+    ...pickProgramScheduleFields({ ...(nested ?? {}), ...o }),
     meeting_link: meetRaw != null && String(meetRaw).trim() !== '' ? String(meetRaw) : null,
     join_url: joinPath,
     requires_placement_test: requiresPlacementTest,
@@ -806,6 +815,13 @@ export type StudentRegistrationRow = {
   is_ended?: boolean | null
   computed_status?: string | null
   lifecycle_status?: string | null
+  /** The program schedule (resolveProgramSchedule). */
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
   meeting_link?: string | null
   /** In-app program page route when the course is a one-session workshop (its meeting link is not sent). */
   join_url?: string | null
@@ -930,6 +946,7 @@ export function normalizeRegistrationRow(raw: unknown): StudentRegistrationRow |
     is_ended: isEndedRaw != null ? !!isEndedRaw : null,
     computed_status: computedStatusRaw != null ? String(computedStatusRaw) : null,
     lifecycle_status: lifecycleStatusRaw != null ? String(lifecycleStatusRaw) : null,
+    ...pickProgramScheduleFields({ ...(nested ?? {}), ...o }),
     meeting_link: link != null && String(link).trim() !== '' ? String(link) : null,
     join_url: joinPathReg,
     instructor_name: inst,

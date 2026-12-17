@@ -165,6 +165,7 @@ describe('fetchPublicWorkshopsPage — payload shapes and normalization', () => 
       duration_hours: 3,
       certificate_name: 'شهادة حضور',
       cover_image: 'https://cdn.example.com/w.jpg',
+      cover_image_card: null,
       external_registration_url: null,
     })
   })

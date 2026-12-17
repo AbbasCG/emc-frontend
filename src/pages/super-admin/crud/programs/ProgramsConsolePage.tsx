@@ -55,6 +55,7 @@ import {
   inferProgramKind,
   isArchivedCourse,
   isEndedCourse,
+  isLiveCourse,
   isPublishedCourse,
   missingCourseDate,
 } from '@/pages/super-admin/crud/programs/programConsoleUtils'
@@ -66,6 +67,7 @@ import {
 } from '@/utils/courseInstructor'
 import { CourseMultiChipSearch, type ChipItem } from './CourseMultiChipSearch'
 import type { ElementType, ReactNode } from 'react'
+import { PROGRAM_SCHEDULE_LABEL_AR } from '@/utils/programSchedule'
 
 /* ── Lazy-load heavy modals ──────────────────────────────────────────── */
 const CourseProgramFormModal = lazy(() =>
@@ -860,7 +862,7 @@ export default function ProgramsConsolePage() {
                           {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
                           : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
                           : <CrudBadge variant="default">مسودة</CrudBadge>}
-                          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : null}
+                          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
                         </div>
                       </Td>
                       <Td className="text-[12px] font-bold">
@@ -1128,7 +1130,7 @@ const ProgramBentoCard = memo(function ProgramBentoCard({
           {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
           : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
           : <CrudBadge variant="default">مسودة</CrudBadge>}
-          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : null}
+          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
         </div>
       </div>
 

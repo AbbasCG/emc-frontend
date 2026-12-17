@@ -7,20 +7,24 @@ import CoverImage from '@/components/ui/CoverImage'
 import { formatEuroInteger } from '@/utils/currency'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { workshopDetailPath } from '@/utils/programLinks'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { formatProgramScheduleDate, formatProgramScheduleTime, PROGRAM_SCHEDULE_LABEL_AR, programScheduleMoment, resolveProgramSchedule } from '@/utils/programSchedule'
 
 type WorkshopSpotlightProps = {
   workshops: WorkshopItem[]
   loading: boolean
 }
 
-const workshopDateFormatter = new Intl.DateTimeFormat('ar-EG', {
-  day: 'numeric',
-  month: 'long',
-  numberingSystem: 'latn',
-})
-
-function formatDate(dateStr: string): string {
-  return workshopDateFormatter.format(new Date(dateStr))
+/** «17 ديسمبر 2026» (+ «19:00» when known): the start, or the next meeting of a running one — Amsterdam, never UTC midnight. */
+function workshopWhen(workshop: WorkshopItem, nowMs: number): { date: string; time: string | null; live: boolean } | null {
+  const schedule = resolveProgramSchedule({ ...workshop, start_date: workshop.date, start_time: workshop.time }, nowMs, { singleDay: true })
+  const moment = programScheduleMoment(schedule)
+  if (!moment) return null
+  return {
+    date: formatProgramScheduleDate(moment.at, 'ar'),
+    time: moment.showTime ? formatProgramScheduleTime(moment.at) : null,
+    live: schedule.status === 'live',
+  }
 }
 
 /** Meta-line separator — a quiet dot, not a chip. */
@@ -113,6 +117,8 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
   const lowSeats = !soldOut && total > 0 && remaining / total <= 0.2
 
   const detailHref = workshopDetailPath(workshop)
+  const nowMs = useScheduleNow()
+  const when = workshopWhen(workshop, nowMs)
 
   return (
     <motion.div
@@ -149,12 +155,13 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
               <span>مع {workshop.trainer_name}</span>
               <Dot />
               <span>
-                {workshop.date ? formatDate(workshop.date) : 'الموعد لم يحدد بعد'}
-                {workshop.date && workshop.time && (
+                {when?.live ? `${PROGRAM_SCHEDULE_LABEL_AR.live} · ` : ''}
+                {when ? when.date : 'الموعد لم يحدد بعد'}
+                {when?.time && (
                   <>
                     {' '}
                     <span dir="ltr" className="tabular-nums">
-                      {workshop.time}
+                      {when.time}
                     </span>{' '}
                     {WORKSHOP_TZ_LABEL}
                   </>

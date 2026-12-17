@@ -1,3 +1,6 @@
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { ENDED_COURSE_LABEL_AR, resolveCourseIsEnded } from '@/utils/courseEnded'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 import CoverImage from '@/components/ui/CoverImage'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -49,15 +52,13 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'draft',     label: 'مسودة'   },
 ]
 
-function groupCourse(c: TeachingCourseLms, today: string): 'active' | 'upcoming' | 'completed' | 'draft' {
+function groupCourse(c: TeachingCourseLms, nowMs: number): 'active' | 'upcoming' | 'completed' | 'draft' {
   const st = (c.status ?? '').toLowerCase()
   if (st === 'draft') return 'draft'
-  // Prefer backend computed flag (handles timezone correctly)
-  if (c.is_ended === true || c.computed_status === 'ended') return 'completed'
   if (st === 'archived' || st === 'inactive') return 'completed'
-  // Fallback: string date comparison
-  if (c.end_date && c.end_date < today) return 'completed'
-  if (c.start_date && c.start_date > today) return 'upcoming'
+  // the shared schedule rule (server schedule fields re-read on this clock, else Amsterdam wall-clock dates)
+  if (resolveCourseIsEnded(c, nowMs)) return 'completed'
+  if (resolveProgramSchedule(c, nowMs).status === 'upcoming') return 'upcoming'
   return 'active'
 }
 
@@ -75,7 +76,7 @@ export default function InstructorAssignedCoursesPage() {
   const rows = Array.isArray(rowsData) ? rowsData : EMPTY_ROWS
   const error = loadFailure != null
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const nowMs = useScheduleNow()
 
   const grouped = useMemo(() => {
     const active: TeachingCourseLms[] = []
@@ -83,14 +84,14 @@ export default function InstructorAssignedCoursesPage() {
     const completed: TeachingCourseLms[] = []
     const draft: TeachingCourseLms[] = []
     for (const c of rows) {
-      const g = groupCourse(c, today)
+      const g = groupCourse(c, nowMs)
       if (g === 'active')    active.push(c)
       else if (g === 'upcoming')  upcoming.push(c)
       else if (g === 'completed') completed.push(c)
       else                        draft.push(c)
     }
     return { active, upcoming, completed, draft }
-  }, [rows, today])
+  }, [rows, nowMs])
 
   const kpi = useMemo(() => ({
     total:     rows.length,
@@ -342,8 +343,10 @@ function CourseCard({ course: c, index }: { course: TeachingCourseLms; index: nu
 
   // Status badge — prefer backend Arabic label, fallback to STATUS_AR map
   const statusKey  = (c.status ?? '').toLowerCase()
-  const computedSt = c.computed_status ?? statusKey
-  const statusAr   = c.status_label_ar ?? STATUS_AR[statusKey] ?? c.status ?? ''
+  // ended follows the shared schedule rule (the same as the tabs above), on this clock
+  const endedNow   = resolveCourseIsEnded(c)
+  const computedSt = endedNow ? 'ended' : c.computed_status === 'ended' ? statusKey : (c.computed_status ?? statusKey)
+  const statusAr   = endedNow ? ENDED_COURSE_LABEL_AR : (c.computed_status === 'ended' ? null : c.status_label_ar) ?? STATUS_AR[statusKey] ?? c.status ?? ''
   const badgeCls =
     computedSt === 'ended'    ? 'bg-slate-100 text-slate-500'
     : computedSt === 'archived' ? 'bg-slate-200 text-slate-500'

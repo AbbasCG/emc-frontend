@@ -135,6 +135,13 @@ export interface LearningPath {
   is_ended?: boolean
   computed_status?: string
   status_label_ar?: string
+  /** The schedule (date-only for a path: schedule_time_known false); read with resolveProgramSchedule. */
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
   /** Finance gate for paid paths — a paid path is only publicly visible and
    *  purchasable while this is 'approved'. Absent on older API responses. */
   finance_approval_status?: 'not_required' | 'pending' | 'approved' | 'rejected' | null

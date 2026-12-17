@@ -65,7 +65,7 @@ function scorePlacementPrograms(
 
   // ── 1. Evaluate Live Workshops from API ──
   workshops.forEach((w) => {
-    if (w.is_ended || w.status === 'cancelled') return
+    if (resolveCourseIsEnded(w) || w.status === 'cancelled') return
 
     let score = 55
     const title = (w.title || '').toLowerCase()
