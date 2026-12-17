@@ -132,6 +132,18 @@ export default {
           900: "#06182C", // night
         },
 
+        /* ── Social platform logos (marketing): each platform's official brand colour (simple-icons v16.41.0, CC0;
+           LinkedIn's brand blue, as simple-icons has no LinkedIn). The tile behind the white mark in PlatformLogo.tsx;
+           third-party brand colours, used for nothing else. ── */
+        platform: {
+          ig: "#FF0069", // Instagram
+          fb: "#0866FF", // Facebook
+          li: "#0A66C2", // LinkedIn
+          wa: "#25D366", // WhatsApp
+          tt: "#000000", // TikTok
+          tg: "#26A5E4", // Telegram
+        },
+
         /* ── Neutral utility, anchored on #5E6C7D ── */
         muted: {
           50: "#F7F8F9", 100: "#EEF0F2", 200: "#D8DCDF", 300: "#B6BCC1", 400: "#909598",

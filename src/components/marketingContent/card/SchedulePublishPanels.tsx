@@ -139,7 +139,8 @@ export function PublishPanel({ piece, version, detail }: { piece: Piece; version
 
   return (
     <section aria-label={`نشر ${version.platform_label}`} className="space-y-3 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
-      <h4 className="text-[13px] font-black text-navy">النشر</h4>
+      <h4 className="text-[13px] font-black text-navy">بعد النشر اليدوي</h4>
+      {showForm && <p className="text-[12px] font-bold text-ink-400">«رابط المنشور» هو عنوان المنشور نفسه على {version.platform_label} بعد نشره، وليس رابط التسجيل.</p>}
       {!can && version.status === 'approved' && <HoldNote piece={piece} />}
       {showForm && (
         <form

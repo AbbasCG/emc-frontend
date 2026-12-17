@@ -4,9 +4,50 @@ import { dayKeyIn, viewerTimezone } from '../contentDisplay'
 
 /** Pure helpers of the planner views (kept apart from the components for fast refresh and unit tests). */
 
+export const PLANNER_PATH = '/dashboard/marketing/planner'
+
 /** The address of a piece's card, keeping the planner's filters so closing returns to the same view. */
 export function pieceHref(id: number, search: string): string {
-  return `/dashboard/marketing/planner/pieces/${id}${search}`
+  return `${PLANNER_PATH}/pieces/${id}${search}`
+}
+
+/** «إضافة محتوى», «استيراد Excel» and the workshop plan are routed windows over the planner, like the card. */
+export const addContentHref = (search: string) => `${PLANNER_PATH}/new${search}`
+export const importHref = (search: string) => `${PLANNER_PATH}/import${search}`
+export const workshopPlanHref = (campaignId: number, search: string) => `${PLANNER_PATH}/campaigns/${campaignId}/workshop-plan${search}`
+
+export type PlannerWindow = { kind: 'piece'; id: number } | { kind: 'new' } | { kind: 'import' } | { kind: 'plan'; id: number } | { kind: 'results'; id: number }
+
+/** Which window a planner address opens (null = the planner alone). Ids are digits only. */
+export function plannerWindowOf(pathname: string): PlannerWindow | null {
+  const rest = pathname.replace(/\/+$/, '').slice(PLANNER_PATH.length)
+  if (!pathname.startsWith(PLANNER_PATH) || rest === '') return null
+  if (rest === '/new') return { kind: 'new' }
+  if (rest === '/import') return { kind: 'import' }
+  let m = /^\/pieces\/(\d{1,10})$/.exec(rest)
+  if (m) return { kind: 'piece', id: Number(m[1]) }
+  m = /^\/campaigns\/(\d{1,10})\/workshop-plan$/.exec(rest)
+  if (m) return { kind: 'plan', id: Number(m[1]) }
+  m = /^\/campaigns\/(\d{1,10})\/results$/.exec(rest)
+  if (m) return { kind: 'results', id: Number(m[1]) }
+
+  return null
+}
+
+/** A stable key of a window (to keep / re-open the same one). */
+export function windowKey(w: PlannerWindow | null): string | null {
+  if (!w) return null
+
+  return w.kind === 'piece' || w.kind === 'plan' || w.kind === 'results' ? `${w.kind}:${w.id}` : w.kind
+}
+
+export function parseWindowKey(key: string | null): PlannerWindow | null {
+  if (!key) return null
+  const [kind, id] = key.split(':')
+  if (kind === 'new' || kind === 'import') return { kind }
+  if ((kind === 'piece' || kind === 'plan' || kind === 'results') && /^\d+$/.test(id ?? '')) return { kind, id: Number(id) }
+
+  return null
 }
 
 export interface CalendarEntry {
@@ -78,6 +119,24 @@ export function nextPlannedAt(piece: Piece): string | null {
     .sort()
 
   return times[0] ?? null
+}
+
+/**
+ * The date a planner card shows: the next planned publish time («النشر»), else the publish time proposed at creation («مقترح»),
+ * else — by stage — the due date of the step it is in («تسليم»: the text's in idea / writing, the design's in design); null when the
+ * piece has none, and for a cancelled piece (a published one shows only a planned publish).
+ */
+export function cardDate(piece: Piece): { label: string; iso: string } | null {
+  if (piece.stage === 'cancelled') return null
+  const planned = nextPlannedAt(piece)
+  if (planned) return { label: 'النشر', iso: planned }
+  if (piece.stage === 'published') return null
+  if (piece.proposed_publish_at) return { label: 'مقترح', iso: piece.proposed_publish_at }
+  // A due date belongs to the step it is for: the text's while it is written, the design's while it is designed; past those steps
+  // (review, approved, scheduled) an old due date would only mislead.
+  const due = piece.stage === 'idea' || piece.stage === 'writing' ? piece.content_due_at : piece.stage === 'design' ? piece.design_due_at : null
+
+  return due ? { label: 'تسليم', iso: due } : null
 }
 
 /** The column under the pointer; with no pointer (keyboard) or between columns, the column the card overlaps most. */

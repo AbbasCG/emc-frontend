@@ -19,7 +19,7 @@ export default function PlannerList({
 }) {
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-2xl bg-white ring-1 ring-ink-100 md:block">
+      <div className="relative hidden overflow-x-auto rounded-2xl bg-white ring-1 ring-ink-100 md:block">
         <table className="w-full min-w-[56rem] text-right text-sm">
           <caption className="sr-only">قطع المحتوى</caption>
           <thead className="bg-ink-50 text-[12px] font-black text-ink-500">

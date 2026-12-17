@@ -58,7 +58,8 @@ const ROLE_HOME: Record<string, string> = {
   quality_manager: '/dashboard/quality',
   hr_manager: '/dashboard/hr',
   partner: '/dashboard/partner',
-  marketing_manager: '/dashboard/marketing',
+  // «نظرة عامة» of the marketing section is the manager's landing page.
+  marketing_manager: '/dashboard/marketing/planner/overview',
   support_agent: '/dashboard/support',
   volunteer: '/dashboard/ops/volunteers',
   department_manager: '/dashboard/department',

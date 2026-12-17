@@ -246,3 +246,251 @@ describe('helpers', () => {
     expect(api.nowUtcIso(() => new Date(Date.UTC(2026, 11, 15, 7, 5, 0)))).toBe('2026-12-15T07:05:00.000Z')
   })
 })
+
+describe('phase 3: program block, workshop plan, import, export', () => {
+  const program = { title: 'عندما تخدعنا الرياضيات', starts_at: '2026-12-20T18:00:00Z', start_confirmed: 1, duration_minutes: '120', is_free: true, price: null, trainer: 'عاصم', link_available: true }
+
+  it('campaign: program block, campaign can, module can import/export', async () => {
+    const c = api.normalizeCampaign({ id: 3, title: 'ح', program, can: { createPieces: true, workshopPlan: 1 } })
+    expect(c.program).toMatchObject({ starts_at: '2026-12-20T18:00:00Z', start_confirmed: true, duration_minutes: 120, is_free: true, trainer: 'عاصم', link_available: true })
+    expect(c.can).toEqual({ createPieces: true, workshopPlan: true, viewResults: false, manageLinks: false, activateLinks: false })
+    // links phase: the campaign's own results / links flags
+    expect(api.normalizeCampaign({ id: 5, can: { viewResults: true, manageLinks: 1, activateLinks: false } }).can).toMatchObject({ viewResults: true, manageLinks: true, activateLinks: false })
+    expect(api.normalizeModuleCan({ manageLinks: true, activateLinks: 1, viewResults: true })).toMatchObject({ manageLinks: true, activateLinks: true, viewResults: true })
+    expect(api.normalizeModuleCan({})).toMatchObject({ manageLinks: false, activateLinks: false, viewResults: false })
+    expect(api.normalizeCampaign({ id: 4 })).toMatchObject({ program: null, can: { createPieces: false, workshopPlan: false } })
+    expect(api.normalizeProgram({ duration_minutes: 0 })?.duration_minutes).toBeNull()
+    expect(api.normalizeProgram({ start_date: '2026-12-27', currency: 'EUR', price: '10' })).toMatchObject({ starts_at: null, start_date: '2026-12-27', currency: 'EUR' })
+    expect(
+      api.normalizePiece(
+        rawPiece({
+          slot: 'live_now',
+          proposed_publish_at: '2026-12-20T18:00:00Z',
+          import_notes: { session: 'الجلسة 2', designer: '', source: 'تحقق من الرابط', formats: { instagram: 'Reel 9:16', whatsapp: '', x: 'بطاقة' }, extra: 5 },
+        }),
+      ),
+    ).toMatchObject({
+      slot: 'live_now',
+      proposed_publish_at: '2026-12-20T18:00:00Z',
+      import_notes: [
+        { key: 'session', label: 'الجلسة', value: 'الجلسة 2' },
+        { key: 'source', label: 'المصدر/ملاحظات التحقق', value: 'تحقق من الرابط' },
+        { key: 'formats', label: 'المقاسات المقترحة', value: 'إنستغرام: Reel 9:16، بطاقة' },
+        { key: 'extra', label: 'extra', value: '5' },
+      ],
+    })
+    // An older list of strings is still read; anything else is no notes.
+    expect(api.normalizeImportNotes(['من الملف', ' ', 3])).toEqual([{ key: 'note-0', label: '', value: 'من الملف' }, { key: 'note-1', label: '', value: '3' }])
+    expect(api.normalizeImportNotes('نص')).toEqual([])
+    expect(api.normalizePiece(rawPiece({ slot: 'nope' })).slot).toBeNull()
+    expect(api.normalizeModuleCan({ import: true, export: '1' })).toMatchObject({ import: true, export: true })
+    expect(api.NO_MODULE_CAN).toMatchObject({ import: false, export: false })
+
+    http.get.mockReturnValueOnce(ok({ id: 3, title: 'ح', program, can: { createPieces: true }, pieces: [] }, { can: { import: true } }))
+    const res = await api.fetchCampaign(3)
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns/3', expect.objectContaining({ skipErrorToast: true }))
+    expect(res.campaign.can.createPieces).toBe(true)
+    expect(res.can.import).toBe(true)
+  })
+
+  it('createPiece sends the «إضافة محتوى» fields as given', async () => {
+    http.post.mockReturnValueOnce(ok(rawPiece()))
+    const input = { campaign_id: 3, title: 'ق', slot: 'announcement' as const, stage: 'writing' as const, planned_publish_at: '2026-12-15T16:00:00.000Z', caption: 'ك' }
+    await api.createPiece(input)
+    expect(http.post).toHaveBeenCalledWith('/marketing/content/pieces', input, expect.anything())
+  })
+
+  it('workshop plan: read (unknown slots dropped, platforms de-duplicated) and create', async () => {
+    http.get.mockReturnValueOnce(
+      ok({
+        program,
+        items: [
+          { slot: 'announcement', type: 'announcement', platforms: ['instagram', 'instagram', 'x'], planned_publish_at: '2026-12-15T16:00:00Z', content_due_at: '2026-12-13T09:00:00Z', exists: 0 },
+          { slot: 'live_now', label: 'بدأت الآن', title: 'بدأت', exists: true, existing_piece_id: '9' },
+          { slot: 'nope' },
+        ],
+      }),
+    )
+    const plan = await api.fetchWorkshopPlan(3)
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/campaigns/3/workshop-plan', expect.anything())
+    expect(plan.program?.title).toBe('عندما تخدعنا الرياضيات')
+    expect(plan.items).toHaveLength(2)
+    expect(plan.items[0]).toMatchObject({ slot: 'announcement', label: 'الإعلان الرئيسي', title: 'الإعلان الرئيسي', platforms: ['instagram'], exists: false })
+    expect(plan.items[1]).toMatchObject({ exists: true, existing_piece_id: 9 })
+
+    const items = [{ slot: 'announcement' as const, title: 'إ', platforms: ['instagram' as const], planned_publish_at: '2026-12-15T16:00:00.000Z' }]
+    http.post.mockReturnValueOnce(ok({ created: [rawPiece()], skipped: [{ slot: 'carousel', message: 'موجودة', existing_piece_id: 9 }, { slot: '?', message: 'م' }] }))
+    const res = await api.createWorkshopPlan(3, items)
+    expect(http.post).toHaveBeenCalledWith('/marketing/content/campaigns/3/workshop-plan', { items }, expect.anything())
+    expect(res.created[0].id).toBe(7)
+    expect(res.skipped).toEqual([{ slot: 'carousel', message: 'موجودة', existing_piece_id: 9 }, { slot: null, message: 'م', existing_piece_id: null }])
+
+    http.post.mockImplementationOnce(() => Promise.reject(axiosError(422, { message: 'لا يوجد موعد مؤكد للبرنامج.', code: 'PROGRAM_START_UNCONFIRMED' })))
+    await expect(api.createWorkshopPlan(3, items)).rejects.toMatchObject({ code: 'PROGRAM_START_UNCONFIRMED', message: 'لا يوجد موعد مؤكد للبرنامج.' })
+  })
+
+  const rawBatch = {
+    id: 12,
+    status: 'preview',
+    file_name: 'plan.xlsx',
+    rows: [
+      { row: 2, group: 'new', title: 'إعلان', platforms: ['instagram'], campaign: { id: 3, title: 'ح' }, workshop_name: 'ورشة', undated: 1 },
+      { row: 3, group: 'update', piece_id: 7, piece_ref: 'MC-7', diffs: [{ field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب', edited_in_app: true }, { field: 'cta' }, { field: 'platforms', from: ['instagram', 1], to: ['instagram', 'facebook'] }, { field: 'n', from: 2, to: false }], needs_confirmation: 1, piece_stage: 'published', published: true, notes: ['ملاحظة', '', 4] },
+      { row: 4, conflict: { code: 'campaign_multiple', campaign_options: [{ id: 3, title: 'ح' }, { id: 0 }], can_create_campaign: true } },
+      { row: 5, group: 'unchanged' },
+    ],
+    not_in_file: [{ piece_id: 20, title: 'قديمة', stage: 'idea' }, { piece_id: 0 }],
+  }
+
+  it('import batch: groups, diffs, conflicts, notes, derived summary and identical', () => {
+    const b = api.normalizeImportBatch(rawBatch)
+    expect(b.rows.map((r) => r.group)).toEqual(['new', 'update', 'conflict', 'unchanged'])
+    expect(b.rows[0]).toMatchObject({ workshop_name: 'ورشة', undated: true })
+    expect(b.rows[1].diffs).toEqual([
+      { field: 'caption', label: 'الكابشن', from: 'أ', to: 'ب', edited_in_app: true },
+      { field: 'cta', label: 'cta', from: null, to: null, edited_in_app: false },
+      { field: 'platforms', label: 'platforms', from: ['instagram', '1'], to: ['instagram', 'facebook'], edited_in_app: false },
+      { field: 'n', label: 'n', from: '2', to: 'false', edited_in_app: false },
+    ])
+    expect(b.rows[1]).toMatchObject({ needs_confirmation: true, piece_stage: 'published', published: true, notes: ['ملاحظة'] })
+    expect(b.rows[2].conflict).toEqual({ code: 'campaign_multiple', message: 'تطابق أكثر من حملة', campaign_options: [{ id: 3, title: 'ح' }], can_create_campaign: true })
+    expect(b.summary).toEqual({ rows: 4, new: 1, updates: 1, unchanged: 1, conflicts: 1, skipped: 0, not_in_file: 1 })
+    expect(b.not_in_file).toEqual([{ piece_id: 20, public_ref: null, title: 'قديمة', campaign_title: null, stage: 'idea' }])
+    expect(b.identical).toBe(false)
+    expect(api.normalizeImportBatch({ rows: [{ row: 2, group: 'unchanged' }] }).identical).toBe(true)
+    expect(api.normalizeImportBatch({ identical: true, status: 'weird', summary: { rows: 40 } })).toMatchObject({ identical: true, status: 'preview', summary: { rows: 40 } })
+    expect(api.normalizeImportRow({ conflict: { code: 'mystery' } }).conflict?.message).toBe('يحتاج هذا الصف قرارًا.')
+  })
+
+  it('import endpoints: multipart upload with progress, read, confirm, discard', async () => {
+    http.post.mockImplementationOnce((_url: string, _body: unknown, config: { onUploadProgress?: (e: { loaded: number; total?: number }) => void }) => {
+      config.onUploadProgress?.({ loaded: 50, total: 200 })
+      config.onUploadProgress?.({ loaded: 5 })
+
+      return ok(rawBatch)
+    })
+    const progress = vi.fn()
+    const file = new File(['x'], 'plan.xlsx')
+    const b = await api.uploadImport(file, progress)
+    const [url, form] = http.post.mock.calls[0]
+    expect(url).toBe('/marketing/content/imports')
+    expect((form as FormData).get('file')).toBe(file)
+    expect(progress).toHaveBeenCalledWith(25)
+    expect(progress).toHaveBeenCalledTimes(1)
+    expect(b.id).toBe(12)
+
+    http.post.mockReturnValueOnce(ok(rawBatch))
+    await api.uploadImport(file)
+    expect(http.post.mock.calls[1][2].onUploadProgress).toBeUndefined()
+
+    http.get.mockReturnValueOnce(ok(rawBatch))
+    expect((await api.fetchImport(12)).file_name).toBe('plan.xlsx')
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/imports/12', expect.anything())
+
+    http.post.mockReturnValueOnce(ok({ created: 1, updated: '2', skipped: 0, revisions: 1, unchanged: 3, campaigns_created: 1, rows: [] }, { already_applied: false }))
+    const decisions = [{ row: 2, action: 'apply' as const }, { row: 4, action: 'apply' as const, campaign_id: 3 }]
+    expect(await api.confirmImport(12, decisions, [7])).toEqual({ created: 1, updated: 2, skipped: 0, revisions: 1, unchanged: 3, campaigns_created: 1, rows: [] })
+    expect(http.post).toHaveBeenLastCalledWith('/marketing/content/imports/12/confirm', { decisions, confirm_pieces: [7] }, expect.anything())
+
+    http.post.mockReturnValueOnce(ok(null))
+    await api.discardImport(12)
+    expect(http.post).toHaveBeenLastCalledWith('/marketing/content/imports/12/discard', {}, expect.anything())
+  })
+
+  it('export: query, blob download with the server file name, and the Arabic message of a refused blob', async () => {
+    expect(api.exportQuery({ campaign_id: 3, from: '2026-12-01', to: '2026-12-31' })).toEqual({ campaign_id: 3, from: '2026-12-01', to: '2026-12-31' })
+    expect(api.exportQuery({ campaign_id: null })).toEqual({})
+    expect(api.dispositionFilename('attachment; filename="plan.xlsx"', 'f')).toBe('plan.xlsx')
+    expect(api.dispositionFilename("attachment; filename*=UTF-8''%D8%AE%D8%B7%D8%A9.xlsx", 'f')).toBe('خطة.xlsx')
+    expect(api.dispositionFilename("attachment; filename*=UTF-8''%E0%A4%A.xlsx; filename=\"b.xlsx\"", 'f')).toBe('b.xlsx')
+    expect(api.dispositionFilename(undefined, 'f')).toBe('f')
+    expect(api.dispositionFilename('inline', 'f')).toBe('f')
+
+    const blob = new Blob(['x'])
+    http.get.mockReturnValueOnce(Promise.resolve({ data: blob, headers: { 'content-disposition': 'attachment; filename="december.xlsx"' } }))
+    const res = await api.exportPlan({ campaign_id: 3 })
+    expect(http.get).toHaveBeenCalledWith('/marketing/content/export.xlsx', expect.objectContaining({ params: { campaign_id: 3 }, responseType: 'blob', skipErrorToast: true }))
+    expect(res).toEqual({ blob, filename: 'december.xlsx' })
+
+    http.get.mockReturnValueOnce(Promise.resolve({ data: blob, headers: {} }))
+    expect((await api.exportPlan({})).filename).toMatch(/^content-plan-\d{4}-\d{2}-\d{2}\.xlsx$/)
+
+    const refused = new Blob([JSON.stringify({ message: 'لا تملك صلاحية التصدير.', code: 'EXPORT_FORBIDDEN' })], { type: 'application/json' })
+    http.get.mockImplementationOnce(() => Promise.reject(axiosError(403, refused)))
+    await expect(api.exportPlan({})).rejects.toMatchObject({ message: 'لا تملك صلاحية التصدير.', code: 'EXPORT_FORBIDDEN' })
+
+    http.get.mockImplementationOnce(() => Promise.reject(axiosError(500, new Blob(['<html>']))))
+    await expect(api.exportPlan({})).rejects.toMatchObject({ status: 500, code: 'HTTP_500' })
+  })
+})
+
+describe('remaining branches', () => {
+  it('error pass-through, campaign query, owners write answer, stage and time edges', async () => {
+    const err = new api.ContentApiError({ status: 409, code: 'STALE_WRITE', message: 'م' })
+    expect(api.toContentError(err)).toBe(err)
+    http.get.mockReturnValueOnce(ok([], {}))
+    await api.fetchCampaigns({ search: ' ر ', page: 2 })
+    expect(http.get).toHaveBeenLastCalledWith('/marketing/content/campaigns', expect.objectContaining({ params: { search: 'ر', page: 2 } }))
+    http.put.mockReturnValueOnce(ok([{ platform: 'tiktok' }, { platform: 'nope' }], { can_manage: false }))
+    const owners = await api.updatePlatformOwner('tiktok', { owner_id: null, backup_id: null, delegation_starts_at: null, delegation_ends_at: null, is_enabled: false })
+    expect(owners.data.map((o) => o.platform)).toEqual(['tiktok'])
+    expect(api.nextManualStage({ stage: 'idea', requires_design: true })).toBe('writing')
+    expect(api.nextManualStage({ stage: 'design', requires_design: true })).toBe('review')
+    expect(api.utcIsoToLocalInput(null)).toBe('')
+    expect(api.nowUtcIso()).toMatch(/Z$/)
+  })
+})
+
+describe('phase 3 follow-ups', () => {
+  it('import error codes: Arabic fallback per code, cells listed, 410 fallback', () => {
+    const e = api.toContentError(axiosError(422, { code: 'IMPORT_FORMULAS', cells: ['C7', 'D9', 3] }))
+    expect(e.message).toBe('الملف يحتوي صيغًا؛ احفظ القيم فقط ثم أعد الرفع.')
+    expect(e.cells).toEqual(['C7', 'D9'])
+    expect(api.toContentError(axiosError(422, { code: 'IMPORT_CELL_TOO_LONG', message: 'الخلية E4 أطول من 5000 حرف.' })).message).toBe('الخلية E4 أطول من 5000 حرف.')
+    expect(api.toContentError(axiosError(410, {})).message).toContain('انتهت صلاحية')
+    expect(api.toContentError(axiosError(409, { code: 'IMPORT_DISCARDED' })).message).toBe('أُلغيت هذه المعاينة؛ ارفع الملف مرة أخرى.')
+    expect(api.toContentError(axiosError(403, { code: 'SOMETHING_ELSE' })).message).toBe('لا تملك صلاحية تنفيذ هذا الإجراء.')
+  })
+
+  it('planPieces: explicit flag wins, else the manager-only import flag', () => {
+    expect(api.normalizeModuleCan({ import: true }).planPieces).toBe(true)
+    expect(api.normalizeModuleCan({ import: true, planPieces: false }).planPieces).toBe(false)
+    expect(api.normalizeModuleCan({ planPieces: 1 }).planPieces).toBe(true)
+  })
+
+  it('plan item: a cancelled slot carries the note', () => {
+    expect(api.normalizePlanItem({ slot: 'live_now', cancelled: true })).toMatchObject({ cancelled: true, note: 'القطعة ملغاة — لن تُعاد' })
+    expect(api.normalizePlanItem({ slot: 'live_now', note: 'ن' })).toMatchObject({ cancelled: false, note: 'ن' })
+  })
+
+  it('import rows: cancelled → informational skip; edited_in_app → confirmation; reasons; result rows', () => {
+    const b = api.normalizeImportBatch({
+      rows: [
+        { row: 2, conflict: { code: 'piece_cancelled', message: 'القطعة ملغاة — لن تُعاد' } },
+        { row: 3, group: 'skipped' },
+        { row: 4, group: 'conflict', piece_id: 7, conflict: { code: 'edited_in_app' } },
+        { row: 5, group: 'update', needs_confirmation: true, published: true },
+        { row: 6, group: 'update', needs_confirmation: true, piece_stage: 'scheduled' },
+        { row: 7, group: 'update', needs_confirmation: true, piece_stage: 'review' },
+        { row: 8, group: 'update', needs_confirmation: true, confirmation_reason: 'approved' },
+        { row: 9, group: 'update' },
+      ],
+    })
+    expect(b.rows[0]).toMatchObject({ group: 'skipped', conflict: null, skip_message: 'القطعة ملغاة — لن تُعاد' })
+    expect(b.rows[1].skip_message).toBe('القطعة ملغاة — لن تُعاد')
+    expect(b.rows[2]).toMatchObject({ needs_confirmation: true, confirmation_reason: 'edited_in_app' })
+    expect(b.rows.slice(3).map((r) => r.confirmation_reason)).toEqual(['published', 'approved', 'pending', 'approved', null])
+    expect(b.summary.skipped).toBe(2)
+  })
+
+  it('confirm result rows (stale / failed)', async () => {
+    http.post.mockReturnValueOnce(ok({ created: 0, rows: [{ row: 3, piece_id: 7, result: 'stale', message: 'تغيّرت' }, { bad: 1 }] }))
+    const res = await api.confirmImport(1, [], [])
+    expect(res.rows).toEqual([{ row: 3, piece_id: 7, result: 'stale', message: 'تغيّرت' }, { row: 0, piece_id: null, result: '', message: null }])
+  })
+
+  it('piece-level confirmation for an app/file edit: the piece id goes in confirm_pieces', () => {
+    // covered in the UI suite; here only the reason default for a row without stage
+    expect(api.normalizeImportRow({ group: 'update', needs_confirmation: true }).confirmation_reason).toBe('pending')
+  })
+})

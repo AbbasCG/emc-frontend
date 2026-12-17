@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import PublicSeo from '@/components/public/PublicSeo'
 import { CourseJsonLd } from '@/components/public/JsonLd'
 import CourseDetailView from '@/components/public/course-detail/CourseDetailView'
+import PublicPageJoinPanel from '@/components/programJoin/PublicPageJoinPanel'
 import { resolveCourseEnrollCta } from '@/utils/publicCourseDetailCta'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { hasEnrollIntentHost, setEnrollIntent } from '@/lib/enrollIntent'
@@ -29,11 +30,11 @@ import { UPGRADE_COUPON_NOTE } from '@/data/webSpec'
 import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram, learningPathPublicPath } from '@/utils/programLinks'
 import {
   enteredOnProgramPage,
-  forgetViaCode,
   rememberRegistrationSourceFromVisit,
-  rememberViaFromVisit,
+  rememberViaWindowFrom,
   sourceFromPublicPageVisit,
 } from '@/utils/registrationSource'
+import { captureViaVisit } from '@/api/sourceClaimsApi'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -62,7 +63,9 @@ export default function CourseDetails() {
   const navigate = useNavigate()
   const location = useLocation()
   const justEnrolled = searchParams.get('enrolled') === '1'
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, user, isLoading: authLoading } = useAuth()
+  // the session is known (not a stale local hint): only then may a page view hand the stored link claim to the server
+  const claimsSignedIn = !authLoading && Boolean(user)
 
   const [course, setCourse] = useState<Course | null>(null)
   // Seeded exactly as the old mount-time effect left it: a missing slug resolves straight
@@ -102,6 +105,7 @@ export default function CourseDetails() {
           `/courses/${encodeURIComponent(slugKey)}`,
           { signal: controller.signal, skipErrorToast: true },
         )
+        rememberViaWindowFrom(response.data) // the platform-link window the visitor's claims are kept for
         const item =
           unwrapPublicCoursePayload(response.data) ??
           (typeof response.data === 'object' &&
@@ -173,14 +177,9 @@ export default function CourseDetails() {
     if (!settledCourse || typeof settledCourse.id !== 'number') return
     const source = sourceFromPublicPageVisit(locationSearch, enteredOnProgramPage([slug, settledCourse.slug]))
     if (source) rememberRegistrationSourceFromVisit(settledCourse.id, source)
-    // «مصدر رابط التسجيل»: a platform link (`?via=CODE`) is remembered for THIS course; its register / checkout sends it as `source_code`
-    rememberViaFromVisit('course', settledCourse.id, locationSearch)
-  }, [settledCourse, slug, locationSearch])
-  // back from a completed enrolment (`?enrolled=1`): the registration is active, the code has nothing left to do
-  const settledCourseId = settledCourse?.id
-  useEffect(() => {
-    if (justEnrolled && typeof settledCourseId === 'number') forgetViaCode('course', settledCourseId)
-  }, [justEnrolled, settledCourseId])
+    // «مصدر رابط التسجيل»: the first platform link (`?via=CODE`) opened for THIS course is its claim; register / checkout send it
+    captureViaVisit('course', settledCourse.id, locationSearch, claimsSignedIn)
+  }, [settledCourse, slug, locationSearch, claimsSignedIn])
 
   // Errors intentionally ignored (as before): the carousel simply stays empty.
   const { data: relatedCoursesData } = useFetch(() => fetchCoursesFromApi(), [])
@@ -420,6 +419,8 @@ export default function CourseDetails() {
           </div>
         ) : null
       }
+      // «انضم الآن» for a registered participant, below the hero: the same join as /programs/{slug} (nothing for a visitor)
+      joinPanel={<PublicPageJoinPanel slug={settledCourse?.slug} />}
       afterBody={
         <>
             {/* ── G4 UPSELL BAND this course is a station in a path (editorial seam, no box).

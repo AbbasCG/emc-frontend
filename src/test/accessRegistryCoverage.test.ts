@@ -138,7 +138,13 @@ export interface CoverageReport {
 export function auditCoverage(
   routes: readonly RouteDecl[],
   catalog: readonly CatalogRow[],
-  documented: { unregistered: Record<string, string>; prefixOwned: Record<string, string>; deadPatterns: Record<string, string> },
+  documented: {
+    unregistered: Record<string, string>
+    prefixOwned: Record<string, string>
+    deadPatterns: Record<string, string>
+    /** Redirects (never pages) that must run before the guard; their target is a guarded page. */
+    redirectsOutsideGuard?: Record<string, string>
+  },
 ): CoverageReport {
   const dashboard = routes.filter((r) => r.path.startsWith('/dashboard') && r.kind !== 'dev-only')
   const pages = dashboard.filter((r) => r.kind === 'page')
@@ -173,17 +179,27 @@ export function auditCoverage(
     }
   }
 
+  const allowedOutside = documented.redirectsOutsideGuard ?? {}
+  const outsideGuard: string[] = []
+  for (const r of dashboard.filter((x) => !x.underGuard)) {
+    // Only a documented REDIRECT may sit outside: it renders nothing, and where it lands is guarded as usual.
+    if (r.kind === 'redirect' && r.path in allowedOutside) used.add(`redirect:${r.path}`)
+    else outsideGuard.push(r.path)
+  }
+
   const staleExceptions = [
     ...Object.keys(documented.unregistered),
     ...Object.keys(documented.prefixOwned),
     ...Object.keys(documented.deadPatterns),
-  ].filter((p) => !used.has(p))
+  ]
+    .filter((p) => !used.has(p))
+    .concat(Object.keys(allowedOutside).filter((p) => !used.has(`redirect:${p}`)).map((p) => `redirect outside the guard: ${p}`))
 
   return {
     unregistered,
     staleExceptions,
     deadPatterns,
-    outsideGuard: dashboard.filter((r) => !r.underGuard).map((r) => r.path),
+    outsideGuard,
   }
 }
 
@@ -208,6 +224,20 @@ const PREFIX_OWNED: Record<string, string> = {
   '/dashboard/super-admin/crud/programs/:courseId/content': 'CourseContentManagerPage mount under lms.programs (registry cleanup)',
   '/dashboard/marketing/materials/:type/:id/preview':
     'the visitor preview of one item of «مواد النشر والروابط»: same audience as organizational_departments.marketing_materials; its API (GET /marketing/materials/{type}/{id}/preview) sits behind the same MarketingMaterialsGate (marketing_materials.view) as the list',
+  '/dashboard/marketing/planner/overview':
+    '«نظرة عامة» of the marketing section is a page under the content planner (same audience as organizational_departments.marketing_content); GET /marketing/content/overview applies the same rule (MarketingAccess::canOpenPlanner) and hides unassigned / workload without the assign right',
+  '/dashboard/marketing/planner/results':
+    '«نتائج الحملات» is a page under the content planner (same audience as organizational_departments.marketing_content); its tab shows only for meta.can.resultsPage and GET /marketing/content/results (+ export.csv) answers 403 RESULTS_FORBIDDEN to anyone else (MarketingAccess::canViewResultsPage)',
+  '/dashboard/marketing/planner/platform-owners':
+    '«صلاحيات المنصات» is a page under the content planner (same audience as organizational_departments.marketing_content); its tab shows only for meta.can.managePlatformOwners, and GET/PUT /marketing/content/platform-owners decide who reads and who writes (can_manage)',
+  '/dashboard/marketing/planner/new':
+    '«إضافة محتوى» is a window over the content planner (same audience as organizational_departments.marketing_content); POST /marketing/content/pieces decides who may create and who may send planning fields (can.createPiece / can.planPieces)',
+  '/dashboard/marketing/planner/import':
+    '«استيراد Excel» is a window over the content planner (same audience as organizational_departments.marketing_content); the import API is marketing-manager only (can.import) and the window shows a read-only notice to anyone else',
+  '/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan':
+    '«إنشاء خطة الورشة» is a window over the content planner (same audience as organizational_departments.marketing_content); GET/POST /marketing/content/campaigns/{id}/workshop-plan are marketing-manager only (campaign can.workshopPlan)',
+  '/dashboard/marketing/planner/campaigns/:campaignId/results':
+    '«نتائج الحملة» is a read-only window over the content planner (same audience as organizational_departments.marketing_content); GET /marketing/content/campaigns/{id}/results sits in the same read group (mkt-content-read) with campaign visibility, and answers available:false for a campaign without a program',
 }
 
 /** Catalog URLs no router path serves (historic aliases). */
@@ -230,7 +260,17 @@ const SIDEBAR_EXCEPTIONS: Record<string, string> = {
 // ── the gate ──────────────────────────────────────────────────────────────────
 
 const ROUTES = extractRoutes(appSource)
-const DOCUMENTED = { unregistered: UNREGISTERED, prefixOwned: PREFIX_OWNED, deadPatterns: DEAD_PATTERNS }
+/**
+ * Redirects declared before DashboardAccessGuard on purpose. The old marketing board's addresses are still mapped by the manifest to
+ * «التسويق» (organizational_departments.marketing, kept on the backend); under the guard, anyone without that page would be sent to
+ * their home before the redirect ran. Outside it, everyone lands on «نظرة عامة», which the guard then checks as any page.
+ */
+const REDIRECTS_OUTSIDE_GUARD: Record<string, string> = {
+  '/dashboard/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
+  '/dashboard/admin/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
+}
+
+const DOCUMENTED = { unregistered: UNREGISTERED, prefixOwned: PREFIX_OWNED, deadPatterns: DEAD_PATTERNS, redirectsOutsideGuard: REDIRECTS_OUTSIDE_GUARD }
 
 describe('router ↔ Access Control registry coverage', () => {
   it('reads a believable router (guards against the scanner silently finding nothing)', () => {

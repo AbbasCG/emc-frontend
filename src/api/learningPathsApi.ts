@@ -1,7 +1,7 @@
 import axios from 'axios'
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
-import { forgetViaCode, withViaSourceCode } from '@/utils/registrationSource'
+import { rememberViaWindowFrom, withViaSourceCode } from '@/utils/registrationSource'
 
 const silent = { skipErrorToast: true as const }
 
@@ -225,6 +225,7 @@ export async function fetchPublicLearningPaths(params?: {
 export async function fetchPublicLearningPath(slug: string): Promise<LearningPath | null> {
   try {
     const res = await apiClient.get(`/learning-paths/${slug}`, silent)
+    rememberViaWindowFrom(res.data) // the platform-link window the visitor's claims are kept for
     return unwrapData<LearningPath>(res.data)
   } catch {
     return null
@@ -298,7 +299,7 @@ export async function updateLearningPathCourses(
 
 /**
  * `pathId`: the path these calls are for. When given, the platform link code (`?via=`) remembered for THIS path is sent as
- * `source_code` («مصدر رابط التسجيل»); a code remembered for any other item never is.
+ * `source_code` + `source_seen_at` («مصدر رابط التسجيل»); a code remembered for any other item never is. The claim stays stored.
  */
 export async function enrollInLearningPath(
   slug: string,
@@ -306,13 +307,10 @@ export async function enrollInLearningPath(
 ): Promise<{ success: boolean; enrolled?: boolean; message?: string }> {
   try {
     const res = await apiClient.post(`/learning-paths/${slug}/enroll`, withViaSourceCode('path', pathId, {}), silent)
-    const body = res.data as { success: boolean; enrolled?: boolean; message?: string }
-    if (body?.success || body?.enrolled) forgetViaCode('path', pathId)
-    return body
+    return res.data as { success: boolean; enrolled?: boolean; message?: string }
   } catch (err: unknown) {
     const e = err as { response?: { status?: number; data?: { enrolled?: boolean; message?: string } } }
     if (e?.response?.status === 409) {
-      forgetViaCode('path', pathId)
       return { success: false, enrolled: true, message: e.response?.data?.message }
     }
     throw err
@@ -327,7 +325,7 @@ export interface LearningPathCheckoutResult {
   message?: string
 }
 
-/** A paid path keeps its platform link code until the payment is done (a cancelled payment's retry sends it again). */
+/** The path's platform link claim goes with the checkout too (a cancelled payment's retry sends it again). */
 export async function checkoutLearningPath(slug: string, pathId?: number | null): Promise<LearningPathCheckoutResult> {
   const res = await apiClient.post(`/learning-paths/${slug}/checkout`, withViaSourceCode('path', pathId, {}), silent)
   return res.data as LearningPathCheckoutResult

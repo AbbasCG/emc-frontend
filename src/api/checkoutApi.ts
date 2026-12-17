@@ -1,5 +1,5 @@
 import api from './axios'
-import { forgetRegistrationSource, forgetViaCode, rememberedRegistrationSource, withViaSourceCode } from '@/utils/registrationSource'
+import { forgetRegistrationSource, rememberedRegistrationSource, withViaSourceCode } from '@/utils/registrationSource'
 
 export interface CheckoutResult {
   success: boolean
@@ -23,8 +23,7 @@ export async function initiateCheckout(courseId: number, couponCode?: string | n
     { skipErrorToast: true },
   )
   forgetRegistrationSource(courseId)
-  // a free checkout (coupon to €0) is an active enrolment now; a paid one keeps the code until the payment is done (a retry sends it again)
-  if ((res.data as Partial<CheckoutResult> | undefined)?.free === true) forgetViaCode('course', courseId)
+  // the platform link claim stays stored (the server keeps the earliest valid one); it goes only when it expires
   return res.data
 }
 

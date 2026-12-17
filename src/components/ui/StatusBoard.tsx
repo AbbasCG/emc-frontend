@@ -12,6 +12,9 @@ import { cn } from '@/lib/utils'
  *    status with its count, so every state stays reachable without a clipped strip.
  *
  * Columns with no items still render (every state stays reachable, and an empty state is information).
+ *
+ * `layout="row"` (wide screens only): every column in ONE horizontal row of fixed-width columns that scrolls sideways inside the
+ * board (a pipeline read left-to-right in order, e.g. the content planner's stages), instead of wrapping onto more rows.
  */
 
 export interface StatusBoardColumn {
@@ -24,6 +27,10 @@ export interface StatusBoardColumn {
   /** Extra props for the column element on wide screens (drag-and-drop handlers, a highlight). */
   columnProps?: HTMLAttributes<HTMLElement>
   className?: string
+  /** Wide screens: extra classes for the column's header (e.g. a light tint). */
+  headerClassName?: string
+  /** Wide screens: a small status dot before the label (its background class). */
+  marker?: string
   /** Render `children` even when the column is empty (a drag-and-drop target has to exist there); the children show their own empty state. */
   renderWhenEmpty?: boolean
 }
@@ -36,12 +43,14 @@ export default function StatusBoard({
   minColumn = '15.5rem',
   testId = 'status-board',
   emptyText = 'لا عناصر هنا',
+  layout = 'wrap',
 }: {
   columns: StatusBoardColumn[]
   ariaLabel: string
   minColumn?: string
   testId?: string
   emptyText?: string
+  layout?: 'wrap' | 'row'
 }) {
   const narrow = useMediaQuery(NARROW_BOARD_QUERY, false)
   const uid = useId()
@@ -120,9 +129,11 @@ export default function StatusBoard({
       role="group"
       aria-label={ariaLabel}
       data-testid={testId}
-      data-layout="grid"
-      className="grid min-w-0 gap-4"
-      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minColumn}), 1fr))` }}
+      data-layout={layout === 'row' ? 'row' : 'grid'}
+      // A sideways-scrolling row must be reachable by keyboard (arrow keys scroll it once focused).
+      tabIndex={layout === 'row' ? 0 : undefined}
+      className={layout === 'row' ? 'relative flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain rounded-2xl pb-2 emc-focus-ring' : 'grid min-w-0 gap-4'}
+      style={layout === 'row' ? undefined : { gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minColumn}), 1fr))` }}
     >
       {columns.map((c) => (
         <section
@@ -131,9 +142,14 @@ export default function StatusBoard({
           data-status={c.key}
           {...c.columnProps}
           className={cn('flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-slate-50/60', c.columnProps?.className, c.className)}
+          style={layout === 'row' ? { flex: `0 0 ${minColumn}`, width: minColumn } : undefined}
         >
-          <header className="flex items-center justify-between gap-2 border-b border-slate-200/70 p-3">
-            <h3 className="min-w-0 truncate text-xs font-black text-deepBlue">{c.label}</h3>
+          <header className={cn('flex items-center justify-between gap-2 border-b border-slate-200/70 p-3', c.headerClassName)}>
+            <h3 className="flex min-w-0 items-center gap-1.5 text-xs font-black text-deepBlue">
+              {c.marker && <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', c.marker)} />}
+              {/* `truncate` on the flex container does not clip its text; the label itself truncates */}
+              <span className="truncate">{c.label}</span>
+            </h3>
             <span className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-black text-slate-500 shadow-sm ring-1 ring-slate-200/60" data-testid="column-count">
               {c.count}
             </span>

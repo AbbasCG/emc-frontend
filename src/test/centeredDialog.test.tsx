@@ -221,3 +221,27 @@ describe('sizeFromWidthClass — old side-panel widths map to the shell sizes', 
     expect(sizeFromWidthClass(cls)).toBe(size)
   })
 })
+
+describe('CenteredDialog: centerInContent and the rounded layers', () => {
+  it('opt-in: the backdrop row leaves the sidebar inset out from lg, and the window never grows past what remains', () => {
+    const { unmount } = render(
+      <CenteredDialog open onClose={() => {}} title="بطاقة" centerInContent testId="dlg">
+        <p>محتوى</p>
+      </CenteredDialog>,
+    )
+    const panel = screen.getByTestId('dlg')
+    expect(panel.parentElement).toHaveClass('lg:pr-[calc(var(--emc-sidebar-inset,0px)+1.5rem)]')
+    expect(panel).toHaveClass('max-w-full', 'isolate')
+    // the sticky header keeps the panel's corners
+    expect(panel.querySelector('header')).toHaveClass('rounded-t-[inherit]')
+    unmount()
+
+    render(
+      <CenteredDialog open onClose={() => {}} title="نافذة" testId="dlg2">
+        <p>محتوى</p>
+      </CenteredDialog>,
+    )
+    expect(screen.getByTestId('dlg2').parentElement?.className).not.toContain('--emc-sidebar-inset')
+    expect(screen.getByTestId('dlg2')).not.toHaveClass('max-w-full')
+  })
+})

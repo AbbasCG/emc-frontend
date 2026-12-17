@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { CenteredDialog } from '@/components/ui/CenteredDialog'
+import { ShieldCheck } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import EmcDateTimePicker from '@/components/ui/EmcDateTimePicker'
 import { useModalGuard } from '@/components/ui/modalGuard'
@@ -18,7 +18,7 @@ import { formatAt } from './contentDisplay'
 import { useMarketingMembers } from './useMarketingMembers'
 
 /**
- * «مسؤولو المنصات»: who writes, schedules and logs the publishing of each platform (owner), and who covers for them inside a
+ * «صلاحيات المنصات» (was the «مسؤولو المنصات» window): who writes, schedules and logs the publishing of each platform (owner), and who covers for them inside a
  * delegation window (backup). Writable by the marketing manager only (the server's `can_manage`); without owners the flow cannot
  * move past writing, so the planner header links here. The manager never appears in the pickers (they approve, they do not publish).
  */
@@ -88,7 +88,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
     <li className="rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="inline-flex items-center gap-2 text-sm font-black text-navy">
-          <PlatformMark platform={row.platform} />
+          <PlatformMark platform={row.platform} decorative />
           {row.platform_label}
         </h3>
         <p className="text-[12px] font-bold text-ink-400">
@@ -131,7 +131,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
             {(draft.starts || draft.ends) && (
               <EmcButton size="sm" variant="ghost" disabled={busy} onClick={() => setDraft({ ...draft, starts: '', ends: '' })}>مسح النافذة</EmcButton>
             )}
-            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} onClick={() => void save()}>
+            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} leadingIcon={<ShieldCheck size={15} aria-hidden="true" />} onClick={() => void save()}>
               حفظ مسؤول {row.platform_label}
             </EmcButton>
           </div>
@@ -141,15 +141,16 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
   )
 }
 
-export default function PlatformOwnersDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The rows of «صلاحيات المنصات» (the page under the planner; the planner header no longer opens a window for it). */
+export default function PlatformOwnersPanel() {
   const [rows, setRows] = useState<PlatformOwnerRow[]>([])
   const [canManage, setCanManage] = useState(false)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
-  const { members, error: membersError } = useMarketingMembers(open)
+  const [attempt, setAttempt] = useState(0)
+  const { members, error: membersError } = useMarketingMembers(true)
 
   useEffect(() => {
-    if (!open) return
     const ctrl = new AbortController()
     fetchPlatformOwners(ctrl.signal).then(
       (res) => {
@@ -165,22 +166,37 @@ export default function PlatformOwnersDialog({ open, onClose }: { open: boolean;
     )
 
     return () => ctrl.abort()
-  }, [open])
+  }, [attempt])
 
   return (
-    <CenteredDialog open={open} onClose={onClose} title="مسؤولو المنصات" eyebrow="مخطط المحتوى" size="lg" subtitle="مسؤول كل منصة يكتب نصها ويجدولها ويسجّل نشرها؛ البديل يغطي داخل نافذة التفويض فقط.">
+    <div data-testid="platform-owners-panel">
       {status === 'loading' && <p role="status" className="py-8 text-center text-sm font-bold text-ink-400">جارٍ تحميل مسؤولي المنصات…</p>}
-      {status === 'error' && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">{error}</p>}
+      {status === 'error' && (
+        <div role="alert" className="rounded-2xl bg-white p-6 text-center ring-1 ring-ink-100">
+          <p className="text-sm font-black text-danger">{error}</p>
+          <EmcButton
+            className="mt-3"
+            variant="secondary"
+            onClick={() => {
+              setStatus('loading')
+              setAttempt((n) => n + 1)
+            }}
+          >
+            إعادة المحاولة
+          </EmcButton>
+        </div>
+      )}
       {status === 'ready' && (
         <>
+          {!canManage && <p role="note" className="mb-3 rounded-xl bg-ink-50 px-3 py-2 text-[13px] font-bold text-ink-500 ring-1 ring-ink-100">للاطلاع فقط: يعيّن مدير الإعلام والتسويق مسؤولي المنصات.</p>}
           {membersError && canManage && <p role="alert" className="mb-3 rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">تعذّر تحميل أعضاء الإدارة: {membersError}</p>}
-          <ul className="space-y-3">
+          <ul className="grid gap-3 lg:grid-cols-2">
             {rows.map((r) => (
               <OwnerRow key={r.platform} row={r} members={members} canManage={canManage} onSaved={setRows} />
             ))}
           </ul>
         </>
       )}
-    </CenteredDialog>
+    </div>
   )
 }

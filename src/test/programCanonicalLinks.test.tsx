@@ -15,7 +15,10 @@ vi.mock('@/api/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.
 vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
 vi.mock('@/components/profile/TimezonePrompt', () => ({ default: () => null }))
 vi.mock('@/components/profile/TimezoneSelect', () => ({ default: () => null }))
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ refreshUser: vi.fn().mockResolvedValue(null) }) }))
+vi.mock('@/contexts/AuthContext', () => {
+  const auth = () => ({ refreshUser: vi.fn().mockResolvedValue(null) })
+  return { useAuth: auth, useOptionalAuth: auth }
+})
 vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 const get = apiClient.get as unknown as ReturnType<typeof vi.fn>

@@ -57,7 +57,7 @@ afterEach(() => vi.clearAllMocks())
 
 function chooseAndSave() {
   const good = new File(['png'], 'cover.png', { type: 'image/png' })
-  fireEvent.change(screen.getByLabelText('استبدال الصورة'), { target: { files: [good] } })
+  fireEvent.change(screen.getByLabelText('ملف الصورة الجديدة'), { target: { files: [good] } })
   fireEvent.click(screen.getByRole('button', { name: 'حفظ الصورة' }))
   return good
 }

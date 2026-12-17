@@ -134,6 +134,8 @@ export type CourseDetailViewProps = {
   seo?: ReactNode
   /** A banner at the top of the light content area (back from a completed enrolment). */
   banner?: ReactNode
+  /** «انضم الآن» of a registered participant, right below the hero (after the banner), as on the workshop page. */
+  joinPanel?: ReactNode
   /** What follows the main grid (the path upsell, related courses). */
   afterBody?: ReactNode
 }
@@ -155,6 +157,7 @@ export default function CourseDetailView({
   onShare,
   seo,
   banner,
+  joinPanel,
   afterBody,
 }: CourseDetailViewProps) {
   const { t, i18n } = useTranslation()
@@ -341,6 +344,8 @@ export default function CourseDetailView({
       <div className="bg-gradient-to-b from-[rgb(240,244,248)] to-slate-50">
 
         {banner}
+
+        {joinPanel}
 
         {/* ── SECTION 2: Course snapshot ── */}
         <PremiumSnapshot items={metrics} />

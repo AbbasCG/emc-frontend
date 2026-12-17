@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { axeCheck } from './axe'
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
@@ -92,7 +93,7 @@ beforeEach(() => {
 describe('planner URL state', () => {
   it('round-trips filters and drops defaults and garbage', () => {
     const s = q.parsePlannerParams(new URLSearchParams('view=calendar&campaign=3&platform=tiktok&stage=review&owner=x&on_hold=1&late=0&cancelled=1&month=2026-12'))
-    expect(s).toEqual({ view: 'calendar', campaign: 3, platform: 'tiktok', stage: 'review', owner: null, onHold: true, late: false, showCancelled: true, month: '2026-12' })
+    expect(s).toEqual({ view: 'calendar', campaign: 3, platform: 'tiktok', stage: 'review', owner: null, onHold: true, late: false, showCancelled: true, month: '2026-12', reviewerQueue: null, overdue: null, unassigned: null, assignee: null, lateReason: null, pieceIds: [] })
     expect(q.plannerSearch(s)).toBe('?view=calendar&campaign=3&platform=tiktok&stage=review&on_hold=1&late=0&cancelled=1&month=2026-12')
     expect(q.plannerSearch(q.DEFAULT_PLANNER_STATE)).toBe('')
     expect(q.parsePlannerParams(new URLSearchParams('view=bogus&platform=myspace&month=2026-13'))).toEqual(q.DEFAULT_PLANNER_STATE)
@@ -220,6 +221,52 @@ describe('the routed card window', () => {
     expect(within(dialog).queryByRole('button', { name: /الخطوة التالية/ })).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'طلب تعديل' })).toBeNull()
+    // not a reviewer: no reason is made up
+    expect(within(dialog).queryByTestId('own-work-instagram')).toBeNull()
+    expect(within(dialog).queryByTestId('own-work-all')).toBeNull()
+  })
+
+  it('a reviewer sees why a text waiting for review has no approve action: they took part in writing it', async () => {
+    const own = rawVersion({ status: 'pending' })
+    const other = rawVersion({ id: 71, platform: 'x', platform_label: 'إكس', status: 'pending' })
+    const revision = { id: 90, text: 'نص مراجعة', status: 'pending', lock_version: 1, can: { approve: false, requestChanges: false, edit: false, submit: false, discard: false } }
+    serve(
+      rawPiece({ stage: 'review', can: { approve: true, requestChanges: { instagram: false, x: true } }, versions: [{ ...own, revisions: [revision] }, other] }),
+      undefined,
+      { review: true },
+    )
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByTestId('own-work-instagram')).toHaveTextContent('لا يمكنك اعتماد نص شاركت في كتابته أو أنت مسؤول محتواه؛ يعتمده مراجع آخر.')
+    expect(within(dialog).getByTestId('own-work-revision-90')).toHaveTextContent('يعتمده مراجع آخر')
+    expect(within(dialog).queryByTestId('own-work-x')).toBeNull()
+    // another text can still be approved, so the approve-ready button stays and no «everything is yours» note
+    expect(within(dialog).getByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeTruthy()
+    expect(within(dialog).queryByTestId('own-work-all')).toBeNull()
+  })
+
+  it('a reviewer whose every waiting text is their own work gets one note instead of the missing approve button', async () => {
+    serve(rawPiece({ stage: 'review', can: { approve: false, requestChanges: { instagram: false } }, versions: [rawVersion({ status: 'pending' })] }), undefined, { review: true })
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByTestId('own-work-all')).toHaveTextContent('يعتمده مراجع آخر')
+    expect(within(dialog).queryByRole('button', { name: 'اعتماد النسخ الجاهزة' })).toBeNull()
+    // the row itself says it too
+    expect(within(dialog).getByTestId('own-work-instagram')).toBeTruthy()
+  })
+
+  it('the content card window has no WCAG A/AA violations (content and review tabs)', async () => {
+    serve(rawPiece({ stage: 'review', can: { approve: true, requestChanges: { instagram: false } }, versions: [rawVersion({ status: 'pending' })] }), undefined, { review: true })
+    const { unmount } = renderPlanner('/dashboard/marketing/planner/pieces/7')
+    let dialog = await screen.findByRole('dialog')
+    await within(dialog).findByRole('tab', { name: 'المحتوى', selected: true })
+    expect(await axeCheck(dialog)).toHaveNoViolations()
+    unmount()
+
+    renderPlanner('/dashboard/marketing/planner/pieces/7?tab=review')
+    dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('own-work-instagram')
+    expect(await axeCheck(dialog)).toHaveNoViolations()
   })
 
   it('approve-ready shows approved / remaining / left-for-another-reviewer counts', async () => {
@@ -278,7 +325,7 @@ describe('stale write (409) in the content tab', () => {
     // A colleague changed the caption meanwhile.
     current = { ...base, caption: 'نص الزميل', lock_version: 5 }
     fireEvent.click(refresh)
-    await waitFor(() => expect((within(dialog).getByLabelText('النص المرافق (الكابشن)') as HTMLTextAreaElement).value).toBe('نص الزميل'))
+    await waitFor(() => expect((within(dialog).getByLabelText('الكابشن') as HTMLTextAreaElement).value).toBe('نص الزميل'))
     expect((within(dialog).getByLabelText(/^العنوان/) as HTMLInputElement).value).toBe('عنوان جديد')
 
     http.patch.mockReturnValueOnce(ok({ ...current, title: 'عنوان جديد', lock_version: 6, audience: '' }))
@@ -385,5 +432,14 @@ describe('browser Back on the card with unsaved input', () => {
     expect(await screen.findByText('تجاهل التغييرات؟')).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/dashboard/marketing/planner/pieces/7?stage=writing'))
     expect((within(dialog).getByLabelText(/^العنوان/) as HTMLInputElement).value).toBe('عنوان لم يُحفظ')
+  })
+})
+
+describe('planner count wording', () => {
+  it('says the count in Arabic («قطعتان», not «2 قطعة») when opened from an overview filter', async () => {
+    serve(rawPiece(), [rawPiece({ id: 7 }), rawPiece({ id: 8, title: 'ثانية' })])
+    renderPlanner('/dashboard/marketing/planner?view=list&overdue=1')
+    expect(await screen.findByText('قطعتان')).toBeInTheDocument()
+    expect(screen.queryByText('2 قطعة')).toBeNull()
   })
 })

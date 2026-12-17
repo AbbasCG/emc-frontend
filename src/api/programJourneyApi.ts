@@ -1,4 +1,5 @@
 import apiClient from './axios'
+import { rememberViaWindowFrom } from '@/utils/registrationSource'
 import { unwrapData } from './unwrap'
 import { joinPageUrlOn, programPath } from '@/utils/programLinks'
 
@@ -160,6 +161,7 @@ export class ProgramNotFoundError extends Error {
 export async function fetchProgramShare(slug: string, code?: string | null): Promise<ProgramShare> {
   try {
     const res = await apiClient.get<unknown>(`${programPath(slug, code)}/share`, QUIET)
+    rememberViaWindowFrom(res.data) // the platform-link window the visitor's claims are kept for
 
     return normalizeShare(res.data)
   } catch (e) {

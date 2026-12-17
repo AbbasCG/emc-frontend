@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AlertCircle, CheckCircle2, Clock, Loader2, MailCheck } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
@@ -10,6 +10,7 @@ import toast from '@/lib/toast'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { parseVerifyEmailStatus, VERIFY_EMAIL_COPY } from '@/pages/verifyEmailStatus'
 import { clearAfterVerify, peekAfterVerify } from '@/utils/afterVerifyReturn'
+import { shareStoredSourceClaims } from '@/api/sourceClaimsApi'
 
 /**
  * /verify-email — where the backend sends the browser after someone opens the link in
@@ -24,7 +25,7 @@ const PRIMARY_BTN =
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams()
-  const { user } = useAuth()
+  const { user, isLoading: authLoading } = useAuth()
   const status = parseVerifyEmailStatus(searchParams.get('status'))
   const copy = VERIFY_EMAIL_COPY[status]
   const ok = status === 'success' || status === 'already'
@@ -32,6 +33,12 @@ export default function VerifyEmail() {
   const [requested, setRequested] = useState(false)
   // where the person was heading before leaving for their inbox (an internal path only); cleared as soon as it is used
   const [returnTo] = useState<string | null>(() => (ok ? peekAfterVerify() : null))
+  // verified while signed in (here or in the tab that opened the link): the stored platform link claims follow the account
+  // (only once the auth context has loaded the session: a stale local hint never sends)
+  const signedIn = !authLoading && Boolean(user)
+  useEffect(() => {
+    if (status === 'success' && signedIn) void shareStoredSourceClaims()
+  }, [status, signedIn])
 
   async function requestNewLink() {
     if (requesting) return

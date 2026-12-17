@@ -48,7 +48,7 @@ describe('getDashboardPathByRole — بقية الأدوار', () => {
     expect(getDashboardPathByRole('tech_admin')).toBe('/dashboard/tech-admin')
     expect(getDashboardPathByRole('executive_admin')).toBe('/dashboard/executive')
     expect(getDashboardPathByRole('quality_manager')).toBe('/dashboard/quality')
-    expect(getDashboardPathByRole('marketing_manager')).toBe('/dashboard/marketing')
+    expect(getDashboardPathByRole('marketing_manager')).toBe('/dashboard/marketing/planner/overview')
     expect(getDashboardPathByRole('support_agent')).toBe('/dashboard/support')
     expect(getDashboardPathByRole('volunteer')).toBe('/dashboard/ops/volunteers')
     expect(getDashboardPathByRole('department_manager')).toBe('/dashboard/department')

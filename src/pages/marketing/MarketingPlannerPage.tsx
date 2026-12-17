@@ -1,14 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
-import { CalendarRange, FolderPlus, Plus, RotateCcw, UsersRound } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
+import { Download, FileUp, FolderPlus, ListPlus, Plus, RotateCcw } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import EmcButton from '@/components/ui/EmcButton'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
-import PlatformOwnersDialog from '@/components/marketingContent/PlatformOwnersDialog'
 import PieceDialog from '@/components/marketingContent/card/PieceDialog'
-import { NewCampaignDialog, NewPieceDialog } from '@/components/marketingContent/planner/CreateDialogs'
+import { NewCampaignDialog } from '@/components/marketingContent/planner/CreateDialogs'
+import { saveBlob } from '@/components/marketingContent/planner/downloadFile'
 import PlannerCalendar from '@/components/marketingContent/planner/PlannerCalendar'
-import { unscheduledPieces } from '@/components/marketingContent/planner/plannerHelpers'
+import {
+  addContentHref,
+  importHref,
+  parseWindowKey,
+  pieceHref,
+  PLANNER_PATH,
+  plannerWindowOf,
+  unscheduledPieces,
+  windowKey,
+  workshopPlanHref,
+} from '@/components/marketingContent/planner/plannerHelpers'
 import PlannerFilters, { CampaignStrip, ViewSwitch } from '@/components/marketingContent/planner/PlannerFilters'
 import PlannerKanban from '@/components/marketingContent/planner/PlannerKanban'
 import PlannerList from '@/components/marketingContent/planner/PlannerList'
@@ -24,8 +34,10 @@ import {
   type PlannerState,
 } from '@/components/marketingContent/planner/plannerQuery'
 import { usePieceMove } from '@/components/marketingContent/planner/usePieceMove'
+import { campaignResultsHref } from '@/components/marketingContent/results/resultsModel'
 import { useMarketingMembers } from '@/components/marketingContent/useMarketingMembers'
 import {
+  exportPlan,
   fetchCampaigns,
   fetchPieces,
   NO_MODULE_CAN,
@@ -36,11 +48,21 @@ import {
   type Piece,
   type PieceFilters,
 } from '@/api/marketingContentApi'
+import { errorToast } from '@/lib/toast'
+import { countLabel, NOUNS } from '@/components/marketingContent/contentDisplay'
+
+// The windows over the planner load with their first use (the planner chunk stays small).
+const AddContentDialog = lazy(() => import('@/components/marketingContent/addContent/AddContentDialog'))
+const WorkshopPlanDialog = lazy(() => import('@/components/marketingContent/workshopPlan/WorkshopPlanDialog'))
+const ImportDialog = lazy(() => import('@/components/marketingContent/import/ImportDialog'))
+const CampaignResultsDialog = lazy(() => import('@/components/marketingContent/results/CampaignResultsDialog'))
 
 /**
- * «مخطط المحتوى» (/dashboard/marketing/planner). Campaign strip, filters in the URL, three views (stage board, list, month), the
- * card of a piece as a routed window over it (/dashboard/marketing/planner/pieces/:id keeps the same filters in its query string).
- * Page access is the `organizational_departments.marketing_content` capability; every action inside is the server's `can`.
+ * «مخطط المحتوى» (/dashboard/marketing/planner). Campaign strip, filters in the URL, three views (stage board, list, month), and
+ * routed windows over it that keep the same filters in their query string: the card of a piece (…/pieces/:id), «إضافة محتوى»
+ * (…/new), «استيراد Excel» (…/import) and «إنشاء خطة الورشة» (…/campaigns/:id/workshop-plan). All live under the planner path,
+ * so the planner's page access covers them. Page access is the `organizational_departments.marketing_content` capability;
+ * every action inside is the server's `can`.
  */
 
 const PER_PAGE = 50
@@ -53,8 +75,6 @@ type ListState = { status: 'loading' | 'ready' | 'error'; pieces: Piece[]; meta:
 const visible = (pieces: Piece[], includeCancelled: boolean | undefined) => (includeCancelled ? pieces : pieces.filter((p) => p.stage !== 'cancelled'))
 
 export default function MarketingPlannerPage() {
-  const { id: rawId } = useParams()
-  const pieceId = rawId && /^\d{1,10}$/.test(rawId) ? Number(rawId) : null
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -64,12 +84,15 @@ export default function MarketingPlannerPage() {
 
   const [list, setList] = useState<ListState>({ status: 'loading', pieces: [], meta: null, error: null, loadingMore: false, moreError: null })
   const [can, setCan] = useState<ModuleCan>(NO_MODULE_CAN)
+  // `can` arrives with the first list read; until then a routed window must not conclude «no rights».
+  const [canKnown, setCanKnown] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [campaignsLoading, setCampaignsLoading] = useState(true)
   const [campaignsAttempt, setCampaignsAttempt] = useState(0)
   const [planned, setPlanned] = useState<{ month: string; pieces: Piece[]; loading: boolean; truncated: boolean; error: string | null }>({ month: '', pieces: [], loading: false, truncated: false, error: null })
-  const [dialog, setDialog] = useState<'piece' | 'campaign' | 'owners' | null>(null)
+  const [dialog, setDialog] = useState<'campaign' | null>(null)
+  const [exporting, setExporting] = useState(false)
   const { members } = useMarketingMembers()
 
   const setPieces = useCallback((update: Piece[] | ((list: Piece[]) => Piece[])) => {
@@ -97,6 +120,7 @@ export default function MarketingPlannerPage() {
       (res) => {
         setList({ status: 'ready', pieces: visible(res.data, filters.include_cancelled), meta: res.meta, error: null, loadingMore: false, moreError: null })
         setCan(res.meta.can)
+        setCanKnown(true)
       },
       (e) => {
         if (ctrl.signal.aborted) return
@@ -183,10 +207,39 @@ export default function MarketingPlannerPage() {
 
   // A close the window itself confirmed (or that needed no confirmation): its own navigation is never held.
   const [closing, setClosing] = useState(false)
-  const closePiece = () => {
+  const openWindow = (href: string) => navigate(href, { state: { fromPlanner: true } })
+  /** From one window to another (a created card, an existing piece): replaces the entry, so Back still returns to the planner. */
+  const switchWindow = (href: string) => {
+    setClosing(true)
+    navigate(href, { replace: true, state: location.state })
+  }
+  const closeWindow = () => {
     setClosing(true)
     if ((location.state as { fromPlanner?: boolean } | null)?.fromPlanner) navigate(-1)
-    else navigate(`/dashboard/marketing/planner${search}`, { replace: true })
+    else navigate(`${PLANNER_PATH}${search}`, { replace: true })
+  }
+  const refreshAll = () => {
+    refresh()
+    setCampaignsAttempt((n) => n + 1)
+  }
+
+  const download = async () => {
+    setExporting(true)
+    try {
+      // The month view exports its month (first → last day, inclusive); the other views export the whole filtered campaign / plan.
+      const [y, m] = month.split('-').map(Number)
+      const inMonth = state.view === 'calendar'
+      const { blob, filename } = await exportPlan({
+        campaign_id: state.campaign,
+        from: inMonth ? `${month}-01` : null,
+        to: inMonth ? `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}` : null,
+      })
+      saveBlob(blob, filename)
+    } catch (e) {
+      errorToast(toContentError(e).message)
+    } finally {
+      setExporting(false)
+    }
   }
 
   const onPieceChanged = useCallback((fresh: Piece) => {
@@ -196,31 +249,35 @@ export default function MarketingPlannerPage() {
     setCampaignsAttempt((n) => n + 1)
   }, [setPieces])
 
-  // Browser Back on the card while it holds unsaved input: the router here cannot block a navigation, so the card is kept
-  // mounted, the card entry is stepped forward to again, and the window asks its own «تجاهل التغييرات؟» question.
+  // Browser Back on a window while it holds unsaved input: the router here cannot block a navigation, so the window is kept
+  // mounted, its entry is stepped forward to again, and the window asks its own «تجاهل التغييرات؟» question.
   const navigationType = useNavigationType()
-  const [cardGuard, setCardGuard] = useState({ busy: false, dirty: false })
-  const [held, setHeld] = useState<number | null>(null)
+  const currentKey = windowKey(plannerWindowOf(location.pathname))
+  const [windowGuard, setWindowGuard] = useState({ busy: false, dirty: false })
+  const [held, setHeld] = useState<string | null>(null)
   const [closeSignal, setCloseSignal] = useState(0)
-  const [lastPieceId, setLastPieceId] = useState(pieceId)
-  if (lastPieceId !== pieceId) {
-    setLastPieceId(pieceId)
+  const [lastKey, setLastKey] = useState(currentKey)
+  if (lastKey !== currentKey) {
+    setLastKey(currentKey)
     if (closing) {
       setClosing(false)
       setHeld(null)
-    } else if (pieceId === null && lastPieceId !== null && navigationType === 'POP' && (cardGuard.dirty || cardGuard.busy)) {
-      setHeld(lastPieceId)
-    } else if (pieceId !== null && pieceId === held) {
+      setWindowGuard({ busy: false, dirty: false })
+    } else if (currentKey === null && lastKey !== null && navigationType === 'POP' && (windowGuard.dirty || windowGuard.busy)) {
+      setHeld(lastKey)
+    } else if (currentKey !== null && currentKey === held) {
       setHeld(null)
       setCloseSignal((n) => n + 1)
     } else {
       setHeld(null)
+      setWindowGuard({ busy: false, dirty: false })
     }
   }
   useEffect(() => {
     if (held !== null) navigate(1)
   }, [held, navigate])
-  const shownPieceId = pieceId ?? held
+  const shown = parseWindowKey(currentKey ?? held)
+  const selectedCampaign = state.campaign ? campaigns.find((c) => c.id === state.campaign) : undefined
 
   const filtersOn = activeFilterCount(state) > 0
   const total = list.meta?.total ?? list.pieces.length
@@ -229,42 +286,54 @@ export default function MarketingPlannerPage() {
     <DashboardPageShell
       title="مخطط المحتوى"
       description="القطع ونسخها لكل منصة، من الفكرة حتى النشر."
-      eyebrow={
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarRange className="size-3.5" aria-hidden />
-          الإعلام والتسويق
-        </span>
-      }
       density="compact"
-      tabs={<MarketingTabs />}
+      tabs={<MarketingTabs can={canKnown ? can : null} />}
       actions={
         <div className="flex flex-wrap gap-2">
-          {can.managePlatformOwners && (
-            <EmcButton size="sm" variant="secondary" leadingIcon={<UsersRound size={15} aria-hidden="true" />} onClick={() => setDialog('owners')}>
-              مسؤولو المنصات
-            </EmcButton>
-          )}
           {can.createCampaign && (
             <EmcButton size="sm" variant="secondary" leadingIcon={<FolderPlus size={15} aria-hidden="true" />} onClick={() => setDialog('campaign')}>
               حملة جديدة
             </EmcButton>
           )}
+          {can.export && (
+            <EmcButton size="sm" variant="secondary" leadingIcon={<Download size={15} aria-hidden="true" />} loading={exporting} onClick={() => void download()}>
+              تصدير Excel
+            </EmcButton>
+          )}
+          {can.import && (
+            <EmcButton size="sm" variant="secondary" leadingIcon={<FileUp size={15} aria-hidden="true" />} onClick={() => openWindow(importHref(search))}>
+              استيراد Excel
+            </EmcButton>
+          )}
+          {selectedCampaign?.can.workshopPlan && (
+            <EmcButton size="sm" variant="secondary" leadingIcon={<ListPlus size={15} aria-hidden="true" />} onClick={() => openWindow(workshopPlanHref(selectedCampaign.id, search))}>
+              إنشاء خطة الورشة
+            </EmcButton>
+          )}
           {can.createPiece && (
-            <EmcButton size="sm" variant="dark" leadingIcon={<Plus size={15} aria-hidden="true" />} onClick={() => setDialog('piece')}>
-              قطعة جديدة
+            <EmcButton size="sm" variant="dark" leadingIcon={<Plus size={15} aria-hidden="true" />} onClick={() => openWindow(addContentHref(search))}>
+              إضافة محتوى
             </EmcButton>
           )}
         </div>
       }
     >
-      <div className="space-y-4">
-        <CampaignStrip campaigns={campaigns} selected={state.campaign} onSelect={(c) => update({ campaign: c })} loading={campaignsLoading} />
+      {/* Order: tabs (in the shell) → campaign cards → filters → the stage board; a clear gap under the tabs. */}
+      <div className="space-y-4 pt-2">
+        <CampaignStrip
+          campaigns={campaigns}
+          selected={state.campaign}
+          onSelect={(c) => update({ campaign: c })}
+          onWorkshopPlan={(id) => openWindow(workshopPlanHref(id, search))}
+          onResults={(id) => openWindow(campaignResultsHref(id, search))}
+          loading={campaignsLoading}
+        />
         <PlannerFilters state={state} campaigns={campaigns} members={members} onChange={update} onReset={() => update({ ...DEFAULT_PLANNER_STATE, view: state.view, month: state.month })} />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ViewSwitch view={state.view} onChange={(view) => update({ view })} />
           <p className="text-[13px] font-bold text-ink-400" aria-live="polite">
-            {list.status === 'ready' ? `${total} قطعة` : list.status === 'loading' ? 'جارٍ التحميل…' : ''}
+            {list.status === 'ready' ? countLabel(total, NOUNS.piece) : list.status === 'loading' ? 'جارٍ التحميل…' : ''}
           </p>
         </div>
 
@@ -289,7 +358,7 @@ export default function MarketingPlannerPage() {
             </p>
             <div className="mt-4 flex justify-center gap-2">
               {filtersOn && <EmcButton variant="secondary" onClick={() => update({ ...DEFAULT_PLANNER_STATE, view: state.view })}>إعادة ضبط التصفية</EmcButton>}
-              {!filtersOn && can.createPiece && <EmcButton variant="dark" onClick={() => setDialog('piece')}>إضافة أول قطعة</EmcButton>}
+              {!filtersOn && can.createPiece && <EmcButton variant="dark" onClick={() => openWindow(addContentHref(search))}>إضافة أول قطعة</EmcButton>}
               {!filtersOn && !can.createPiece && can.createCampaign && <EmcButton variant="dark" onClick={() => setDialog('campaign')}>إنشاء أول حملة</EmcButton>}
             </div>
           </div>
@@ -326,19 +395,6 @@ export default function MarketingPlannerPage() {
         )}
       </div>
 
-      {dialog === 'piece' && (
-        <NewPieceDialog
-          open
-          onClose={() => setDialog(null)}
-          campaigns={campaigns}
-          defaultCampaign={state.campaign}
-          onCreated={(p) => {
-            setDialog(null)
-            setPieces((ps) => [p, ...ps])
-            navigate(`/dashboard/marketing/planner/pieces/${p.id}${search}`, { state: { fromPlanner: true } })
-          }}
-        />
-      )}
       {dialog === 'campaign' && (
         <NewCampaignDialog
           open
@@ -350,10 +406,37 @@ export default function MarketingPlannerPage() {
           }}
         />
       )}
-      {dialog === 'owners' && <PlatformOwnersDialog open onClose={() => setDialog(null)} />}
-      {shownPieceId !== null && (
-        <PieceDialog key={shownPieceId} id={shownPieceId} onClose={closePiece} onChange={onPieceChanged} onGuardChange={setCardGuard} closeSignal={closeSignal} />
+      {shown?.kind === 'piece' && (
+        <PieceDialog key={shown.id} id={shown.id} onClose={closeWindow} onChange={onPieceChanged} onGuardChange={setWindowGuard} closeSignal={closeSignal} canReview={canKnown ? can.review : undefined} />
       )}
+      <Suspense fallback={null}>
+        {shown?.kind === 'new' && (
+          <AddContentDialog
+            campaigns={campaigns}
+            defaultCampaign={state.campaign}
+            members={members}
+            can={can}
+            onClose={closeWindow}
+            onCreated={refreshAll}
+            onOpenPiece={(id) => switchWindow(pieceHref(id, search))}
+            onGuardChange={setWindowGuard}
+            closeSignal={closeSignal}
+          />
+        )}
+        {shown?.kind === 'plan' && (
+          <WorkshopPlanDialog
+            key={shown.id}
+            campaignId={shown.id}
+            onClose={closeWindow}
+            onCreated={refreshAll}
+            onOpenPiece={(id) => switchWindow(pieceHref(id, search))}
+            onGuardChange={setWindowGuard}
+            closeSignal={closeSignal}
+          />
+        )}
+        {shown?.kind === 'results' && <CampaignResultsDialog key={shown.id} campaignId={shown.id} onClose={closeWindow} />}
+        {shown?.kind === 'import' && <ImportDialog canImport={canKnown ? can.import : null} onClose={closeWindow} onImported={refreshAll} onGuardChange={setWindowGuard} closeSignal={closeSignal} />}
+      </Suspense>
     </DashboardPageShell>
   )
 }

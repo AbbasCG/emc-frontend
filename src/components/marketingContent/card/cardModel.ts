@@ -2,10 +2,14 @@ import {
   localInputToUtcIso,
   utcIsoToLocalInput,
   type ApproveReadySummary,
+  type FlowStage,
   type Piece,
   type PiecePatch,
   type PieceType,
   type Platform,
+  type Revision,
+  type Stage,
+  type Version,
 } from '@/api/marketingContentApi'
 
 /** Pure parts of the content card (tabs, the content form's diff, labels), apart from the components. */
@@ -88,6 +92,17 @@ export function contentPatch(piece: Piece, d: Draft): PiecePatch {
   return patch
 }
 
+/** The step names of the card's strip (the design's short forms). */
+export const STEP_LABELS: Record<FlowStage, string> = {
+  idea: 'فكرة',
+  writing: 'كتابة',
+  design: 'تصميم',
+  review: 'مراجعة',
+  approved: 'معتمد',
+  scheduled: 'مجدول',
+  published: 'منشور',
+}
+
 export const CARD_TABS = [
   { id: 'content', label: 'المحتوى' },
   { id: 'versions', label: 'نسخ المنصات' },
@@ -118,6 +133,28 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   'marketing_revision.updated': 'عُدّلت مراجعة نص منشور',
   'marketing_revision.approved': 'اعتُمدت مراجعة نص منشور',
   'marketing_revision.changes_requested': 'طُلب تعديل مراجعة نص منشور',
+}
+
+/** The server's PieceStages::REVIEW_STAGES / REVISION_REVIEW_STAGES: where a pending text / revision can be reviewed at all. */
+const REVIEW_STAGES: readonly Stage[] = ['review', 'approved', 'scheduled']
+const REVISION_REVIEW_STAGES: readonly Stage[] = ['review', 'approved', 'scheduled', 'published']
+
+export const OWN_WORK_NOTE = 'لا يمكنك اعتماد نص شاركت في كتابته أو أنت مسؤول محتواه؛ يعتمده مراجع آخر.'
+export const ALL_OWN_WORK_NOTE = 'كل ما ينتظر المراجعة هنا شاركتَ في كتابته أو أنت مسؤول محتواه؛ يعتمده مراجع آخر.'
+
+/**
+ * Why a reviewer sees no approve / request-changes action on a text waiting for review. The server refuses a reviewer's own work
+ * (SELF_REVIEW_FORBIDDEN: the piece's content owner, anyone who ever wrote or edited the text, its submitter). Its `can` flags are
+ * exactly «reviewer AND reviewable stage AND pending AND not own work», so for a reviewer (`canReview`, the module's `can.review`) a
+ * pending text in a reviewable stage with the flag off can only be own work. Without `canReview` nothing is inferred.
+ */
+export function versionIsOwnWork(piece: Piece, version: Version, canReview: boolean | undefined): boolean {
+  return canReview === true && REVIEW_STAGES.includes(piece.stage) && version.is_active && version.status === 'pending'
+    && piece.can.requestChanges[version.platform] !== true
+}
+
+export function revisionIsOwnWork(piece: Piece, revision: Revision, canReview: boolean | undefined): boolean {
+  return canReview === true && REVISION_REVIEW_STAGES.includes(piece.stage) && revision.status === 'pending' && !revision.can.approve
 }
 
 /** «اعتُمد 2 · بقي 1 · تُرك 1 لمراجع آخر لأنك شاركت في كتابته». */

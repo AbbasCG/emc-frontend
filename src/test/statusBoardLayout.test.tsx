@@ -31,6 +31,16 @@ describe('StatusBoard', () => {
     { key: 'c', label: 'الثالثة', count: 1, children: <p>عنصر ج</p> },
   ]
 
+  it('a long column label truncates itself (the flex heading cannot clip its text), beside its status dot', () => {
+    setWidth(false)
+    render(<StatusBoard ariaLabel="لوحة" columns={[{ key: 'x', label: 'عنوان عمود طويل جدًا', count: 0, children: null, marker: 'bg-brand-600' }]} />)
+    const heading = screen.getByRole('heading', { name: 'عنوان عمود طويل جدًا' })
+    expect(heading).not.toHaveClass('truncate')
+    expect(heading).toHaveClass('flex', 'min-w-0')
+    expect(within(heading).getByText('عنوان عمود طويل جدًا')).toHaveClass('truncate')
+    expect(heading.querySelector('[aria-hidden="true"]')).toHaveClass('shrink-0', 'bg-brand-600')
+  })
+
   it('wide: a wrapping grid with every column, empty ones included, each with its count', () => {
     setWidth(false)
     render(<StatusBoard ariaLabel="لوحة" columns={cols} />)

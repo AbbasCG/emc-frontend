@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   uploadMaterialImage: vi.fn(),
   downloadPresenterPhoto: vi.fn(),
   fetchRegistrationSourceReport: vi.fn(),
+  fetchMaterialLinks: vi.fn(),
+  setMaterialLinkActive: vi.fn(),
 }))
 vi.mock('@/api/marketingMaterialsApi', async (orig) => ({ ...(await orig<object>()), ...api }))
 
@@ -85,6 +87,7 @@ beforeEach(() => {
   Object.values(toasts).forEach((f) => f.mockReset())
   clipboard.copyText.mockReset()
   api.fetchRegistrationSourceReport.mockResolvedValue(null)
+  api.fetchMaterialLinks.mockResolvedValue({ links: [], can: null, attributionWindowDays: 30, results: null })
   Object.assign(URL, { createObjectURL, revokeObjectURL })
 })
 
@@ -108,13 +111,14 @@ describe('the materials list', () => {
 
     renderAt('/dashboard/marketing/materials')
 
-    const first = await screen.findByTestId('material-row-workshop:12')
+    // the testid is on the card's «open» button (the title); the card itself is its list item
+    const first = (await screen.findByTestId('material-row-workshop:12')).closest('li') as HTMLElement
     expect(first).toHaveTextContent('ورشة')
     expect(first).toHaveTextContent('ورشة الإكسل')
     expect(first).toHaveTextContent('التسجيل مفتوح')
     expect(first).toHaveTextContent('2027')
     expect(first).toHaveTextContent('18:00')
-    const second = screen.getByTestId('material-row-course:7')
+    const second = screen.getByTestId('material-row-course:7').closest('li') as HTMLElement
     expect(second).toHaveTextContent('دورة التصميم')
     expect(second).toHaveTextContent('لم يُحدَّد الموعد')
     expect(second).toHaveTextContent('التسجيل مغلق')
@@ -279,7 +283,10 @@ describe('the item detail', () => {
 
     renderAt('/dashboard/marketing/materials?item=workshop:12')
     await screen.findByRole('button', { name: 'رفع صورة' })
-    const input = screen.getByLabelText('رفع صورة', { selector: 'input' })
+    const input = screen.getByLabelText('ملف الصورة الجديدة', { selector: 'input' })
+    // One control, one name: the visible button and the hidden file field are told apart, and the field is out of the Tab order.
+    expect(screen.getAllByRole('button', { name: 'رفع صورة' })).toHaveLength(1)
+    expect(input).toHaveAttribute('tabindex', '-1')
 
     fireEvent.change(input, { target: { files: [new File(['%PDF'], 'brief.pdf', { type: 'application/pdf' })] } })
     expect(await screen.findByTestId('image-error')).toHaveTextContent('الصورة يجب أن تكون بصيغة JPG أو PNG أو WEBP أو GIF.')

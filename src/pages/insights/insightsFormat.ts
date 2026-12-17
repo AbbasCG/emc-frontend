@@ -1,6 +1,6 @@
 import type { DeliveryMode, DrillParams, InsightsFilters, InsightsType, RequestStatus } from '@/api/insightsApi'
 import { formatCount as formatCountBase, formatRate, validYmd } from '@/components/programs-manager/attendanceOverviewFilters'
-import { ARABIC_GREGORIAN_LOCALE, formatInZone } from '@/utils/userTimezone'
+import { ARABIC_GREGORIAN_LOCALE, formatInZone, isValidTimezone } from '@/utils/userTimezone'
 
 /** Shown in a panel whose block the server did not send (an omitted block never breaks the page). */
 export const BLOCK_MISSING = 'لا تتوفر بيانات هذا القسم حاليًا'
@@ -133,7 +133,25 @@ export function writeFilters(base: URLSearchParams, f: InsightsFilters): URLSear
 
 /** A stable key of the filters (the summary reloads when it changes). */
 export function filtersKey(f: InsightsFilters): string {
-  return [f.from ?? '', f.to ?? '', f.type ?? '', f.deliveryMode ?? '', f.requestStatus ?? ''].join('|')
+  return [f.from ?? '', f.to ?? '', f.type ?? '', f.deliveryMode ?? '', f.requestStatus ?? '', f.item ?? ''].join('|')
+}
+
+/**
+ * The programs page's `?item=`: ONE program, as the server reads it (`course:12` / `workshop:12` → `course:12`, `learning_path:7` /
+ * `path:7` → `learning_path:7`); anything else is no narrowing. (The quality page's `?item=` opens its per-program window instead.)
+ */
+export function programItemFromSearch(sp: URLSearchParams): string | null {
+  const m = /^(course|workshop|learning_path|path):([1-9]\d{0,17})$/.exec(sp.get('item') ?? '')
+  if (!m) return null
+
+  return `${m[1] === 'learning_path' || m[1] === 'path' ? 'learning_path' : 'course'}:${m[2]}`
+}
+
+/** A `?tz=` the page was opened with (a cross-check link from «نتائج الحملة» carries its own zone): a valid IANA zone, else null. */
+export function zoneFromSearch(sp: URLSearchParams): string | null {
+  const v = sp.get('tz')
+
+  return isValidTimezone(v) ? v : null
 }
 
 /** The open drill-down, kept in the URL (`drill=metric`, `drill_<key>=…`, `drill_page`) so «رجوع» from a linked page reopens it. */

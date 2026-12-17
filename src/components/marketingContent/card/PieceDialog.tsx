@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { Copy, RefreshCw } from 'lucide-react'
+import { CalendarDays, Copy, RefreshCw } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
@@ -16,7 +16,10 @@ import {
 } from '@/api/marketingContentApi'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { PieceFlags, ProgressLabel, StageChip } from '../ContentBits'
+import CloseRequest from '../CloseRequest'
+import { PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
+import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
+import { cardDate } from '../planner/plannerHelpers'
 import { CARD_TABS, isTab, type CardTab } from './cardModel'
 import ContentTab from './ContentTab'
 import DesignTab from './DesignTab'
@@ -24,6 +27,7 @@ import PieceStepper from './PieceStepper'
 import ReviewTab from './ReviewTab'
 import { usePieceDetail, type PieceDetail } from './usePieceDetail'
 import VersionsTab from './VersionsTab'
+import AutoGrowTextarea from '../AutoGrowTextarea'
 
 /**
  * The content card: a routed, centered window over the planner (/dashboard/marketing/planner/pieces/:id). Closing returns to the planner
@@ -53,7 +57,7 @@ function CancelForm({ piece, detail, onDone }: { piece: Piece; detail: PieceDeta
     >
       <label htmlFor={`${uid}-r`} className="grid gap-1.5 text-[13px] font-black text-navy">
         سبب إلغاء القطعة (يظهر في سجلها)
-        <textarea
+        <AutoGrowTextarea
           id={`${uid}-r`}
           value={reason}
           maxLength={2000}
@@ -121,7 +125,7 @@ function Footer({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   )
 }
 
-function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string }) {
+function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string; counts: Partial<Record<CardTab, number>> }) {
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     // RTL: ArrowLeft moves to the next tab.
     const n = CARD_TABS.length
@@ -133,8 +137,8 @@ function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; 
   }
 
   return (
-    // Wraps instead of scrolling: on a 390px phone all four tabs stay visible.
-    <div role="tablist" aria-label="أقسام القطعة" className="-mb-px flex flex-wrap gap-x-1">
+    // One row: on a phone it scrolls sideways if needed (never a second line eating the body's height); wraps from 640px.
+    <div role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
       {CARD_TABS.map((t, i) => {
         const on = t.id === tab
 
@@ -150,28 +154,22 @@ function Tabs({ tab, onTab, uid }: { tab: CardTab; onTab: (t: CardTab) => void; 
             onClick={() => onTab(t.id)}
             onKeyDown={(e) => keys(e, i)}
             className={cn(
-              'min-h-[40px] whitespace-nowrap border-b-2 px-3 text-[13px] font-black transition emc-focus-ring',
+              'min-h-[36px] shrink-0 whitespace-nowrap border-b-2 px-2 text-[12px] font-black transition emc-focus-ring sm:min-h-[40px] sm:px-3 sm:text-[13px]',
               on ? 'border-navy text-navy' : 'border-transparent text-ink-400 hover:text-navy',
             )}
           >
             {t.label}
+            {counts[t.id] !== undefined && (
+              // A visual count (the tab's name stays its label; the panel lists the items).
+              <span aria-hidden="true" className={cn('ms-1.5 rounded-full px-1.5 py-0.5 text-[10px]', on ? 'bg-navy text-white' : 'bg-ink-100 text-ink-500')}>
+                {counts[t.id]}
+              </span>
+            )}
           </button>
         )
       })}
     </div>
   )
-}
-
-/** Asks the window to close (with its own busy / unsaved-input questions) each time `signal` CHANGES after mount. */
-function CloseRequest({ signal, requestClose }: { signal: number; requestClose: () => void }) {
-  const [mountedWith] = useState(signal)
-  useEffect(() => {
-    if (signal !== mountedWith) requestClose()
-    // requestClose changes with the window's state; only a new signal asks again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signal])
-
-  return null
 }
 
 function PublicRef({ value }: { value: string }) {
@@ -185,7 +183,7 @@ function PublicRef({ value }: { value: string }) {
   }
 
   return (
-    <p className="flex items-center gap-1 text-[11px] font-bold text-ink-400">
+    <p className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-400">
       مرجع القطعة:
       <span dir="ltr" className="font-latin">{value}</span>
       <button type="button" onClick={() => void copy()} aria-label="نسخ مرجع القطعة" className="grid h-6 w-6 place-items-center rounded-md hover:bg-ink-50 hover:text-navy emc-focus-ring">
@@ -201,6 +199,7 @@ export default function PieceDialog({
   onChange,
   onGuardChange,
   closeSignal = 0,
+  canReview,
 }: {
   id: number
   onClose: () => void
@@ -209,6 +208,8 @@ export default function PieceDialog({
   onGuardChange?: (state: { busy: boolean; dirty: boolean }) => void
   /** Bump to ask the window to close (through its unsaved-input confirmation). */
   closeSignal?: number
+  /** The module's `can.review` (the viewer reviews texts): lets the review tab say why a text has no approve action (own work). */
+  canReview?: boolean
 }) {
   const uid = useId()
   const detail = usePieceDetail(id, onChange)
@@ -227,6 +228,9 @@ export default function PieceDialog({
   // A tab, once opened, stays mounted (hidden) so switching tabs never drops unsaved input; its guard still asks on close.
   const [visited, setVisited] = useState<ReadonlySet<CardTab>>(() => new Set([tab]))
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]))
+  const date = piece ? cardDate(piece) : null
+  const versions = piece ? [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform)) : []
+  const eyebrow = piece ? [piece.type ? PIECE_TYPE_LABELS[piece.type] : null, piece.campaign ? `الحملة: ${piece.campaign.title}` : null].filter(Boolean).join(' · ') : ''
 
   return (
     <CenteredDialog
@@ -235,27 +239,64 @@ export default function PieceDialog({
       onGuardChange={onGuardChange}
       busy={detail.busy !== null}
       size="xl"
+      fixedHeight
+      compactMobileHeader
+      centerInContent
+      // A tab switch shows the new tab from its top (the body is one scroller for every tab).
+      scrollResetKey={tab}
+      // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
+      // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind. On that tab the body has
+      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it.
+      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && 'pb-0 sm:pb-0')}
       testId="piece-dialog"
-      eyebrow={piece?.campaign?.title ?? 'مخطط المحتوى'}
+      eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}
-      subtitle={piece?.type ? PIECE_TYPE_LABELS[piece.type] : undefined}
       returnFocusTo={() => document.querySelector<HTMLElement>(`[data-piece-link="${id}"]`)}
       headerExtra={
         piece ?
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <StageChip stage={piece.stage} label={piece.stage_label} />
+          <div className="space-y-1.5 sm:space-y-2.5">
+            {/* On a phone the facts above the tabs are two single rows that scroll sideways (status line, step strip), capped as a
+                whole, so the header stays short (~160px at 390×844) and the body keeps most of the height. */}
+            <div className="max-h-[22dvh] space-y-1.5 overflow-y-auto overscroll-contain sm:max-h-none sm:space-y-2.5 sm:overflow-visible" data-testid="piece-header-meta">
+            {/* The design's status line: stage and its flags, the date, the platforms, «منشور X من N», the reference. */}
+            <div className="relative flex items-center gap-x-3 gap-y-1.5 overflow-x-auto whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:whitespace-normal" data-testid="piece-status-line">
+              <span className="inline-flex shrink-0 items-center gap-1.5 sm:flex-wrap">
+                <StageChip stage={piece.stage} label={piece.stage_label} />
+                <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} compact />
+              </span>
+              {date && (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-ink-500">
+                  <CalendarDays size={14} aria-hidden="true" className="text-ink-400" />
+                  {date.label}: {formatAt(date.iso)}
+                </span>
+              )}
+              {versions.length > 0 && (
+                <span className="inline-flex shrink-0 gap-1 sm:flex-wrap" role="group" aria-label="المنصات">
+                  {versions.map((v) => <PlatformMark key={v.id} platform={v.platform} muted={!v.is_active} />)}
+                </span>
+              )}
               <ProgressLabel {...piece.progress} />
+              {piece.public_ref && <PublicRef value={piece.public_ref} />}
             </div>
-            <PieceStepper piece={piece} />
-            <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} />
+            {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
+              // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
+              // Hidden on a phone: the flags' tooltip and screen-reader text still carry them.
+              <ul aria-hidden="true" className="hidden flex-wrap gap-x-3 text-[12px] font-bold text-ink-500 sm:flex" data-testid="piece-flag-reasons">
+                {piece.on_hold && piece.on_hold_reasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
+                {piece.late && piece.late_reasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
+              </ul>
+            )}
             {piece.stage === 'cancelled' && piece.cancel_reason && (
               <p className="rounded-xl bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
-            {piece.public_ref && <PublicRef value={piece.public_ref} />}
-            <Tabs tab={tab} onTab={setTab} uid={uid} />
+            </div>
+            {/* The stage strip on its own row, apart from the status line (logos, date, reference) and the alerts above it. */}
+            <div className="border-t border-ink-100 pt-2.5 sm:pt-3" data-testid="piece-stage-row">
+              <PieceStepper piece={piece} />
+            </div>
+            <Tabs tab={tab} onTab={setTab} uid={uid} counts={{ versions: piece.versions.filter((v) => v.is_active).length }} />
           </div>
         : null
       }
@@ -301,7 +342,7 @@ export default function PieceDialog({
             {t.id === 'content' && <ContentTab key={piece.id} piece={piece} detail={detail} />}
             {t.id === 'versions' && <VersionsTab key={piece.id} piece={piece} detail={detail} />}
             {t.id === 'design' && <DesignTab key={piece.id} piece={piece} detail={detail} />}
-            {t.id === 'review' && <ReviewTab key={piece.id} piece={piece} detail={detail} />}
+            {t.id === 'review' && <ReviewTab key={piece.id} piece={piece} detail={detail} canReview={canReview} />}
           </div>
         ))}
     </CenteredDialog>

@@ -38,6 +38,7 @@ const FALLBACK_PLATFORMS: MaterialPlatform[] = [
   { key: 'telegram', label: 'تيليجرام' },
   { key: 'linkedin', label: 'لينكدإن' },
   { key: 'tiktok', label: 'تيك توك' },
+  { key: 'facebook', label: 'فيسبوك' },
 ]
 
 /** One item of «مواد النشر والروابط»: presenter, cover, platform links, and the registration-source report for those allowed. */
@@ -109,6 +110,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
       open
       onClose={onClose}
       size="lg"
+      centerInContent
       testId="material-detail"
       closeLabel="إغلاق"
       eyebrow={
@@ -192,6 +194,8 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
                 item={item}
                 platforms={shownPlatforms}
                 canManageLinks={can.manage_links && load.status === 'ready'}
+                canActivateLinks={can.activate_links === true && load.status === 'ready'}
+                ready={load.status === 'ready'}
                 onLinkSaved={saveLink}
                 onNoPublicRegistration={markNoPublicRegistration}
               />

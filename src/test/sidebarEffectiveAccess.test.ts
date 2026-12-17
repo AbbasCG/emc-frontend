@@ -171,6 +171,21 @@ describe('the pages added by the workshop request flow round (catalog 146)', () 
   })
 })
 
+describe('the retired marketing board (organizational_departments.marketing)', () => {
+  const MARKETING = ['organizational_departments.marketing', 'organizational_departments.marketing_content', 'organizational_departments.marketing_materials']
+
+  it('is never injected: /dashboard/marketing only redirects, and the menu shows ONE «التسويق» (the overview)', () => {
+    expect(HIDDEN_FROM_SIDEBAR['organizational_departments.marketing']).toBeDefined()
+    for (const role of ['marketing_manager', 'volunteer', 'super_admin']) {
+      const items = resolve(role, manifest({ only: MARKETING })).groups.flatMap((g) => g.items)
+      expect(items.map((i) => i.href), role).not.toContain('/dashboard/marketing')
+      expect(items.filter((i) => i.label === 'التسويق').length, role).toBeLessThanOrEqual(1)
+    }
+    const mm = resolve('marketing_manager', manifest({ only: MARKETING })).groups.flatMap((g) => g.items)
+    expect(mm.filter((i) => i.label === 'التسويق').map((i) => i.href)).toEqual(['/dashboard/marketing/planner/overview'])
+  })
+})
+
 describe('groups', () => {
   it('a group appears only when it has a visible child, and empty groups are dropped', () => {
     const allDenied = manifest({ only: [] })

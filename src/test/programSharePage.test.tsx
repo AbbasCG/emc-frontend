@@ -19,7 +19,10 @@ vi.mock('@/components/profile/TimezonePrompt', () => ({
   ),
 }))
 vi.mock('@/components/profile/TimezoneSelect', () => ({ default: () => <div data-testid="tz-select" /> }))
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ refreshUser: vi.fn().mockResolvedValue(null) }) }))
+vi.mock('@/contexts/AuthContext', () => {
+  const auth = () => ({ refreshUser: vi.fn().mockResolvedValue(null) })
+  return { useAuth: auth, useOptionalAuth: auth }
+})
 
 const get = apiClient.get as unknown as ReturnType<typeof vi.fn>
 const post = apiClient.post as unknown as ReturnType<typeof vi.fn>

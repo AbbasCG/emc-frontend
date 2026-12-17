@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import {
   fetchProgramsInsightsRecords,
   fetchProgramsInsightsSummary,
+  type InsightsFilters,
   type ItemRow,
   type ProgramsMetric,
   type ProgramsSummary,
@@ -13,7 +14,7 @@ import { EmptyNote } from '@/components/programs-manager/dashboard/dashboardUi'
 import { resolveDashboardZone } from '@/components/programs-manager/dashboard/dashboardZone'
 import { useAuth } from '@/contexts/AuthContext'
 import InsightsFilterBar from './InsightsFilterBar'
-import { BLOCK_MISSING, formatCount, formatRatio } from './insightsFormat'
+import { BLOCK_MISSING, filtersKey, formatCount, formatRatio } from './insightsFormat'
 import { Definitions, MetricTile, Panel, RecordsDialog, SourcesTable, SummaryGate } from './InsightsParts'
 import { ItemRowsTable, RegistrationRowsTable, RequestRowsTable } from './InsightsRowTables'
 import { useInsightsLoad } from './useInsightsLoad'
@@ -26,6 +27,27 @@ export const PROGRAMS_INSIGHTS_FORBIDDEN = 'لا تملك صلاحية عرض «
 const STATE_LABELS: Record<string, string> = { upcoming: 'القادمة', in_progress: 'قيد التنفيذ', executed: 'المنفَّذة', unscheduled: 'غير المجدولة' }
 
 const grid = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5'
+
+/**
+ * The title of the row only when it is THIS item (the last good answer is kept while the next one loads, so after a change of `?item=`
+ * the row may still be the previous program's): `course:ID` matches a workshop or course row, `learning_path:ID` a path row.
+ */
+function titleOf(item: string, row: ItemRow | undefined): string | null {
+  if (!row) return null
+  const [type, id] = item.split(':')
+  const typeMatches = type === 'learning_path' ? row.type === 'path' : row.type === 'workshop' || row.type === 'course'
+
+  return typeMatches && String(row.id) === id ? row.title : null
+}
+
+/** «برنامج محدد: ورشة …», or by its number when the title is not known (out of scope, still loading, refused). */
+function itemLabel(item: string, title: string | null | undefined): string {
+  const name = title?.trim()
+  if (name) return `برنامج محدد: ${name}`
+  const [type, id] = item.split(':')
+
+  return `برنامج محدد: ${type === 'learning_path' ? 'المسار' : 'البرنامج'} رقم ${id}`
+}
 
 /** The drill-down window's title, from its keys and the summary's own labels. */
 function drillTitle(drill: DrillState, summary: ProgramsSummary | null): string {
@@ -60,16 +82,24 @@ function drillTitle(drill: DrillState, summary: ProgramsSummary | null): string 
  */
 export default function ProgramsInsightsPage() {
   const { user } = useAuth()
-  const zone = useMemo(() => resolveDashboardZone(user?.timezone ?? null), [user?.timezone])
-  const tz = zone.timezone
   const url = useInsightsUrl()
-  const { filters } = url
+  // a link that brought its own zone (the «نتائج الحملة» cross-check) is read in that zone, so the same days give the same numbers
+  const zone = useMemo(() => resolveDashboardZone(url.urlZone ?? user?.timezone ?? null), [url.urlZone, user?.timezone])
+  const tz = zone.timezone
+  const item = url.programItem
+  const filters = useMemo<InsightsFilters>(() => (item ? { ...url.filters, item } : url.filters), [url.filters, item])
+  const key = filtersKey(filters)
 
-  const summary = useInsightsLoad(`${url.filtersKey}|${tz}`, () => fetchProgramsInsightsSummary(filters, tz))
+  const summary = useInsightsLoad(`${key}|${tz}`, () => fetchProgramsInsightsSummary(filters, tz))
+  // the chip's name: that program's own row (no period, so it is found whenever it is in the dashboards' scope); the id otherwise
+  const itemRow = useInsightsLoad<RecordsPage<ItemRow>>(item ? JSON.stringify(['item-title', item, tz]) : null, () =>
+    fetchProgramsInsightsRecords<ItemRow>({ from: null, to: null, type: null, deliveryMode: null, requestStatus: null, item }, tz, 'programs', { per_page: '1' }, 1),
+  )
+  const scope = item ? { label: itemLabel(item, titleOf(item, itemRow.data?.data[0])), note: 'كل الأرقام لهذا البرنامج وحده، عدا طلبات الورش.', onRemove: url.closeItem } : undefined
 
   const drill = url.drill && (METRICS as readonly string[]).includes(url.drill.metric) ? url.drill : null
   const records = useInsightsLoad<RecordsPage<unknown>>(
-    drill ? JSON.stringify([url.filtersKey, tz, drill.metric, drill.params, drill.page]) : null,
+    drill ? JSON.stringify([key, tz, drill.metric, drill.params, drill.page]) : null,
     () => fetchProgramsInsightsRecords(filters, tz, (drill as DrillState).metric as ProgramsMetric, (drill as DrillState).params, (drill as DrillState).page),
   )
 
@@ -86,6 +116,7 @@ export default function ProgramsInsightsPage() {
         zone={zone}
         onChange={url.setFilters}
         basisNote="تدخل البرامج الفترة بمواعيد إقامة لقاءاتها، وطلبات الورش بتاريخ تقديمها."
+        scope={scope}
       />
 
       <SummaryGate load={summary} forbiddenMessage={PROGRAMS_INSIGHTS_FORBIDDEN}>

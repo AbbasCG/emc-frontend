@@ -196,7 +196,6 @@ const AcceptedVolunteersPage        = lazy(() => import('./pages/admin/AcceptedV
 const OpsVolunteerDetailPage        = lazy(() => import('./pages/operations/admin/OpsVolunteerDetailPage'))
 const OpsPartnersPage               = lazy(() => import('./pages/operations/admin/OpsPartnersPage'))
 const OpsPartnershipRequestsPage    = lazy(() => import('./pages/operations/admin/OpsPartnershipRequestsPage'))
-const OpsMarketingPage              = lazy(() => import('./pages/operations/admin/OpsMarketingPage'))
 const OpsSupportTicketsPage         = lazy(() => import('./pages/operations/admin/OpsSupportTicketsPage'))
 const OpsSupportTicketDetailPage    = lazy(() => import('./pages/operations/admin/OpsSupportTicketDetailPage'))
 const SupportPage                   = lazy(() => import('./pages/operations/public/SupportPage'))
@@ -307,6 +306,11 @@ const WorkshopRejectionNoticesPage = lazy(() => import('./pages/WorkshopRejectio
 const MarketingMaterialsPage      = lazy(() => import('./pages/marketing/MarketingMaterialsPage'))
 const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/MarketingMaterialPreviewPage'))
 const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
+/** Where the old marketing board's addresses (/dashboard/marketing, /dashboard/admin/marketing) now land. */
+const MARKETING_OVERVIEW_PATH = '/dashboard/marketing/planner/overview'
+const MarketingOverviewPage       = lazy(() => import('./pages/marketing/MarketingOverviewPage'))
+const MarketingResultsPage        = lazy(() => import('./pages/marketing/MarketingResultsPage'))
+const MarketingPlatformOwnersPage = lazy(() => import('./pages/marketing/MarketingPlatformOwnersPage'))
 const ProgramsInsightsPage        = lazy(() => import('./pages/insights/ProgramsInsightsPage'))
 const QualityInsightsPage         = lazy(() => import('./pages/insights/QualityInsightsPage'))
 
@@ -535,6 +539,11 @@ function App() {
               <Route path="/partner/programs" element={<Navigate to="/dashboard/partner/programs" replace />} />
               <Route path="/partner/reports" element={<Navigate to="/dashboard/partner/reports" replace />} />
               <Route path="/partner/documents" element={<Navigate to="/dashboard/partner/documents" replace />} />
+              {/* The old marketing board is gone; its addresses land on «نظرة عامة». Outside DashboardAccessGuard on purpose: the manifest
+                  still maps these paths to «التسويق» (organizational_departments.marketing), which would send anyone without that page to
+                  their home first; the overview itself is guarded as usual. The API /operations/marketing stays. */}
+              <Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
+              <Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
               {/* Forced password change: ProtectedRoute sends every flagged user here and keeps them here; no dashboard shell. */}
               <Route path={PASSWORD_CHANGE_PATH} element={<Suspense fallback={<RouteFallback />}><ChangePasswordRequired /></Suspense>} />
               <Route
@@ -715,7 +724,6 @@ function App() {
                   <Route path="/dashboard/hr/onboarding" element={<HrOnboardingPage />} />
                   <Route path="/dashboard/hr/tasks" element={<HrTasksPage />} />
                   <Route path="/dashboard/hr/documents" element={<HrDocumentsPage />} />
-                  <Route path="/dashboard/marketing" element={<OpsMarketingPage />} />
                   <Route path="/dashboard/support" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/support/:id" element={<OpsSupportTicketDetailPage />} />
                   <Route path="/dashboard/volunteer" element={<Suspense fallback={<RouteFallback />}><AcceptedVolunteersPage /></Suspense>} />
@@ -837,7 +845,6 @@ function App() {
                   <Route path="/dashboard/admin/consultant-applications" element={<Suspense fallback={<RouteFallback />}><OpsConsultantApplicationsPage /></Suspense>} />
                   <Route path="/dashboard/admin/visitor-analytics" element={<Suspense fallback={<RouteFallback />}><VisitorAnalyticsPage /></Suspense>} />
                   <Route path="/dashboard/admin/catalog-import" element={<Suspense fallback={<RouteFallback />}><CatalogImportPage /></Suspense>} />
-                  <Route path="/dashboard/admin/marketing" element={<OpsMarketingPage />} />
                   <Route path="/dashboard/admin/support-tickets" element={<OpsSupportTicketsPage />} />
                   <Route path="/dashboard/admin/support-tickets/:id" element={<OpsSupportTicketDetailPage />} />
 
@@ -909,8 +916,19 @@ function App() {
                   <Route path="/dashboard/marketing/materials" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialsPage /></Suspense>} />
                   <Route path="/dashboard/marketing/materials/:type/:id/preview" element={<Suspense fallback={<RouteFallback />}><MarketingMaterialPreviewPage /></Suspense>} />
                   {/* «مخطط المحتوى»: the card of a piece is a routed window over the planner (deep link /dashboard/marketing/planner/pieces/:id). */}
+                  {/* «نظرة عامة»: the marketing manager's landing page (inside the planner capability, so the same access rule). */}
+                  <Route path="/dashboard/marketing/planner/overview" element={<Suspense fallback={<RouteFallback />}><MarketingOverviewPage /></Suspense>} />
+                  {/* «نتائج الحملات» and «صلاحيات المنصات»: pages under the planner capability; their tabs need can.resultsPage / can.managePlatformOwners and the API decides. */}
+                  <Route path="/dashboard/marketing/planner/results" element={<Suspense fallback={<RouteFallback />}><MarketingResultsPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/platform-owners" element={<Suspense fallback={<RouteFallback />}><MarketingPlatformOwnersPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/marketing/planner/pieces/:id" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  {/* «إضافة محتوى», «استيراد Excel» and «إنشاء خطة الورشة»: routed windows over the planner, under its path (same page access). */}
+                  <Route path="/dashboard/marketing/planner/new" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/import" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  <Route path="/dashboard/marketing/planner/campaigns/:campaignId/workshop-plan" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
+                  {/* «نتائج الحملة»: a window over the planner, opened from its campaign bar and from the overview's campaign rows. */}
+                  <Route path="/dashboard/marketing/planner/campaigns/:campaignId/results" element={<Suspense fallback={<RouteFallback />}><MarketingPlannerPage /></Suspense>} />
                   <Route path="/dashboard/programs/insights" element={<Suspense fallback={<RouteFallback />}><ProgramsInsightsPage /></Suspense>} />
                   <Route path="/dashboard/quality/insights" element={<Suspense fallback={<RouteFallback />}><QualityInsightsPage /></Suspense>} />
                   </Route>

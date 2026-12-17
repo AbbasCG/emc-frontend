@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { EXPORT_FAILED, InsightsExportError, type ItemRow, type QualityItemDetail, type QualitySummary } from '@/api/insightsApi'
+import { EXPORT_FAILED, InsightsExportError, normalizeQualitySummary, unknownSourceShare, type ItemRow, type QualityItemDetail, type QualitySummary } from '@/api/insightsApi'
 import { BLOCK_MISSING } from '@/pages/insights/insightsFormat'
 
 /**
@@ -70,6 +70,8 @@ function summary(): QualitySummary {
       attendance: { programs_executed: 1, with_attendance: 1, without_attendance: 0, rate: 1, registrations: 2, attendees: 1, attendance_rate: 0.5, meetings_started: 0, sheets_approved: 0, sheet_rate: null, programs_with_pending_sheets: 0 },
       evaluation: { programs_executed: 1, with_evaluation: 1, without_evaluation: 0, with_responses: 0, without_responses: 1, invitations_sent: 2, responses: 0, evaluators: 0, response_rate: 0, coverage_rate: 1 },
     },
+    registrations: null,
+    sources: [],
     definitions: {},
   }
 }
@@ -182,6 +184,53 @@ describe('«تصدير CSV»', () => {
     await screen.findByTestId('qi-pending')
     fireEvent.click(screen.getByTestId('export-csv'))
     await waitFor(() => expect(toasts.errorToast).toHaveBeenCalledWith('نطاق التصدير أكبر من المسموح (366 يومًا).'))
+  })
+})
+
+describe('registrations and attendance by source (design round)', () => {
+  const MARKETING = [
+    ['whatsapp', 'واتساب', 52, 30], ['instagram', 'إنستغرام', 40, 20], ['telegram', 'تيليجرام', 0, 0], ['linkedin', 'لينكدإن', 29, 18],
+    ['tiktok', 'تيك توك', 10, 4], ['facebook', 'فيسبوك', 5, 2], ['public', 'الرابط العام', 21, 9], ['unknown', 'غير معروف', 43, 10],
+  ] as const
+  const sources = MARKETING.map(([source, label, registrations, attendees]) => ({ source, label, registrations, attendees, attendance_rate: registrations ? attendees / registrations : null }))
+
+  it('totals, «تسجيلات بلا مصدر» with its share, and the 8 buckets with the marketing labels', async () => {
+    api.fetchQualityInsightsSummary.mockResolvedValue({ ...summary(), registrations: { registrations: 200, attendees: 93, attendance_rate: 0.465 }, sources })
+    renderAt('/dashboard/quality/insights')
+    const panel = await screen.findByTestId('qi-sources')
+    expect(within(panel).getByTestId('tile-source-registrations-value')).toHaveTextContent('200')
+    expect(within(panel).getByTestId('tile-source-attendees-value')).toHaveTextContent('93')
+    expect(within(panel).getByTestId('tile-source-unknown-value')).toHaveTextContent('43')
+    expect(within(panel).getByTestId('tile-source-unknown')).toHaveTextContent('21.5%')
+    const table = within(panel).getByTestId('qi-sources-table')
+    // the platform logo beside the name is decorative (aria-hidden; LinkedIn's mark is the letters «in»): read the spoken text
+    const spoken = (h: HTMLElement) => {
+      const c = h.cloneNode(true) as HTMLElement
+      c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+
+      return c.textContent
+    }
+    expect(within(table).getAllByRole('rowheader').map(spoken)).toEqual(MARKETING.map(([, label]) => label))
+    expect(within(table).getByRole('rowheader', { name: 'لينكدإن' })).toBeInTheDocument()
+    expect(within(table).getByTestId('source-linkedin-rate')).toHaveTextContent('62.1%')
+    // Every program of the period, not only campaign-linked ones: said once, so a different total from «نتائج الحملات» is expected.
+    expect(within(panel).getByTestId('qi-sources-scope')).toHaveTextContent('لا البرامج المرتبطة بحملات فقط')
+    // The marketing module's percent format (no trailing «.0»).
+    expect(within(table).getByTestId('source-telegram-rate')).toHaveTextContent('—')
+    expect(within(panel).getByTestId('tile-source-rate-value')).toHaveTextContent('46.5%')
+  })
+
+  it('an older server without the blocks shows no panel; the normalizer reads them', async () => {
+    renderAt('/dashboard/quality/insights')
+    await screen.findByTestId('qi-review-time')
+    expect(screen.queryByTestId('qi-sources')).toBeNull()
+
+    const n = normalizeQualitySummary({ registrations: { registrations: 4, attendees: 2, attendance_rate: 0.5 }, sources: [{ source: 'unknown', label: 'غير معروف', registrations: 1, attendees: 0, attendance_rate: 0 }] })
+    expect(n.registrations).toEqual({ registrations: 4, attendees: 2, attendance_rate: 0.5 })
+    expect(unknownSourceShare(n)).toEqual({ count: 1, share: 0.25 })
+    expect(normalizeQualitySummary({}).sources).toEqual([])
+    expect(normalizeQualitySummary({ sources: [{ source: 'public', label: '', registrations: 1, attendees: 1, attendance_rate: 1 }] }).sources[0].label).toBe('الرابط العام')
+    expect(normalizeQualitySummary({}).registrations).toBeNull()
   })
 })
 

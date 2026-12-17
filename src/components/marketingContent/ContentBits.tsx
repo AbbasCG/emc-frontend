@@ -1,7 +1,7 @@
-import { AlertTriangle, PauseCircle } from 'lucide-react'
+import { AlertTriangle, Check, Clock3, PauseCircle } from 'lucide-react'
 import {
-  PLATFORM_CODES,
   PLATFORM_LABELS,
+  PLATFORMS,
   REVISION_STATUS_LABELS,
   STAGE_LABELS,
   VERSION_STATUS_LABELS,
@@ -12,7 +12,8 @@ import {
   type VersionStatus,
 } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { PLATFORM_MARK, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+import { isPast, PLATFORM_ORDER, REVISION_TONE, STAGE_DOT, STAGE_TONE, VERSION_DOT, VERSION_TONE } from './contentDisplay'
+import PlatformLogo from './PlatformLogo'
 
 /** Small presentational pieces shared by the planner and the content card. */
 
@@ -42,22 +43,31 @@ export function RevisionStatusChip({ status }: { status: RevisionStatus }) {
   )
 }
 
-export function PlatformMark({ platform, muted = false, className }: { platform: Platform; muted?: boolean; className?: string }) {
+/**
+ * The platform's official logo, alone (compact rows, chips): its accessible name is the platform's Arabic name (role="img"), so a
+ * screen reader says «إنستغرام». `decorative` when the name is written right beside it. An unknown key (a source the module does not
+ * list) renders nothing.
+ */
+export function PlatformMark({ platform, muted = false, decorative = false, className }: { platform: Platform | string; muted?: boolean; decorative?: boolean; className?: string }) {
+  return <PlatformLogo platform={platform} muted={muted} decorative={decorative} className={className} />
+}
+
+/**
+ * The logo and the platform's name together (lists, tables, filters): the name is the text, the logo only echoes it. A source that
+ * is not a platform («الرابط العام», «غير معروف») shows its `label` alone.
+ */
+export function PlatformName({ platform, label, className }: { platform: Platform | string; label?: string; className?: string }) {
+  if (!isPlatform(platform)) return label ? <span className={className}>{label}</span> : null
+
   return (
-    <span
-      title={PLATFORM_LABELS[platform]}
-      className={cn(
-        'inline-flex min-w-[1.75rem] items-center justify-center rounded-md px-1.5 py-0.5 font-latin text-[10px] font-black ring-1',
-        PLATFORM_MARK,
-        muted && 'opacity-50 line-through',
-        className,
-      )}
-    >
-      <span aria-hidden="true">{PLATFORM_CODES[platform]}</span>
-      <span className="sr-only">{PLATFORM_LABELS[platform]}{muted ? ' (غير مفعّلة)' : ''}</span>
+    <span className={cn('inline-flex items-center gap-1.5', className)}>
+      <PlatformLogo platform={platform} decorative />
+      {label || PLATFORM_LABELS[platform]}
     </span>
   )
 }
+
+const isPlatform = (p: string): p is Platform => (PLATFORMS as readonly string[]).includes(p)
 
 /** «معلّقة» / «متأخر» with their reasons (as a tooltip in compact mode, as a list otherwise). */
 export function PieceFlags({
@@ -124,4 +134,56 @@ export function ProgressLabel({ published, active, label }: { published: number;
 
 export function PersonName({ person, empty = 'غير مُسنَد' }: { person: { name: string } | null; empty?: string }) {
   return person ? <span className="font-bold text-ink-600">{person.name}</span> : <span className="font-bold text-ink-300">{empty}</span>
+}
+
+/** Platform toggles (real buttons with aria-pressed), in the module's platform order. */
+export function PlatformPicker({
+  value,
+  onChange,
+  label = 'المنصات',
+  disabled = false,
+}: {
+  value: Platform[]
+  onChange: (next: Platform[]) => void
+  label?: string
+  disabled?: boolean
+}) {
+  const toggle = (p: Platform) => onChange(value.includes(p) ? value.filter((x) => x !== p) : PLATFORM_ORDER.filter((x) => x === p || value.includes(x)))
+
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {PLATFORM_ORDER.map((p) => {
+        const on = value.includes(p)
+
+        return (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => toggle(p)}
+            className={cn(
+              'inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition emc-focus-ring disabled:cursor-not-allowed disabled:opacity-60',
+              on ? 'border border-brand-600 bg-brand-50 text-navy' : 'border border-dashed border-ink-300 bg-white text-ink-500 hover:text-navy',
+            )}
+          >
+            <PlatformName platform={p} />
+            {on && <Check size={14} aria-hidden="true" className="text-brand-600" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** «الموعد مضى»: a proposed / due time already behind us. A warning only, never a block. */
+export function PastChip({ at, label = 'الموعد مضى' }: { at: string | null | undefined; label?: string }) {
+  if (!isPast(at)) return null
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200" data-testid="past-chip">
+      <Clock3 size={12} aria-hidden="true" />
+      {label}
+    </span>
+  )
 }

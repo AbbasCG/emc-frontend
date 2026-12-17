@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
-import { Copy } from 'lucide-react'
+import { Link } from 'react-router'
+import { Copy, ExternalLink, Link2 } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
 import {
@@ -18,10 +19,15 @@ import {
 } from '@/api/marketingContentApi'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { PlatformMark, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
+import AssistAction from '../assist/AssistAction'
+import { PlatformMark, PlatformName, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
+import { usePlatformLinkStates, useWorkshopLinksHref, type PlatformLinkState, type ProgramLinks } from './workshopLinks'
+import AutoGrowTextarea from '../AutoGrowTextarea'
+import { EditorNote, InternalNoteWarning } from '../internalNotes'
+import { platformReadyText, publicPageOf } from '../platformReadyText'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -33,23 +39,135 @@ import type { PieceDetail } from './usePieceDetail'
 const areaClass =
   'min-h-[160px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold leading-relaxed text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
 
-async function copyText(text: string) {
+async function copyText(text: string, done = 'نُسخ النص.') {
   try {
     await navigator.clipboard.writeText(text)
-    successToast('نُسخ النص.')
+    successToast(done)
   } catch {
     errorToast('تعذّر نسخ النص؛ حدّده وانسخه يدويًا.')
   }
 }
 
-function CopyButton({ text, label }: { text: string | null; label: string }) {
-  if (!text) return null
+/**
+ * «نسخ النص» of one platform: the copy carries that platform's active registration link (`platformReadyText`); the stored text is
+ * unchanged. Under it, which link the copy will carry, and, when the platform has no active link, that the copy will not count for
+ * the platform, with «إدارة الروابط».
+ */
+function PlatformCopy({ version, links, states }: { version: Version; links: ProgramLinks | null; states: Record<string, PlatformLinkState> | null }) {
+  if (!version.text) return null
+  const platformUrl = version.link?.kind === 'platform' ? version.link.url : null
+  const publicUrl = version.link?.kind === 'public' ? version.link.url : publicPageOf(version.link?.url)
+  const ready = platformReadyText(version.text, { publicUrl, platformUrl })
+  const state = platformUrl ? 'active' : (states?.[version.platform] ?? null)
+  const label = version.platform_label
+  const copy = () =>
+    void copyText(ready.text, ready.used === 'platform' ? `تم النسخ مع رابط ${label}.` : ready.used === 'public' ? 'تم النسخ مع الرابط العام.' : 'نُسخ النص.')
 
   return (
-    <button type="button" onClick={() => void copyText(text)} aria-label={label} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-ink-50 hover:text-navy emc-focus-ring">
-      <Copy size={14} aria-hidden="true" />
-      نسخ النص
-    </button>
+    <div className="min-w-0 space-y-1.5" data-testid="platform-copy">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button type="button" onClick={copy} aria-label={`نسخ نص ${label}`} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 ring-1 ring-ink-200 hover:bg-ink-50 hover:text-navy emc-focus-ring">
+          <Copy size={14} aria-hidden="true" />
+          نسخ النص
+        </button>
+        {ready.url && (
+          <p className="flex min-w-0 flex-1 items-center gap-1 text-[12px] font-bold text-ink-500" data-testid="platform-copy-link">
+            <span className="shrink-0">الرابط في النسخة:</span>
+            <span dir="ltr" title={ready.url} className="min-w-0 truncate font-latin text-navy">{ready.url}</span>
+          </p>
+        )}
+      </div>
+      {ready.used !== 'platform' && ready.url && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <EditorNote className="flex-1">
+            {`رابط ${label} ${state === 'paused' ? 'موقوف' : state === 'missing' ? 'غير منشأ' : 'غير مفعّل'} — النسخة لن تُنسب للمنصة، وتُحسب تسجيلاتها «الرابط العام».`}
+          </EditorNote>
+          {links && (
+            <Link to={links.href} target="_blank" rel="noopener" className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring">
+              <Link2 size={14} aria-hidden="true" />
+              إدارة الروابط
+              <span className="sr-only"> (تفتح في تبويب جديد)</span>
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * «رابط التسجيل للمنصة» of this version (the platform's own `?via=` link, shared by every post of that platform for this program; its
+ * registrations count for the platform), or the plain public page when the platform has no active link (counted as «الرابط العام»).
+ * It is NOT «رابط المنشور» (the post's own address, logged after publishing below). «إدارة روابط الورشة» opens the same program in
+ * «مواد النشر والروابط». Nothing when there is no public page.
+ */
+function VersionLinkBlock({ version, links }: { version: Version; links: ProgramLinks | null }) {
+  const link = version.link
+  if (!link) return null
+  const platform = link.kind === 'platform'
+  // A new tab: the card may hold unsaved text, and leaving it here would skip its «unsaved changes» guard.
+  const manage =
+    links ?
+      <Link
+        to={links.href}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring"
+      >
+        <Link2 size={14} aria-hidden="true" />
+        {links.label}
+        <ExternalLink size={12} aria-hidden="true" />
+        <span className="sr-only"> (تفتح في تبويب جديد)</span>
+      </Link>
+    : null
+
+  return (
+    <div className="min-w-0 space-y-1.5 rounded-xl bg-ink-50 px-3 py-2 ring-1 ring-ink-100" data-testid="version-link">
+      {/* Label and platform on one line, the address on its own line (never squeezed to a few letters), then the actions. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12px] font-black text-ink-500">{platform ? 'رابط التسجيل للمنصة' : 'رابط التسجيل'}</span>
+        <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black ring-1', platform ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-ink-600 ring-ink-200')}>
+          {platform ? <PlatformName platform={version.platform} label={version.platform_label} /> : 'الصفحة العامة'}
+        </span>
+      </div>
+      <p className="min-w-0 break-all font-latin text-[12px] font-bold text-navy" dir="ltr" data-testid="version-link-url">{link.url}</p>
+      <div className="flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          onClick={() => void copyText(link.url, 'نُسخ رابط التسجيل.')}
+          aria-label={`نسخ رابط التسجيل لـ${version.platform_label}`}
+          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-white hover:text-navy emc-focus-ring"
+        >
+          <Copy size={14} aria-hidden="true" />
+          نسخ الرابط
+        </button>
+        {manage}
+      </div>
+      <p className="text-[11px] font-bold text-ink-400">
+        {platform ?
+          `تشترك فيه كل منشورات ${version.platform_label} لهذا البرنامج، وتُحسب تسجيلاته لـ${version.platform_label}. لا تخلطه بـ«رابط المنشور» الذي تسجّله بعد النشر.`
+        : `لا رابط تسجيل مفعّل لهذه المنصة، فتُحسب التسجيلات من هذا الرابط «الرابط العام». أنشئ رابط المنصة أو فعّله من «${links?.label ?? 'إدارة روابط الورشة'}».`}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * «تكييف النص للمنصة» for one version, only with `can.assist` (the caller already checked the text is editable by the user).
+ * `onUse` is the existing save path of the place it sits in (version draft, revision draft or a new revision).
+ */
+function AdaptAction({ piece, version, text, busy, onUse, onEdit }: { piece: Piece; version: Version; text: string; busy: boolean; onUse: (text: string) => Promise<boolean>; onEdit: (text: string) => void }) {
+  if (piece.can.assist.versions[version.platform] !== true) return null
+
+  return (
+    <AssistAction
+      label="تكييف النص للمنصة"
+      subject={`نسخة ${version.platform_label}`}
+      disabled={busy}
+      request={() => ({ kind: 'adapt', versionId: version.id, text })}
+      onUse={onUse}
+      onEdit={onEdit}
+    />
   )
 }
 
@@ -78,12 +196,25 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
     void detail.run(`version-${version.id}`, () => updateVersion(version.id, patch, version.lock_version), submit ? `حُفظ نص ${version.platform_label} وأُرسل للمراجعة.` : `حُفظ نص ${version.platform_label} كمسودة.`)
   }
 
+  // «استخدام الاقتراح»: the same draft PATCH as «حفظ كمسودة», text only (an unsaved format change stays unsaved).
+  const useSuggestion = async (suggestion: string) => {
+    const fresh = await detail.run(`version-${version.id}`, () => updateVersion(version.id, { text: suggestion, ai_assisted: true }, version.lock_version), `حُفظ الاقتراح في نص ${version.platform_label} كمسودة.`)
+    // The editor takes the SAVED text (the server may have normalized it), so it is clean against the fresh version.
+    if (fresh) setText(fresh.versions.find((v) => v.id === version.id)?.text ?? '')
+
+    return fresh !== null
+  }
+
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(false) }}>
-      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>
-        نص {version.platform_label}
-        <textarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
-      </label>
+      <div className="grid gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+        </div>
+        <AutoGrowTextarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <InternalNoteWarning text={text} />
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-f`}>
           الصيغة
@@ -105,10 +236,11 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
   )
 }
 
-function RevisionEditor({ version, revision, detail }: { version: Version; revision: Revision | null; detail: PieceDetail }) {
+function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Piece; version: Version; revision: Revision | null; detail: PieceDetail; seed?: string }) {
   const uid = useId()
   const initial = revision?.text ?? version.text ?? ''
-  const [text, setText] = useState(initial)
+  // A suggestion taken with «تعديل» starts the new revision's text (unsaved, so the guard holds it).
+  const [text, setText] = useState(seed ?? initial)
   const key = revision ? `revision-${revision.id}` : `revision-new-${version.id}`
   const busy = detail.busy === key
   const dirty = text !== initial
@@ -123,12 +255,30 @@ function RevisionEditor({ version, revision, detail }: { version: Version; revis
     }
   }
 
+  // «استخدام الاقتراح» on a published text: the revision path (save the open revision, or create one), as a draft.
+  const useSuggestion = async (suggestion: string) => {
+    const fresh = await detail.run(
+      key,
+      () => (revision ? updateRevision(revision.id, suggestion, false, revision.lock_version, true) : createRevision(version.id, suggestion, false, version.lock_version, true)),
+      revision ? `حُفظ الاقتراح في مراجعة نص ${version.platform_label} كمسودة.` : `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`,
+    )
+    // An existing revision: the editor takes its SAVED text. A new one: this editor goes away (the open revision's editor shows).
+    const saved = revision && fresh ? fresh.versions.find((v) => v.id === version.id)?.revisions.find((r) => r.id === revision.id)?.text : undefined
+    if (saved !== undefined) setText(saved)
+
+    return fresh !== null
+  }
+
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save(false) }}>
-      <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>
-        النص المعدَّل
-        <textarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
-      </label>
+      <div className="grid gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>النص المعدَّل</label>
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+        </div>
+        <AutoGrowTextarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <InternalNoteWarning text={text} />
+      </div>
       <div className="flex flex-wrap justify-end gap-2">
         <EmcButton type="submit" variant="secondary" loading={busy} disabled={text.trim() === '' || (revision !== null && !dirty)}>
           {revision ? 'حفظ المراجعة كمسودة' : 'إنشاء المراجعة كمسودة'}
@@ -145,7 +295,16 @@ function RevisionEditor({ version, revision, detail }: { version: Version; revis
 
 function RevisionsSection({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
   const [creating, setCreating] = useState(false)
+  const [seed, setSeed] = useState<string | undefined>(undefined)
   const open = version.revisions.find((r) => r.id === version.open_revision_id) ?? null
+  // A new open revision (created here or elsewhere), or the open one gone (discarded / approved): the «new revision» editor and
+  // a suggestion taken with «تعديل» are done, so neither comes back with the old text.
+  const [seenOpen, setSeenOpen] = useState(open?.id ?? null)
+  if ((open?.id ?? null) !== seenOpen) {
+    setSeenOpen(open?.id ?? null)
+    setCreating(false)
+    setSeed(undefined)
+  }
   const history = version.revisions.filter((r) => r.id !== open?.id)
   const canCreate = piece.can.createRevision[version.platform] === true && open === null
 
@@ -160,7 +319,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
             <p className="text-[12px] text-ink-400">{open.author ? `كتبها ${open.author.name}` : ''}</p>
           </div>
           {open.changes_note && open.status === 'changes' && <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">مطلوب تعديل: {open.changes_note}</p>}
-          {open.can.edit ? <RevisionEditor key={open.id} version={version} revision={open} detail={detail} /> : <p className="whitespace-pre-wrap text-sm text-navy">{open.text}</p>}
+          {open.can.edit ? <RevisionEditor key={open.id} piece={piece} version={version} revision={open} detail={detail} /> : <p className="whitespace-pre-wrap text-sm text-navy">{open.text}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             {open.can.submit && !open.can.edit && (
               <EmcButton size="sm" variant="dark" loading={detail.busy === `rev-submit-${open.id}`} onClick={() => void detail.run(`rev-submit-${open.id}`, () => revisionAction(open.id, 'submit', open.lock_version), 'أُرسلت المراجعة للاعتماد.')}>
@@ -176,9 +335,30 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
         </div>
       )}
       {canCreate && !creating && (
-        <EmcButton size="sm" variant="secondary" onClick={() => setCreating(true)}>مراجعة النص المنشور</EmcButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <EmcButton size="sm" variant="secondary" onClick={() => setCreating(true)}>مراجعة النص المنشور</EmcButton>
+          <AdaptAction
+            piece={piece}
+            version={version}
+            text={version.text ?? ''}
+            busy={detail.busy === `revision-new-${version.id}`}
+            onUse={async (suggestion) => {
+              const fresh = await detail.run(`revision-new-${version.id}`, () => createRevision(version.id, suggestion, false, version.lock_version, true), `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`)
+              if (fresh) {
+                setSeed(undefined)
+                setCreating(false)
+              }
+
+              return fresh !== null
+            }}
+            onEdit={(suggestion) => {
+              setSeed(suggestion)
+              setCreating(true)
+            }}
+          />
+        </div>
       )}
-      {canCreate && creating && <RevisionEditor version={version} revision={null} detail={detail} />}
+      {canCreate && creating && <RevisionEditor piece={piece} version={version} revision={null} detail={detail} seed={seed} />}
       {history.length > 0 && (
         <details className="text-[13px]">
           <summary className="cursor-pointer font-black text-ink-500">المراجعات السابقة ({history.length})</summary>
@@ -199,7 +379,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
   )
 }
 
-function VersionPanel({ piece, version, detail }: { piece: Piece; version: Version; detail: PieceDetail }) {
+function VersionPanel({ piece, version, detail, links, states }: { piece: Piece; version: Version; detail: PieceDetail; links: ProgramLinks | null; states: Record<string, PlatformLinkState> | null }) {
   const canEdit = piece.can.editVersion[version.platform] === true && version.status !== 'published'
   const canToggle = piece.can.toggleVersion[version.platform] === true
   const toggleKey = `toggle-${version.id}`
@@ -218,7 +398,6 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <CopyButton text={version.text} label={`نسخ نص ${version.platform_label}`} />
           {canToggle && (
             <EmcButton
               size="sm"
@@ -238,6 +417,9 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
         </div>
       </div>
 
+      <PlatformCopy version={version} links={links} states={states} />
+      <VersionLinkBlock version={version} links={links} />
+
       {version.base_changed_since_approval && (
         <p role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">
           النص الأساسي تغيّر بعد اعتماد هذه النسخة؛ راجع أن نص المنصة ما زال يطابقه.
@@ -255,6 +437,7 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
       : <div>
           <p className="text-[12px] font-black text-ink-400">{version.status === 'published' ? 'النص المنشور' : 'النص'}</p>
           <p className="mt-1 whitespace-pre-wrap rounded-xl bg-ink-50 p-3 text-sm leading-relaxed text-navy">{version.text || <span className="text-ink-300">لم يُكتب بعد.</span>}</p>
+          <InternalNoteWarning text={version.text} />
         </div>
       }
 
@@ -267,6 +450,9 @@ function VersionPanel({ piece, version, detail }: { piece: Piece; version: Versi
 
 export default function VersionsTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   const uid = useId()
+  const links = useWorkshopLinksHref(piece.campaign)
+  // Paused or never created: read once for the program, only when some platform has no active link.
+  const states = usePlatformLinkStates(piece.campaign, piece.versions.some((v) => v.link?.kind === 'public'))
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
   const mine = versions.find((v) => v.platform_role !== null)
   const [chosen, setChosen] = useState<number | null>(mine?.id ?? versions[0]?.id ?? null)
@@ -298,7 +484,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
                 !v.is_active && !on && 'opacity-60',
               )}
             >
-              <PlatformMark platform={v.platform} className={on ? 'bg-white' : undefined} />
+              <PlatformMark platform={v.platform} decorative />
               <span>{v.platform_label}</span>
               <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', VERSION_DOT[v.status])} />
               <span className="sr-only">: {v.is_active ? '' : 'غير مفعّلة، '}{VERSION_STATUS_LABELS[v.status]}</span>
@@ -310,7 +496,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
         .filter((v) => opened.has(v.id))
         .map((v) => (
           <div key={v.id} hidden={v.id !== current.id}>
-            <VersionPanel piece={piece} version={v} detail={detail} />
+            <VersionPanel piece={piece} version={v} detail={detail} links={links} states={states} />
           </div>
         ))}
     </div>

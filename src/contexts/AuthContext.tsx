@@ -11,6 +11,8 @@ import axios from 'axios'
 import toast from '@/lib/toast'
 import { invalidateTicketDetail } from '@/services/ticketDetailCache'
 import * as authApi from '../api/authApi'
+import { claimsBelongToAnotherAccount, resetSentSourceClaims, shareStoredSourceClaims } from '../api/sourceClaimsApi'
+import { clearViaClaims } from '@/utils/registrationSource'
 import type { RegisterAccountInput } from '../api/authApi'
 import type { User } from '../types'
 import {
@@ -50,6 +52,13 @@ const AuthContext = createContext<AuthContextValue | null>(null)
  * Cached `/auth/me` payload from a previous session — only trusted while a token is
  * present, and refreshed by `hydrate()` on mount. A malformed entry is dropped.
  */
+/** Sign-in: platform link claims handed to ANOTHER account on this browser are dropped (anonymous ones stay for this account). */
+function forgetClaimsOfAnotherAccount(userId: number): void {
+  if (!claimsBelongToAnotherAccount(userId)) return
+  clearViaClaims()
+  resetSentSourceClaims()
+}
+
 function readCachedUser(): User | null {
   if (!localStorage.getItem(TOKEN_KEY) && localStorage.getItem(SESSION_HINT_KEY) !== '1') return null
   const cached = localStorage.getItem(USER_KEY)
@@ -136,6 +145,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(newUser)
     clearImpersonationSessionMarks()
     setImpersonationOriginalUser(null)
+    // platform link claims made before signing in follow the account (never awaited, failures ignored); claims already handed to
+    // ANOTHER account (its session ended without logout) are dropped first
+    forgetClaimsOfAnotherAccount(newUser.id)
+    void shareStoredSourceClaims(newUser.id)
     return payload
   }, [])
 
@@ -154,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(newUser)
     clearImpersonationSessionMarks()
     setImpersonationOriginalUser(null)
+    forgetClaimsOfAnotherAccount(newUser.id)
+    void shareStoredSourceClaims(newUser.id)
     return payload
   }, [])
 
@@ -176,6 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         /* ignore */
       }
+      // platform link claims on this device belong to the person who opened the links, never to the next account
+      clearViaClaims()
+      resetSentSourceClaims()
       setToken(null)
       setUser(null)
       clearImpersonationSessionMarks()

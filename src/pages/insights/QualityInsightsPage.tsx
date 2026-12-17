@@ -13,6 +13,7 @@ import {
   type RecordsPage,
   type RequestRow,
   type StepRow,
+  unknownSourceShare,
 } from '@/api/insightsApi'
 import { EmptyNote, focusRing } from '@/components/programs-manager/dashboard/dashboardUi'
 import { resolveDashboardZone } from '@/components/programs-manager/dashboard/dashboardZone'
@@ -20,7 +21,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { errorToast } from '@/lib/toast'
 import InsightsFilterBar from './InsightsFilterBar'
 import { BLOCK_MISSING, formatCount, formatHours, formatInstant, formatRatio, periodBasisLabel } from './insightsFormat'
-import { CountButton, Definitions, GuardedLink, MetricTile, Panel, RecordsDialog, ScrollTable, SummaryGate, td, th } from './InsightsParts'
+import { formatRate } from '@/components/marketing/materialFormat'
+import { CountButton, Definitions, GuardedLink, MetricTile, Panel, RecordsDialog, ScrollTable, SourcesTable, SummaryGate, td, th } from './InsightsParts'
 import { ItemRowsTable, REASON_UNAVAILABLE, RequestRowsTable, StepRowsTable } from './InsightsRowTables'
 import QualityItemDialog from './QualityItemDialog'
 import { useInsightsLoad } from './useInsightsLoad'
@@ -196,6 +198,7 @@ export default function QualityInsightsPage() {
 function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (metric: string, params?: Record<string, string>) => void }) {
   const att = s.completeness?.attendance ?? null
   const ev = s.completeness?.evaluation ?? null
+  const unknown = unknownSourceShare(s)
   const durations = s.step_durations.filter((d) => (d.measured ?? 0) > 0)
   const decisionsBasis = periodBasisLabel(s.period_basis?.decisions)
   const pending = s.pending
@@ -385,6 +388,31 @@ function SummaryBody({ s, tz, open }: { s: QualitySummary; tz: string; open: (me
           )}
         </Panel>
       </div>
+
+      {(s.registrations || s.sources.length > 0) && (
+        <Panel id="qi-sources" eyebrow="التسويق" title="التسجيلات والحضور حسب المصدر" testId="qi-sources" note={`البرامج ضمن الفترة (حسب ${periodBasisLabel(s.period_basis?.programs)})؛ المصادر نفسها التي يعرضها قسم الإعلام والتسويق.`}>
+          <p className="mb-3 text-[12px] font-bold text-ink-500" data-testid="qi-sources-scope">
+            يُحسب هنا كل برنامج في الفترة، لا البرامج المرتبطة بحملات فقط؛ لذلك قد يختلف الإجمالي عن «نتائج الحملات».
+          </p>
+          {s.registrations && (
+            <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <MetricTile label="التسجيلات" value={formatCount(s.registrations.registrations)} testId="tile-source-registrations" />
+              <MetricTile label="الحضور" value={formatCount(s.registrations.attendees)} testId="tile-source-attendees" />
+              <MetricTile label="نسبة الحضور" value={formatRate(s.registrations.attendance_rate)} testId="tile-source-rate" />
+              {unknown && (
+                <MetricTile
+                  label="تسجيلات بلا مصدر"
+                  value={formatCount(unknown.count)}
+                  hint={`${formatRate(unknown.share)} من كل التسجيلات`}
+                  testId="tile-source-unknown"
+                  tone={unknown.count > 0 ? 'attention' : 'plain'}
+                />
+              )}
+            </div>
+          )}
+          {s.sources.length > 0 ? <SourcesTable sources={s.sources} testId="qi-sources-table" rate={formatRate} /> : missing}
+        </Panel>
+      )}
 
       <Definitions definitions={s.definitions} />
     </div>

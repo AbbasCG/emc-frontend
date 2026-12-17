@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axeCheck } from './axe'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { ItemRow, ProgramsSummary, RecordsPage, RegistrationRow } from '@/api/insightsApi'
@@ -134,6 +135,112 @@ describe('filters', () => {
     )
     expect(screen.getByTestId('location').textContent).toContain('delivery_mode=remote')
     expect(screen.getByTestId('location').textContent).toContain('type=path')
+  })
+})
+
+describe('one program (?item=, the «نتائج الحملة» cross-check)', () => {
+  it('limits every call to that program, in the zone the link brought, and names it in a removable chip', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(12, { title: 'ورشة تجريبية' })], 1, 1, 1))
+    renderAt('/dashboard/programs/insights?item=workshop:12&from=2026-12-01&to=2026-12-15&tz=Europe%2FAmsterdam')
+
+    await waitFor(() =>
+      expect(api.fetchProgramsInsightsSummary).toHaveBeenCalledWith(
+        { from: '2026-12-01', to: '2026-12-15', type: null, deliveryMode: null, requestStatus: null, item: 'course:12' },
+        'Europe/Amsterdam',
+      ),
+    )
+    // the name comes from that program's own row (no period, one row)
+    expect(api.fetchProgramsInsightsRecords).toHaveBeenCalledWith(
+      { from: null, to: null, type: null, deliveryMode: null, requestStatus: null, item: 'course:12' },
+      'Europe/Amsterdam',
+      'programs',
+      { per_page: '1' },
+      1,
+    )
+    const chip = await screen.findByTestId('filter-item')
+    await waitFor(() => expect(chip).toHaveTextContent('برنامج محدد: ورشة تجريبية'))
+    expect(chip).toHaveTextContent('عدا طلبات الورش')
+    expect(screen.getByTestId('zone-note')).toHaveTextContent('هولندا')
+
+    // a drill-down keeps the narrowing
+    api.fetchProgramsInsightsRecords.mockResolvedValue({ metric: 'registrations', data: [], pagination: { page: 1, per_page: 20, total: 0, last_page: 1 } })
+    fireEvent.click(await screen.findByTestId('tile-registrations'))
+    await waitFor(() =>
+      expect(api.fetchProgramsInsightsRecords).toHaveBeenLastCalledWith(
+        expect.objectContaining({ item: 'course:12', from: '2026-12-01' }),
+        'Europe/Amsterdam',
+        'registrations',
+        {},
+        1,
+      ),
+    )
+  })
+
+  it('without a known title the chip names the id; removing it reloads every program and keeps the other filters', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([], 1, 1, 0))
+    renderAt('/dashboard/programs/insights?item=learning_path:7&type=path')
+    const chip = await screen.findByTestId('filter-item')
+    await waitFor(() => expect(chip).toHaveTextContent('برنامج محدد: المسار رقم 7'))
+
+    fireEvent.click(within(chip).getByRole('button', { name: 'إزالة التحديد: برنامج محدد: المسار رقم 7' }))
+    await waitFor(() => expect(screen.queryByTestId('filter-item')).not.toBeInTheDocument())
+    expect(api.fetchProgramsInsightsSummary).toHaveBeenLastCalledWith(
+      { from: null, to: null, type: 'path', deliveryMode: null, requestStatus: null },
+      'Asia/Riyadh',
+    )
+    expect(screen.getByTestId('location').textContent).toBe('?type=path')
+  })
+
+  it('a title row of another program (a stale answer, another id or kind) is never shown as this one; the id is', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(99, { title: 'برنامج آخر' })], 1, 1, 1))
+    const { unmount } = renderAt('/dashboard/programs/insights?item=course:12')
+    const chip = await screen.findByTestId('filter-item')
+    await waitFor(() => expect(api.fetchProgramsInsightsRecords).toHaveBeenCalled())
+    await screen.findByTestId('pi-programs')
+    expect(chip).toHaveTextContent('برنامج محدد: البرنامج رقم 12')
+    expect(chip).not.toHaveTextContent('برنامج آخر')
+    unmount()
+
+    // same id, wrong kind: a workshop row is not the learning path 12
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(12, { title: 'ورشة بنفس الرقم' })], 1, 1, 1))
+    renderAt('/dashboard/programs/insights?item=path:12')
+    const pathChip = await screen.findByTestId('filter-item')
+    await screen.findByTestId('pi-programs')
+    expect(pathChip).toHaveTextContent('برنامج محدد: المسار رقم 12')
+  })
+
+  it('a learning path row names the path chip; an 18-digit id is read like the server reads it', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(7, { type: 'path', type_label: 'مسار', title: 'مسار تجريبي' })], 1, 1, 1))
+    const { unmount } = renderAt('/dashboard/programs/insights?item=learning_path:7')
+    const chip = await screen.findByTestId('filter-item')
+    await waitFor(() => expect(chip).toHaveTextContent('برنامج محدد: مسار تجريبي'))
+    unmount()
+
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([], 1, 1, 0))
+    renderAt('/dashboard/programs/insights?item=course:123456789012345678')
+    await waitFor(() =>
+      expect(api.fetchProgramsInsightsSummary).toHaveBeenLastCalledWith(expect.objectContaining({ item: 'course:123456789012345678' }), 'Asia/Riyadh'),
+    )
+  })
+
+  it('the page with the program chip has no WCAG A/AA violations', async () => {
+    api.fetchProgramsInsightsRecords.mockResolvedValue(page([item(12, { title: 'ورشة تجريبية' })], 1, 1, 1))
+    const { container } = renderAt('/dashboard/programs/insights?item=workshop:12')
+    const chip = await screen.findByTestId('filter-item')
+    await waitFor(() => expect(chip).toHaveTextContent('ورشة تجريبية'))
+    await screen.findByTestId('pi-programs')
+    expect(await axeCheck(container)).toHaveNoViolations()
+  })
+
+  it('an unreadable item or zone is ignored (every program, the viewer zone)', async () => {
+    renderAt('/dashboard/programs/insights?item=quiz:3&tz=Mars%2FBase')
+    await screen.findByTestId('pi-programs')
+    expect(screen.queryByTestId('filter-item')).not.toBeInTheDocument()
+    expect(api.fetchProgramsInsightsSummary).toHaveBeenCalledWith(
+      { from: null, to: null, type: null, deliveryMode: null, requestStatus: null },
+      'Asia/Riyadh',
+    )
+    expect(api.fetchProgramsInsightsRecords).not.toHaveBeenCalled()
   })
 })
 

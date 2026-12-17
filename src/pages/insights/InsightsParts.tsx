@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import type { Pagination, SourceRow } from '@/api/insightsApi'
 import LoadErrorState from '@/components/dashboard/LoadErrorState'
+import PlatformLogo from '@/components/marketingContent/PlatformLogo'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { EmptyNote, SectionSkeleton, StaleNotice, focusRing } from '@/components/programs-manager/dashboard/dashboardUi'
 import { describeLoadError } from '@/lib/describeLoadError'
@@ -89,7 +90,7 @@ export function GuardedLink({ to, can, children, testId }: { to: string | null |
 /** A table that scrolls inside its own box on a narrow screen (the page itself never scrolls sideways). */
 export function ScrollTable({ label, children, minWidth = 'min-w-[40rem]' }: { label: string; children: ReactNode; minWidth?: string }) {
   return (
-    <div className="max-w-full overflow-x-auto rounded-xl border border-navy/8" role="region" aria-label={label} tabIndex={0}>
+    <div className="relative max-w-full overflow-x-auto rounded-xl border border-navy/8" role="region" aria-label={label} tabIndex={0}>
       <table className={`w-full ${minWidth} border-collapse text-right text-[12px]`}>{children}</table>
     </div>
   )
@@ -103,10 +104,13 @@ export function SourcesTable({
   sources,
   onOpen,
   testId = 'sources-table',
+  rate = formatRatio,
 }: {
   sources: SourceRow[]
   onOpen?: (source: string, attendedOnly: boolean, label: string) => void
   testId?: string
+  /** The percent format (the quality page uses the marketing module's, so the same numbers read the same on both pages). */
+  rate?: (ratio: number | null) => string
 }) {
   return (
     <div data-testid={testId}>
@@ -122,7 +126,12 @@ export function SourcesTable({
         <tbody>
           {sources.map((s) => (
             <tr key={s.source} data-testid={`source-${s.source}`}>
-              <th scope="row" className={`${td} font-black text-navy`}>{s.label}</th>
+              <th scope="row" className={`${td} font-black text-navy`}>
+                <span className="inline-flex items-center gap-1.5">
+                  <PlatformLogo platform={s.source} decorative />
+                  {s.label}
+                </span>
+              </th>
               <td className={`${td} tabular-nums`}>
                 {onOpen && s.registrations > 0 ? (
                   <CountButton value={s.registrations} label={`تسجيلات ${s.label}`} onOpen={() => onOpen(s.source, false, s.label)} testId={`source-${s.source}-registrations`} />
@@ -133,7 +142,7 @@ export function SourcesTable({
                   <CountButton value={s.attendees} label={`حضور ${s.label}`} onOpen={() => onOpen(s.source, true, s.label)} testId={`source-${s.source}-attendees`} />
                 ) : formatCount(s.attendees)}
               </td>
-              <td className={`${td} tabular-nums`} data-testid={`source-${s.source}-rate`}>{formatRatio(s.attendance_rate)}</td>
+              <td className={`${td} tabular-nums`} data-testid={`source-${s.source}-rate`}>{rate(s.attendance_rate)}</td>
             </tr>
           ))}
         </tbody>

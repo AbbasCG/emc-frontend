@@ -18,6 +18,7 @@ import { FLOW_STAGES, STAGE_LABELS, droppableStages, type ManualStage, type Piec
 import StatusBoard from '@/components/ui/StatusBoard'
 import { errorToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { STAGE_DOT } from '../contentDisplay'
 import PieceCard from './PieceCard'
 import { columnKeyboardCoordinates, dropDecision, isManual, plannerCollision, stageOf } from './plannerHelpers'
 
@@ -27,7 +28,8 @@ import { columnKeyboardCoordinates, dropDecision, isManual, plannerCollision, st
  * (true) in the dragged piece's `can.move` accept a drop; approved / scheduled / published / cancelled never do (they follow from
  * the versions or from cancelling). The drop target is the column really under the pointer (never the nearest accepting one): a
  * drop on a refused column is refused here with an Arabic reason and sends nothing. Every card also has a visible «الخطوة التالية» button, so dragging is never the only way.
- * Under 768px the board shows one column at a time with stage tabs (StatusBoard).
+ * Wide screens: every stage in ONE horizontal row that scrolls sideways (the pipeline reads in order). Under 768px the board shows
+ * one column at a time with stage tabs (StatusBoard). The whole card opens the piece; dragging starts only from its handle.
  */
 
 const A11Y_INSTRUCTIONS = {
@@ -47,7 +49,7 @@ function DraggablePiece({ piece, search, onMove, moving }: { piece: Piece; searc
         {...attributes}
         aria-label={`اسحب «${piece.title}» إلى مرحلة أخرى`}
         aria-roledescription="قطعة قابلة للسحب"
-        className="grid h-8 w-8 shrink-0 touch-none place-items-center rounded-lg text-ink-400 hover:bg-ink-50 hover:text-navy emc-focus-ring"
+        className="grid h-8 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-ink-400 hover:bg-ink-50 hover:text-navy active:cursor-grabbing emc-focus-ring"
       >
         <GripVertical size={16} aria-hidden="true" />
       </button>
@@ -149,7 +151,8 @@ export default function PlannerKanban({
       <StatusBoard
         ariaLabel="مراحل القطع"
         testId="planner-board"
-        minColumn="15rem"
+        layout="row"
+        minColumn="16rem"
         columns={stages.map((s) => {
           const list = byStage.get(s) ?? []
 
@@ -157,6 +160,9 @@ export default function PlannerKanban({
             key: s,
             label: STAGE_LABELS[s],
             count: list.length,
+            // A light header tint and the stage's calm EMC status dot (the same as its chip).
+            headerClassName: 'rounded-t-2xl bg-ink-100/60',
+            marker: STAGE_DOT[s],
             renderWhenEmpty: true,
             children: (
               <StageDropZone stage={s} accepting={isManual(s) && allowed.includes(s)} dragging={active !== null} empty={list.length === 0}>

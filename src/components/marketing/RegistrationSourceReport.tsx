@@ -3,6 +3,7 @@ import { BarChart3, Info, Loader2, RotateCcw } from 'lucide-react'
 import { fetchRegistrationSourceReport, type MaterialType, type RegistrationSourceReport as Report } from '@/api/marketingMaterialsApi'
 import { formatEnglishCount } from '@/utils/formatEnglishNumber'
 import { formatRate } from './materialFormat'
+import { PlatformName } from '@/components/marketingContent/ContentBits'
 
 type Props = {
   type: MaterialType
@@ -100,7 +101,7 @@ function ReportTable({ report }: { report: Report }) {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-slate-100">
+      <div className="relative overflow-x-auto rounded-xl border border-slate-100">
         <table className="w-full min-w-[18rem] text-right text-xs">
           <caption className="sr-only">التسجيلات والحضور حسب مصدر رابط التسجيل</caption>
           <thead className="bg-slate-50 text-slate-600">
@@ -114,7 +115,7 @@ function ReportTable({ report }: { report: Report }) {
           <tbody className="divide-y divide-slate-100 text-deepBlue">
             {report.sources.map((row) => (
               <tr key={row.source} data-testid={`source-row-${row.source}`}>
-                <th scope="row" className="px-3 py-2.5 font-bold">{row.label}</th>
+                <th scope="row" className="px-3 py-2.5 font-bold"><PlatformName platform={row.source} label={row.label} /></th>
                 <td className="px-3 py-2.5 tabular-nums" dir="ltr">{formatEnglishCount(row.registrations)}</td>
                 <td className="px-3 py-2.5 tabular-nums" dir="ltr">{formatEnglishCount(row.attendees)}</td>
                 <td className="px-3 py-2.5 tabular-nums" dir="ltr">{formatRate(row.attendance_rate)}</td>

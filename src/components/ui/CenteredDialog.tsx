@@ -78,6 +78,22 @@ export interface CenteredDialogProps {
   scrollResetKey?: string | number
   /** false: the body does not scroll itself; its child lays itself out (a form with its own sticky footer). Default true. */
   scrollBody?: boolean
+  /**
+   * One height whatever the content (a window with tabs keeps its size when the tab changes): 94% of the viewport from the small
+   * breakpoint up; the body scrolls inside and the header (title, close button) stays put. Mobile is almost full screen either way.
+   */
+  fixedHeight?: boolean
+  /**
+   * A short header on a phone (below 640px): tighter padding, the eyebrow hidden, the title on one truncated line (its full text in
+   * `title` for a tooltip); unchanged from the small breakpoint up. For windows with a lot above the body (a card with tabs).
+   */
+  compactMobileHeader?: boolean
+  /**
+   * Centre the window between the content area's real edges, not the viewport's: from lg up the dashboard sidebar's width
+   * (`--emc-sidebar-inset`, index.css) is left out on the right, and the window never grows wider than what remains. Responds to
+   * the viewport width by CSS alone. Opt-in; other windows stay centred on the viewport.
+   */
+  centerInContent?: boolean
   /** Accessible name of the close button. */
   closeLabel?: string
   /** Where focus starts: the first control of the body (default) or the window itself (a read-only view). */
@@ -109,6 +125,9 @@ export function CenteredDialog({
   bodyFocusable,
   scrollResetKey,
   scrollBody = true,
+  fixedHeight = false,
+  compactMobileHeader = false,
+  centerInContent = false,
   closeLabel = 'إغلاق النافذة',
   initialFocus = 'body',
   describedBy,
@@ -242,7 +261,10 @@ export function CenteredDialog({
             aria-hidden="true"
           />
           <div
-            className="fixed inset-0 z-modal-content flex items-center justify-center p-2 sm:p-6"
+            className={cn(
+              'fixed inset-0 z-modal-content flex items-center justify-center p-2 sm:p-6',
+              centerInContent && 'lg:pr-[calc(var(--emc-sidebar-inset,0px)+1.5rem)]',
+            )}
             dir="rtl"
             onMouseDown={(e) => {
               pressStart.current = e.target === e.currentTarget
@@ -261,6 +283,7 @@ export function CenteredDialog({
               aria-busy={isBusy || undefined}
               data-testid={testId}
               data-size={size}
+              data-fixed-height={fixedHeight || undefined}
               data-centered-dialog=""
               tabIndex={-1}
               initial={reduce ? false : { opacity: 0, scale: 0.985, y: 8 }}
@@ -268,23 +291,40 @@ export function CenteredDialog({
               exit={reduce ? undefined : { opacity: 0, scale: 0.985, y: 6 }}
               transition={{ duration: reduce ? 0 : 0.14, ease: [0.22, 0.61, 0.36, 1] }}
               className={cn(
-                'flex w-full flex-col overflow-hidden border border-deepBlue/10 bg-white shadow-[0_28px_90px_-20px_rgba(15,23,42,0.45)] outline-none',
+                // `isolate`: the sticky header / footer layers stay clipped by the rounded corners (Chromium can paint a composited
+                // child past an `overflow-hidden` radius on a transformed parent); they also take the panel's radius themselves.
+                'isolate flex w-full flex-col overflow-hidden border border-deepBlue/10 bg-white shadow-[0_28px_90px_-20px_rgba(15,23,42,0.45)] outline-none',
                 // Mobile: almost the whole screen. From the small breakpoint up: a centered card sized by its content.
                 'h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] rounded-2xl sm:h-auto sm:max-h-[94dvh] sm:rounded-3xl',
                 SIZES[size],
                 // A body that lays itself out (its own scroll area and sticky footer) needs a definite height to fill.
-                !scrollBody && 'sm:h-[94dvh]',
+                (!scrollBody || fixedHeight) && 'sm:h-[94dvh]',
+                centerInContent && 'max-w-full',
               )}
             >
-              <header className="sticky top-0 z-10 flex flex-none items-start gap-3 border-b border-deepBlue/[0.08] bg-white px-4 py-3.5 sm:px-6 sm:py-4">
+              <header
+                className={cn(
+                  'sticky top-0 z-10 flex flex-none items-start gap-3 rounded-t-[inherit] border-b border-deepBlue/[0.08] bg-white px-4 sm:px-6 sm:py-4',
+                  compactMobileHeader ? 'pb-0 pt-2.5' : 'py-3.5',
+                )}
+                data-compact-mobile={compactMobileHeader || undefined}
+              >
                 {leading ? <div className="flex-none">{leading}</div> : null}
                 <div className="min-w-0 flex-1 text-right">
-                  {eyebrow ? <p className="text-[11px] font-black text-deepBlue/50">{eyebrow}</p> : null}
-                  <h2 id={titleId} className={cn('break-words text-lg font-black leading-snug text-deepBlue sm:text-xl', eyebrow ? 'mt-0.5' : null)}>
+                  {eyebrow ? <p className={cn('text-[11px] font-black text-deepBlue/50', compactMobileHeader && 'hidden sm:block')}>{eyebrow}</p> : null}
+                  <h2
+                    id={titleId}
+                    title={compactMobileHeader && typeof title === 'string' ? title : undefined}
+                    className={cn(
+                      'font-black leading-snug text-deepBlue sm:text-xl',
+                      compactMobileHeader ? 'truncate text-base sm:whitespace-normal sm:break-words' : 'break-words text-lg',
+                      eyebrow ? (compactMobileHeader ? 'sm:mt-0.5' : 'mt-0.5') : null,
+                    )}
+                  >
                     {title}
                   </h2>
                   {subtitle ? <p className="mt-0.5 text-[12px] font-semibold text-deepBlue/55">{subtitle}</p> : null}
-                  {headerExtra ? <div className="mt-2">{headerExtra}</div> : null}
+                  {headerExtra ? <div className={compactMobileHeader ? 'mt-1.5 sm:mt-2' : 'mt-2'}>{headerExtra}</div> : null}
                 </div>
                 {headerActions ? <div className="flex flex-none items-center gap-2">{headerActions}</div> : null}
                 <button
@@ -311,7 +351,7 @@ export function CenteredDialog({
                 {children}
               </div>
 
-              {footer ? <footer className="flex-none border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
+              {footer ? <footer className="flex-none rounded-b-[inherit] border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
             </motion.div>
           </div>
 

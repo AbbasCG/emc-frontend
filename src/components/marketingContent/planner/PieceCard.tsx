@@ -1,15 +1,27 @@
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Loader2 } from 'lucide-react'
 import { PIECE_TYPE_LABELS, STAGE_LABELS, nextManualStage, type ManualStage, type Piece } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
 import { PersonName, PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
-import { PLATFORM_ORDER } from '../contentDisplay'
-import { pieceHref } from './plannerHelpers'
+import { formatDay, PLATFORM_ORDER } from '../contentDisplay'
+import { cardDate, pieceHref } from './plannerHelpers'
+
+/** Space on a link does nothing by default; on the card it opens it, like Enter. */
+function openOnSpace(e: KeyboardEvent<HTMLAnchorElement>) {
+  if (e.key === ' ') {
+    e.preventDefault()
+    e.currentTarget.click()
+  }
+}
 
 /**
- * One piece in the planner (kanban column, list row, calendar «غير مجدولة»). The title is the link that opens the card; the
- * «الخطوة التالية» button is shown only when the server allows that move for this viewer (`can.move`).
+ * One piece in the planner (kanban column, list row, calendar «غير مجدولة»). The WHOLE card opens the piece: the title link is
+ * stretched over the card (one link, one tab stop, Enter or Space opens it); the drag handle and «الخطوة التالية» sit above that
+ * layer, so they keep their own click and keyboard. The «الخطوة التالية» button is shown only when the server allows that move for
+ * this viewer (`can.move`).
+ *
+ * The date shown is `cardDate` (plannerHelpers); a piece with no date shows none.
  */
 export default function PieceCard({
   piece,
@@ -31,12 +43,14 @@ export default function PieceCard({
   const next = nextManualStage(piece)
   const canNext = next !== null && piece.can.move[next] === true
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
+  const date = cardDate(piece)
+  const day = date ? formatDay(date.iso) : ''
 
   return (
     <article
       aria-busy={moving || undefined}
       className={cn(
-        'rounded-2xl bg-white p-3 text-right shadow-emc-xs ring-1 ring-ink-100 transition',
+        'relative cursor-pointer rounded-2xl bg-white p-3 text-right shadow-emc-xs ring-1 ring-ink-100 transition hover:ring-brand-200 has-[a[data-piece-link]:focus-visible]:ring-2 has-[a[data-piece-link]:focus-visible]:ring-brand-600',
         piece.stage === 'cancelled' && 'opacity-70',
         className,
       )}
@@ -51,27 +65,39 @@ export default function PieceCard({
               to={pieceHref(piece.id, search)}
               state={{ fromPlanner: true }}
               data-piece-link={piece.id}
-              className="rounded-md emc-focus-ring hover:underline"
+              data-card-link=""
+              onKeyDown={openOnSpace}
+              // The whole card is a click target; a native link drag would fight the board's own drag (the handle).
+              draggable={false}
+              className="rounded-md outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline"
             >
               {piece.title || 'قطعة بلا عنوان'}
             </Link>
           </h3>
           {piece.campaign && <p className="mt-0.5 truncate text-[12px] font-bold text-ink-400">{piece.campaign.title}</p>}
         </div>
-        {dragHandle}
+        {dragHandle && <div className="relative z-10">{dragHandle}</div>}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {/* Above the card-wide link: the flags' and badges' tooltips stay reachable by the pointer. */}
+      <div className="relative z-10 mt-2 flex w-fit max-w-full flex-wrap items-center gap-1.5">
         {showStage && <StageChip stage={piece.stage} label={piece.stage_label} />}
         <PieceFlags onHold={piece.on_hold} holdReasons={piece.on_hold_reasons} late={piece.late} lateReasons={piece.late_reasons} compact />
       </div>
 
       {versions.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1" aria-label="المنصات">
+        <div className="relative z-10 mt-2 flex w-fit max-w-full flex-wrap gap-1" role="group" aria-label="المنصات">
           {versions.map((v) => (
             <PlatformMark key={v.id} platform={v.platform} muted={!v.is_active} />
           ))}
         </div>
+      )}
+
+      {date && day && (
+        <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-ink-500" data-testid="piece-card-date">
+          <CalendarDays size={13} aria-hidden="true" className="text-ink-400" />
+          {date.label}: {day}
+        </p>
       )}
 
       <div className="mt-2 flex items-end justify-between gap-2">
@@ -87,7 +113,7 @@ export default function PieceCard({
           onClick={() => onMove(piece, next)}
           disabled={moving}
           aria-label={`الخطوة التالية: نقل «${piece.title}» إلى ${STAGE_LABELS[next]}`}
-          className="mt-3 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-200 transition hover:bg-brand-50 disabled:opacity-60 emc-focus-ring"
+          className="relative z-10 mt-3 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-200 transition hover:bg-brand-50 disabled:opacity-60 emc-focus-ring"
         >
           {moving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
           الخطوة التالية: {STAGE_LABELS[next]}

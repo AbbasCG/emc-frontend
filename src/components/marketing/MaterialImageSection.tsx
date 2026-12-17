@@ -123,7 +123,9 @@ export default function MaterialImageSection({ item, canManageImages, onUploaded
             type="file"
             accept={MATERIAL_IMAGE_ACCEPT}
             className="sr-only"
-            aria-label={item.image_url ? 'استبدال الصورة' : 'رفع صورة'}
+            // The visible button opens this picker; the field has its own name and stays out of the Tab order (one control, one name).
+            tabIndex={-1}
+            aria-label="ملف الصورة الجديدة"
             onChange={(e) => choose(e.target.files?.[0])}
             disabled={saving}
           />
