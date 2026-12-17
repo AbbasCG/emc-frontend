@@ -138,6 +138,8 @@ export type CourseDetailViewProps = {
   joinPanel?: ReactNode
   /** What follows the main grid (the path upsell, related courses). */
   afterBody?: ReactNode
+  /** The server refused a checkout because the program has ended: the page closes every register action. */
+  onProgramEnded?: (message: string) => void
 }
 
 /**
@@ -159,6 +161,7 @@ export default function CourseDetailView({
   banner,
   joinPanel,
   afterBody,
+  onProgramEnded,
 }: CourseDetailViewProps) {
   const { t, i18n } = useTranslation()
   const { dir } = useLanguage()
@@ -292,7 +295,7 @@ export default function CourseDetailView({
         )}
       </div>
       <div className="space-y-3 p-4 sm:p-5">
-        <PublicDetailCtaButton cta={enrollCta} className="w-full justify-center" />
+        <PublicDetailCtaButton cta={enrollCta} className="w-full justify-center" onProgramEnded={onProgramEnded} />
         {enrollCta.message && (
           <AppAlert type={enrollCta.disabled ? 'info' : 'error'} title={enrollCta.message} />
         )}
@@ -336,6 +339,7 @@ export default function CourseDetailView({
           <PublicDetailCtaButton
             cta={enrollCta}
             size="lg"
+            onProgramEnded={onProgramEnded}
           />
         }
       />

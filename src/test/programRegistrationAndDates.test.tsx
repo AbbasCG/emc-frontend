@@ -28,11 +28,21 @@ describe('programRegistrationClosedReason: the one register rule of cards and de
     expect(isProgramRegistrationClosed({ status: 'live', registrationOpen: undefined })).toBe(false)
   })
 
-  it('the course page CTA follows it: an ended course is «انتهت الدورة» even with registration_open on', () => {
+  it('the course page CTA follows it: an ended course is closed «التسجيل مغلق — انتهى البرنامج» even with registration_open on', () => {
     const cta = resolveCourseEnrollCta({
       registrationOpen: true, seatsFull: false, alreadyEnrolled: false, isAuthenticated: false, courseSlug: 'x', courseId: 1, isEnded: true,
     })
+    expect(cta).toMatchObject({ label: 'التسجيل مغلق — انتهى البرنامج', disabled: true, programEnded: true })
+    expect(cta.href).toBeUndefined()
+    expect(cta.checkout).toBeUndefined()
+  })
+
+  it('an enrolled learner of an ended course keeps «انتهت الدورة» (not a registration action)', () => {
+    const cta = resolveCourseEnrollCta({
+      registrationOpen: true, seatsFull: false, alreadyEnrolled: true, isAuthenticated: true, courseSlug: 'x', courseId: 1, isEnded: true,
+    })
     expect(cta).toMatchObject({ label: 'انتهت الدورة', disabled: true })
+    expect(cta.programEnded).toBeUndefined()
   })
 })
 

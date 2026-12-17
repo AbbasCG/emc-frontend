@@ -78,6 +78,8 @@ export default function CourseDetails() {
   const [wishlisted, setWishlisted] = useState(false)
   /** The route slug the shown course was loaded for (an older answer never moves the address). */
   const [loadedForSlug, setLoadedForSlug] = useState<string | undefined>(undefined)
+  /** The server refused a checkout because the program has ended (422 program_ended): every register action closes. */
+  const [serverEnded, setServerEnded] = useState(false)
 
   // Re-arm the loading/error state during render when the route slug changes (react.dev
   // "adjusting state when a prop changes"), so the fetch effect below never writes state
@@ -85,6 +87,7 @@ export default function CourseDetails() {
   const [seenSlug, setSeenSlug] = useState(slug)
   if (seenSlug !== slug) {
     setSeenSlug(slug)
+    setServerEnded(false)
     if (slug) {
       setIsLoading(true)
       setError('')
@@ -358,7 +361,7 @@ export default function CourseDetails() {
     publicSection: section,
     enrollLabel: t(section === 'workshops' ? 'courseDetailsPage.enrollAction.workshop' : 'courseDetailsPage.enrollAction.course'),
     courseId: course.id,
-    isEnded: derived.isEnded,
+    isEnded: derived.isEnded || serverEnded,
     isPartOfLearningPath,
     learningPathSlug,
     isPaid: Boolean(courseX2.is_paid),
@@ -384,6 +387,7 @@ export default function CourseDetails() {
       course={course}
       derived={derived}
       enrollCta={enrollCta}
+      onProgramEnded={() => setServerEnded(true)}
       viewerTimezone={user?.timezone}
       wishlisted={wishlisted}
       onToggleWishlist={toggleWishlist}

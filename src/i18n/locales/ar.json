@@ -1988,6 +1988,9 @@
       "enrollPath": "سجّل في المسار"
     }
   },
+  "programRegistration": {
+    "endedClosed": "التسجيل مغلق — انتهى البرنامج"
+  },
   "workshopDetailsPage": {
     "shareFallbackTitle": "ورشة من EMC",
     "linkCopied": "تم نسخ الرابط",

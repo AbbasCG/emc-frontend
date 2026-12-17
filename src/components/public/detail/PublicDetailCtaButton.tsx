@@ -7,12 +7,18 @@ import toast from '@/lib/toast'
 import { initiateCheckout, validateCoupon, type CouponPricingPreview } from '@/api/checkoutApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { formatEuro } from '@/utils/currency'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programEndedErrorMessage } from '@/utils/programRegistration'
 
 type Props = {
   cta: PublicEnrollCta
   onScrollToEnroll?: () => void
   size?: 'md' | 'lg'
   className?: string
+  /**
+   * The server refused the checkout because the program has ended (422 program_ended, the page stayed open across the end): the
+   * page switches every register action to the closed state. This button closes itself either way.
+   */
+  onProgramEnded?: (message: string) => void
 }
 
 const sizeCls = {
@@ -124,10 +130,22 @@ export default function PublicDetailCtaButton({
   onScrollToEnroll,
   size = 'md',
   className = '',
+  onProgramEnded,
 }: Props) {
   const [checkingOut, setCheckingOut] = useState(false)
   const [coupon, setCoupon] = useState<CouponPricingPreview | null>(null)
-  const cls = `inline-flex w-full items-center justify-center gap-2 font-black transition sm:w-auto ${sizeCls[size]} ${variantCls[cta.variant]} ${className}`
+  const [serverEnded, setServerEnded] = useState(false)
+  const ended = serverEnded || (cta.disabled && cta.programEnded === true)
+  const cls = `inline-flex w-full items-center justify-center gap-2 font-black transition sm:w-auto ${sizeCls[size]} ${variantCls[ended ? 'muted' : cta.variant]} ${className}`
+
+  // an ended program: the register action stays in its place, closed (not clickable), whatever registration_open says
+  if (ended) {
+    return (
+      <button type="button" disabled aria-disabled="true" data-testid="enroll-cta-closed-ended" className={cls}>
+        {serverEnded || !cta.label ? PROGRAM_ENDED_REGISTRATION_LABEL_AR : cta.label}
+      </button>
+    )
+  }
 
   if (cta.disabled) {
     return <span className={cls}>{cta.label}</span>
@@ -148,6 +166,14 @@ export default function PublicDetailCtaButton({
           window.location.href = result.checkout_url
         }
       } catch (err) {
+        const endedMessage = programEndedErrorMessage(err)
+        if (endedMessage) {
+          toast.error(endedMessage)
+          setCheckingOut(false)
+          setServerEnded(true)
+          onProgramEnded?.(endedMessage)
+          return
+        }
         // Single toast with the backend's actual reason (e.g. "already
         // enrolled" vs. "payment gateway unavailable") — initiateCheckout
         // sets skipErrorToast so the global interceptor doesn't also fire.

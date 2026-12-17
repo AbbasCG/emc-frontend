@@ -2,7 +2,7 @@ import { programPublicPath, type PublicSection, learningPathPublicPath } from '@
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { enrollActionLabel } from '@/utils/enrollmentRedirect'
-import { programRegistrationClosedReason } from '@/utils/programRegistration'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programRegistrationClosedReason } from '@/utils/programRegistration'
 import type { EnrollIntent } from '@/lib/enrollIntent'
 import type { StudentCourseAccess } from '@/api/studentApi'
 
@@ -26,6 +26,8 @@ export type PublicEnrollCta = {
    * the modal (and for plain-link rendering).
    */
   enrollIntent?: EnrollIntent
+  /** The register action of an ENDED program: closed whatever registration_open says (rendered as a disabled button). */
+  programEnded?: boolean
 }
 
 const RESUME_PAYMENT_FALLBACK_HREF = '/dashboard/student/registrations'
@@ -169,7 +171,9 @@ export function resolveCourseEnrollCta(input: {
   // the one rule of cards and detail pages: ended, then registration closed, then no seat left
   const closedReason = programRegistrationClosedReason({ ended: isEnded, registrationOpen, seatsFull })
   if (closedReason === 'ended') {
-    return { label: 'انتهت الدورة', disabled: true, variant: 'muted' }
+    // an enrolled learner keeps today's «انتهت الدورة»; anyone else sees the closed register action (the server refuses it too)
+    if (alreadyEnrolled) return { label: 'انتهت الدورة', disabled: true, variant: 'muted' }
+    return { label: PROGRAM_ENDED_REGISTRATION_LABEL_AR, disabled: true, variant: 'muted', programEnded: true }
   }
   if (closedReason === 'closed') {
     return { label: 'التسجيل مغلق', disabled: true, variant: 'muted' }

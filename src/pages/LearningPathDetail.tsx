@@ -24,6 +24,14 @@ import { absolutePublicUrl, learningPathPublicPath } from '@/utils/programLinks'
 import toast from '@/lib/toast'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { captureViaVisit } from '@/api/sourceClaimsApi'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
+import {
+  PROGRAM_ENDED_ERROR_CODE,
+  PROGRAM_ENDED_REGISTRATION_LABEL_AR,
+  programEndedErrorMessage,
+  programRegistrationClosedReason,
+} from '@/utils/programRegistration'
 
 /**
  * EMC-WEB-001 §6.2 — the track detail template.
@@ -55,6 +63,9 @@ export default function LearningPathDetail() {
   const [enrollStatus, setEnrollStatus] = useState<EnrollmentStatus>({ enrolled: false, enrollment: null })
   const [enrolling, setEnrolling] = useState(false)
   const [enrollMsg, setEnrollMsg] = useState<string | null>(null)
+  /** The server refused the enrolment because the path has ended (422 program_ended, e.g. the page stayed open across the end). */
+  const [serverEnded, setServerEnded] = useState(false)
+  const nowMs = useScheduleNow()
 
   // Re-arm the loading state during render when the route slug changes (react.dev
   // "adjusting state when a prop changes"). On mount the effect only re-set the already
@@ -62,6 +73,7 @@ export default function LearningPathDetail() {
   const [seenSlug, setSeenSlug] = useState(slug)
   if (seenSlug !== slug) {
     setSeenSlug(slug)
+    setServerEnded(false)
     if (slug) setLoading(true)
   }
 
@@ -114,8 +126,11 @@ export default function LearningPathDetail() {
     }
   }, [slug, user])
 
+  // an ended path (its schedule, or the server's refusal) is closed whatever enrollment_open says: the one rule of every program
+  const pathEnded = serverEnded || (path != null && resolveProgramSchedule(path, nowMs).status === 'ended')
+
   const handleEnroll = async () => {
-    if (!slug) return
+    if (!slug || pathEnded) return
     trackFunnelEvent('path_enroll_click', { slug })
     if (!user) {
       // In-context QuickJoin (3 fields, auto-enroll) — /login only if the host is absent.
@@ -143,6 +158,11 @@ export default function LearningPathDetail() {
           window.location.assign(checkout.checkout_url)
           return
         }
+        if (checkout.code === PROGRAM_ENDED_ERROR_CODE) {
+          setServerEnded(true)
+          setEnrollMsg(checkout.message?.trim() || PROGRAM_ENDED_REGISTRATION_LABEL_AR)
+          return
+        }
         setEnrollMsg(checkout.message ?? 'تعذر فتح بوابة الدفع. حاول مجدداً.')
         return
       }
@@ -157,6 +177,12 @@ export default function LearningPathDetail() {
         setEnrollMsg(result.message ?? 'فشل التسجيل. حاول مجدداً.')
       }
     } catch (error) {
+      const endedMessage = programEndedErrorMessage(error)
+      if (endedMessage) {
+        setServerEnded(true)
+        setEnrollMsg(endedMessage)
+        return
+      }
       const message = axios.isAxiosError(error) && error.response?.data?.message
       setEnrollMsg(typeof message === 'string' ? message : 'تعذر إكمال التسجيل. حاول مجدداً.')
     } finally {
@@ -175,7 +201,8 @@ export default function LearningPathDetail() {
   if (!path) return null
 
   const enrolledHref = `/dashboard/student/learning-paths/${path.id}`
-  const enrollDisabled = enrolling || !path.enrollment_open
+  const closedReason = programRegistrationClosedReason({ ended: pathEnded, registrationOpen: path.enrollment_open })
+  const enrollDisabled = enrolling || closedReason != null
 
   /** «مشاركة»: the path's own address (`/learning-paths/{slug}`, never this tab's query), by the system share sheet or the clipboard. */
   async function handleShare() {
@@ -223,11 +250,15 @@ export default function LearningPathDetail() {
         type="button"
         onClick={() => void handleEnroll()}
         disabled={enrollDisabled}
+        aria-disabled={enrollDisabled || undefined}
+        data-testid={closedReason === 'ended' ? 'path-register-closed-ended' : undefined}
         className={`inline-flex items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3.5 text-center font-black text-white transition duration-200 hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       >
         {enrolling ?
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-        : !path.enrollment_open ?
+        : closedReason === 'ended' ?
+          PROGRAM_ENDED_REGISTRATION_LABEL_AR
+        : closedReason != null ?
           closedLabel
         : !user ?
           guestLabel
@@ -236,7 +267,8 @@ export default function LearningPathDetail() {
 
   return (
     <LearningPathDetailView
-      path={path}
+      // an ended path never reads «تسجيل مفتوح» (its labels follow enrollment_open)
+      path={pathEnded && path.enrollment_open ? { ...path, enrollment_open: false } : path}
       renderEnrollAction={renderEnrollAction}
       enrollMsg={enrollMsg}
       onShare={() => void handleShare()}

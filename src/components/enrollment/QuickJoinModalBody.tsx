@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { getApiErrorMessage, getInstructorConflictMessage, getLaravelFieldErrors, withArabicValidationMessages } from '@/api/apiErrors'
+import { programEndedErrorMessage } from '@/utils/programRegistration'
 import { checkoutLearningPath, enrollInLearningPath } from '@/api/learningPathsApi'
 import { submitCourseRegistration } from '@/api/registrationsApi'
 import CountrySelector, { COUNTRIES, type Country } from '@/components/ui/CountrySelector'
@@ -185,7 +186,8 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
           markSuccess()
           return
         }
-        const conflict = getInstructorConflictMessage(err)
+        // the program ended (422 program_ended) or the account teaches it: the server's words, never the generic partial state
+        const conflict = programEndedErrorMessage(err) ?? getInstructorConflictMessage(err)
         if (conflict) {
           setConflictMessage(conflict)
           setPhase('conflict')
@@ -219,7 +221,7 @@ export default function QuickJoinModalBody({ intent, onClose }: Props) {
       setPartialHref(learningPathPublicPath(intent))
       setPhase('partial')
     } catch (err) {
-      const conflict = getInstructorConflictMessage(err)
+      const conflict = programEndedErrorMessage(err) ?? getInstructorConflictMessage(err)
       if (conflict) {
         setConflictMessage(conflict)
         setPhase('conflict')

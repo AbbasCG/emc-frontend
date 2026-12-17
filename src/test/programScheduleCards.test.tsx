@@ -139,7 +139,7 @@ function course(over: Partial<CourseItem> = {}): CourseItem {
 }
 
 const renderCard = (c: CourseItem) => render(<MemoryRouter><CourseCard course={c} /></MemoryRouter>)
-const registerButton = () => screen.getByRole('button', { name: 'سجل الآن' })
+const registerButton = () => screen.getByTestId('course-card-register')
 
 describe('CourseCard: the register button — closed when ended, when registration is closed, or when full', () => {
   beforeEach(() => {
@@ -208,11 +208,14 @@ describe('the /workshops card: an ended workshop never offers registration', () 
 
   const renderWs = (w: PublicWorkshop) => render(<MemoryRouter><WorkshopListCard workshop={w} nowMs={Date.now()} /></MemoryRouter>)
 
-  it('ended + registration_open true → «ended», no register button', () => {
+  it('ended + registration_open true → «ended» badge, the register action closed «التسجيل مغلق — انتهى البرنامج»', () => {
     renderWs(ws(1, '2026-12-01T18:00:00Z', '2026-12-01T20:00:00Z', { schedule_status: 'ended', registration_open: true }))
     expect(screen.getByTestId('workshop-schedule-badge')).toHaveAttribute('data-status', 'ended')
-    expect(screen.getAllByText('workshopsPage.card.ended').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('workshop-schedule-badge')).toHaveTextContent('workshopsPage.card.ended')
     expect(screen.queryByText('workshopsPage.card.register')).toBeNull()
+    const closed = screen.getByRole('button', { name: 'programRegistration.endedClosed' })
+    expect(closed).toBeDisabled()
+    expect(closed).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('a coming workshop with closed registration keeps its «قادمة» badge and no register button', () => {

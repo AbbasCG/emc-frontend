@@ -36,3 +36,34 @@ export function programRegistrationClosedReason(input: {
 export function isProgramRegistrationClosed(input: Parameters<typeof programRegistrationClosedReason>[0]): boolean {
   return programRegistrationClosedReason(input) != null
 }
+
+/**
+ * The one label of every register / enrol / checkout button of an ENDED program (cards, detail pages, enrolment cards, checkout):
+ * the server refuses any new registration once the program is over (422 `program_ended`), whatever registration_open says. The
+ * status badge («منتهية» / «الورشة منتهية») stays where it is; only the button says this and is disabled. Pages translated with
+ * i18n read `programRegistration.endedClosed` (the same Arabic text in ar.json).
+ */
+export const PROGRAM_ENDED_REGISTRATION_LABEL_AR = 'التسجيل مغلق — انتهى البرنامج'
+
+/** The server's code when a registration / checkout is refused because the program has ended. */
+export const PROGRAM_ENDED_ERROR_CODE = 'program_ended'
+
+type ErrorWithResponse = { response?: { status?: number; data?: unknown } }
+
+/**
+ * The server refused the registration because the program has ended (422 `program_ended`, e.g. the page stayed open across the
+ * end time): its Arabic message (message_ar, then message), or the closed label; null for any other error.
+ */
+export function programEndedErrorMessage(err: unknown): string | null {
+  if (!err || typeof err !== 'object') return null
+  const res = (err as ErrorWithResponse).response
+  if (!res || res.status !== 422) return null
+  const data = res.data
+  if (!data || typeof data !== 'object') return null
+  const body = data as { code?: unknown; error_code?: unknown; message?: unknown; message_ar?: unknown }
+  if (body.code !== PROGRAM_ENDED_ERROR_CODE && body.error_code !== PROGRAM_ENDED_ERROR_CODE) return null
+  for (const m of [body.message_ar, body.message]) {
+    if (typeof m === 'string' && m.trim() !== '') return m.trim()
+  }
+  return PROGRAM_ENDED_REGISTRATION_LABEL_AR
+}

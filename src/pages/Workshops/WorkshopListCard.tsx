@@ -244,9 +244,15 @@ export default function WorkshopListCard({ workshop, index = 0, nowMs: pageNowMs
               <ArrowLeftIcon size={14} />
             </Link>
             {canRegister ? null : isEnded ? (
-              <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-500">
-                {t('workshopsPage.card.ended')}
-              </span>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                data-testid="workshop-card-register-closed"
+                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-500"
+              >
+                {t('programRegistration.endedClosed')}
+              </button>
             ) : (
               <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-400">
                 {t('workshopsPage.card.soldOut')}

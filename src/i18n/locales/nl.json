@@ -1994,6 +1994,9 @@
       "enrollPath": "Inschrijven voor leerpad"
     }
   },
+  "programRegistration": {
+    "endedClosed": "Inschrijving gesloten — het programma is afgelopen"
+  },
   "workshopDetailsPage": {
     "shareFallbackTitle": "EMC Workshop",
     "linkCopied": "Link gekopieerd",

@@ -36,6 +36,7 @@ export default function PublicMobileEnrollBar({
           <button
             type="button"
             disabled={disabled}
+            aria-disabled={disabled || undefined}
             onClick={onAction}
             className="inline-flex h-12 min-w-[9rem] flex-1 items-center justify-center rounded-xl bg-customOrange px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
           >

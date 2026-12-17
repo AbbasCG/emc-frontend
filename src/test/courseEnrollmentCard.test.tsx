@@ -317,6 +317,33 @@ describe('CourseEnrollmentCard — ended course', () => {
     expect(screen.getByText('انتهت')).toBeInTheDocument()
     expect(screen.getByText(ENDED_COURSE_DETAIL_MESSAGE)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'سجّل الدخول لإكمال التسجيل' })).not.toBeInTheDocument()
+    const closed = screen.getByRole('button', { name: 'التسجيل مغلق — انتهى البرنامج' })
+    expect(closed).toBeDisabled()
+    expect(closed).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('an enrolled learner of an ended program keeps the explanation only (no register action)', () => {
+    renderCard({ course: course({ is_ended: true }), alreadyEnrolled: true })
+
+    expect(screen.getByText(ENDED_COURSE_DETAIL_MESSAGE)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'التسجيل مغلق — انتهى البرنامج' })).not.toBeInTheDocument()
+  })
+
+  it('a 422 program_ended (the page stayed open across the end) shows the server message and closes the action', async () => {
+    const user = userEvent.setup()
+    mockSubmitCourseRegistration.mockRejectedValue(
+      axiosErr(422, { code: 'program_ended', message: 'انتهى هذا البرنامج ولا يقبل تسجيلات جديدة.' }),
+    )
+    signInAsStudent()
+    renderCard()
+
+    await user.click(await screen.findByRole('button', { name: /الالتحاق بالدورة/ }))
+
+    expect(await screen.findByText('انتهى هذا البرنامج ولا يقبل تسجيلات جديدة.')).toBeInTheDocument()
+    expect(toastError).toHaveBeenCalledWith('انتهى هذا البرنامج ولا يقبل تسجيلات جديدة.')
+    expect(screen.getByRole('button', { name: 'التسجيل مغلق — انتهى البرنامج' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /الالتحاق بالدورة/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('تعذّر إتمام التسجيل.')).not.toBeInTheDocument()
   })
 
   it('has no axe violations in the ended state', async () => {
