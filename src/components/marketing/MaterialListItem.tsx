@@ -1,6 +1,7 @@
+import { useId } from 'react'
 import { CalendarDays, ChevronLeft, Copy, ImageIcon } from 'lucide-react'
 import type { MaterialItem, MaterialLink } from '@/api/marketingMaterialsApi'
-import { PlatformName } from '@/components/marketingContent/ContentBits'
+import { PlatformMark } from '@/components/marketingContent/ContentBits'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -18,7 +19,12 @@ type Props = {
 /** The platform links already created for the item (the list answer carries them; the detail keeps the row in step). */
 const createdLinks = (item: MaterialItem): MaterialLink[] => item.links.filter((l) => (l.exists ?? Boolean(l.code)) && Boolean(l.url))
 
-function LinkLine({ link }: { link: MaterialLink }) {
+/**
+ * One created link as a small chip: logo, platform name, copy icon. A click copies the FULL registration address. The address is
+ * previewed on hover or keyboard focus (and is the chip's accessible description); the card's detail window shows it in full. A paused
+ * link keeps its chip, muted with «موقوف», and cannot be copied.
+ */
+function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: string }) {
   const active = link.active !== false
   const url = link.url as string
   const copy = async () => {
@@ -26,54 +32,69 @@ function LinkLine({ link }: { link: MaterialLink }) {
     else errorToast('تعذّر النسخ. انسخ الرابط يدويًا.')
   }
 
-  return (
-    <li className="min-w-0" data-testid={`material-card-link-${link.platform}`}>
-      <div className="flex min-h-8 items-center gap-2">
-        <PlatformName platform={link.platform} label={link.platform_label} className="min-w-0 flex-1 truncate text-[12px] font-black text-deepBlue" />
-        <span
-          className={cn(
-            'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black ring-1',
-            active ? 'bg-success/10 text-success ring-success/30' : 'bg-ink-50 text-ink-500 ring-ink-200',
-          )}
+  if (!active) {
+    return (
+      // A disabled button gets no pointer events in every browser, so the paused tooltip sits on its wrapper.
+      <li className="relative z-10" title="الرابط موقوف، لا يمكن نسخه" data-testid={`material-card-link-${link.platform}`}>
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          aria-label={`رابط التسجيل موقوف — ${link.platform_label}`}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink-50 px-2 text-[12px] font-black text-ink-400 ring-1 ring-ink-100"
         >
-          {active ? 'مفعّل' : 'موقوف'}
-        </span>
-        {active && (
-          // Above the card's stretched «open» button (z-10), so it copies without opening the item.
-          <button
-            type="button"
-            onClick={() => void copy()}
-            aria-label={`نسخ رابط ${link.platform_label}`}
-            className="relative z-10 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
-          >
-            <Copy size={14} strokeWidth={1.8} aria-hidden="true" />
-            نسخ الرابط
-          </button>
-        )}
-      </div>
-      {/* One line, cut visually; the full address is in the tooltip (above the stretched button) and is what the button copies. */}
-      <p dir="ltr" title={url} className={cn('relative z-10 truncate text-left font-latin text-[11px] font-semibold', active ? 'text-ink-500' : 'text-ink-400 line-through')}>
+          <PlatformMark platform={link.platform} muted decorative className="size-4 rounded-[4px]" />
+          {link.platform_label}
+          <span className="rounded-full bg-white px-1.5 py-px text-[10px] font-black text-ink-500 ring-1 ring-ink-200">موقوف</span>
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    // Above the card's stretched «open» button (z-10), so a click copies without opening the item.
+    <li className="group/chip relative z-10" data-testid={`material-card-link-${link.platform}`}>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label={`نسخ رابط التسجيل — ${link.platform_label}`}
+        aria-describedby={describedBy}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-white px-2 text-[12px] font-black text-deepBlue ring-1 ring-ink-200 transition-colors hover:bg-brand-50 hover:ring-brand-200 emc-focus-ring"
+      >
+        <PlatformMark platform={link.platform} decorative className="size-4 rounded-[4px]" />
+        {link.platform_label}
+        <Copy size={14} strokeWidth={1.8} className="text-ink-400 group-hover/chip:text-brand-700" aria-hidden="true" />
+      </button>
+      {/* Anchored by the chip's right edge (physical `right-0`: the address itself is `dir="ltr"`, so `start-0` would flip to the
+          left) and opening toward the card's inside, never under the sidebar. */}
+      <span
+        id={describedBy}
+        role="tooltip"
+        dir="ltr"
+        className="pointer-events-none invisible absolute right-0 top-full z-20 mt-1 w-max max-w-[min(20rem,80vw)] break-all rounded-lg bg-navy px-2 py-1 text-left font-latin text-[11px] font-semibold text-white opacity-0 shadow-emc-xs transition-opacity group-focus-within/chip:visible group-focus-within/chip:opacity-100 group-hover/chip:visible group-hover/chip:opacity-100"
+      >
         {url}
-      </p>
+      </span>
     </li>
   )
 }
 
 function Links({ item }: { item: MaterialItem }) {
+  const uid = useId()
   const links = createdLinks(item)
   if (!item.can_have_links && links.length === 0) return <p className="text-[11px] font-bold text-ink-400">{LINK_UNAVAILABLE_LABEL}</p>
-  if (links.length === 0) return <p className="text-[11px] font-bold text-ink-400">لا روابط تسجيل للمنصات بعد</p>
+  if (links.length === 0) return <p className="text-[11px] font-bold text-ink-400">لا توجد روابط بعد</p>
 
   return (
-    <ul aria-label={`روابط التسجيل: ${item.title}`} className="space-y-2">
-      {links.map((l) => <LinkLine key={l.platform} link={l} />)}
+    <ul aria-label={`روابط التسجيل: ${item.title}`} className="flex flex-wrap gap-1.5">
+      {links.map((l) => <LinkChip key={l.platform} link={l} describedBy={`${uid}-${l.platform}`} />)}
     </ul>
   )
 }
 
 /**
  * One item of «مواد النشر والروابط»: thumbnail, type, registration state, title, approved date, and the registration links already
- * made for it (platform, «مفعّل» / «موقوف», «نسخ الرابط» for an active one). The title's button stretches over the card and opens the
+ * made for it as copy chips (a paused one muted with «موقوف»). The title's button stretches over the card and opens the
  * detail; the copy buttons sit above it and never open it.
  */
 export default function MaterialListItem({ item, onOpen, view = 'grid' }: Props) {

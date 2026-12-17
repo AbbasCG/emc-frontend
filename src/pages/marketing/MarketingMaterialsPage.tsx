@@ -33,9 +33,10 @@ function readView(): MaterialsView {
 
 /**
  * The grid follows the CONTENT width (not the viewport): a column is at least 18rem (or the whole width when narrower) and at least a
- * third of the row, so it is 1 column on a phone, 2 on a medium width and 3 at most on a wide one.
+ * third of the row, so it is 1 column on a phone, 2 on a medium width and 3 at most on a wide one. `items-start`: each card keeps
+ * its own height instead of stretching to the row's tallest.
  */
-const GRID = 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_1.5rem)/3)),1fr))]'
+const GRID = 'grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_1.5rem)/3)),1fr))]'
 
 const VIEWS: ReadonlyArray<{ id: MaterialsView; label: string; icon: typeof LayoutGrid }> = [
   { id: 'grid', label: 'شبكة', icon: LayoutGrid },
