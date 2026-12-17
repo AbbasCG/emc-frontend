@@ -89,7 +89,7 @@ export function DepartmentPageAccessPanel({
         catalog,
         eligible.member,
         'غير قابلة للإسناد كافتراضي لأعضاء الإدارة — بحسب تصنيف الخادم.',
-        'متاح لجميع المستخدمين المسجلين — لا يُدار من هنا.',
+        'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
       ),
     [catalog, eligible.member],
   )
@@ -100,7 +100,7 @@ export function DepartmentPageAccessPanel({
         catalog,
         eligible.leader,
         'غير قابلة للإسناد كإضافة للقائد — بحسب تصنيف الخادم.',
-        'متاح لجميع المستخدمين المسجلين — لا يُدار من هنا.',
+        'متاح لجميع المستخدمين المسجلين — يُغلق لدور كامل من تبويب «الأدوار».',
       ),
     [catalog, eligible.leader],
   )

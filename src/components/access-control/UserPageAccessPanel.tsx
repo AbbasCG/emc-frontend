@@ -3,6 +3,7 @@ import { RotateCcw, Save } from 'lucide-react'
 import {
   fetchUserPageAccessOverrides,
   saveUserPageAccessOverrides,
+  saveUserPageWithdrawals,
   splitOverrideStates,
   type EligiblePageEntry,
   type UserPageAccessState,
@@ -10,6 +11,7 @@ import {
 import { fetchPageAccessCatalog, type PageAccessCatalog } from '@/api/pageAccessCatalogApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { PageAccessScopeNotice, ProtectedAuthorityNotice } from '@/components/access-control/AccessBadges'
+import { OwnerWithdrawalEditor } from '@/components/access-control/OwnerWithdrawalEditor'
 import { PageAccessSelector } from '@/components/access-control/PageAccessSelector'
 import { buildSelectorRows, sameStateMap } from '@/components/access-control/selectorRows'
 import { ErrorPanel } from '@/pages/super-admin/crud/shared/States'
@@ -54,6 +56,7 @@ export function UserPageAccessPanel({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [forbidden, setForbidden] = useState(false)
+  const [withdrawal, setWithdrawal] = useState<{ withdrawn: string[] } | null>(null)
 
   const targetIsProtected = normalizeRole(userRole ?? null) === 'super_admin'
   const viewerIsSuperAdmin = normalizeRole(viewerRole ?? null) === 'super_admin'
@@ -70,6 +73,7 @@ export function UserPageAccessPanel({
       setGrantable(access.grantable)
       setSaved(access.overrides)
       setDraft(access.overrides)
+      setWithdrawal(access.canWithdraw ? { withdrawn: access.withdrawn } : null)
       setCatalog(cat)
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status
@@ -127,6 +131,21 @@ export function UserPageAccessPanel({
 
   if (error) {
     return <ErrorPanel title="تعذر تحميل استثناءات الوصول" hint={error} />
+  }
+
+  // Platform owner on another super_admin / tech_admin account: ordinary overrides do not narrow root authority, withdrawals do.
+  if (withdrawal && !loading) {
+    return (
+      <div dir="rtl" className="space-y-3 text-right rtl:text-right">
+        <OwnerWithdrawalEditor
+          key={userId}
+          catalog={catalog}
+          withdrawn={withdrawal.withdrawn}
+          subjectAr={`حساب «${userName}»`}
+          onSave={(keys) => saveUserPageWithdrawals(userId, saved, keys)}
+        />
+      </div>
+    )
   }
 
   return (

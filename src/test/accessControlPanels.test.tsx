@@ -17,13 +17,15 @@ const mockSaveDept = vi.fn()
 const mockFetchUser = vi.fn()
 const mockSaveUser = vi.fn()
 const mockFetchEffective = vi.fn()
+const mockSaveWithdrawals = vi.fn()
 
 vi.mock('@/api/accessControlApi', async () => {
   const actual = await vi.importActual<typeof import('@/api/accessControlApi')>('@/api/accessControlApi')
   return {
     ...actual,
     fetchRolePageAccess: (...a: unknown[]) => mockFetchRole(...a),
-    saveRolePageAccess: (...a: unknown[]) => mockSaveRole(...a),
+    saveRolePageAccessSettings: (...a: unknown[]) => mockSaveRole(...a),
+    saveUserPageWithdrawals: (...a: unknown[]) => mockSaveWithdrawals(...a),
     fetchDepartmentPageAccess: (...a: unknown[]) => mockFetchDept(...a),
     saveDepartmentPageAccess: (...a: unknown[]) => mockSaveDept(...a),
     fetchUserPageAccessOverrides: (...a: unknown[]) => mockFetchUser(...a),
@@ -72,6 +74,37 @@ const STRUCTURE = {
   delegatable: false,
 }
 
+/** The full-control fields of a role / user payload when nothing is excluded or withdrawable. */
+const NO_CONTROL = { baselineKeys: [] as string[], baselineExcluded: [] as string[], canWithdraw: false, withdrawn: [] as string[] }
+
+const MY_TASKS = {
+  key: 'operations.my_tasks',
+  labelAr: 'مهامي ومسؤولياتي',
+  category: 'operations' as const,
+  categoryLabelAr: 'العمليات',
+  riskLevel: 'SAFE_DELEGATABLE' as const,
+  departmentScoped: false,
+  delegatable: true,
+}
+
+/** A two-page catalog: one baseline page and one protected page. */
+const CATALOG = {
+  categories: [],
+  pages: [
+    { ...MY_TASKS, primaryRoute: '/dashboard/admin/tasks/my', routePatterns: [], authenticatedBaseline: true },
+    {
+      key: 'administration.email_settings',
+      labelAr: 'إعدادات البريد',
+      category: 'administration' as const,
+      categoryLabelAr: 'الإدارة',
+      riskLevel: 'SYSTEM_PROTECTED' as const,
+      primaryRoute: '/dashboard/super-admin/email-settings',
+      routePatterns: [],
+      authenticatedBaseline: false,
+    },
+  ],
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   // The catalog is optional context; the endpoints' own eligible sets drive the editors.
@@ -87,8 +120,9 @@ describe('RolePageAccessPanel', () => {
       role: { id: 6, name: 'finance_manager', displayName: 'مدير المالية', isSystem: false },
       pageDefaults: [],
       eligible: [WEEKLY],
+      ...NO_CONTROL,
     })
-    mockSaveRole.mockResolvedValue(['operations.weekly_reports'])
+    mockSaveRole.mockResolvedValue({ pageDefaults: ['operations.weekly_reports'], baselineExcluded: [], withdrawn: null })
 
     render(<RolePageAccessPanel roleId="finance_manager" roleLabelAr="مدير المالية" />)
 
@@ -103,7 +137,12 @@ describe('RolePageAccessPanel', () => {
 
     await u.click(screen.getByRole('button', { name: /حفظ/ }))
 
-    await waitFor(() => expect(mockSaveRole).toHaveBeenCalledWith('finance_manager', ['operations.weekly_reports']))
+    await waitFor(() =>
+      expect(mockSaveRole).toHaveBeenCalledWith('finance_manager', {
+        pageDefaults: ['operations.weekly_reports'],
+        baselineExcluded: [],
+      }),
+    )
     expect(successToast).toHaveBeenCalled()
   })
 
@@ -123,11 +162,110 @@ describe('RolePageAccessPanel', () => {
       role: { id: 1, name: 'x', displayName: 'x', isSystem: false },
       pageDefaults: [],
       eligible: [WEEKLY],
+      ...NO_CONTROL,
     })
 
     render(<RolePageAccessPanel roleId={1} roleLabelAr="x" />)
 
     await waitFor(() => expect(screen.getByText(/ظهور الصفحات والوصول إليها/)).toBeInTheDocument())
+  })
+})
+
+describe('RolePageAccessPanel — full control', () => {
+  it('shows a baseline page checked and switches it off for the whole role on save', async () => {
+    const u = userEvent.setup()
+    mockFetchCatalog.mockResolvedValue(CATALOG)
+    mockFetchRole.mockResolvedValue({
+      role: { id: 9, name: 'student', displayName: 'طالب', isSystem: true },
+      pageDefaults: [],
+      eligible: [MY_TASKS],
+      ...NO_CONTROL,
+      baselineKeys: ['operations.my_tasks'],
+    })
+    mockSaveRole.mockResolvedValue({ pageDefaults: [], baselineExcluded: ['operations.my_tasks'], withdrawn: null })
+
+    render(<RolePageAccessPanel roleId="student" roleLabelAr="طالب" />)
+
+    await waitFor(() => expect(screen.getByText('مهامي ومسؤولياتي')).toBeInTheDocument())
+    expect(screen.queryByText(/لا يُدار من هنا/)).not.toBeInTheDocument()
+    const box = within(screen.getByText('مهامي ومسؤولياتي').closest('li') ?? document.body).getAllByRole('checkbox')[0]
+    expect(box).toBeChecked()
+    expect(box).toBeEnabled()
+
+    await u.click(box)
+    await u.click(screen.getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() =>
+      expect(mockSaveRole).toHaveBeenCalledWith('student', { pageDefaults: [], baselineExcluded: ['operations.my_tasks'] }),
+    )
+  })
+
+  it('locks baseline rows on a root role for a non-owner instead of offering a switch that does nothing', async () => {
+    mockFetchCatalog.mockResolvedValue(CATALOG)
+    mockFetchRole.mockResolvedValue({
+      role: { id: 2, name: 'tech_admin', displayName: 'مدير تقني', isSystem: true },
+      pageDefaults: [],
+      eligible: [MY_TASKS],
+      ...NO_CONTROL,
+    })
+
+    render(<RolePageAccessPanel roleId="tech_admin" roleLabelAr="مدير تقني" />)
+
+    await waitFor(() => expect(screen.getByText('مهامي ومسؤولياتي')).toBeInTheDocument())
+    const row = screen.getByText('مهامي ومسؤولياتي').closest('li') ?? document.body
+    expect(within(row).getAllByRole('checkbox')[0]).toBeDisabled()
+    expect(within(row).getByText(/بصلاحية النظام الكاملة/)).toBeInTheDocument()
+    expect(screen.queryByTestId('owner-withdrawal-editor')).not.toBeInTheDocument()
+  })
+
+  it('gives the platform owner the withdrawal editor on a root role, protected pages included', async () => {
+    const u = userEvent.setup()
+    mockFetchCatalog.mockResolvedValue(CATALOG)
+    mockFetchRole.mockResolvedValue({
+      role: { id: 2, name: 'tech_admin', displayName: 'مدير تقني', isSystem: true },
+      pageDefaults: [],
+      eligible: [],
+      ...NO_CONTROL,
+      canWithdraw: true,
+    })
+    mockSaveRole.mockResolvedValue({ pageDefaults: [], baselineExcluded: [], withdrawn: ['administration.email_settings'] })
+
+    render(<RolePageAccessPanel roleId="tech_admin" roleLabelAr="مدير تقني" />)
+
+    await waitFor(() => expect(screen.getByTestId('owner-withdrawal-editor')).toBeInTheDocument())
+    const box = within(screen.getByText('إعدادات البريد').closest('li') ?? document.body).getAllByRole('checkbox')[0]
+    expect(box).toBeChecked()
+    expect(box).toBeEnabled()
+
+    await u.click(box)
+    await u.click(screen.getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() =>
+      expect(mockSaveRole).toHaveBeenCalledWith('tech_admin', { pageDefaults: [], withdrawn: ['administration.email_settings'] }),
+    )
+  })
+})
+
+describe('UserPageAccessPanel — platform owner', () => {
+  it('withdraws a page from another root account', async () => {
+    const u = userEvent.setup()
+    mockFetchCatalog.mockResolvedValue(CATALOG)
+    mockFetchUser.mockResolvedValue({
+      user: { id: 7, name: 'سارة', email: 's@example.test', role: 'tech_admin' },
+      overrides: {},
+      grantable: [],
+      canWithdraw: true,
+      withdrawn: [],
+    })
+    mockSaveWithdrawals.mockResolvedValue(['operations.my_tasks'])
+
+    render(<UserPageAccessPanel userId={7} userName="سارة" userRole="tech_admin" viewerRole="tech_admin" />)
+
+    await waitFor(() => expect(screen.getByTestId('owner-withdrawal-editor')).toBeInTheDocument())
+    await u.click(within(screen.getByText('مهامي ومسؤولياتي').closest('li') ?? document.body).getAllByRole('checkbox')[0])
+    await u.click(screen.getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() => expect(mockSaveWithdrawals).toHaveBeenCalledWith(7, {}, ['operations.my_tasks']))
   })
 })
 
