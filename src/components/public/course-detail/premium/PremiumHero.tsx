@@ -203,7 +203,9 @@ export default function PremiumHero({
           initial={{ opacity: 0, x: -20, scale: 0.98 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.06 }}
-          className="hidden shrink-0 flex-col gap-2 lg:flex lg:w-[400px] xl:w-[460px]"
+          // one element at every width: on phones it leads the hero (the cover is the first thing seen, whole, no crop), from lg it sits beside the text
+          className="order-first flex w-full max-w-xl shrink-0 flex-col gap-2 lg:order-none lg:w-[400px] lg:max-w-none xl:w-[460px]"
+          data-testid="detail-hero-cover"
         >
           <div className="group relative overflow-hidden rounded-2xl border border-white/12 ring-1 ring-white/5">
             <CoverImage

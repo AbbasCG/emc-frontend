@@ -90,6 +90,7 @@ const MIME_BY_EXT: Record<string, string> = {
   webp: 'image/webp',
   gif: 'image/gif',
   svg: 'image/svg+xml',
+  bmp: 'image/bmp',
 }
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -100,6 +101,8 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
   'image/svg+xml': 'svg',
+  'image/bmp': 'bmp',
+  'image/x-ms-bmp': 'bmp',
 }
 
 function isKind(raw: unknown): raw is ImageUploadKind {

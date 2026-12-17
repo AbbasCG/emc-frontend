@@ -40,6 +40,9 @@ import {
 import AnimatedSelect from '@/components/ui/AnimatedSelect'
 import ConsentCard from '@/components/forms/ConsentCard'
 
+/** The server rule for profile_photo is `image|max:3072`: every raster type Laravel's `image` rule accepts, not only the avatar set. */
+const VOLUNTEER_PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']
+
 const CUSTOM_JOB_TITLE_VALUE = '__custom__'
 const BIO_MAX_LENGTH = 500
 const EDUCATION_OPTIONS = EDUCATION_LEVELS.map((l) => ({ value: l.value, label: l.label }))
@@ -545,6 +548,7 @@ export default function VolunteerHrProfilePage() {
               onFileChange={(f) => set('profile_photo', f)}
               error={errors.profile_photo}
               compress="avatar"
+              extensions={VOLUNTEER_PHOTO_EXTENSIONS}
               hint="يمكن استخدام الصورة في الملف التعريفي بعد موافقتك."
               previewClassName="max-w-[12rem]"
             />

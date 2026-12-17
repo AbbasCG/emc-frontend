@@ -1,3 +1,4 @@
+import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
@@ -194,13 +195,23 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   )
 }
 
-function AssetUploader({ label, field, templateId, onUploaded }: {
+/** A template asset as stored (a public-disk path such as `certificates/templates/3/x.png`, or a full URL) → a URL to show it. */
+function certificateAssetUrl(path: string | null | undefined): string | null {
+  const s = path?.trim()
+  if (!s) return null
+  if (/^https?:\/\//i.test(s) || s.startsWith('/')) return resolvePublicAssetUrl(s)
+  return resolvePublicAssetUrl(s.startsWith('storage/') ? `/${s}` : `/storage/${s}`)
+}
+
+function AssetUploader({ label, field, templateId, savedPath, onUploaded }: {
   label: string
   field: 'logo_primary' | 'logo_secondary' | 'admin_sig_image' | 'program_sig_image' | 'official_stamp_image'
   templateId: number | null
+  /** the asset the template already has, shown as the current image */
+  savedPath: string | null | undefined
   onUploaded: (url: string, path: string) => void
 }) {
-  // the file just saved, shown whole (contained) so the admin sees the logo / signature as uploaded
+  // the file just saved (the server's own URL), shown whole (contained) so the admin sees the logo / signature as uploaded
   const [savedUrl, setSavedUrl] = useState<string | null>(null)
 
   return (
@@ -209,7 +220,7 @@ function AssetUploader({ label, field, templateId, onUploaded }: {
         kind="logo"
         label={label}
         name={field}
-        currentUrl={savedUrl}
+        currentUrl={savedUrl ?? certificateAssetUrl(savedPath)}
         disabled={!templateId}
         onUpload={async (file) => {
           if (!templateId) throw new Error('احفظ القالب أولًا ثم ارفع الصورة.')
@@ -410,9 +421,11 @@ export default function AdminCertificateDesignerPage() {
                     <Field label="Organization Name (EN)">
                       <SInput value={cfg.org_name_en} onChange={(v) => set('org_name_en', v)} dir="ltr" />
                     </Field>
+                    {/* the server writes logo_primary on the template itself; it is not part of the designer settings */}
                     <AssetUploader label="الشعار الرئيسي" field="logo_primary"
                       templateId={template?.id ?? null}
-                      onUploaded={(_, path) => set('admin_sig_image', path)} />
+                      savedPath={template?.logo_primary}
+                      onUploaded={(_, path) => setTemplate((t) => (t ? { ...t, logo_primary: path } : t))} />
                   </div>
                 </motion.div>
               )}
@@ -486,6 +499,7 @@ export default function AdminCertificateDesignerPage() {
                         </Field>
                         <AssetUploader label="صورة التوقيع" field="admin_sig_image"
                           templateId={template?.id ?? null}
+                          savedPath={cfg.admin_sig_image}
                           onUploaded={(_, path) => set('admin_sig_image', path)} />
                       </div>
                     )}
@@ -501,6 +515,7 @@ export default function AdminCertificateDesignerPage() {
                         </Field>
                         <AssetUploader label="صورة التوقيع (البرامج)" field="program_sig_image"
                           templateId={template?.id ?? null}
+                          savedPath={cfg.program_sig_image}
                           onUploaded={(_, path) => set('program_sig_image', path)} />
                       </div>
                     )}
@@ -510,6 +525,7 @@ export default function AdminCertificateDesignerPage() {
                       <div className="border-r-2 border-blue-400/20 pr-3">
                         <AssetUploader label="صورة الختم" field="official_stamp_image"
                           templateId={template?.id ?? null}
+                          savedPath={cfg.official_stamp_image}
                           onUploaded={(_, path) => set('official_stamp_image', path)} />
                       </div>
                     )}

@@ -1,3 +1,4 @@
+import { imageFileProblem } from '@/utils/imageUploadSpecs'
 import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -672,7 +673,6 @@ export function CourseProgramFormModal({
   const [instructorQuery, setInstructorQuery] = useState('')
 
   const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
   const [imageRemoved, setImageRemoved] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
@@ -797,10 +797,6 @@ export function CourseProgramFormModal({
     setWhatsappCommunityUrl('')
     setInstructorQuery('')
     setImageFile(null)
-    setImagePreviewUrl((u) => {
-      if (u?.startsWith('blob:')) URL.revokeObjectURL(u)
-      return null
-    })
     setImageRemoved(false)
     setFieldErrors({})
   }
@@ -878,10 +874,6 @@ export function CourseProgramFormModal({
     setLearnText(loadBulletFieldFromApi(initial.features))
     setFieldErrors({})
     setImageFile(null)
-    setImagePreviewUrl((u) => {
-      if (u?.startsWith('blob:')) URL.revokeObjectURL(u)
-      return null
-    })
     setImageRemoved(false)
     setInstructorQuery('')
   }
@@ -1182,11 +1174,9 @@ export function CourseProgramFormModal({
 
   const pickImageFile = useCallback(
     (file: File | null) => {
-      setImagePreviewUrl((prev) => {
-        if (prev?.startsWith('blob:')) URL.revokeObjectURL(prev)
-        return file && file.type.startsWith('image/') ? URL.createObjectURL(file) : null
-      })
-      setImageFile(file && file.type.startsWith('image/') ? file : null)
+      // judged like the field judges it: by type OR extension (some systems send an empty MIME type); the preview is the field's own
+      const accepted = file && !imageFileProblem(file, { extensions: COVER_EXTENSIONS, max_kb: Number.MAX_SAFE_INTEGER }) ? file : null
+      setImageFile(accepted)
       if (file) setImageRemoved(false)
       clearField('course_image')
     },
@@ -2801,7 +2791,6 @@ export function CourseProgramFormModal({
     clearField,
     pickImageFile,
     fieldErrors,
-    imagePreviewUrl,
     imageFile,
     imageRemoved,
   ])
