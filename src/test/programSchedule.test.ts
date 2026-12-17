@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   compareProgramsBySchedule,
+  compareUpcomingBySchedule,
   formatProgramScheduleDate,
   formatProgramScheduleTime,
   matchesProgramTiming,
@@ -251,11 +252,19 @@ describe('ordering', () => {
     expect(key(openNew)).toEqual([2, -at('2026-12-01T08:00:00Z')])
     expect(key(endedRecent)).toEqual([3, -at('2026-12-15T10:00:00Z')])
     expect(key(noDate)).toEqual([4, 0])
-    expect(key(live, 'upcoming')).toEqual([0, at('2026-12-16T09:00:00Z')])
-    expect(key(openNew, 'upcoming')).toEqual([1, -at('2026-12-01T08:00:00Z')])
-    expect(key(endedRecent, 'upcoming')).toEqual([2, -at('2026-12-15T10:00:00Z')])
-    expect(key(noDate, 'upcoming')).toEqual([3, 0])
     expect(key({ id: 9, schedule_status: 'upcoming', schedule_starts_at: null, schedule_ends_at: null })).toEqual([1, Number.POSITIVE_INFINITY])
+  })
+
+  it('«القادمة» uses exactly the «الكل» key (one order on both tabs, as the server lists)', () => {
+    for (const r of [live, morning, evening, openNew, openOld, endedRecent, endedOld, noDate]) {
+      const s = resolveProgramSchedule(r, now)
+      expect(programScheduleSortKey(s, 'upcoming')).toEqual(programScheduleSortKey(s, 'all'))
+    }
+    expect(programScheduleSortKey(resolveProgramSchedule(live, now), 'upcoming')).toEqual([0, at('2026-12-16T09:00:00Z')])
+    expect(programScheduleSortKey(resolveProgramSchedule(morning, now), 'upcoming')).toEqual([1, at('2026-12-20T09:00:00Z')])
+    expect(programScheduleSortKey(resolveProgramSchedule(openNew, now), 'upcoming')).toEqual([2, -at('2026-12-01T08:00:00Z')])
+    expect(programScheduleSortKey(resolveProgramSchedule(endedRecent, now), 'upcoming')).toEqual([3, -at('2026-12-15T10:00:00Z')])
+    expect(programScheduleSortKey(resolveProgramSchedule(noDate, now), 'upcoming')).toEqual([4, 0])
   })
 
   it('«الكل»: open-ended live rows come after live + upcoming (newest start first), before ended', () => {
@@ -267,6 +276,49 @@ describe('ordering', () => {
   it('«القادمة»: open-ended live rows come after the live / upcoming group, before ended', () => {
     const sorted = sortProgramsBySchedule([endedRecent, openOld, evening, openNew, live, noDate, morning], now, 'upcoming')
     expect(sorted.map((r) => r.id)).toEqual([3, 1, 2, 8, 7, 4, 6])
+  })
+
+  describe('«القادمة»: a program running now leads a date-only program of today (QA: /workshops and the /courses spotlight)', () => {
+    // 19:30 Amsterdam on 17 Dec: «فيتامين د» (19:00–21:00) is live; a date-only workshop of the same day is still upcoming (its key
+    // instant is 00:00 Amsterdam, earlier than 19:00 — the old «القادمة» key put it first)
+    const evening1930 = at('2026-12-17T18:30:00Z')
+    const liveNow = { ...vitaminD, id: 30, schedule_status: 'live' }
+    const dateOnlyToday = {
+      id: 31,
+      program_type: 'workshop',
+      schedule_status: 'upcoming',
+      schedule_starts_at: '2026-12-16T23:00:00Z', // 00:00 Amsterdam on the 17th
+      schedule_ends_at: '2026-12-17T22:59:59Z', // 23:59:59 Amsterdam on the 17th
+      schedule_time_known: false,
+    }
+
+    it('server fields: live first, the date-only one after', () => {
+      expect(resolveProgramSchedule(liveNow, evening1930).status).toBe('live')
+      expect(resolveProgramSchedule(dateOnlyToday, evening1930).status).toBe('upcoming')
+      expect(sortProgramsBySchedule([dateOnlyToday, liveNow], evening1930, 'upcoming').map((r) => r.id)).toEqual([30, 31])
+      expect(sortProgramsBySchedule([dateOnlyToday, liveNow], evening1930, 'all').map((r) => r.id)).toEqual([30, 31])
+      expect(compareUpcomingBySchedule(resolveProgramSchedule(liveNow, evening1930), resolveProgramSchedule(dateOnlyToday, evening1930))).toBeLessThan(0)
+    })
+
+    it('the date fallback (older API): the same order', () => {
+      const dateOnlyOld = { id: 31, program_type: 'workshop', start_date: '2026-12-17' }
+      expect(resolveProgramSchedule(vitaminDOld, evening1930).status).toBe('live')
+      expect(resolveProgramSchedule(dateOnlyOld, evening1930).status).toBe('upcoming')
+      expect(sortProgramsBySchedule([dateOnlyOld, vitaminDOld], evening1930, 'upcoming').map((r) => r.id)).toEqual([98, 31])
+    })
+
+    it('a live multi-meeting program whose next meeting is later today still leads', () => {
+      const liveSeries = {
+        id: 32,
+        schedule_status: 'live',
+        schedule_starts_at: '2026-12-10T09:00:00Z',
+        schedule_ends_at: '2026-12-24T10:00:00Z',
+        next_meeting_starts_at: '2026-12-17T20:00:00Z', // 21:00 Amsterdam today, after the date-only day key
+        next_meeting_ends_at: '2026-12-17T21:00:00Z',
+        schedule_time_known: true,
+      }
+      expect(sortProgramsBySchedule([dateOnlyToday, liveSeries], evening1930, 'upcoming').map((r) => r.id)).toEqual([32, 31])
+    })
   })
 
   it('an open-ended course from the date fallback ranks the same way', () => {

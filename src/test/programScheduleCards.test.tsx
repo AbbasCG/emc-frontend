@@ -101,6 +101,30 @@ describe('WorkshopsPage: tab counts, order and card badges agree, and flip on ti
     expect(statuses.filter((s) => s === 'ended')).toHaveLength(2)
     expect(statuses.filter((s) => s === 'upcoming' || s === 'live')).toHaveLength(1)
   })
+
+  it('«القادمة»: a workshop running now comes before a date-only workshop of today', async () => {
+    vi.setSystemTime(new Date('2026-12-17T18:30:00Z')) // 19:30 Amsterdam
+    fetchPage.mockResolvedValue({
+      ok: true,
+      workshops: [
+        ws(31, '2026-12-16T23:00:00Z', '2026-12-17T22:59:59Z', { title: 'اليوم بلا ساعة', schedule_time_known: false }),
+        ws(98, '2026-12-17T18:00:00Z', '2026-12-17T20:00:00Z', { title: 'فيتامين د', schedule_status: 'live' }),
+        ws(3, '2026-12-20T09:00:00Z', '2026-12-20T10:00:00Z'),
+      ],
+    })
+    render(
+      <MemoryRouter>
+        <WorkshopsPage />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByText('فيتامين د')).toBeInTheDocument())
+    act(() => {
+      screen.getByTestId('workshops-timing-upcoming').click()
+    })
+    expect(badgeOf('فيتامين د')).toHaveAttribute('data-status', 'live')
+    expect(badgeOf('اليوم بلا ساعة')).toHaveAttribute('data-status', 'upcoming')
+    expect(screen.getAllByRole('article').map((a) => within(a).getByRole('heading').textContent)).toEqual(['فيتامين د', 'اليوم بلا ساعة', 'w3'])
+  })
 })
 
 function course(over: Partial<CourseItem> = {}): CourseItem {
@@ -221,6 +245,23 @@ describe('the /courses workshop spotlight', () => {
     )
     expect(screen.getByText(/جارية الآن/)).toBeInTheDocument()
     expect(screen.queryByText(/الموعد لم يحدد بعد/)).toBeNull()
+  })
+
+  it('rows are listed live first: a date-only workshop of today never sits above one running now', () => {
+    vi.setSystemTime(new Date('2026-12-17T18:30:00Z')) // 19:30 Amsterdam
+    render(
+      <MemoryRouter>
+        <WorkshopSpotlight
+          loading={false}
+          workshops={[
+            item({ id: 3, slug: 'w3', title: 'بعد ثلاثة أيام', schedule_status: 'upcoming', schedule_starts_at: '2026-12-20T09:00:00Z', schedule_ends_at: '2026-12-20T10:00:00Z', schedule_time_known: true }),
+            item({ id: 31, slug: 'w31', title: 'اليوم بلا ساعة', schedule_status: 'upcoming', schedule_starts_at: '2026-12-16T23:00:00Z', schedule_ends_at: '2026-12-17T22:59:59Z', schedule_time_known: false }),
+            item({ id: 98, slug: 'w98', title: 'فيتامين د', schedule_status: 'live', schedule_starts_at: '2026-12-17T18:00:00Z', schedule_ends_at: '2026-12-17T20:00:00Z', schedule_time_known: true }),
+          ]}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['فيتامين د', 'اليوم بلا ساعة', 'بعد ثلاثة أيام'])
   })
 
   it('a workshop with no date at all still says «الموعد لم يحدد بعد»', () => {

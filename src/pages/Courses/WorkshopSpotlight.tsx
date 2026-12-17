@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
@@ -8,11 +8,35 @@ import { formatEuroInteger } from '@/utils/currency'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { workshopDetailPath } from '@/utils/programLinks'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
-import { formatProgramScheduleDate, formatProgramScheduleTime, PROGRAM_SCHEDULE_LABEL_AR, programScheduleMoment, resolveWorkshopSchedule } from '@/utils/programSchedule'
+import {
+  compareUpcomingBySchedule,
+  formatProgramScheduleDate,
+  formatProgramScheduleTime,
+  PROGRAM_SCHEDULE_LABEL_AR,
+  programScheduleMoment,
+  resolveWorkshopSchedule,
+  type ProgramSchedule,
+} from '@/utils/programSchedule'
 
 type WorkshopSpotlightProps = {
   workshops: WorkshopItem[]
   loading: boolean
+}
+
+/** The schedule of a spotlight row (its `date` / `time` are the start date / time). */
+function spotlightSchedule(workshop: WorkshopItem, nowMs: number): ProgramSchedule {
+  return resolveWorkshopSchedule({ ...workshop, start_date: workshop.date, start_time: workshop.time }, nowMs)
+}
+
+/**
+ * The rows in the «القادمة» order on this clock: running ones first, then the nearest coming one — the server's order, re-applied so a
+ * date-only workshop of today never sits above one that is live now (stable: equal keys keep the incoming order).
+ */
+function orderSpotlight(workshops: readonly WorkshopItem[], nowMs: number): WorkshopItem[] {
+  return workshops
+    .map((workshop, i) => ({ workshop, i, s: spotlightSchedule(workshop, nowMs) }))
+    .sort((a, b) => compareUpcomingBySchedule(a.s, b.s) || a.i - b.i)
+    .map((x) => x.workshop)
 }
 
 /**
@@ -20,7 +44,7 @@ type WorkshopSpotlightProps = {
  * one whose next meeting is not known says «جارية الآن» alone (never «not scheduled yet»). null = nothing known.
  */
 function workshopWhen(workshop: WorkshopItem, nowMs: number): { date: string | null; time: string | null; live: boolean } | null {
-  const schedule = resolveWorkshopSchedule({ ...workshop, start_date: workshop.date, start_time: workshop.time }, nowMs)
+  const schedule = spotlightSchedule(workshop, nowMs)
   const live = schedule.status === 'live'
   const moment = programScheduleMoment(schedule)
   if (!moment) return live ? { date: null, time: null, live } : null
@@ -62,6 +86,7 @@ function WorkshopRowSkeleton() {
  *  column at the row baseline. The only box left is the money action «سجل في الورشة». */
 function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
   const nowMs = useScheduleNow()
+  const ordered = useMemo(() => orderSpotlight(workshops, nowMs), [workshops, nowMs])
   return (
     <section className="bg-white py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -92,7 +117,7 @@ function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
         <div>
           {loading
             ? Array.from({ length: 3 }).map((_, i) => <WorkshopRowSkeleton key={i} />)
-            : workshops.map((workshop, i) => (
+            : ordered.map((workshop, i) => (
                 <WorkshopRow key={workshop.id} workshop={workshop} index={i} nowMs={nowMs} />
               ))}
         </div>
