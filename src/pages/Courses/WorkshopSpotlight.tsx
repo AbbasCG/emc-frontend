@@ -8,22 +8,26 @@ import { formatEuroInteger } from '@/utils/currency'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { workshopDetailPath } from '@/utils/programLinks'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
-import { formatProgramScheduleDate, formatProgramScheduleTime, PROGRAM_SCHEDULE_LABEL_AR, programScheduleMoment, resolveProgramSchedule } from '@/utils/programSchedule'
+import { formatProgramScheduleDate, formatProgramScheduleTime, PROGRAM_SCHEDULE_LABEL_AR, programScheduleMoment, resolveWorkshopSchedule } from '@/utils/programSchedule'
 
 type WorkshopSpotlightProps = {
   workshops: WorkshopItem[]
   loading: boolean
 }
 
-/** «17 ديسمبر 2026» (+ «19:00» when known): the start, or the next meeting of a running one — Amsterdam, never UTC midnight. */
-function workshopWhen(workshop: WorkshopItem, nowMs: number): { date: string; time: string | null; live: boolean } | null {
-  const schedule = resolveProgramSchedule({ ...workshop, start_date: workshop.date, start_time: workshop.time }, nowMs, { singleDay: true })
+/**
+ * «17 ديسمبر 2026» (+ «19:00» when known): the start, or the next meeting of a running one — Amsterdam, never UTC midnight. A running
+ * one whose next meeting is not known says «جارية الآن» alone (never «not scheduled yet»). null = nothing known.
+ */
+function workshopWhen(workshop: WorkshopItem, nowMs: number): { date: string | null; time: string | null; live: boolean } | null {
+  const schedule = resolveWorkshopSchedule({ ...workshop, start_date: workshop.date, start_time: workshop.time }, nowMs)
+  const live = schedule.status === 'live'
   const moment = programScheduleMoment(schedule)
-  if (!moment) return null
+  if (!moment) return live ? { date: null, time: null, live } : null
   return {
     date: formatProgramScheduleDate(moment.at, 'ar'),
     time: moment.showTime ? formatProgramScheduleTime(moment.at) : null,
-    live: schedule.status === 'live',
+    live,
   }
 }
 
@@ -57,6 +61,7 @@ function WorkshopRowSkeleton() {
  *  with a flying-page thumbnail, serif title, ONE calm meta line and the price/seats/CTA
  *  column at the row baseline. The only box left is the money action «سجل في الورشة». */
 function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
+  const nowMs = useScheduleNow()
   return (
     <section className="bg-white py-16 md:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -88,7 +93,7 @@ function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
           {loading
             ? Array.from({ length: 3 }).map((_, i) => <WorkshopRowSkeleton key={i} />)
             : workshops.map((workshop, i) => (
-                <WorkshopRow key={workshop.id} workshop={workshop} index={i} />
+                <WorkshopRow key={workshop.id} workshop={workshop} index={i} nowMs={nowMs} />
               ))}
         </div>
 
@@ -107,9 +112,11 @@ function WorkshopSpotlight({ workshops, loading }: WorkshopSpotlightProps) {
 type WorkshopRowProps = {
   workshop: WorkshopItem
   index: number
+  /** The page's schedule clock (one clock for every row). */
+  nowMs: number
 }
 
-const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowProps) {
+const WorkshopRow = memo(function WorkshopRow({ workshop, index, nowMs }: WorkshopRowProps) {
   const total = workshop.total_spots
   const remaining = workshop.spots_remaining
   // Same semantics the old spotsColor used: unknown capacity (total = 0) reads as comfy/open.
@@ -117,7 +124,6 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
   const lowSeats = !soldOut && total > 0 && remaining / total <= 0.2
 
   const detailHref = workshopDetailPath(workshop)
-  const nowMs = useScheduleNow()
   const when = workshopWhen(workshop, nowMs)
 
   return (
@@ -155,7 +161,8 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
               <span>مع {workshop.trainer_name}</span>
               <Dot />
               <span>
-                {when?.live ? `${PROGRAM_SCHEDULE_LABEL_AR.live} · ` : ''}
+                {when?.live ? PROGRAM_SCHEDULE_LABEL_AR.live : ''}
+                {when?.live && when.date ? ' · ' : ''}
                 {when ? when.date : 'الموعد لم يحدد بعد'}
                 {when?.time && (
                   <>

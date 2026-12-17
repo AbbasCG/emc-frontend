@@ -31,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('resolveCourseIsEnded — explicit flags win over dates', () => {
+describe('resolveCourseIsEnded — the «ended» word wins over dates, «not ended» does not', () => {
   it('treats is_ended === true as ended even with a future end_date', () => {
     expect(resolveCourseIsEnded({ is_ended: true, status: 'published', end_date: '2099-01-01' })).toBe(true)
   })
@@ -40,13 +40,15 @@ describe('resolveCourseIsEnded — explicit flags win over dates', () => {
     expect(resolveCourseIsEnded({ is_ended: 1, status: 'published', end_date: '2099-01-01' })).toBe(true)
   })
 
-  it('treats an explicit is_ended === false as authoritative over a long-past end_date', () => {
+  it('an explicit is_ended === false (an old snapshot) never freezes a row open: a long-past end_date is ended', () => {
     at(Date.parse('2030-01-01T00:00:00Z'))
-    expect(resolveCourseIsEnded({ is_ended: false, status: 'published', end_date: END_DATE })).toBe(false)
+    expect(resolveCourseIsEnded({ is_ended: false, status: 'published', end_date: END_DATE })).toBe(true)
+    expect(resolveCourseIsEnded({ is_ended: 0, status: 'published', end_date: END_DATE })).toBe(true)
   })
 
-  it('treats the numeric 0 the API sends for is_ended as not-ended', () => {
-    at(Date.parse('2030-01-01T00:00:00Z'))
+  it('an explicit is_ended === false before the end is not ended', () => {
+    at(IMPLICIT_END_TS - 1000)
+    expect(resolveCourseIsEnded({ is_ended: false, status: 'published', end_date: END_DATE })).toBe(false)
     expect(resolveCourseIsEnded({ is_ended: 0, status: 'published', end_date: END_DATE })).toBe(false)
   })
 
@@ -194,9 +196,10 @@ describe('resolveCourseComputedStatus', () => {
     expect(resolveCourseComputedStatus({ status: 'pending_review' })).toBe('draft')
   })
 
-  it('an is_ended === false course past its end date is reported by its own status', () => {
+  it('an is_ended === false course past its end date is ended (the dates decide), a draft keeps its own status', () => {
     at(Date.parse('2030-01-01T00:00:00Z'))
-    expect(resolveCourseComputedStatus({ is_ended: false, status: 'published', end_date: END_DATE })).toBe('published')
+    expect(resolveCourseComputedStatus({ is_ended: false, status: 'published', end_date: END_DATE })).toBe('ended')
+    expect(resolveCourseComputedStatus({ is_ended: false, status: 'draft', end_date: END_DATE })).toBe('draft')
   })
 })
 
@@ -206,22 +209,10 @@ describe('endedCourseBlocksEnrollment', () => {
     expect(endedCourseBlocksEnrollment({ is_ended: false, registration_open: false })).toBe(false)
   })
 
-  it('blocks an ended course when registration_open is missing, null or false', () => {
-    expect(endedCourseBlocksEnrollment({ is_ended: true })).toBe(true)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: null })).toBe(true)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: false })).toBe(true)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: 0 })).toBe(true)
-  })
-
-  it('lets an ended course stay open when registration_open is explicitly on', () => {
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: true })).toBe(false)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: 1 })).toBe(false)
-  })
-
-  it('accepts the stringified booleans the API sometimes sends', () => {
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: '1' })).toBe(false)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: 'true' })).toBe(false)
-    expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open: '  TRUE  ' })).toBe(false)
+  it('blocks every ended course, whatever registration_open says (one rule with the cards)', () => {
+    for (const registration_open of [undefined, null, false, 0, true, 1, '1', 'true']) {
+      expect(endedCourseBlocksEnrollment({ is_ended: true, registration_open })).toBe(true)
+    }
   })
 
   it('blocks on string values that do not mean "open"', () => {

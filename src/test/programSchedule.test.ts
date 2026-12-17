@@ -7,6 +7,7 @@ import {
   normalizeProgramTiming,
   pickProgramScheduleFields,
   programScheduleMoment,
+  programScheduleSortKey,
   programTimingQueryParam,
   resolveProgramSchedule,
   sortProgramsBySchedule,
@@ -167,10 +168,39 @@ describe('a multi-meeting program stays live between its meetings', () => {
 })
 
 describe('the old flags of an API without schedule fields', () => {
-  it('an «ended» word is kept; an explicit «not ended» is never ended from the dates alone', () => {
+  it('an «ended» word is kept; an explicit «not ended» never freezes a row: the dates decide', () => {
     expect(statusAt({ start_date: '2099-01-01', is_ended: true }, '2026-12-17T10:00:00Z')).toBe('ended')
     expect(statusAt({ start_date: '2099-01-01', computed_status: 'ended' }, '2026-12-17T10:00:00Z')).toBe('ended')
-    expect(statusAt({ start_date: '2020-01-01', end_date: '2020-01-02', is_ended: false }, '2026-12-17T10:00:00Z')).toBe('live')
+    expect(statusAt({ start_date: '2020-01-01', end_date: '2020-01-02', is_ended: false }, '2026-12-17T10:00:00Z')).toBe('ended')
+    expect(statusAt({ start_date: '2099-01-01', is_ended: false }, '2026-12-17T10:00:00Z')).toBe('upcoming')
+    // «فيتامين د» from an older API that said is_ended:false when the page loaded: still flips at 21:00
+    expect(statusAt({ ...vitaminDOld, is_ended: false }, '2026-12-17T19:59:00Z')).toBe('live')
+    expect(statusAt({ ...vitaminDOld, is_ended: false }, '2026-12-17T20:00:00Z')).toBe('ended')
+  })
+})
+
+describe('the date fallback matches the server on the edges', () => {
+  it('a time skipped by DST moves forward like Carbon: 02:30 on 29 Mar 2026 = 03:30 CEST', () => {
+    const row = { program_type: 'workshop', start_date: '2026-03-29', start_time: '02:30', end_date: '2026-03-29', end_time: '04:00' }
+    const s = resolveProgramSchedule(row, at('2026-03-29T00:00:00Z'))
+    expect(s.startsAt).toBe(at('2026-03-29T01:30:00Z'))
+    expect(statusAt(row, '2026-03-29T01:29:59Z')).toBe('upcoming')
+    expect(statusAt(row, '2026-03-29T01:30:00Z')).toBe('live')
+    expect(statusAt(row, '2026-03-29T02:00:00Z')).toBe('ended') // 04:00 CEST
+  })
+
+  it('an overnight one-session program without an end date ends the next day', () => {
+    const row = { program_type: 'workshop', start_date: '2026-12-17', start_time: '22:00', end_time: '01:00' }
+    const s = resolveProgramSchedule(row, at('2026-12-17T12:00:00Z'))
+    expect(s.endsAt).toBe(at('2026-12-18T00:00:00Z')) // 01:00 Amsterdam on the 18th
+    expect(statusAt(row, '2026-12-17T21:00:00Z')).toBe('live') // 22:00
+    expect(statusAt(row, '2026-12-17T23:30:00Z')).toBe('live') // 00:30 on the 18th
+    expect(statusAt(row, '2026-12-18T00:00:00Z')).toBe('ended') // 01:00
+  })
+
+  it('the same end time as the start is overnight too (end ≤ start)', () => {
+    const row = { program_type: 'workshop', start_date: '2026-12-17', start_time: '20:00', end_time: '20:00' }
+    expect(resolveProgramSchedule(row, at('2026-12-17T12:00:00Z')).endsAt).toBe(at('2026-12-18T19:00:00Z'))
   })
 })
 
@@ -207,6 +237,43 @@ describe('ordering', () => {
     expect(sortProgramsBySchedule(input, now).map((r) => r.id)).toEqual([10, 11])
     expect(input.map((r) => r.id)).toEqual([10, 11])
     expect(compareProgramsBySchedule(resolveProgramSchedule(a, now), resolveProgramSchedule(b, now))).toBe(0)
+  })
+
+  // an old open-ended course: live, no end, no dated next meeting
+  const openLive = (id: number, starts: string) => ({ id, schedule_status: 'live', schedule_starts_at: starts, schedule_ends_at: null, schedule_time_known: true })
+  const openOld = openLive(7, '2026-09-01T08:00:00Z')
+  const openNew = openLive(8, '2026-12-01T08:00:00Z')
+
+  it('the sort key is the server\'s ProgramScheduleStatus::sortKey', () => {
+    const key = (r: object, order: 'all' | 'upcoming' = 'all') => programScheduleSortKey(resolveProgramSchedule(r, now), order)
+    expect(key(live)).toEqual([0, at('2026-12-16T09:00:00Z')])
+    expect(key(morning)).toEqual([1, at('2026-12-20T09:00:00Z')])
+    expect(key(openNew)).toEqual([2, -at('2026-12-01T08:00:00Z')])
+    expect(key(endedRecent)).toEqual([3, -at('2026-12-15T10:00:00Z')])
+    expect(key(noDate)).toEqual([4, 0])
+    expect(key(live, 'upcoming')).toEqual([0, at('2026-12-16T09:00:00Z')])
+    expect(key(openNew, 'upcoming')).toEqual([1, -at('2026-12-01T08:00:00Z')])
+    expect(key(endedRecent, 'upcoming')).toEqual([2, -at('2026-12-15T10:00:00Z')])
+    expect(key(noDate, 'upcoming')).toEqual([3, 0])
+    expect(key({ id: 9, schedule_status: 'upcoming', schedule_starts_at: null, schedule_ends_at: null })).toEqual([1, Number.POSITIVE_INFINITY])
+  })
+
+  it('«الكل»: open-ended live rows come after live + upcoming (newest start first), before ended', () => {
+    const sorted = sortProgramsBySchedule([endedRecent, openOld, noDate, evening, openNew, live, morning], now)
+    expect(sorted.map((r) => r.id)).toEqual([3, 1, 2, 8, 7, 4, 6])
+    expect(resolveProgramSchedule(openNew, now).status).toBe('live') // its badge stays live
+  })
+
+  it('«القادمة»: open-ended live rows come after the live / upcoming group, before ended', () => {
+    const sorted = sortProgramsBySchedule([endedRecent, openOld, evening, openNew, live, noDate, morning], now, 'upcoming')
+    expect(sorted.map((r) => r.id)).toEqual([3, 1, 2, 8, 7, 4, 6])
+  })
+
+  it('an open-ended course from the date fallback ranks the same way', () => {
+    const open = { id: 20, program_type: 'course', start_date: '2026-11-01', start_time: '10:00' }
+    const s = resolveProgramSchedule(open, now)
+    expect(s).toMatchObject({ status: 'live', endsAt: null, nextStartsAt: null })
+    expect(sortProgramsBySchedule([endedRecent, open, morning], now).map((r) => r.id)).toEqual([1, 20, 4])
   })
 
   it('the 10:00 / 18:00 order holds from the date fallback too', () => {

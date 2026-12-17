@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ChevronLeft, ChevronRight, LayoutGrid, List, Megaphone, RotateCcw, Search } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
@@ -66,6 +67,7 @@ function pageFrom(raw: string | null): number {
  * detail directly (the creation alert links there, and it survives a reload). Opening from the list adds a history entry, so Back closes.
  */
 export default function MarketingMaterialsPage() {
+  const nowMs = useScheduleNow()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -278,7 +280,7 @@ export default function MarketingMaterialsPage() {
         : list.rows.length > 0 ?
           <ul className={cn(view === 'grid' ? GRID : 'space-y-2', 'transition-opacity', list.status === 'loading' && 'opacity-60')} aria-busy={list.status === 'loading'} data-view={view} data-testid="materials-list">
             {list.rows.map((item) => (
-              <MaterialListItem key={item.key} item={item} onOpen={openItem} view={view} />
+              <MaterialListItem key={item.key} item={item} onOpen={openItem} view={view} nowMs={nowMs} />
             ))}
           </ul>
         : null}

@@ -18,7 +18,8 @@ import { isPaidCourse } from './isPaidCourse'
 import type { PublicItemType } from '@/utils/publicCourseDisplay'
 import { enrollActionLabel } from '@/utils/enrollmentRedirect'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
-import { endedCourseBlocksEnrollment, ENDED_COURSE_DETAIL_MESSAGE, resolveCourseIsEnded } from '@/utils/courseEnded'
+import { ENDED_COURSE_DETAIL_MESSAGE, resolveCourseIsEnded } from '@/utils/courseEnded'
+import { programRegistrationClosedReason } from '@/utils/programRegistration'
 import { formatPrice } from '@/utils/course'
 import { COUNTRIES, type Country } from '@/components/ui/CountrySelector'
 import { LAUNCH_PROMISE, OPEN_ENROLLMENT_LABEL, REFUND_LINE } from '@/data/webSpec'
@@ -114,8 +115,9 @@ export default function CourseEnrollmentCard({
   const enrollLabel = enrollActionLabel(itemType)
   const loginHref = buildPublicLoginHref(programPublicPath(course))
   const isEnded = resolveCourseIsEnded(course)
-  const enrollmentBlockedByEnd = endedCourseBlocksEnrollment(course)
-  const canEnroll = registrationOpen && !seatsFull && !alreadyEnrolled && !success && !enrollmentBlockedByEnd
+  // the one rule of cards and detail pages: closed when ended, when registration is closed, or when no seat is left
+  const closedReason = programRegistrationClosedReason({ ended: isEnded, registrationOpen, seatsFull })
+  const canEnroll = closedReason == null && !alreadyEnrolled && !success
   const whatsappUrl =
     course.whatsapp_community_url?.trim() ||
     (import.meta.env.VITE_WHATSAPP_COMMUNITY_URL as string | undefined)?.trim() ||
@@ -373,13 +375,13 @@ export default function CourseEnrollmentCard({
         </div>
 
         <div className="p-4 sm:p-5">
-          {isEnded && enrollmentBlockedByEnd ?
+          {closedReason === 'ended' ?
             <div className="rounded-xl border border-[#0C2A4B]/10 bg-slate-50 px-4 py-5 text-center text-sm font-bold leading-7 text-[#0C2A4B]/80">
               {ENDED_COURSE_DETAIL_MESSAGE}
             </div>
-          : !registrationOpen || seatsFull ?
+          : closedReason != null ?
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm font-black text-deepBlue">
-              {!registrationOpen ? 'التسجيل مغلق حالياً' : 'المقاعد مكتملة'}
+              {closedReason === 'closed' ? 'التسجيل مغلق حالياً' : 'المقاعد مكتملة'}
             </div>
           : alreadyEnrolled || success ?
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-5 text-center">

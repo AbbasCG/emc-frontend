@@ -1,6 +1,6 @@
 import { resolveProgramSchedule } from '@/utils/programSchedule'
 import { useEffect, useState } from 'react'
-import { useNow } from '@/hooks/useNow'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import {
@@ -490,7 +490,7 @@ export default function SuperAdminOverviewPage() {
     (v) => v.status === 'withdrawn' || v.status === 'inactive',
   )
   const coursesNoInstr = courses.filter((c) => !c.instructor_name).length
-  const nowMs = useNow()
+  const nowMs = useScheduleNow()
   // starting within 14 days: the shared schedule (Amsterdam wall time, never UTC midnight)
   const soonCourses = courses.filter((c) => {
     const schedule = resolveProgramSchedule(c, nowMs)

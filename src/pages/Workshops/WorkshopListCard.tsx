@@ -20,9 +20,10 @@ import {
   formatProgramScheduleTime,
   programScheduleLabelKey,
   programScheduleMoment,
-  resolveProgramSchedule,
+  resolveWorkshopSchedule,
   type ProgramScheduleStatus,
 } from '@/utils/programSchedule'
+import { programRegistrationClosedReason } from '@/utils/programRegistration'
 import { workshopDetailPath } from '@/utils/programLinks'
 
 type Props = {
@@ -46,7 +47,7 @@ export default function WorkshopListCard({ workshop, index = 0, nowMs: pageNowMs
   const navigate = useNavigate()
   const ownNowMs = useScheduleNow()
   const nowMs = pageNowMs ?? ownNowMs
-  const schedule = resolveProgramSchedule(workshop, nowMs, { singleDay: true })
+  const schedule = resolveWorkshopSchedule(workshop, nowMs)
   const isEnded = schedule.status === 'ended'
 
   const imgSrc =
@@ -109,9 +110,13 @@ export default function WorkshopListCard({ workshop, index = 0, nowMs: pageNowMs
     : null
   const lowSeats = capacityRatio != null && capacityRatio < 0.2
 
-  // Registration follows the server's registration fields (registration_open already closes an ended workshop) and the seats, never
-  // the badge: the badge says when, the button says whether one can still register.
-  const canRegister = workshop.registration_open && seatsRemaining !== 0
+  // Whether one can register: the one rule (programRegistration) — closed when ended, when the server closed registration, or when no
+  // seat is left. A live workshop keeps its button while registration is open.
+  const canRegister = programRegistrationClosedReason({
+    status: schedule.status,
+    registrationOpen: workshop.registration_open,
+    seatsFull: seatsRemaining === 0,
+  }) == null
 
   return (
     <motion.article

@@ -16,6 +16,8 @@ type Props = {
   onOpen: (item: MaterialItem) => void
   /** «شبكة»: a card in a grid (the links under the title); «قائمة»: one row (the links beside it from md up). */
   view?: MaterialsView
+  /** The page's schedule clock (one clock per page); default: the shared clock. */
+  nowMs?: number
 }
 
 /** The platform links already created for the item (the list answer carries them; the detail keeps the row in step). */
@@ -111,11 +113,11 @@ function Links({ item }: { item: MaterialItem }) {
  * made for it as copy chips (a paused one muted with «موقوف»). The title's button stretches over the card and opens the
  * detail; the copy buttons sit above it and never open it.
  */
-export default function MaterialListItem({ item, onOpen, view = 'grid' }: Props) {
+export default function MaterialListItem({ item, onOpen, view = 'grid', nowMs: pageNowMs }: Props) {
   const typeLabel = TYPE_LABEL[item.type] ?? item.type_label
   const grid = view === 'grid'
-  const nowMs = useScheduleNow()
-  const scheduleLabel = materialScheduleLabel(item, nowMs)
+  const ownNowMs = useScheduleNow()
+  const scheduleLabel = materialScheduleLabel(item, pageNowMs ?? ownNowMs)
 
   return (
     <li

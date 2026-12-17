@@ -32,7 +32,12 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
-type Props = { course: Course; index?: number }
+type Props = {
+  course: Course
+  index?: number
+  /** The page's schedule clock (one clock per page); default: the shared clock. */
+  nowMs?: number
+}
 
 /** The card's date (Amsterdam calendar date, never UTC midnight) with its Amsterdam time when known. */
 function formatMomentLabel(moment: ProgramScheduleMoment | null, lang: string): string | null {
@@ -111,10 +116,11 @@ function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'cours
   return t('home.card.levels.all')
 }
 
-function HomeCourseCard({ course }: Props) {
+function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
   const { t } = useTranslation()
   const { lang } = useLanguage()
-  const nowMs = useScheduleNow()
+  const ownNowMs = useScheduleNow()
+  const nowMs = pageNowMs ?? ownNowMs
   const rawImg =
     course.course_image ||
     course.image_url ||

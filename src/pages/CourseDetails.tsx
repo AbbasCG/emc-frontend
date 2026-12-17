@@ -359,7 +359,6 @@ export default function CourseDetails() {
     enrollLabel: t(section === 'workshops' ? 'courseDetailsPage.enrollAction.workshop' : 'courseDetailsPage.enrollAction.course'),
     courseId: course.id,
     isEnded: derived.isEnded,
-    allowEndedEnrollment: derived.isEnded && registration.open,
     isPartOfLearningPath,
     learningPathSlug,
     isPaid: Boolean(courseX2.is_paid),

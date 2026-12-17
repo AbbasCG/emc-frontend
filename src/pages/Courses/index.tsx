@@ -252,6 +252,7 @@ export default function CoursesPage() {
         totalFromApi={courses.length}
         loading={coursesLoading}
         onResetFilters={resetFilters}
+        nowMs={nowMs}
       />
 
       {/* Section seams fading hairlines, not boxed containers (Design Language 2.0). */}
