@@ -1,4 +1,5 @@
 import type { EligiblePageEntry } from '@/api/accessControlApi'
+import type { OwnerGrant } from '@/api/ownerPageGrantsApi'
 import type { PageAccessCatalog } from '@/api/pageAccessCatalogApi'
 import type { PageAccessSelectorRow } from '@/components/access-control/PageAccessSelector'
 
@@ -67,6 +68,98 @@ export function buildSelectorRows(
     riskLevel: e.riskLevel,
     locked: false,
   }))
+}
+
+/**
+ * The locked-row text of a platform-owner grant. The reason is shown only when the server sends it (owner / super_admin
+ * viewers); a grant that no longer applies says so.
+ */
+export function ownerGrantLockReason(grant: OwnerGrant): string {
+  let text = grant.state === 'deny' ? 'منعها مالك المنصة' : 'منحها مالك المنصة'
+  if (grant.reason) text += ` — ${grant.reason}`
+  if (!grant.effective) text += ' — غير سارية حاليًا'
+  return text
+}
+
+/**
+ * Lock every row the platform owner decided for this subject (the caller passes only the grants of the audience shown).
+ *
+ * Such a page is never in the ordinary defaults / overrides, so it stays out of the editor's `value` and out of every ordinary
+ * save; the row only SHOWS the owner's state (`lockedState`) with the owner's reason. A granted page the row list does not
+ * carry (the catalog was unavailable) is appended so the grant is still visible.
+ */
+export function applyOwnerGrantLocks(rows: PageAccessSelectorRow[], grants: OwnerGrant[]): PageAccessSelectorRow[] {
+  if (grants.length === 0) return rows
+  const byKey = new Map(grants.map((g) => [g.pageKey, g]))
+  const out = rows.map((row) => {
+    const grant = byKey.get(row.key)
+    if (!grant) return row
+    return {
+      ...row,
+      locked: true,
+      lockedReasonAr: ownerGrantLockReason(grant),
+      // a grant that no longer applies is never shown as open / checked
+      lockedState: grant.effective ? grant.state : undefined,
+    }
+  })
+  const present = new Set(rows.map((r) => r.key))
+  for (const grant of grants) {
+    if (present.has(grant.pageKey)) continue
+    present.add(grant.pageKey)
+    out.push({
+      key: grant.pageKey,
+      labelAr: grant.labelAr,
+      category: 'owner_grants',
+      categoryLabelAr: 'منحها مالك المنصة',
+      riskLevel: 'SYSTEM_PROTECTED',
+      locked: true,
+      lockedReasonAr: ownerGrantLockReason(grant),
+      lockedState: grant.effective ? grant.state : undefined,
+    })
+  }
+  return out
+}
+
+/**
+ * Re-base an editor's draft on a freshly fetched saved set (after an owner grant / withdrawal): the server's set wins, and an
+ * unsaved edit (a key added or removed since the old saved set) is kept only for a key the server still reports as ordinary.
+ * Owner-decided keys are never part of the draft.
+ */
+export function rebaseKeyDraft(
+  oldSaved: string[],
+  oldDraft: string[],
+  newSaved: string[],
+  ordinaryKeys: Iterable<string>,
+  ownerKeys: Iterable<string> = [],
+): string[] {
+  const ordinary = new Set(ordinaryKeys)
+  const owner = new Set(ownerKeys)
+  const was = new Set(oldSaved)
+  const now = new Set(oldDraft)
+  const out = new Set(newSaved)
+  for (const k of now) if (!was.has(k) && ordinary.has(k)) out.add(k)
+  for (const k of was) if (!now.has(k) && ordinary.has(k)) out.delete(k)
+  for (const k of owner) out.delete(k)
+  return [...out]
+}
+
+/** The state-map variant of rebaseKeyDraft, for the user override editor (a missing key is DEFAULT). */
+export function rebaseStateDraft<S extends string>(
+  oldSaved: Record<string, S>,
+  oldDraft: Record<string, S>,
+  newSaved: Record<string, S>,
+  ordinaryKeys: Iterable<string>,
+  ownerKeys: Iterable<string> = [],
+): Record<string, S> {
+  const ordinary = new Set(ordinaryKeys)
+  const out: Record<string, S> = { ...newSaved }
+  for (const k of new Set([...Object.keys(oldSaved), ...Object.keys(oldDraft)])) {
+    if (oldSaved[k] === oldDraft[k] || !ordinary.has(k)) continue
+    if (oldDraft[k] === undefined) delete out[k]
+    else out[k] = oldDraft[k]
+  }
+  for (const k of ownerKeys) delete out[k]
+  return out
 }
 
 /** Stable comparison for dirty tracking of an unordered key set. */

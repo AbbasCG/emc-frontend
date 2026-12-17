@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import {
   fetchUserPageAccessOverrides,
@@ -13,7 +13,9 @@ import { getApiErrorMessage } from '@/api/apiErrors'
 import { PageAccessScopeNotice, ProtectedAuthorityNotice } from '@/components/access-control/AccessBadges'
 import { OwnerWithdrawalEditor } from '@/components/access-control/OwnerWithdrawalEditor'
 import { PageAccessSelector } from '@/components/access-control/PageAccessSelector'
-import { buildSelectorRows, sameStateMap } from '@/components/access-control/selectorRows'
+import { OwnerPageGrantsPanel } from '@/components/access-control/OwnerPageGrantsPanel'
+import { applyOwnerGrantLocks, buildSelectorRows, rebaseStateDraft, sameStateMap } from '@/components/access-control/selectorRows'
+import type { OwnerGrant } from '@/api/ownerPageGrantsApi'
 import { ErrorPanel } from '@/pages/super-admin/crud/shared/States'
 import { errorToast, successToast } from '@/lib/toast'
 import { normalizeRole } from '@/utils/dashboardAccess'
@@ -35,6 +37,9 @@ import { normalizeRole } from '@/utils/dashboardAccess'
  * The rows an actor may edit come from the backend's actor-scoped `grantable`
  * list. Everything else is rendered LOCKED — including all SYSTEM_PROTECTED
  * capabilities, which can never be stored in this table in either state.
+ *
+ * Pages the platform owner allowed / denied for this user show LOCKED for every viewer and are never part of an ordinary save;
+ * the owner alone also gets OwnerPageGrantsPanel below the editor (`can_owner_grant`).
  */
 export function UserPageAccessPanel({
   userId,
@@ -57,6 +62,13 @@ export function UserPageAccessPanel({
   const [error, setError] = useState<string | null>(null)
   const [forbidden, setForbidden] = useState(false)
   const [withdrawal, setWithdrawal] = useState<{ withdrawn: string[] } | null>(null)
+  const [ownerGrants, setOwnerGrants] = useState<OwnerGrant[]>([])
+  const [canOwnerGrant, setCanOwnerGrant] = useState(false)
+  // the saved overrides as of the last render, for re-basing the draft after an owner grant / withdrawal
+  const savedRef = useRef<Record<string, UserPageAccessState>>({})
+  useEffect(() => {
+    savedRef.current = saved
+  }, [saved])
 
   const targetIsProtected = normalizeRole(userRole ?? null) === 'super_admin'
   const viewerIsSuperAdmin = normalizeRole(viewerRole ?? null) === 'super_admin'
@@ -74,6 +86,8 @@ export function UserPageAccessPanel({
       setSaved(access.overrides)
       setDraft(access.overrides)
       setWithdrawal(access.canWithdraw ? { withdrawn: access.withdrawn } : null)
+      setOwnerGrants(access.ownerGrants ?? [])
+      setCanOwnerGrant(access.canOwnerGrant === true)
       setCatalog(cat)
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status
@@ -84,6 +98,33 @@ export function UserPageAccessPanel({
     }
   }, [userId])
 
+  /**
+   * After an owner grant / withdrawal: re-read the user and re-sync saved + draft from the server, keeping an unsaved ordinary
+   * edit only for a page the server still lets this actor set.
+   */
+  const refreshOwnerGrants = useCallback(async () => {
+    try {
+      const access = await fetchUserPageAccessOverrides(userId)
+      const grants = access.ownerGrants ?? []
+      const old = savedRef.current
+      setGrantable(access.grantable)
+      setSaved(access.overrides)
+      setDraft((d) =>
+        rebaseStateDraft(
+          old,
+          d,
+          access.overrides,
+          access.grantable.map((e) => e.key),
+          grants.map((g) => g.pageKey),
+        ),
+      )
+      setOwnerGrants(grants)
+      setCanOwnerGrant(access.canOwnerGrant === true)
+    } catch (e) {
+      errorToast(getApiErrorMessage(e))
+    }
+  }, [userId])
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the loading flag must flip before the request starts, whenever its inputs change
     void load()
@@ -91,12 +132,15 @@ export function UserPageAccessPanel({
 
   const rows = useMemo(
     () =>
-      buildSelectorRows(
-        catalog,
-        grantable,
-        'خارج نطاق ما يمكنك إسناده لهذا المستخدم — أو محمية من النظام.',
+      applyOwnerGrantLocks(
+        buildSelectorRows(
+          catalog,
+          grantable,
+          'خارج نطاق ما يمكنك إسناده لهذا المستخدم — أو محمية من النظام.',
+        ),
+        ownerGrants,
       ),
-    [catalog, grantable],
+    [catalog, grantable, ownerGrants],
   )
 
   const dirty = !sameStateMap(saved, draft)
@@ -104,7 +148,11 @@ export function UserPageAccessPanel({
   async function onSave() {
     setSaving(true)
     try {
-      const { allow, deny } = splitOverrideStates(draft)
+      // an owner-decided page is never part of an ordinary save
+      const ownerKeys = new Set(ownerGrants.map((g) => g.pageKey))
+      const { allow, deny } = splitOverrideStates(
+        Object.fromEntries(Object.entries(draft).filter(([k]) => !ownerKeys.has(k))),
+      )
       const stored = await saveUserPageAccessOverrides(userId, allow, deny)
       setSaved(stored)
       setDraft(stored)
@@ -198,6 +246,17 @@ export function UserPageAccessPanel({
             </button>
           </div>
         </div>
+      : null}
+
+      {canOwnerGrant ?
+        <OwnerPageGrantsPanel
+          subjectType="user"
+          subjectId={userId}
+          subjectLabelAr={`المستخدم «${userName}»`}
+          assignableKeys={grantable.map((e) => e.key)}
+          savedKeys={Object.keys(saved)}
+          onChanged={() => void refreshOwnerGrants()}
+        />
       : null}
     </div>
   )

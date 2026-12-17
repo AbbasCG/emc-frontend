@@ -38,6 +38,11 @@ export type PageAccessSelectorRow = {
   /** Backend says this row cannot be configured in this context (protected, or outside the actor's authority). */
   locked: boolean
   lockedReasonAr?: string
+  /**
+   * A locked row whose state is decided elsewhere (a platform-owner grant): shown as that state, never editable and never
+   * part of `value`, so it is never sent in an ordinary save.
+   */
+  lockedState?: UserPageAccessState
 }
 
 type CommonProps = {
@@ -113,7 +118,8 @@ export function PageAccessSelector(props: PageAccessSelectorProps) {
     [props],
   )
 
-  const stateOf = (key: string): RowState => {
+  const stateOf = (key: string, row?: PageAccessSelectorRow): RowState => {
+    if (row?.locked && row.lockedState) return row.lockedState
     if (props.mode === 'toggle') return props.value.includes(key) ? 'allow' : 'default'
     return props.value[key] ?? 'default'
   }
@@ -330,7 +336,7 @@ export function PageAccessSelector(props: PageAccessSelectorProps) {
                             <span className="sr-only">{`تفعيل صفحة ${row.labelAr || row.key}`}</span>
                             <input
                               type="checkbox"
-                              checked={stateOf(row.key) === 'allow'}
+                              checked={stateOf(row.key, row) === 'allow'}
                               disabled={row.locked || disabled}
                               onChange={(e) => setToggle([row.key], e.target.checked)}
                               className="h-4 w-4 cursor-pointer rounded border-ink-200 text-customBlue focus:ring-2 focus:ring-customBlue/30 disabled:cursor-not-allowed disabled:opacity-40"
@@ -342,7 +348,7 @@ export function PageAccessSelector(props: PageAccessSelectorProps) {
                           >
                             <legend className="sr-only">{`حالة الوصول لصفحة ${row.labelAr || row.key}`}</legend>
                             {TRISTATE_OPTIONS.map((opt) => {
-                              const on = stateOf(row.key) === opt.id
+                              const on = stateOf(row.key, row) === opt.id
                               return (
                                 <label
                                   key={opt.id}
