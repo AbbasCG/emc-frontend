@@ -331,21 +331,16 @@ export type ProgramScheduleOrder = 'all' | 'upcoming'
 
 /**
  * The sort key of one schedule (compare ascending, the first number then the second): the same key as the server's
- * ProgramScheduleStatus::sortKey.
- *   «الكل»     0 live (next meeting soonest) · 1 upcoming (next start soonest) · 2 open-ended live (no end, no dated next meeting — an
- *              old open course: most recently started first) · 3 ended (latest end first) · 4 no date
- *   «القادمة»  0 live + upcoming (next start soonest) · 1 open-ended live (most recently started first) · 2 ended · 3 no date
+ * ProgramScheduleStatus::sortKey. «الكل» and «القادمة» share ONE order:
+ *   0 live (next meeting soonest) · 1 upcoming (next start soonest) · 2 open-ended live (no end, no dated next meeting — an old open
+ *   course: most recently started first) · 3 ended (latest end first) · 4 no date
+ * A running program always leads, so a date-only workshop of today (its key is 00:00 Amsterdam) never sits above one that is live now.
+ * `_order` is kept so callers name the tab they sort for; it does not change the key.
  */
-export function programScheduleSortKey(s: ProgramSchedule, order: ProgramScheduleOrder = 'all'): [number, number] {
+export function programScheduleSortKey(s: ProgramSchedule, _order: ProgramScheduleOrder = 'all'): [number, number] {
   const next = s.nextStartsAt ?? s.startsAt
   const openLive = s.status === 'live' && s.endsAt == null && s.nextStartsAt == null
   const comingKey = next ?? s.endsAt ?? Number.POSITIVE_INFINITY
-  if (order === 'upcoming') {
-    if (openLive) return [1, -(s.startsAt ?? 0)]
-    if (s.status === 'live' || s.status === 'upcoming') return [0, comingKey]
-    if (s.status === 'ended') return [2, -(s.endsAt ?? 0)]
-    return [3, 0]
-  }
   if (openLive) return [2, -(s.startsAt ?? 0)]
   if (s.status === 'live') return [0, next ?? 0]
   if (s.status === 'upcoming') return [1, comingKey]
@@ -367,7 +362,10 @@ export function compareProgramsBySchedule(a: ProgramSchedule, b: ProgramSchedule
   return compareKeys(programScheduleSortKey(a, 'all'), programScheduleSortKey(b, 'all'))
 }
 
-/** «القادمة»: the nearest next meeting first (live ones lead), then open-ended live ones, then ended, then no date. */
+/**
+ * «القادمة»: the same order as «الكل» (`compareProgramsBySchedule`): live first, then upcoming by the nearest next start, then
+ * open-ended live ones, then ended, then no date. Kept as its own name so the «القادمة» callers read as such.
+ */
 export function compareUpcomingBySchedule(a: ProgramSchedule, b: ProgramSchedule): number {
   return compareKeys(programScheduleSortKey(a, 'upcoming'), programScheduleSortKey(b, 'upcoming'))
 }
