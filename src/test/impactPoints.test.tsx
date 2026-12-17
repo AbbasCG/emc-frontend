@@ -169,6 +169,50 @@ describe('ImpactPointsPage — member self view', () => {
     expect(await screen.findByText('نقاط الأثر التراكمية')).toBeInTheDocument()
   })
 
+  it('shows ONE Arabic permission message on 403, with no error toast and no management request', async () => {
+    const forbidden = Object.assign(new Error('Request failed with status code 403'), {
+      isAxiosError: true,
+      response: { status: 403, data: { success: false, code: 'PAGE_ACCESS_DENIED', message: 'ليست لديك صلاحية فتح صفحة نقاط الأثر.' } },
+    })
+    // the four reads are refused together, as the server answers them
+    mockSummary.mockRejectedValue(forbidden)
+    mockAwards.mockRejectedValue(forbidden)
+    mockBoard.mockRejectedValue(forbidden)
+    mockPolicy.mockRejectedValue(forbidden)
+    renderPage()
+
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toHaveTextContent('ليست لديك صلاحية فتح صفحة نقاط الأثر')
+    expect(screen.queryByText('تعذر تحميل نقاط الأثر')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /إعادة المحاولة/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /تحديث/ })).not.toBeInTheDocument()
+    expect(toastError).not.toHaveBeenCalled()
+    expect(toastWarning).not.toHaveBeenCalled()
+    expect(mockMembers).not.toHaveBeenCalled()
+    expect(mockRecipients).not.toHaveBeenCalled()
+  })
+
+  it('a refresh that is refused after a successful load shows the permission card and asks for nothing more', async () => {
+    resolveAll(HR)
+    renderPage()
+    expect(await screen.findByText('المستفيدون من نقاط الأثر')).toBeInTheDocument()
+    const membersCalls = mockMembers.mock.calls.length
+
+    const forbidden = Object.assign(new Error('Request failed with status code 403'), { isAxiosError: true, response: { status: 403, data: {} } })
+    mockSummary.mockRejectedValue(forbidden)
+    mockAwards.mockRejectedValue(forbidden)
+    mockBoard.mockRejectedValue(forbidden)
+    mockPolicy.mockRejectedValue(forbidden)
+    await userEvent.click(screen.getByRole('button', { name: /تحديث/ }))
+
+    expect(await screen.findByText(/ليست لديك صلاحية فتح صفحة نقاط الأثر/)).toBeInTheDocument()
+    expect(screen.queryByText('المستفيدون من نقاط الأثر')).not.toBeInTheDocument()
+    expect(mockMembers.mock.calls.length).toBe(membersCalls)
+    // (the award form's own /departments/options call is unmocked here and may toast; only the page's load toast matters)
+    expect(toastError).not.toHaveBeenCalledWith('فشل تحميل نقاط الأثر')
+  })
+
   it('shows a loading state while the first request is pending', () => {
     mockSummary.mockReturnValue(new Promise(() => {}))
     renderPage()
