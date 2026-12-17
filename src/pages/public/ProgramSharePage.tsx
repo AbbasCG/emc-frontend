@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { AlertCircle, CalendarClock, Globe2, Loader2, SearchX, Video } from 'lucide-react'
@@ -214,7 +215,7 @@ function ReadyCard({
   return (
     <motion.div className={CARD} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }} data-testid="program-share">
       {cover ?
-        <img src={cover} alt="" className="mb-6 h-44 w-full rounded-2xl object-cover sm:h-56" data-testid="program-cover" />
+        <CoverImage src={cover} variant="detail" alt="" loading="eager" backdrop="blur" className="mb-6 rounded-2xl" imgTestId="program-cover" />
       : null}
 
       <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-black text-customBlue ring-1 ring-sky-100" data-testid="program-kind">

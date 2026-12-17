@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -413,40 +414,31 @@ function CourseCard({ course: c, index }: { course: TeachingCourseLms; index: nu
       transition={{ delay: index * 0.04 }}
       className="group flex flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
     >
-      {/* ── Banner ──────────────────────────────────────────────────────── */}
-      <div className="relative h-40 overflow-hidden">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={c.title}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-bl from-[#0C2A4B] via-[#1e3350] to-[#0077B6]">
+      {/* ── Banner — shown whole; status and title sit under it, never on it ── */}
+      {imageUrl ? (
+        <CoverImage
+          src={imageUrl}
+          alt={c.title}
+          imgClassName="transition duration-500 group-hover:scale-[1.04]"
+        />
+      ) : (
+        <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-bl from-[#0C2A4B] via-[#1e3350] to-[#0077B6]">
             <div aria-hidden className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#F28C00]/15 blur-3xl" />
             <div aria-hidden className="absolute -bottom-6 -left-6 h-24 w-24 rounded-full bg-white/5 blur-2xl" />
           </div>
-        )}
-
-        {/* Overlay gradient */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-deepBlue/80 via-deepBlue/20 to-transparent" />
-
-        {/* Status badge */}
+      )}
+      <div className="px-4 pt-3.5 text-right" dir="rtl">
         {statusAr && (
-          <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[9px] font-black shadow-sm ${badgeCls}`}>
+          <span className={`mb-1.5 inline-block rounded-xl px-2.5 py-1 text-[9px] font-black ${badgeCls}`}>
             {statusAr}
           </span>
         )}
-
-        {/* Title overlaid at bottom */}
-        <div className="absolute bottom-0 right-0 left-0 px-4 pb-3.5 pt-6">
-          <h2 className="line-clamp-2 text-right text-[14px] font-black leading-snug text-white drop-shadow-sm">
-            {c.title}
-          </h2>
-          {c.track?.title && (
-            <p className="mt-0.5 text-right text-[10px] font-semibold text-white/55">{c.track.title}</p>
-          )}
-        </div>
+        <h2 className="line-clamp-2 text-right text-[14px] font-black leading-snug text-deepBlue">
+          {c.title}
+        </h2>
+        {c.track?.title && (
+          <p className="mt-0.5 text-right text-[10px] font-semibold text-slate-500">{c.track.title}</p>
+        )}
       </div>
 
       {/* ── Body ────────────────────────────────────────────────────────── */}

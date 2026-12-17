@@ -3,6 +3,7 @@ import type { CourseItem, CourseLevel, CourseStatus } from '@/services/coursesAp
 import { ENDED_COURSE_LABEL_AR } from '@/utils/courseEnded'
 import {
   EMC_COURSE_COVER_PLACEHOLDER,
+  resolveCourseCardImageUrl,
   mapCourseStatusArabic,
   mapDeliveryTypeArabic,
   mapProgramTypeArabic,
@@ -347,6 +348,7 @@ export function mapApiCourseToCourseItem(rawInput: Course | Record<string, unkno
     effective_enrollment_count: regs,
     seats_count: seats,
     thumbnail: thumb,
+    thumbnail_card: resolveCourseCardImageUrl(mergedForCover),
     cover_placeholder: EMC_COURSE_COVER_PLACEHOLDER,
     catalog_type: catalog.kind,
     catalog_type_label_ar: catalog.label,

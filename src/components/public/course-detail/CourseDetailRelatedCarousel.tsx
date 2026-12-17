@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course } from '@/types'
 import { cn } from '@/lib/utils'
-import { resolveCourseCoverImageUrl, EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
+import { resolveCourseCardImageUrl, resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
+import CoverImage from '@/components/ui/CoverImage'
 import { formatPrice } from '@/utils/course'
 import { programPublicPath } from '@/utils/programLinks'
 
@@ -75,7 +76,6 @@ export default function CourseDetailRelatedCarousel({ courses, currentSlug }: Pr
 
       <div ref={scrollerRef} className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
         {related.map((course) => {
-          const cover = resolveCourseCoverImageUrl(course) ?? EMC_COURSE_COVER_PLACEHOLDER
           const isFree = course.type === 'free'
           return (
             <Link
@@ -83,22 +83,20 @@ export default function CourseDetailRelatedCarousel({ courses, currentSlug }: Pr
               to={programPublicPath(course)}
               className="group w-[min(100%,280px)] shrink-0 overflow-hidden rounded-[1.5rem] border border-line bg-white backdrop-blur-sm transition duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:-translate-y-0.5 hover:border-customBlue/30"
             >
-              <div className="relative h-32 overflow-hidden">
-                <img
-                  src={cover}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover transition duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-deepBlue/50 to-transparent" />
+              <CoverImage
+                src={resolveCourseCoverImageUrl(course)}
+                cardSrc={resolveCourseCardImageUrl(course)}
+                alt=""
+                imgClassName="transition duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-105"
+              />
+              <div className="p-3 text-right">
+                {/* price under the cover, never on it */}
                 <span className={cn(
-                  'absolute right-2.5 top-2.5 rounded-full border border-line bg-white/95 px-2.5 py-1 font-latin text-[10px] font-black tabular-nums',
+                  'mb-1.5 inline-block rounded-full border border-line bg-white px-2.5 py-0.5 font-latin text-[10px] font-black tabular-nums',
                   isFree ? 'text-customBlue' : 'text-accent-700',
                 )}>
                   {isFree ? 'مجانية' : formatPrice(course.price)}
                 </span>
-              </div>
-              <div className="p-3 text-right">
                 <p className="line-clamp-2 text-sm font-black text-deepBlue transition-colors group-hover:text-customBlue">
                   {course.title}
                 </p>

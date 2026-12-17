@@ -9,7 +9,7 @@ import { formatEuroInteger } from '@/utils/currency'
 import { toLatinDigits, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { useAuth } from '@/contexts/AuthContext'
-import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
+import CoverImage from '@/components/ui/CoverImage'
 import {
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
@@ -53,6 +53,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     workshop.cover_image ?
       (resolvePublicAssetUrl(workshop.cover_image) ?? workshop.cover_image)
     : null
+  const cardSrc = workshop.cover_image_card ? (resolvePublicAssetUrl(workshop.cover_image_card) ?? workshop.cover_image_card) : null
 
   const dateLabel = formatStartDate(workshop.start_date, lang)
   const timeLabel = formatTime(workshop.start_time)
@@ -122,34 +123,32 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
       transition={{ duration: 0.45, delay: (index % 3) * 0.06, ease: [0.25, 0.46, 0.45, 0.94] }}
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white transition-[transform,border-color,background-color] duration-300 hover:-translate-y-1 hover:border-brand-200 hover:bg-sky-50/30"
     >
-      {/* Cover */}
-      <div className="relative aspect-video w-full shrink-0 overflow-hidden">
-        <img
-          src={imgSrc ?? EMC_COURSE_COVER_PLACEHOLDER}
-          alt={workshop.title}
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-navy/65 via-navy/10 to-transparent" />
-
-        <div className="absolute start-3 top-3 flex items-center gap-1.5">
-          <span className="rounded-md bg-navy/70 px-2 py-1 text-[10px] font-black text-white backdrop-blur">
-            {deliveryLabel}
+      {/* Cover — shown whole; its badges sit in the strip under it, never on the image */}
+      <CoverImage
+        src={imgSrc}
+        cardSrc={cardSrc}
+        alt={workshop.title}
+        className="shrink-0"
+        imgClassName="transition duration-700 group-hover:scale-[1.03]"
+      />
+      <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
+        <span className="rounded-md bg-navy/80 px-2 py-1 text-[10px] font-black text-white">
+          {deliveryLabel}
+        </span>
+        {isEnded && (
+          <span className="rounded-md bg-rose-600/90 px-2 py-1 text-[10px] font-black text-white">
+            {t('workshopsPage.card.ended')}
           </span>
-          {isEnded && (
-            <span className="rounded-md bg-rose-600/90 px-2 py-1 text-[10px] font-black text-white backdrop-blur">
-              {t('workshopsPage.card.ended')}
-            </span>
-          )}
-        </div>
+        )}
         {workshop.is_free && (
-          <span className="absolute bottom-3 start-3 rounded-md bg-white/95 px-2 py-1 text-[10px] font-black text-brand-700">
+          <span className="rounded-md bg-brand-50 px-2 py-1 text-[10px] font-black text-brand-700 ring-1 ring-brand-100">
             مجاناً
           </span>
         )}
       </div>
 
       {/* Body */}
-      <div className="flex min-w-0 flex-1 flex-col p-5 text-start">
+      <div className="flex min-w-0 flex-1 flex-col p-5 pt-3 text-start">
         <h3 className="line-clamp-2 font-display text-lg font-black leading-snug tracking-tight text-deepBlue transition-colors duration-200 group-hover:text-customBlue">
           {workshop.title}
         </h3>

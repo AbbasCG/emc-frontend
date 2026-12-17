@@ -103,6 +103,8 @@ export type Course = {
   course_image?: string | null
   /** Alternate media keys from various backends */
   image_url?: string | null
+  /** Smaller card cover (bounded 800×450); falls back to image_url. */
+  image_card_url?: string | null
   thumbnail?: string | null
   image?: string | null
   cover_image?: string | null

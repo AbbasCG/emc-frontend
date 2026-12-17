@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -100,10 +101,11 @@ function EventDrawer({
   return (
     <CenteredDialog open onClose={onClose} title={event.title} size="md" testId="calendar-event-detail" closeLabel="إغلاق" bodyClassName="space-y-5 bg-white">
         {event.image_url && (
-          <img
+          <CoverImage
             src={event.image_url}
+            variant="detail"
             alt=""
-            className="h-40 w-full rounded-2xl object-cover ring-1 ring-slate-100"
+            className="rounded-2xl ring-1 ring-slate-100"
           />
         )}
 

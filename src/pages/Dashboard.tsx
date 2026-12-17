@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useState } from 'react'
 import {
   Bell,
@@ -199,20 +200,19 @@ function CourseCard({ course }: { course: DashCourse }) {
       whileHover={{ y: -3 }}
       className="flex flex-col overflow-hidden rounded-2xl border border-deepBlue/[0.06] bg-white shadow-emc transition-shadow duration-300 ease-emc-out hover:shadow-emc-md"
     >
-      {/* Image */}
-      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-deepBlue to-customBlue">
-        {coverUrl ? (
-          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <GraduationCap size={40} className="text-white/30" />
-          </div>
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-deepBlue/70 to-transparent" />
-        <span className={`absolute right-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10px] font-black ${statusColor}`}>
+      {/* Image — shown whole; status and title sit under it, never on it */}
+      {coverUrl ? (
+        <CoverImage src={coverUrl} alt="" />
+      ) : (
+        <div className="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-deepBlue to-customBlue">
+          <GraduationCap size={40} className="text-white/30" />
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 px-4 pt-3 text-right">
+        <span className={`self-start rounded-full px-2.5 py-1 text-[10px] font-black ${statusColor}`}>
           {statusLabel}
         </span>
-        <h3 className="absolute bottom-2 left-3 right-3 line-clamp-2 text-right text-[14px] font-black leading-snug text-white drop-shadow-sm">
+        <h3 className="line-clamp-2 text-[14px] font-black leading-snug text-deepBlue">
           {course.title}
         </h3>
       </div>

@@ -103,7 +103,7 @@ describe('the ambassador profile page', () => {
     await userEvent.upload(input, new File(['x'], 'doc.pdf', { type: 'application/pdf' }), { applyAccept: false })
     expect(await screen.findByRole('alert')).toHaveTextContent('JPG أو PNG أو WEBP')
     await userEvent.upload(input, new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('3 ميغابايت')
+    expect(await screen.findByRole('alert')).toHaveTextContent('3 ميجابايت')
     expect(profileApi.uploadAmbassadorPhoto).not.toHaveBeenCalled()
 
     profileApi.uploadAmbassadorPhoto.mockRejectedValue(new Error('تعذّر حفظ الصورة من الخادم'))

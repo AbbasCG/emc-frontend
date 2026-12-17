@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertCircle, BadgeCheck, Camera, GraduationCap, IdCard, Info, Loader2, Mail, RefreshCw, Star } from 'lucide-react'
+import ImageUploadField from '@/components/ui/ImageUploadField'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { AlertCircle, BadgeCheck, GraduationCap, IdCard, Info, Mail, RefreshCw, Star } from 'lucide-react'
 import toast from '@/lib/toast'
 import { useAuth } from '@/contexts/AuthContext'
-import { getApiErrorMessage } from '@/api/apiErrors'
 import { fetchAmbassadorProfile, uploadAmbassadorPhoto, type AmbassadorProfile, type AmbassadorProfileStatus } from '@/api/ambassadorProfileApi'
 import { AmbassadorStatusBadge } from '@/components/ambassador/AmbassadorStatusBadge'
 import { AR_UNSPECIFIED, dispAr } from '@/utils/dispAr'
 import { formatDate } from '@/utils/dateTime'
 
 const CARD = 'rounded-3xl border border-detail-line bg-white p-5 shadow-[0_1px_2px_rgba(12,42,75,0.04)] sm:p-6'
-const MAX_PHOTO_BYTES = 3 * 1024 * 1024
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 /** What each status means to the ambassador, in plain words, and what stays available. */
 const STATUS_NOTE: Record<AmbassadorProfileStatus, { title: string; body: string }> = {
@@ -30,11 +28,6 @@ const STATUS_NOTE: Record<AmbassadorProfileStatus, { title: string; body: string
     title: 'لم تعد سفيرًا',
     body: 'ملفك مفتوح لك للاطلاع على حالتك فقط، والإجراءات المخصصة للسفراء النشطين غير متاحة. حسابك ودخولك كما هما. لأي استفسار تواصل مع إدارة السفراء.',
   },
-}
-
-/** The server's own English upload failure (a file over the PHP / web-server limit) becomes a plain Arabic sentence. */
-function photoMessage(message: string): string {
-  return /failed to upload|too large|exceeds|limit/i.test(message) ? 'تعذّر رفع الصورة: حجمها أكبر مما يقبله الخادم. جرّب صورة أصغر.' : message
 }
 
 function initialsOf(name: string): string {
@@ -80,9 +73,6 @@ export default function AmbassadorProfilePage() {
   const { refreshUser } = useAuth()
   const [profile, setProfile] = useState<AmbassadorProfile | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'unlinked' | 'error'>('loading')
-  const [uploading, setUploading] = useState(false)
-  const [photoError, setPhotoError] = useState<string | null>(null)
-  const input = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
     setState('loading')
@@ -100,31 +90,10 @@ export default function AmbassadorProfilePage() {
     void load()
   }, [load])
 
-  async function onPick(file: File | undefined) {
-    if (input.current) input.current.value = ''
-    if (!file || uploading) return
-    setPhotoError(null)
-
-    // Quick feedback only; the server validates the file again.
-    if (!PHOTO_TYPES.includes(file.type)) {
-      setPhotoError('اختر صورة بصيغة JPG أو PNG أو WEBP.')
-      return
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError('حجم الصورة أكبر من 3 ميغابايت.')
-      return
-    }
-
-    setUploading(true)
-    try {
-      setProfile(await uploadAmbassadorPhoto(file))
-      toast.success('تم تحديث صورتك الشخصية')
-      void refreshUser()
-    } catch (e) {
-      setPhotoError(photoMessage(getApiErrorMessage(e)))
-    } finally {
-      setUploading(false)
-    }
+  /** A failure is thrown back to the field, which says why in Arabic and keeps the previous photo. */
+  async function onUploadPhoto(file: File) {
+    setProfile(await uploadAmbassadorPhoto(file))
+    void refreshUser()
   }
 
   if (state === 'loading') {
@@ -177,22 +146,6 @@ export default function AmbassadorProfilePage() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
             <div className="relative -mt-14 self-start sm:-mt-16">
               <Avatar url={profile.photo_url} name={profile.name} />
-              <label
-                className={`absolute -bottom-1 -start-1 grid h-10 w-10 place-items-center rounded-full border-2 border-white bg-customBlue text-white shadow-md transition focus-within:ring-2 focus-within:ring-customBlue/50 ${
-                  canChangePhoto && !uploading ? 'cursor-pointer hover:bg-deepBlue' : 'cursor-not-allowed opacity-50'
-                }`}
-              >
-                {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}
-                <span className="sr-only">تغيير الصورة الشخصية</span>
-                <input
-                  ref={input}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  disabled={!canChangePhoto || uploading}
-                  onChange={(e) => void onPick(e.target.files?.[0])}
-                />
-              </label>
             </div>
 
             <div className="min-w-0 flex-1 sm:pt-4">
@@ -213,12 +166,19 @@ export default function AmbassadorProfilePage() {
             </div>
           </div>
 
-          <p className={`mt-4 text-[12px] font-semibold ${photoError ? 'text-rose-700' : 'text-slate-500'}`} role={photoError ? 'alert' : undefined}>
-            {photoError ??
-              (canChangePhoto ?
-                'يمكنك استبدال صورتك الشخصية (JPG أو PNG أو WEBP، حتى 3 ميغابايت). تظهر الصورة الجديدة بعد الحفظ.'
-              : 'تغيير الصورة متاح للسفير النشط فقط.')}
-          </p>
+          <div className="mt-5 max-w-md">
+            <ImageUploadField
+              kind="avatar"
+              label="الصورة الشخصية"
+              name="photo"
+              currentUrl={null}
+              onUpload={onUploadPhoto}
+              onUploaded={() => toast.success('تم تحديث صورتك الشخصية')}
+              disabled={!canChangePhoto}
+              chooseLabel="اختيار صورة جديدة"
+              hint={canChangePhoto ? 'تظهر الصورة الجديدة في دائرتك أعلاه بعد الحفظ.' : 'تغيير الصورة متاح للسفير النشط فقط.'}
+            />
+          </div>
         </div>
       </section>
 

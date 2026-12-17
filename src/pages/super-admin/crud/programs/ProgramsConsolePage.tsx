@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
@@ -112,6 +113,11 @@ type ViewMode = 'cards' | 'table'
 function getCourseImage(c: Course): string {
   const m = c as Course & { course_image?: string | null; image_url?: string | null; image?: string | null }
   return String(m.image_url ?? m.course_image ?? m.image ?? '').trim()
+}
+
+/** `image_card_url` (smaller card cover); null on an older server → the card uses getCourseImage. */
+function getCourseCardImage(c: Course): string | null {
+  return String((c as Course & { image_card_url?: string | null }).image_card_url ?? '').trim() || null
 }
 
 function vmFromCourse(
@@ -1104,34 +1110,25 @@ const ProgramBentoCard = memo(function ProgramBentoCard({
       transition={{ delay: Math.min(index * 0.03, 0.18) }}
       className="flex flex-col overflow-hidden rounded-[1.35rem] border border-deepBlue/[0.08] bg-white shadow-md hover:shadow-lg transition-shadow"
     >
-      {/* Thumbnail */}
-      <div className="relative h-32 shrink-0 overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200">
-        {imgUrl ? (
-          <img
-            src={imgUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
-          />
-        ) : (
-          <div className="h-full w-full" style={{ background: `linear-gradient(135deg, ${accentColor}22, ${accentColor}44)` }}>
-            <span className="flex h-full items-center justify-center text-3xl font-black opacity-30" style={{ color: accentColor }}>
-              {c.title?.charAt(0) ?? '؟'}
-            </span>
-          </div>
-        )}
-        <div className="absolute inset-x-0 top-2 flex items-center justify-between px-3">
-          <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm" style={{ background: accentColor }}>
-            {PROGRAM_KIND_LABEL[c._kind]}
+      {/* Thumbnail — shown whole; kind and status sit under it, never on it */}
+      {imgUrl ? (
+        <CoverImage src={imgUrl} cardSrc={getCourseCardImage(c)} alt="" className="shrink-0" />
+      ) : (
+        <div className="aspect-video w-full shrink-0" style={{ background: `linear-gradient(135deg, ${accentColor}22, ${accentColor}44)` }}>
+          <span className="flex h-full items-center justify-center text-3xl font-black opacity-30" style={{ color: accentColor }}>
+            {c.title?.charAt(0) ?? '؟'}
           </span>
-          <div className="flex gap-1">
-            {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
-            : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
-            : <CrudBadge variant="default">مسودة</CrudBadge>}
-            {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : null}
-          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-4 pt-3">
+        <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm" style={{ background: accentColor }}>
+          {PROGRAM_KIND_LABEL[c._kind]}
+        </span>
+        <div className="flex gap-1">
+          {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
+          : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
+          : <CrudBadge variant="default">مسودة</CrudBadge>}
+          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : null}
         </div>
       </div>
 

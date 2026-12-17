@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNow } from '@/hooks/useNow'
 import axios, { type AxiosError } from 'axios'
@@ -690,12 +691,12 @@ export default function StudentCourseLearnPage() {
 
               <div className="flex flex-wrap items-start gap-4">
                 {/* Thumbnail */}
-                <div className="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/12 ring-1 ring-white/20">
-                  {coverUrl
-                    ? <img src={coverUrl} alt="" className="h-full w-full object-cover" draggable={false} />
-                    : <img src="/brand/logos/logo_icon_white.png" alt="" className="h-11 w-auto opacity-90" loading="lazy" draggable={false} />
-                  }
-                </div>
+                {coverUrl
+                  ? <CoverImage src={coverUrl} variant="detail" alt="" loading="eager" className="w-28 shrink-0 rounded-2xl ring-1 ring-white/20 sm:w-32" />
+                  : <div className="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/12 ring-1 ring-white/20">
+                      <img src="/brand/logos/logo_icon_white.png" alt="" className="h-11 w-auto opacity-90" loading="lazy" draggable={false} />
+                    </div>
+                }
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <h1 className="text-[1.6rem] font-black leading-snug text-white sm:text-[1.9rem]">{courseTitle}</h1>

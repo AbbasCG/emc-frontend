@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, Hourglass, Loader2, MailWarning, Radio, Sparkles } from 'lucide-react'
 import { getApiErrorMessage } from '@/api/apiErrors'
@@ -170,7 +171,7 @@ function SuggestionCard({
 
   return (
     <li ref={ref} className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200" data-testid="suggestion-card" data-course={course.id}>
-      {cover ? <img src={cover} alt="" loading="lazy" className="h-32 w-full object-cover" /> : null}
+      {cover ? <CoverImage src={cover} alt="" /> : null}
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="text-sm font-black leading-7 text-deepBlue">{course.title}</h3>
         {course.benefit ? <p className="text-xs font-semibold leading-6 text-slate-600">{course.benefit}</p> : null}

@@ -276,7 +276,7 @@ describe('the item detail', () => {
     expect(api.downloadPresenterPhoto).toHaveBeenCalledWith('workshop', 12)
   })
 
-  it('checks the cover on the client (type and 4 MB) in Arabic, previews a valid one and saves it', async () => {
+  it('checks the cover on the client (type and 5 MB) in Arabic, previews a valid one and saves it', async () => {
     api.fetchMaterials.mockResolvedValue({ data: [], meta: meta() })
     api.fetchMaterial.mockResolvedValue({ data: item(), meta: { platforms: PLATFORMS, abilities: ALL } })
     api.uploadMaterialImage.mockResolvedValue(item({ image_url: 'https://emc.test/storage/courses/new.png' }))
@@ -289,12 +289,12 @@ describe('the item detail', () => {
     expect(input).toHaveAttribute('tabindex', '-1')
 
     fireEvent.change(input, { target: { files: [new File(['%PDF'], 'brief.pdf', { type: 'application/pdf' })] } })
-    expect(await screen.findByTestId('image-error')).toHaveTextContent('الصورة يجب أن تكون بصيغة JPG أو PNG أو WEBP أو GIF.')
+    expect(await screen.findByTestId('image-error')).toHaveTextContent('صيغة الصورة غير مدعومة. الصيغ المقبولة: JPG أو PNG أو WEBP أو GIF')
 
     const big = new File(['x'], 'big.png', { type: 'image/png' })
-    Object.defineProperty(big, 'size', { value: 4 * 1024 * 1024 + 1 })
+    Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
     fireEvent.change(input, { target: { files: [big] } })
-    expect(await screen.findByTestId('image-error')).toHaveTextContent('حجم الصورة يجب ألا يتجاوز 4 ميجابايت.')
+    expect(await screen.findByTestId('image-error')).toHaveTextContent('حجم الصورة أكبر من الحد المسموح (5 ميجابايت)')
     expect(api.uploadMaterialImage).not.toHaveBeenCalled()
 
     const good = new File(['png'], 'cover.png', { type: 'image/png' })

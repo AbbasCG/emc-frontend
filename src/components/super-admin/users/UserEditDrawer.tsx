@@ -1,9 +1,8 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  Camera,
   Eye,
   EyeOff,
-  ImageOff,
   Loader2,
   Lock,
   MapPin,
@@ -11,7 +10,6 @@ import {
   ShieldCheck,
   Sparkles,
   UserCircle2,
-  X,
 } from 'lucide-react'
 import toast from '@/lib/toast'
 import {
@@ -30,7 +28,6 @@ import { CrudDrawer } from '@/pages/super-admin/crud/shared/CrudDrawer'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { formatDate, formatRelativeDate } from '@/utils/dateTime'
 import { generateSecurePassword } from '@/utils/passwordGenerator'
-import { initialsFromName } from '@/pages/super-admin/crud/shared/initials'
 import { cn } from '@/lib/utils'
 
 type RoleOption = AssignableRoleOption
@@ -202,18 +199,6 @@ export function UserEditDrawer({
     }
   }
 
-  // The preview is a derived resource, not state: build it from the picked file during
-  // render and revoke the previous URL from an effect keyed on it (same cleanup the
-  // previous effect performed).
-  const previewUrl = useMemo(
-    () => (editAvatarFile ? URL.createObjectURL(editAvatarFile) : null),
-    [editAvatarFile],
-  )
-  useEffect(() => {
-    if (!previewUrl) return
-    return () => URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
   function validate(): boolean {
     const next: Record<string, string> = {}
     if (!formName.trim()) next.name = 'الاسم مطلوب'
@@ -248,7 +233,6 @@ export function UserEditDrawer({
     return bits.join(' · ')
   }, [createdAt, lastLoginAt, emailVerifiedAt])
 
-  const displayAvatar = removeAvatar ? null : previewUrl ?? resolvePublicAssetUrl(avatarUrl ?? null)
 
   return (
     <CrudDrawer
@@ -297,10 +281,9 @@ export function UserEditDrawer({
 
           <Section title="البيانات الأساسية" icon={UserCircle2}>
             <AvatarUploadBlock
-              name={formName}
-              displayUrl={displayAvatar}
+              currentUrl={removeAvatar ? null : resolvePublicAssetUrl(avatarUrl ?? null)}
               removeAvatar={removeAvatar}
-              hasFile={Boolean(editAvatarFile)}
+              file={editAvatarFile}
               onFile={(f) => {
                 onEditAvatarFile(f)
                 if (f) onRemoveAvatar(false)
@@ -505,72 +488,44 @@ export function UserEditDrawer({
   )
 }
 
+/** The avatar picker: guidance (square 800×800, JPG/PNG/WEBP, 3 MB) before choosing, the chosen photo shown whole before saving. */
 function AvatarUploadBlock({
-  name,
-  displayUrl,
+  currentUrl,
   removeAvatar,
-  hasFile,
+  file,
   onFile,
   onRemove,
   onClearRemove,
 }: {
-  name: string
-  displayUrl: string | null
+  currentUrl: string | null
   removeAvatar: boolean
-  hasFile: boolean
+  file: File | null
   onFile: (f: File | null) => void
   onRemove: () => void
   onClearRemove: () => void
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-100 bg-gradient-to-b from-slate-50/80 to-white p-5 sm:flex-row sm:items-start">
-      <div className="relative">
-        <div className="h-20 w-20 overflow-hidden rounded-2xl bg-gradient-to-bl from-[#0C2A4B] to-[#0077B6] text-xl font-black text-white shadow-md ring-4 ring-white">
-          {displayUrl ?
-            <img src={displayUrl} alt="" className="h-full w-full object-cover" />
-          : <span className="flex h-full w-full items-center justify-center">{initialsFromName(name)}</span>}
-        </div>
-        {!displayUrl ?
-          <span className="absolute -bottom-1 -start-1 grid h-7 w-7 place-items-center rounded-full bg-slate-600 text-white shadow">
-            <ImageOff className="h-3.5 w-3.5" aria-hidden />
-          </span>
-        : null}
-      </div>
-      <div className="flex-1 space-y-2 text-center sm:text-right">
-        <p className="text-[12px] font-black text-[#0C2A4B]">صورة الملف الشخصي</p>
-        <p className="text-[11px] font-medium text-slate-500">PNG أو JPG يُرفع مع الحفظ</p>
-        <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0077B6] px-3 py-2 text-[11px] font-black text-white shadow-sm transition hover:opacity-90">
-            <Camera className="h-3.5 w-3.5" aria-hidden />
-            {hasFile ? 'تغيير الصورة' : 'رفع صورة'}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          {(displayUrl || removeAvatar) && !hasFile ?
-            <button
-              type="button"
-              onClick={onRemove}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-700"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-              إزالة
-            </button>
-          : null}
-          {removeAvatar ?
-            <button
-              type="button"
-              onClick={onClearRemove}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-black text-slate-600"
-            >
-              تراجع
-            </button>
-          : null}
-        </div>
-      </div>
+    <div className="space-y-2 rounded-2xl border border-slate-100 bg-gradient-to-b from-slate-50/80 to-white p-5">
+      <ImageUploadField
+        kind="avatar"
+        label="صورة الملف الشخصي"
+        name="avatar"
+        file={file}
+        onFileChange={onFile}
+        currentUrl={currentUrl}
+        onRemoveCurrent={onRemove}
+        hint="تُرفع مع الحفظ."
+        previewClassName="max-w-[12rem]"
+      />
+      {removeAvatar ?
+        <button
+          type="button"
+          onClick={onClearRemove}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-black text-slate-600"
+        >
+          تراجع عن إزالة الصورة
+        </button>
+      : null}
     </div>
   )
 }

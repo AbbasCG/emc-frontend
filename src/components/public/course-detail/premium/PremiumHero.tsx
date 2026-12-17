@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import {
@@ -205,13 +206,16 @@ export default function PremiumHero({
           className="hidden shrink-0 flex-col gap-2 lg:flex lg:w-[400px] xl:w-[460px]"
         >
           <div className="group relative overflow-hidden rounded-2xl border border-white/12 ring-1 ring-white/5">
-            <img
+            <CoverImage
               src={activeImg}
+              variant="detail"
               alt=""
+              ratio={16 / 10}
               loading="eager"
-              className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-[1.02]"
+              fetchPriority="high"
+              backdrop="blur"
+              imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-[1.02]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-night/55 via-transparent to-transparent" />
 
             {videoUrl && (
               <button
@@ -241,7 +245,7 @@ export default function PremiumHero({
                       : 'border-white/20 hover:border-white/40',
                   )}
                 >
-                  <img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <CoverImage src={item.url} variant="detail" alt="" ratio="fill" />
                 </button>
               ))}
             </div>

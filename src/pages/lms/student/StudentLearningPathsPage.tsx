@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
@@ -121,37 +122,37 @@ export default function StudentLearningPathsPage() {
                   to={`/dashboard/student/learning-paths/${path.id}`}
                   className="group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0077B6]/40 hover:shadow-lg"
                 >
-                  {/* Cover */}
-                  <div className="relative h-36 overflow-hidden bg-gradient-to-br from-[#0C2A4B] to-[#1a4a6b]">
-                    {path.featured_image ? (
-                      <img
-                        src={path.featured_image}
-                        alt={path.title}
-                        className="h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
+                  {/* Cover — shown whole; the progress badge sits under it, never on it */}
+                  {path.featured_image ? (
+                    <CoverImage
+                      src={path.featured_image}
+                      cardSrc={path.image_card_url}
+                      alt={path.title}
+                      imgClassName="transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-[#0C2A4B] to-[#1a4a6b]">
                       <GraduationCap className="absolute inset-0 m-auto h-12 w-12 text-white/15" />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0C2A4B]/70 to-transparent" />
-                    <div className="absolute bottom-2.5 right-3">
-                      {isCompleted ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
-                          <CheckCircle className="h-3 w-3" /> مكتمل
-                        </span>
-                      ) : en.payment_under_review ? (
-                        <span data-testid="path-card-under-review" className="inline-flex items-center gap-1 rounded-full bg-customOrange px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
-                          <Clock className="h-3 w-3" /> {UNDER_REVIEW_LABEL}
-                        </span>
-                      ) : en.enrollment_status === 'pending_payment' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-customOrange px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
-                          <Clock className="h-3 w-3" /> بانتظار الدفع
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0077B6] px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
-                          <PlayCircle className="h-3 w-3" /> جاري
-                        </span>
-                      )}
                     </div>
+                  )}
+                  <div className="px-4 pt-3">
+                    {isCompleted ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                        <CheckCircle className="h-3 w-3" /> مكتمل
+                      </span>
+                    ) : en.payment_under_review ? (
+                      <span data-testid="path-card-under-review" className="inline-flex items-center gap-1 rounded-full bg-customOrange px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                        <Clock className="h-3 w-3" /> {UNDER_REVIEW_LABEL}
+                      </span>
+                    ) : en.enrollment_status === 'pending_payment' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-customOrange px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                        <Clock className="h-3 w-3" /> بانتظار الدفع
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0077B6] px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                        <PlayCircle className="h-3 w-3" /> جاري
+                      </span>
+                    )}
                   </div>
 
                   {/* Body */}

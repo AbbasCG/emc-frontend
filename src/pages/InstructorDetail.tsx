@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { motion } from 'framer-motion'
@@ -44,7 +45,7 @@ function CourseItem({ course }: { course: { id: number; slug: string; title: str
     >
       <div className="flex items-center gap-3 min-w-0">
         {course.image_url && (
-          <img src={course.image_url} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-line" />
+          <CoverImage src={course.image_url} alt="" className="w-16 shrink-0 rounded-lg ring-1 ring-line" />
         )}
         <span className="line-clamp-2 leading-tight">{course.title}</span>
       </div>

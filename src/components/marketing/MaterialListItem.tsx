@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { CalendarDays, ChevronLeft, Copy, ImageIcon } from 'lucide-react'
 import type { MaterialItem, MaterialLink } from '@/api/marketingMaterialsApi'
@@ -121,11 +122,11 @@ export default function MaterialListItem({ item, onOpen, view = 'grid' }: Props)
       )}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-400">
-          {item.image_url ?
-            <img src={item.image_url} alt="" loading="lazy" className="size-full object-cover" />
-          : <ImageIcon className="size-6" aria-hidden />}
-        </span>
+        {item.image_url ?
+          <CoverImage src={item.image_url} cardSrc={item.image_card_url} alt="" className="w-24 shrink-0 rounded-xl" />
+        : <span className="grid aspect-video w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-slate-400">
+            <ImageIcon className="size-6" aria-hidden />
+          </span>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex rounded-full bg-customBlue/10 px-2 py-0.5 text-[11px] font-black text-customBlue">{typeLabel}</span>

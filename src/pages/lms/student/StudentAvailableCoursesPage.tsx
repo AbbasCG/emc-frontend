@@ -1,12 +1,12 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { BookOpen, Calendar, MapPin, Users } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router'
-import { useState } from 'react'
 import { useStudentDashboardData } from '@/hooks/useStudentDashboardData'
 import { StudentBackButton } from '@/components/shared/StudentBackButton'
 import {
   resolveCourseCoverImageUrl,
-  EMC_COURSE_COVER_PLACEHOLDER,
+  resolveCourseCardImageUrl,
   mapDeliveryTypeArabic,
   mapRegistrationOpen,
 } from '@/utils/publicCourseDisplay'
@@ -22,8 +22,6 @@ function AvailableCourseCard({
   isEnrolled: boolean
 }) {
   const imageUrl = resolveCourseCoverImageUrl(course)
-  const [imgError, setImgError] = useState(false)
-  const src = !imageUrl || imgError ? EMC_COURSE_COVER_PLACEHOLDER : imageUrl
 
   const isFree = course.type === 'free' || Number(course.price) === 0 || course.price == null
   const priceLabel = isFree ? 'مجاني' : formatPrice(course.price)
@@ -41,44 +39,38 @@ function AvailableCourseCard({
       whileHover={{ y: -4 }}
       className="group flex flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.06] bg-white shadow-[0_18px_50px_-24px_rgba(12,42,75,0.45)] transition-shadow duration-300 hover:shadow-[0_28px_60px_-20px_rgba(0,119,182,0.35)]"
     >
-      {/* Image */}
-      <div className="relative h-44 overflow-hidden">
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
-          onError={() => setImgError(true)}
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-deepBlue/85 via-deepBlue/15 to-transparent" />
-
-        {/* Status badge top right */}
-        <div className="absolute right-3 top-3">
+      {/* Image — shown whole; status, price and title sit under it, never on it */}
+      <CoverImage
+        src={imageUrl}
+        cardSrc={resolveCourseCardImageUrl(course)}
+        alt=""
+        imgClassName="transition duration-700 group-hover:scale-[1.04]"
+      />
+      <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4" dir="rtl">
+        {/* Status badge */}
+        <div>
           {isEnrolled ? (
-            <span className="rounded-full bg-emerald-600/95 px-3 py-1 text-[11px] font-black text-white shadow-sm backdrop-blur-[2px]">
+            <span className="rounded-full bg-emerald-600/95 px-3 py-1 text-[11px] font-black text-white shadow-sm">
               مسجّل بالفعل
             </span>
           ) : (
-            <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm backdrop-blur-[2px] ${regStatus.open ? 'bg-customBlue/95' : 'bg-slate-600/85'}`}>
+            <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm ${regStatus.open ? 'bg-customBlue/95' : 'bg-slate-600/85'}`}>
               {regStatus.labelAr}
             </span>
           )}
         </div>
 
-        {/* Price badge top left */}
-        <div className="absolute left-3 top-3">
-          <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm backdrop-blur-[2px] ${isFree ? 'bg-emerald-600/95' : 'bg-customOrange/95'}`}>
+        {/* Price badge */}
+        <div className="ms-auto">
+          <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm ${isFree ? 'bg-emerald-600/95' : 'bg-customOrange/95'}`}>
             {priceLabel}
           </span>
         </div>
 
-        {/* Title overlay bottom */}
-        <div className="absolute bottom-3 left-3 right-3">
-          <h4 className="line-clamp-2 text-right text-[15px] font-black leading-snug text-white drop-shadow-sm">
-            {course.title}
-          </h4>
-        </div>
       </div>
+      <h4 className="line-clamp-2 px-5 pt-2 text-right text-[15px] font-black leading-snug text-deepBlue" dir="rtl">
+        {course.title}
+      </h4>
 
       {/* Body */}
       <div className="flex flex-1 flex-col gap-3 p-5 text-right" dir="rtl">

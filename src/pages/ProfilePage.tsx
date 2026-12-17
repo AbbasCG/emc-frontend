@@ -1,17 +1,17 @@
+import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   BadgeCheck,
   BookOpen,
-  Camera,
   Download,
   Loader2,
   Lock,
   Shield,
   Trash2,
   UserRound,
-  XCircle,
 } from 'lucide-react'
 import toast, { loadingToast, successToast, errorToast } from '@/lib/toast'
 import {
@@ -246,21 +246,12 @@ export default function ProfilePage() {
     }
   }
 
-  // Avatar upload stays unlocked even when isVolunteerLocked is true
-  async function onPickAvatar(file: File | undefined) {
-    if (!file) return
-    setAvatarBusy(true)
-    const tid = loadingToast('جاري رفع الصورة...')
-    try {
-      const next = await uploadProfileAvatar(file)
-      setProfile(next)
-      await refreshUser()
-      successToast('تم تحديث صورة الملف', tid)
-    } catch (e) {
-      errorToast(getApiErrorMessage(e), tid)
-    } finally {
-      setAvatarBusy(false)
-    }
+  // Avatar upload stays unlocked even when isVolunteerLocked is true. A failure is thrown back to the field, which says why in Arabic
+  // and keeps the previous photo on screen.
+  async function onUploadAvatar(file: File) {
+    const next = await uploadProfileAvatar(file)
+    setProfile(next)
+    await refreshUser()
   }
 
   async function onRemoveAvatar() {
@@ -387,19 +378,6 @@ export default function ProfilePage() {
                   className="relative h-20 w-20 rounded-full border-[3px] border-white bg-navy shadow-lg text-white"
                   textClassName="text-xl font-black text-white"
                 />
-                <label
-                  title="تحديث الصورة الشخصية"
-                  className="absolute -bottom-1 -left-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0077B6] shadow-md transition hover:bg-navy disabled:pointer-events-none"
-                >
-                  <Camera className="h-3.5 w-3.5 text-white" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    disabled={avatarBusy}
-                    onChange={(e) => void onPickAvatar(e.target.files?.[0])}
-                  />
-                </label>
               </div>
 
               <div className="mt-4 text-center">
@@ -416,17 +394,18 @@ export default function ProfilePage() {
               </div>
 
               <div className="mt-5 w-full space-y-2">
-                {merged.avatar_url && String(merged.avatar_url).trim() !== '' ?
-                  <button
-                    type="button"
-                    disabled={avatarBusy}
-                    onClick={() => void onRemoveAvatar()}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:pointer-events-none disabled:opacity-40"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    إزالة الصورة
-                  </button>
-                : null}
+                {/* guidance before choosing, the chosen photo shown whole, a failed upload keeps the previous photo */}
+                <ImageUploadField
+                  kind="avatar"
+                  label="تحديث الصورة الشخصية"
+                  name="avatar"
+                  currentUrl={resolvePublicAssetUrl(merged.avatar_url ?? null)}
+                  onUpload={onUploadAvatar}
+                  onUploaded={() => successToast('تم تحديث صورة الملف')}
+                  onRemoveCurrent={avatarBusy ? undefined : () => void onRemoveAvatar()}
+                  disabled={avatarBusy}
+                  previewClassName="max-w-[12rem]"
+                />
 
                 {avatarBusy ?
                   <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-400">

@@ -1,3 +1,4 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -11,10 +12,8 @@ import {
   CreditCard,
   Eye,
   GraduationCap,
-  ImagePlus,
   Plus,
   Search,
-  Trash2,
   UserCircle2,
 } from 'lucide-react'
 import toast from '@/lib/toast'
@@ -178,6 +177,9 @@ function toHHmm(raw: string): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
+/** The course endpoint also accepts gif (stored unchanged). */
+const COVER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif']
+
 function pickCourseImageUrl(course: Course | null): string {
   if (!course) return ''
   const media = course as Course & {
@@ -209,12 +211,6 @@ function isDuplicateCourseValue(courses: Course[], currentId: number | undefined
   if (!v) return false
   return courses.some((course) => Number(course.id) !== Number(currentId) && String(course[key] ?? '').trim().toLowerCase() === v)
 }
-
-const EMC_PLACEHOLDER =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#0C2A4B"/><stop offset=".55" stop-color="#0077B6"/><stop offset="1" stop-color="#F28C00"/></linearGradient></defs><rect width="1200" height="675" fill="url(#g)"/><circle cx="1040" cy="90" r="210" fill="rgba(255,255,255,.16)"/><circle cx="140" cy="620" r="260" fill="rgba(255,255,255,.12)"/><text x="600" y="330" fill="white" font-family="Arial, sans-serif" font-size="96" font-weight="900" text-anchor="middle">EMC</text><text x="600" y="398" fill="rgba(255,255,255,.82)" font-family="Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle">Premium Learning Program</text></svg>',
-  )
 
 type DatePickerProps = {
   label: string
@@ -1798,7 +1794,6 @@ export function CourseProgramFormModal({
     [title, courseImage, shortDescription, priceFree, price, status, imageFile],
   )
 
-  const coverPreviewSrc = imagePreviewUrl || courseImage || EMC_PLACEHOLDER
 
   const helpByStep = useMemo((): ReactNode => {
     if (currentStep === 1) {
@@ -1852,66 +1847,23 @@ export function CourseProgramFormModal({
       return (
         <FormSectionCard title="المحتوى الأساسي" eyebrow="الخطوة 1" icon={BookOpen}>
           <ProgramAiAssistPanel assist={ai} stepOf={(f) => ASSIST_FIELD_STEP[f]} ideaInputId={FIELD_ID.idea} onEditContact={editContactSource} />
-          <div
-            role="presentation"
-            onDragOver={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
+          <ImageUploadField
+            kind="program_cover"
+            label="صورة الغلاف"
+            name="course_image"
+            file={imageFile}
+            onFileChange={(f) => pickImageFile(f)}
+            currentUrl={courseImage.trim() || null}
+            onRemoveCurrent={() => {
+              pickImageFile(null)
+              setCourseImage('')
+              setImageRemoved(true)
             }}
-            onDrop={(e) => {
-              e.preventDefault()
-              pickImageFile(e.dataTransfer.files?.[0] ?? null)
-            }}
-            className="relative rounded-3xl border-2 border-dashed border-[#0077B6]/35 bg-gradient-to-br from-[#0077B6]/[0.06] to-white px-4 py-6 text-center transition hover:border-[#0077B6]/55"
-          >
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              id="course-wizard-cover"
-              onChange={(e) => pickImageFile(e.target.files?.[0] ?? null)}
-            />
-            {coverPreviewSrc ?
-              <div className="relative mx-auto max-h-56 overflow-hidden rounded-2xl ring-2 ring-white">
-                <img
-                  src={coverPreviewSrc}
-                  alt=""
-                  className="max-h-56 w-full object-cover"
-                />
-                <div className="absolute start-2 top-2 flex gap-2">
-                  <label
-                    htmlFor="course-wizard-cover"
-                    className="cursor-pointer rounded-xl bg-white/95 px-3 py-1.5 text-[11px] font-black text-[#0C2A4B] shadow-md ring-1 ring-slate-200"
-                  >
-                    تغيير
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pickImageFile(null)
-                      setCourseImage('')
-                      setImageRemoved(true)
-                    }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-1.5 text-[11px] font-black text-white shadow-md"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                    إزالة
-                  </button>
-                </div>
-              </div>
-            : (
-              <label htmlFor="course-wizard-cover" className="flex cursor-pointer flex-col items-center gap-2">
-                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#0077B6]/15 text-[#0077B6] ring-1 ring-[#0077B6]/25">
-                  <ImagePlus className="h-7 w-7" aria-hidden />
-                </span>
-                <span className="text-sm font-black text-[#0C2A4B]">اسحب صورة الغلاف أو اضغط للرفع</span>
-                <span className="text-[11px] font-semibold text-slate-500">PNG أو JPG يُرسل الملف للخادم عند الحفظ</span>
-              </label>
-            )}
-          </div>
-          {fieldErrors.course_image ?
-            <p className="text-[12px] font-bold text-rose-600">{fieldErrors.course_image}</p>
-          : null}
+            error={fieldErrors.course_image}
+            extensions={COVER_EXTENSIONS}
+            hint="يُرسل الملف للخادم عند الحفظ، وتظهر الصورة كاملة في البطاقات والصفحة العامة."
+            previewClassName="max-w-lg"
+          />
 
           <label className="block text-[11px] font-black text-[#0C2A4B]">
             أو أدخل رابط الصورة (اختياري)
@@ -2850,7 +2802,6 @@ export function CourseProgramFormModal({
     pickImageFile,
     fieldErrors,
     imagePreviewUrl,
-    coverPreviewSrc,
     imageFile,
     imageRemoved,
   ])

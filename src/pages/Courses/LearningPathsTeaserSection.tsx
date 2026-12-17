@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { Award, BookOpen, ChevronLeft, Clock, Route } from 'lucide-react'
@@ -57,15 +58,21 @@ function TeaserCard({ path }: { path: LearningPath }) {
       to={learningPathPublicPath(path)}
       className="group grid overflow-hidden rounded-2xl border border-line bg-white transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-0.5 hover:border-brand-200 sm:grid-cols-[140px_1fr_auto]"
     >
-      <div className="relative min-h-[120px] overflow-hidden sm:min-h-full">
+      <div className="flex flex-col gap-1.5 p-2 sm:p-3 sm:pe-0">
         {cover ?
-          <img src={cover} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-        : <div className={`flex h-full min-h-[120px] items-center justify-center ${PLACEHOLDER}`}>
+          <CoverImage
+            src={cover}
+            cardSrc={resolvePublicAssetUrl(path.image_card_url) ?? null}
+            alt=""
+            className="rounded-xl"
+            imgClassName="transition duration-500 group-hover:scale-[1.03]"
+          />
+        : <div className={`flex aspect-video w-full items-center justify-center rounded-xl ${PLACEHOLDER}`}>
             <Route className="h-10 w-10 text-white/30" aria-hidden />
           </div>
         }
         {path.is_featured && (
-          <span className="absolute start-2 top-2 rounded-md bg-customOrange px-1.5 py-0.5 text-[10px] font-black text-white">
+          <span className="self-start rounded-md bg-customOrange px-1.5 py-0.5 text-[10px] font-black text-white">
             مميز
           </span>
         )}
