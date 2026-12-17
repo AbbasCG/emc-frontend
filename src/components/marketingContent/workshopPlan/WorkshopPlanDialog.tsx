@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
 import { PastChip, PlatformPicker } from '../ContentBits'
 import { meccaNlAt } from '../contentDisplay'
+import ProgramContentFacts from '../ProgramContentFacts'
 import ProgramFacts from '../ProgramFacts'
 import { createdDraftsLabel, createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
 
@@ -211,6 +212,12 @@ export default function WorkshopPlanDialog({
       {data && !result && (
         <div className="space-y-4">
           <ProgramFacts program={data.program} />
+          {data.program?.content && (
+            <section aria-labelledby={`${uid}-content`} className="space-y-1.5">
+              <h3 id={`${uid}-content`} className="text-[13px] font-black text-navy">ما بُنيت عليه المسودات</h3>
+              <ProgramContentFacts content={data.program.content} />
+            </section>
+          )}
           <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[13px] font-bold text-brand-700 ring-1 ring-brand-200">
             <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
             معاينة المسودات بالتسلسل المعتمد. المواعيد محسوبة من موعد الورشة، ويمكن تعديلها هنا أو بعد الإنشاء.

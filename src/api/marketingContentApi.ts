@@ -399,6 +399,24 @@ export interface CampaignItem {
   kind: string | null
 }
 
+/** Where a program content field was read from: the program record first, else the linked (not rejected) workshop request. */
+export type ProgramContentSource = 'program' | 'workshop_request'
+export type ProgramContentKey = 'description' | 'axes' | 'audience'
+
+export interface ProgramContentField<T> {
+  value: T
+  /** null when neither record has the field. */
+  source: ProgramContentSource | null
+}
+
+/** The program's description, axes and audience, each with its source; `missing` names the fields neither record has. */
+export interface ProgramContent {
+  description: ProgramContentField<string | null>
+  axes: ProgramContentField<string[]>
+  audience: ProgramContentField<string | null>
+  missing: ProgramContentKey[]
+}
+
 /** The EMC program a campaign is tied to, read-only (dates, price and link always come from the program record). */
 export interface ProgramBlock {
   title: string
@@ -414,6 +432,8 @@ export interface ProgramBlock {
   currency: string | null
   trainer: string | null
   link_available: boolean
+  /** null from a server that does not send it yet (the card and the plan dialog then show nothing for it). */
+  content: ProgramContent | null
 }
 
 export interface CampaignCan {
@@ -760,7 +780,36 @@ export function normalizeProgram(v: unknown): ProgramBlock | null {
     currency: strOrNull(v.currency),
     trainer: strOrNull(v.trainer),
     link_available: bool(v.link_available),
+    content: normalizeProgramContent(v.content),
   }
+}
+
+const CONTENT_KEYS: readonly ProgramContentKey[] = ['description', 'axes', 'audience']
+
+function contentSource(v: unknown): ProgramContentSource | null {
+  return v === 'program' || v === 'workshop_request' ? v : null
+}
+
+function normalizeProgramContent(v: unknown): ProgramContent | null {
+  if (!isObj(v)) return null
+  const field = (k: ProgramContentKey) => (isObj(v[k]) ? v[k] : {})
+  const text = (k: 'description' | 'audience'): ProgramContentField<string | null> => {
+    const f = field(k)
+    const value = typeof f.value === 'string' && f.value.trim() !== '' ? f.value.trim() : null
+
+    return { value, source: value === null ? null : contentSource(f.source) }
+  }
+  const rawAxes = field('axes').value
+  const axes = Array.isArray(rawAxes) ? rawAxes.filter((a): a is string => typeof a === 'string' && a.trim() !== '').map((a) => a.trim()) : []
+  const listed = Array.isArray(v.missing) ? v.missing.filter((k): k is ProgramContentKey => (CONTENT_KEYS as readonly unknown[]).includes(k)) : []
+  const description = text('description')
+  const audience = text('audience')
+  // A field the server lists as missing, or that arrived empty, is missing.
+  const missing = CONTENT_KEYS.filter(
+    (k) => listed.includes(k) || (k === 'axes' ? axes.length === 0 : (k === 'description' ? description : audience).value === null),
+  )
+
+  return { description, axes: { value: axes, source: axes.length ? contentSource(field('axes').source) : null }, audience, missing }
 }
 
 export function normalizeCampaign(v: unknown): Campaign {

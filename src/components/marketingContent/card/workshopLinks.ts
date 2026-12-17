@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { fetchCampaign, type CampaignItem } from '@/api/marketingContentApi'
+import { fetchCampaign, type Campaign, type CampaignItem, type ProgramBlock } from '@/api/marketingContentApi'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 
 /**
  * «إدارة روابط الورشة»: from a content card to the SAME program in «مواد النشر والروابط» (`?item=<type:id>` opens its window there).
  * The piece answer names its campaign only, so the campaign's program (`item`, with the materials type in `kind`) is read once per
- * campaign from GET /marketing/content/campaigns/{id} and kept for the session.
+ * campaign from GET /marketing/content/campaigns/{id} and kept for the session. The same read gives the card its program block
+ * (description, axes and audience with their sources: `useCampaignProgram`).
  */
 
 export const MATERIALS_PATH = '/dashboard/marketing/materials'
@@ -30,18 +31,18 @@ export function workshopLinksHref(item: CampaignItem | null | undefined): string
   return `${MATERIALS_PATH}?item=${item.kind}:${item.id}`
 }
 
-const cache = new Map<number, Promise<CampaignItem | null>>()
+const cache = new Map<number, Promise<Campaign | null>>()
 
 /** Test seam: forget what was read. */
 export function resetWorkshopLinksCache() {
   cache.clear()
 }
 
-function campaignItem(id: number): Promise<CampaignItem | null> {
+function campaignRead(id: number): Promise<Campaign | null> {
   let p = cache.get(id)
   if (!p) {
     p = fetchCampaign(id).then(
-      (r) => r.campaign.item,
+      (r) => r.campaign,
       () => {
         cache.delete(id)
 
@@ -67,7 +68,8 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
   useEffect(() => {
     if (id === null) return
     let live = true
-    void campaignItem(id).then((item) => {
+    void campaignRead(id).then((campaign) => {
+      const item = campaign?.item ?? null
       const href = workshopLinksHref(item)
       if (live) setFound({ id, links: href && item?.kind ? { href, label: PROGRAM_LINKS_LABELS[item.kind as keyof typeof PROGRAM_LINKS_LABELS] } : null })
     })
@@ -78,4 +80,26 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
   }, [id])
 
   return id !== null && found?.id === id ? found.links : null
+}
+
+/**
+ * The program block of the card's campaign (one shared read per campaign), or null: no program, not read yet, or the read failed.
+ */
+export function useCampaignProgram(campaign: { id: number; linked_to_program: boolean } | null | undefined): ProgramBlock | null {
+  const id = campaign && campaign.linked_to_program ? campaign.id : null
+  const [found, setFound] = useState<{ id: number; program: ProgramBlock | null } | null>(null)
+
+  useEffect(() => {
+    if (id === null) return
+    let live = true
+    void campaignRead(id).then((c) => {
+      if (live) setFound({ id, program: c?.program ?? null })
+    })
+
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  return id !== null && found?.id === id ? found.program : null
 }

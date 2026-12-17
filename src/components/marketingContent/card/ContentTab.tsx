@@ -18,6 +18,9 @@ import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './ca
 import { PlatformName } from '../ContentBits'
 import type { PieceDetail } from './usePieceDetail'
 import AutoGrowTextarea from '../AutoGrowTextarea'
+import ProgramContentFacts from '../ProgramContentFacts'
+import ProgramFacts from '../ProgramFacts'
+import { useCampaignProgram } from './workshopLinks'
 
 /**
  * «المحتوى»: the brief (title, audience, message, caption, call to action), the design text, and the planning fields (type, design
@@ -63,6 +66,23 @@ function PlanningFacts({ piece }: { piece: Piece }) {
           </dl>
         </details>
       )}
+    </section>
+  )
+}
+
+/**
+ * The campaign's program as the content was planned from it: day, time, trainer (ProgramFacts) and its description, axes and
+ * audience with their sources, or a plain note for what neither the program nor its workshop request has.
+ */
+function ProgramSection({ piece }: { piece: Piece }) {
+  const program = useCampaignProgram(piece.campaign)
+  if (!program) return null
+
+  return (
+    <section aria-label="البرنامج" className="space-y-2" data-testid="card-program">
+      <h3 className="text-sm font-black text-navy">البرنامج{program.title ? `: ${program.title}` : ''}</h3>
+      <ProgramFacts program={program} />
+      <ProgramContentFacts content={program.content} />
     </section>
   )
 }
@@ -142,6 +162,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
       onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}
     >
       <PlanningFacts piece={piece} />
+      <ProgramSection piece={piece} />
       <section aria-labelledby={`${uid}-base`} className="space-y-3">
         <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>
         {!piece.can.editBase && <p className="text-[12px] font-bold text-ink-400">للقراءة فقط: يعدّل النص الأساسي مدير الإعلام والتسويق، ومسؤول المحتوى في مرحلتي الفكرة والكتابة.</p>}
