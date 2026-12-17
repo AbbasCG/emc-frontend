@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchCampaign, type Campaign, type CampaignItem, type ProgramBlock } from '@/api/marketingContentApi'
+import { fetchMaterialLinks, type MaterialType } from '@/api/marketingMaterialsApi'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 
 /**
@@ -36,6 +37,7 @@ const cache = new Map<number, Promise<Campaign | null>>()
 /** Test seam: forget what was read. */
 export function resetWorkshopLinksCache() {
   cache.clear()
+  linkStates.clear()
 }
 
 function campaignRead(id: number): Promise<Campaign | null> {
@@ -102,4 +104,62 @@ export function useCampaignProgram(campaign: { id: number; linked_to_program: bo
   }, [id])
 
   return id !== null && found?.id === id ? found.program : null
+}
+
+/** A platform's registration link for the program, as «مواد النشر والروابط» keeps it. */
+export type PlatformLinkState = 'active' | 'paused' | 'missing'
+
+const linkStates = new Map<number, Promise<Record<string, PlatformLinkState> | null>>()
+
+function programLinkStates(campaignId: number): Promise<Record<string, PlatformLinkState> | null> {
+  let p = linkStates.get(campaignId)
+  if (!p) {
+    p = campaignRead(campaignId)
+      .then((c) => {
+        const item = c?.item
+        if (!item || !item.kind || !(MATERIAL_KINDS as readonly string[]).includes(item.kind) || !(item.id > 0)) return null
+
+        return fetchMaterialLinks(item.kind as MaterialType, item.id).then((r) => {
+          const out: Record<string, PlatformLinkState> = {}
+          for (const l of r.links) {
+            const exists = (l.exists ?? Boolean(l.code)) && Boolean(l.url)
+            out[l.platform] = !exists ? 'missing' : l.active === false ? 'paused' : 'active'
+          }
+
+          return out
+        })
+      })
+      .catch(() => {
+        // Not allowed to read «مواد النشر والروابط», or it failed: the card then says «غير مفعّل» without telling which.
+        linkStates.delete(campaignId)
+
+        return null
+      })
+    linkStates.set(campaignId, p)
+  }
+
+  return p
+}
+
+/**
+ * Whether each platform's link is paused or was never created (one read of the program's links per campaign, only when `enabled`:
+ * a version without an active platform link needs to say which). null while unknown or unreadable.
+ */
+export function usePlatformLinkStates(campaign: { id: number; linked_to_program: boolean } | null | undefined, enabled: boolean): Record<string, PlatformLinkState> | null {
+  const id = enabled && campaign && campaign.linked_to_program ? campaign.id : null
+  const [found, setFound] = useState<{ id: number; states: Record<string, PlatformLinkState> | null } | null>(null)
+
+  useEffect(() => {
+    if (id === null) return
+    let live = true
+    void programLinkStates(id).then((states) => {
+      if (live) setFound({ id, states })
+    })
+
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  return id !== null && found?.id === id ? found.states : null
 }

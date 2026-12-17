@@ -24,10 +24,10 @@ import { PlatformMark, PlatformName, RevisionStatusChip, VersionStatusChip } fro
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
-import { useWorkshopLinksHref, type ProgramLinks } from './workshopLinks'
+import { usePlatformLinkStates, useWorkshopLinksHref, type PlatformLinkState, type ProgramLinks } from './workshopLinks'
 import AutoGrowTextarea from '../AutoGrowTextarea'
-import { InternalNoteWarning } from '../internalNotes'
-import { copyReadyText } from '../internalNotesText'
+import { EditorNote, InternalNoteWarning } from '../internalNotes'
+import { platformReadyText, publicPageOf } from '../platformReadyText'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -48,15 +48,50 @@ async function copyText(text: string, done = 'نُسخ النص.') {
   }
 }
 
-function CopyButton({ text, label }: { text: string | null; label: string }) {
-  if (!text) return null
+/**
+ * «نسخ النص» of one platform: the copy carries that platform's active registration link (`platformReadyText`); the stored text is
+ * unchanged. Under it, which link the copy will carry, and, when the platform has no active link, that the copy will not count for
+ * the platform, with «إدارة الروابط».
+ */
+function PlatformCopy({ version, links, states }: { version: Version; links: ProgramLinks | null; states: Record<string, PlatformLinkState> | null }) {
+  if (!version.text) return null
+  const platformUrl = version.link?.kind === 'platform' ? version.link.url : null
+  const publicUrl = version.link?.kind === 'public' ? version.link.url : publicPageOf(version.link?.url)
+  const ready = platformReadyText(version.text, { publicUrl, platformUrl })
+  const state = platformUrl ? 'active' : (states?.[version.platform] ?? null)
+  const label = version.platform_label
+  const copy = () =>
+    void copyText(ready.text, ready.used === 'platform' ? `تم النسخ مع رابط ${label}.` : ready.used === 'public' ? 'تم النسخ مع الرابط العام.' : 'نُسخ النص.')
 
   return (
-    // Copy-ready: only the text, without any legacy «[… غير مسجل …]» team placeholder (the stored text is unchanged).
-    <button type="button" onClick={() => void copyText(copyReadyText(text))} aria-label={label} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-ink-50 hover:text-navy emc-focus-ring">
-      <Copy size={14} aria-hidden="true" />
-      نسخ النص
-    </button>
+    <div className="min-w-0 space-y-1.5" data-testid="platform-copy">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button type="button" onClick={copy} aria-label={`نسخ نص ${label}`} className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 ring-1 ring-ink-200 hover:bg-ink-50 hover:text-navy emc-focus-ring">
+          <Copy size={14} aria-hidden="true" />
+          نسخ النص
+        </button>
+        {ready.url && (
+          <p className="flex min-w-0 flex-1 items-center gap-1 text-[12px] font-bold text-ink-500" data-testid="platform-copy-link">
+            <span className="shrink-0">الرابط في النسخة:</span>
+            <span dir="ltr" title={ready.url} className="min-w-0 truncate font-latin text-navy">{ready.url}</span>
+          </p>
+        )}
+      </div>
+      {ready.used !== 'platform' && ready.url && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <EditorNote className="flex-1">
+            {`رابط ${label} ${state === 'paused' ? 'موقوف' : state === 'missing' ? 'غير منشأ' : 'غير مفعّل'} — النسخة لن تُنسب للمنصة، وتُحسب تسجيلاتها «الرابط العام».`}
+          </EditorNote>
+          {links && (
+            <Link to={links.href} target="_blank" rel="noopener" className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-brand-50 emc-focus-ring">
+              <Link2 size={14} aria-hidden="true" />
+              إدارة الروابط
+              <span className="sr-only"> (تفتح في تبويب جديد)</span>
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -344,7 +379,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
   )
 }
 
-function VersionPanel({ piece, version, detail, links }: { piece: Piece; version: Version; detail: PieceDetail; links: ProgramLinks | null }) {
+function VersionPanel({ piece, version, detail, links, states }: { piece: Piece; version: Version; detail: PieceDetail; links: ProgramLinks | null; states: Record<string, PlatformLinkState> | null }) {
   const canEdit = piece.can.editVersion[version.platform] === true && version.status !== 'published'
   const canToggle = piece.can.toggleVersion[version.platform] === true
   const toggleKey = `toggle-${version.id}`
@@ -363,7 +398,6 @@ function VersionPanel({ piece, version, detail, links }: { piece: Piece; version
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <CopyButton text={version.text} label={`نسخ نص ${version.platform_label}`} />
           {canToggle && (
             <EmcButton
               size="sm"
@@ -383,6 +417,7 @@ function VersionPanel({ piece, version, detail, links }: { piece: Piece; version
         </div>
       </div>
 
+      <PlatformCopy version={version} links={links} states={states} />
       <VersionLinkBlock version={version} links={links} />
 
       {version.base_changed_since_approval && (
@@ -416,6 +451,8 @@ function VersionPanel({ piece, version, detail, links }: { piece: Piece; version
 export default function VersionsTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   const uid = useId()
   const links = useWorkshopLinksHref(piece.campaign)
+  // Paused or never created: read once for the program, only when some platform has no active link.
+  const states = usePlatformLinkStates(piece.campaign, piece.versions.some((v) => v.link?.kind === 'public'))
   const versions = [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform))
   const mine = versions.find((v) => v.platform_role !== null)
   const [chosen, setChosen] = useState<number | null>(mine?.id ?? versions[0]?.id ?? null)
@@ -459,7 +496,7 @@ export default function VersionsTab({ piece, detail }: { piece: Piece; detail: P
         .filter((v) => opened.has(v.id))
         .map((v) => (
           <div key={v.id} hidden={v.id !== current.id}>
-            <VersionPanel piece={piece} version={v} detail={detail} links={links} />
+            <VersionPanel piece={piece} version={v} detail={detail} links={links} states={states} />
           </div>
         ))}
     </div>
