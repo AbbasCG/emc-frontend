@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import axios from 'axios'
 import { Award, CalendarClock, Coins, Crown, RefreshCw, Sparkles, TrendingUp, Trophy, Users } from 'lucide-react'
 import toast from '@/lib/toast'
 import { useAuth } from '@/contexts/AuthContext'
@@ -50,6 +51,15 @@ type Leaderboard = Array<{ user: { id: number; name: string; role: string | null
 
 type PageData = { summary: PointsSummary; awards: PointAward[]; board: Leaderboard; levels: PointsLevel[] }
 
+/** Why the page could not load: no permission (403) is a final answer, anything else may be retried. */
+type LoadFailure = 'forbidden' | 'error'
+
+const FORBIDDEN_MESSAGE = 'ليست لديك صلاحية فتح صفحة نقاط الأثر. تواصل مع مدير إدارتك إذا كنت تحتاجها.'
+
+function failureOf(err: unknown): LoadFailure {
+  return axios.isAxiosError(err) && err.response?.status === 403 ? 'forbidden' : 'error'
+}
+
 async function fetchPageData(): Promise<PageData> {
   const [summary, awards, board, policy] = await Promise.all([
     fetchMyPointsSummary(),
@@ -67,7 +77,7 @@ export default function ImpactPointsPage() {
   const [loading, setLoading] = useState(true)
   // A failed load ends in an explicit error state with a retry — never an
   // endless skeleton.
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadFailed, setLoadFailed] = useState<LoadFailure | null>(null)
 
   const [historyFor, setHistoryFor] = useState<{ id: number; name: string } | null>(null)
   const [adjusting, setAdjusting] = useState<PointsMember | null>(null)
@@ -87,10 +97,12 @@ export default function ImpactPointsPage() {
       try {
         const next = await fetchPageData()
         if (alive) setData(next)
-      } catch {
+      } catch (err) {
         if (alive) {
-          setLoadFailed(true)
-          toast.error('فشل تحميل نقاط الأثر')
+          const failure = failureOf(err)
+          setLoadFailed(failure)
+          // a refusal is told once, by the card below; only a real failure toasts
+          if (failure === 'error') toast.error('فشل تحميل نقاط الأثر')
         }
       } finally {
         if (alive) setLoading(false)
@@ -104,16 +116,20 @@ export default function ImpactPointsPage() {
   /** Reload everything (the refresh button, the retry button and after a change). */
   const refresh = useCallback(async () => {
     setLoading(true)
-    setLoadFailed(false)
+    setLoadFailed(null)
+    let failure: LoadFailure | null = null
     try {
       setData(await fetchPageData())
-    } catch {
-      setLoadFailed(true)
-      toast.error('فشل تحميل نقاط الأثر')
+    } catch (err) {
+      failure = failureOf(err)
+      setData(null)
+      setLoadFailed(failure)
+      if (failure === 'error') toast.error('فشل تحميل نقاط الأثر')
     } finally {
       setLoading(false)
     }
-    people.reload()
+    // reload the people list only after a successful load (after a failure the capabilities are gone and the list is disabled)
+    if (failure === null) people.reload()
     // people.reload is stable (useCallback with no dependencies).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -192,14 +208,17 @@ export default function ImpactPointsPage() {
               <Award size={15} aria-hidden="true" /> منح نقاط
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-navy shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> تحديث
-          </button>
+          {/* a refusal is final: no refresh button that would only ask again */}
+          {loadFailed !== 'forbidden' && (
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-navy shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> تحديث
+            </button>
+          )}
         </div>
       </header>
 
@@ -211,6 +230,10 @@ export default function ImpactPointsPage() {
             ))}
           </div>
           <div className="h-72 animate-pulse rounded-3xl bg-slate-100" />
+        </div>
+      ) : loadFailed === 'forbidden' ? (
+        <div role="alert" className="rounded-3xl border border-amber-100 bg-amber-50 p-8 text-center">
+          <p className="text-sm font-black text-amber-800">{FORBIDDEN_MESSAGE}</p>
         </div>
       ) : loadFailed || !data || !summary ? (
         <div role="alert" className="rounded-3xl border border-rose-100 bg-rose-50 p-8 text-center">

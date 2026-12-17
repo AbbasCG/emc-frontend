@@ -2,6 +2,12 @@ import apiClient from './axios'
 import { unwrapData } from './unwrap'
 
 /**
+ * The page's four personal reads load together; on a refusal (403 PAGE_ACCESS_DENIED) the page shows ONE permission message,
+ * so these calls never raise the global error toast (one per request) themselves.
+ */
+const pageRead = { skipErrorToast: true as const }
+
+/**
  * نقاط أثر EMC — سياسة التقدير والمكافآت والتدرج للمتطوعين v1.0.
  * 1,000 نقطة = €10 رصيد تعليمي داخلي غير نقدي.
  */
@@ -167,12 +173,12 @@ export const AWARD_CATEGORIES: Array<{ value: string; label: string }> = [
 ]
 
 export async function fetchMyPointsSummary(): Promise<PointsSummary> {
-  const res = await apiClient.get<unknown>('/operations/volunteer-points/summary')
+  const res = await apiClient.get<unknown>('/operations/volunteer-points/summary', pageRead)
   return unwrapData<PointsSummary>(res.data)
 }
 
 export async function fetchMyAwards(): Promise<PointAward[]> {
-  const res = await apiClient.get<unknown>('/operations/volunteer-points/my-awards')
+  const res = await apiClient.get<unknown>('/operations/volunteer-points/my-awards', pageRead)
   const page = unwrapData<{ data?: PointAward[] }>(res.data)
   return page?.data ?? []
 }
@@ -180,7 +186,7 @@ export async function fetchMyAwards(): Promise<PointAward[]> {
 export async function fetchPointsLeaderboard(): Promise<
   Array<{ user: { id: number; name: string; role: string | null }; lifetime_points: number }>
 > {
-  const res = await apiClient.get<unknown>('/operations/volunteer-points/leaderboard')
+  const res = await apiClient.get<unknown>('/operations/volunteer-points/leaderboard', pageRead)
   return unwrapData(res.data) ?? []
 }
 
@@ -190,7 +196,7 @@ export async function fetchPointsPolicy(): Promise<{
   monthly_cap: number
   version: string
 }> {
-  const res = await apiClient.get<unknown>('/operations/volunteer-points/policy')
+  const res = await apiClient.get<unknown>('/operations/volunteer-points/policy', pageRead)
   return unwrapData(res.data)
 }
 
