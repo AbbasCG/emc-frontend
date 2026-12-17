@@ -19,7 +19,11 @@ import type { PublicItemType } from '@/utils/publicCourseDisplay'
 import { enrollActionLabel } from '@/utils/enrollmentRedirect'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { ENDED_COURSE_DETAIL_MESSAGE, resolveCourseIsEnded } from '@/utils/courseEnded'
-import { programRegistrationClosedReason } from '@/utils/programRegistration'
+import {
+  PROGRAM_ENDED_REGISTRATION_LABEL_AR,
+  programEndedErrorMessage,
+  programRegistrationClosedReason,
+} from '@/utils/programRegistration'
 import { formatPrice } from '@/utils/course'
 import { COUNTRIES, type Country } from '@/components/ui/CountrySelector'
 import { LAUNCH_PROMISE, OPEN_ENROLLMENT_LABEL, REFUND_LINE } from '@/data/webSpec'
@@ -111,10 +115,13 @@ export default function CourseEnrollmentCard({
   const [apiError, setApiError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'phone' | 'city' | 'gender' | 'notes' | 'registration_code', string>>>({})
   const [success, setSuccess] = useState(false)
+  /** The server's words when it refused the registration because the program has ended (422 program_ended); null = not refused. */
+  const [serverEndedMessage, setServerEndedMessage] = useState<string | null>(null)
 
   const enrollLabel = enrollActionLabel(itemType)
   const loginHref = buildPublicLoginHref(programPublicPath(course))
-  const isEnded = resolveCourseIsEnded(course)
+  // ended by its schedule, or by the server's refusal while the page stayed open across the end
+  const isEnded = resolveCourseIsEnded(course) || serverEndedMessage != null
   // the one rule of cards and detail pages: closed when ended, when registration is closed, or when no seat is left
   const closedReason = programRegistrationClosedReason({ ended: isEnded, registrationOpen, seatsFull })
   const canEnroll = closedReason == null && !alreadyEnrolled && !success
@@ -188,6 +195,15 @@ export default function CourseEnrollmentCard({
     return ['phone', 'city', 'gender']
   }, [profile])
 
+  /** The program ended under an open page: the server's message, the closed button, never a generic error. */
+  function showProgramEnded(message: string) {
+    setServerEndedMessage(message)
+    setApiError('')
+    setFieldErrors({})
+    setModalOpen(false)
+    toast.error(message)
+  }
+
   async function submitEnrollment(extra?: Partial<EnrollmentFieldValues>) {
     if (!profile || !canEnroll) return
     if (!isAuthenticated) return
@@ -250,6 +266,11 @@ export default function CourseEnrollmentCard({
       toast.success('تم التسجيل في البرنامج بنجاح')
       setModalOpen(false)
     } catch (err) {
+      const endedMessage = programEndedErrorMessage(err)
+      if (endedMessage) {
+        showProgramEnded(endedMessage)
+        return
+      }
       if (axios.isAxiosError(err)) {
         const st = err.response?.status
         const raw = err.response?.data as
@@ -279,6 +300,11 @@ export default function CourseEnrollmentCard({
                   if (checkout_url) window.location.assign(checkout_url)
                 })
                 .catch((checkoutErr) => {
+                  const checkoutEnded = programEndedErrorMessage(checkoutErr)
+                  if (checkoutEnded) {
+                    showProgramEnded(checkoutEnded)
+                    return
+                  }
                   // initiateCheckout sets skipErrorToast, so this is the only toast shown.
                   toast.error(getApiErrorMessage(checkoutErr) || 'تعذّر بدء الدفع. حاول مرة أخرى.')
                 })
@@ -376,8 +402,25 @@ export default function CourseEnrollmentCard({
 
         <div className="p-4 sm:p-5">
           {closedReason === 'ended' ?
-            <div className="rounded-xl border border-[#0C2A4B]/10 bg-slate-50 px-4 py-5 text-center text-sm font-bold leading-7 text-[#0C2A4B]/80">
-              {ENDED_COURSE_DETAIL_MESSAGE}
+            <div className="space-y-3">
+              <div
+                role={serverEndedMessage ? 'alert' : undefined}
+                className="rounded-xl border border-[#0C2A4B]/10 bg-slate-50 px-4 py-5 text-center text-sm font-bold leading-7 text-[#0C2A4B]/80"
+              >
+                {serverEndedMessage ?? ENDED_COURSE_DETAIL_MESSAGE}
+              </div>
+              {/* the register action stays in its place, closed: an enrolled learner keeps the explanation only */}
+              {!alreadyEnrolled && !success && (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  data-testid="enrollment-closed-ended"
+                  className="inline-flex h-11 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 text-sm font-black text-slate-500"
+                >
+                  {PROGRAM_ENDED_REGISTRATION_LABEL_AR}
+                </button>
+              )}
             </div>
           : closedReason != null ?
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm font-black text-deepBlue">

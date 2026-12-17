@@ -15,7 +15,7 @@ import {
 } from '@/utils/publicEnrollAuth'
 import { programPublicPath, sectionOfProgram } from '@/utils/programLinks'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
-import { programRegistrationClosedReason } from '@/utils/programRegistration'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programRegistrationClosedReason } from '@/utils/programRegistration'
 import {
   formatProgramScheduleDate,
   formatProgramScheduleTime,
@@ -169,7 +169,9 @@ function CourseCard({ course, index = 0, nowMs: nowMsProp }: CourseCardProps) {
               </Link>
               <button
                 type="button"
+                data-testid="course-card-register"
                 disabled={registerDisabled}
+                aria-disabled={registerDisabled || undefined}
                 onClick={() => {
                   if (registerDisabled) return
                   gatePublicEnrollClick({
@@ -195,7 +197,7 @@ function CourseCard({ course, index = 0, nowMs: nowMsProp }: CourseCardProps) {
                     : 'bg-accent-500 text-white hover:bg-accent-600'
                 }`}
               >
-                سجل الآن
+                {closedReason === 'ended' ? PROGRAM_ENDED_REGISTRATION_LABEL_AR : 'سجل الآن'}
               </button>
             </div>
           </div>

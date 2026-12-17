@@ -17,6 +17,7 @@ import {
 import { learningPathPublicPath } from '@/utils/programLinks'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { PROGRAM_SCHEDULE_LABEL_AR, resolveProgramSchedule } from '@/utils/programSchedule'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programRegistrationClosedReason } from '@/utils/programRegistration'
 
 type Props = {
   path: LearningPath
@@ -52,10 +53,13 @@ export default function LearningPathJourneyCard({ path, index, enrolled, nowMs: 
   const { items: stations, extra } = journeyStations(path, 4)
   const fallbackCount = coursesCountLabel(path)
   const tinted = index % 2 === 1
-  const seatsUrgency = path.enrollment_open ? seatsLine(remainingSeats(path)) : null
-  // the shared status (date-only for a path), the word only — §1.3: no dates on the card; registration stays enrollment_open's
+  // the shared status (date-only for a path), the word only — §1.3: no dates on the card
   const ownNowMs = useScheduleNow()
   const scheduleStatus = resolveProgramSchedule(path, pageNowMs ?? ownNowMs).status
+  // registration: the one rule (programRegistration) — an ended path is closed whatever enrollment_open says (the server refuses it)
+  const closedReason = programRegistrationClosedReason({ status: scheduleStatus, registrationOpen: path.enrollment_open })
+  const enrollmentOpen = closedReason == null
+  const seatsUrgency = enrollmentOpen ? seatsLine(remainingSeats(path)) : null
 
   return (
     <motion.article
@@ -118,7 +122,7 @@ export default function LearningPathJourneyCard({ path, index, enrolled, nowMs: 
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden />
                 مسجل في هذا المسار
               </span>
-            : !path.enrollment_open ?
+            : !enrollmentOpen ?
               <span className="ms-auto font-black text-accent-700">التسجيل مغلق حالياً</span>
             : <span className="ms-auto rounded-full border border-line px-2.5 py-0.5 text-ocean">
                 {OPEN_ENROLLMENT_LABEL}
@@ -249,7 +253,17 @@ export default function LearningPathJourneyCard({ path, index, enrolled, nowMs: 
                 >
                   متابعة المسار
                 </Link>
-              : path.enrollment_open ?
+              : closedReason === 'ended' ?
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  data-testid="path-card-register-closed"
+                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-paper2 px-6 py-3 text-sm font-black text-ink-300"
+                >
+                  {PROGRAM_ENDED_REGISTRATION_LABEL_AR}
+                </button>
+              : enrollmentOpen ?
                 <Link
                   to={href}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3 text-sm font-black text-white transition duration-200 hover:brightness-[1.03]"

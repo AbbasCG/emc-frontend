@@ -203,11 +203,19 @@ export default function WorkshopDetailsPage() {
       sm ? 'px-5 py-2.5 text-sm' : 'px-7 py-3.5 text-sm'
     }`
 
-    if (closedReason === 'ended') {
+    if (closedReason === 'ended' && alreadyEnrolled) {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
           {t('workshopDetailsPage.statusEnded')}
         </span>
+      )
+    }
+    if (closedReason === 'ended') {
+      // the status badge keeps «الورشة منتهية»; the register action stays in its place, closed
+      return (
+        <button type="button" disabled aria-disabled="true" data-testid="workshop-register-closed-ended" className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
+          {t('programRegistration.endedClosed')}
+        </button>
       )
     }
     if (!registrationOpen || seatsFull) {
@@ -326,7 +334,9 @@ export default function WorkshopDetailsPage() {
             visible
             priceHint={isFree ? t('workshopDetailsPage.free') : priceLabel}
             actionLabel={
-              !isAuthenticated
+              closedReason === 'ended' && !alreadyEnrolled
+                ? t('programRegistration.endedClosed')
+                : !isAuthenticated
                 ? t('workshopDetailsPage.ctaLoginToJoin')
                 : paymentUnderReview
                   ? UNDER_REVIEW_LABEL
@@ -337,7 +347,7 @@ export default function WorkshopDetailsPage() {
             disabled={!registrationOpen || seatsFull || paymentUnderReview}
             onAction={scrollToEnroll}
             extra={
-              !isAuthenticated ? (
+              closedReason === 'ended' ? undefined : !isAuthenticated ? (
                 <Link
                   to={buildPublicLoginHref(redirectPath)}
                   className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#F28C00] px-4 text-sm font-black text-white"

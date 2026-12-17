@@ -34,6 +34,8 @@ import {
   buildPublicLoginHref,
 } from '@/utils/publicEnrollAuth'
 import { programPublicPath } from '@/utils/programLinks'
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programEndedErrorMessage } from '@/utils/programRegistration'
 
 type PaymentProvider = 'stripe' | 'paypal' | 'fake'
 
@@ -81,6 +83,10 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
   const { user, isAuthenticated, refreshUser } = useAuth()
   const [showWhatsappSuccess, setShowWhatsappSuccess] = useState(false)
   const whatsappUrl = course.whatsapp_community_url?.trim() || ''
+  /** The server refused the registration because the program has ended (422 program_ended, the page stayed open across the end). */
+  const [serverEnded, setServerEnded] = useState(false)
+  // an ended program cannot be registered for, whatever registration_open says (the server refuses it too)
+  const programEnded = serverEnded || resolveCourseIsEnded(course)
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -207,6 +213,7 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (programEnded) return
     setApiError('')
     setFieldErrors({})
 
@@ -298,6 +305,13 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
               return
             }
           } catch (couponErr) {
+            const couponEnded = programEndedErrorMessage(couponErr)
+            if (couponEnded) {
+              setServerEnded(true)
+              setApiError(couponEnded)
+              toast.error(couponEnded)
+              return
+            }
             // Never fall through to the full-price session silently.
             const msg =
               getApiErrorMessage(couponErr) ||
@@ -316,6 +330,14 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
 
       await completeEnrolledFlow('تم التسجيل بنجاح')
     } catch (err) {
+      const endedMessage = programEndedErrorMessage(err)
+      if (endedMessage) {
+        setServerEnded(true)
+        setFieldErrors({})
+        setApiError(endedMessage)
+        toast.error(endedMessage)
+        return
+      }
       if (axios.isAxiosError(err)) {
         const st = err.response?.status
         const raw = err.response?.data as
@@ -644,12 +666,21 @@ export default function EnrollmentForm({ course, onSuccess }: Props) {
 
         <motion.button
           type="submit"
-          whileHover={!isSubmitting ? { scale: 1.02 } : undefined}
-          disabled={isSubmitting}
-          className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange font-extrabold text-white shadow-emc-md transition duration-250 ease-emc hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-70"
+          whileHover={!isSubmitting && !programEnded ? { scale: 1.02 } : undefined}
+          disabled={isSubmitting || programEnded}
+          aria-disabled={isSubmitting || programEnded || undefined}
+          data-testid={programEnded ? 'enrollment-form-closed-ended' : undefined}
+          className={`inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl font-extrabold transition duration-250 ease-emc disabled:cursor-not-allowed ${
+            programEnded ? 'bg-slate-200 text-slate-500' : 'bg-customOrange text-white shadow-emc-md hover:brightness-[1.03] disabled:opacity-70'
+          }`}
         >
-          {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />}
-          {isSubmitting ? 'جاري الإرسال...' : 'إكمال التسجيل'}
+          {programEnded ?
+            PROGRAM_ENDED_REGISTRATION_LABEL_AR
+          : <>
+              {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />}
+              {isSubmitting ? 'جاري الإرسال...' : 'إكمال التسجيل'}
+            </>
+          }
         </motion.button>
       </form>
     </div>

@@ -22,6 +22,8 @@ import { formatEuro } from '@/utils/currency'
 import { formatNumberEn } from '@/utils/publicDetailFormat'
 import { LAUNCH_PROMISE, OPEN_ENROLLMENT_LABEL, REFUND_LINE, seatsLine } from '@/data/webSpec'
 import type { Course } from '@/types'
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programEndedErrorMessage } from '@/utils/programRegistration'
 
 /**
  * /checkout/:slug — §9. Three progressive steps on ONE screen, no mandatory
@@ -136,6 +138,10 @@ export default function Checkout() {
 
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
+  /** The server refused the checkout because the program has ended (422 program_ended, the page stayed open across the end). */
+  const [serverEnded, setServerEnded] = useState(false)
+  // an ended program is never paid for, whatever registration_open says (the server refuses it too)
+  const programEnded = serverEnded || (course != null && resolveCourseIsEnded(course))
   const [transferPending, setTransferPending] = useState(false)
 
   // Load the program — P1 in docs/04-references/effect-patterns.md: every setState
@@ -296,8 +302,17 @@ export default function Checkout() {
     return false
   }
 
+  /** The program ended under an open page: the server's message and the closed button, never a generic error. */
+  function closeForProgramEnded(err: unknown): boolean {
+    const message = programEndedErrorMessage(err)
+    if (!message) return false
+    setServerEnded(true)
+    setPayError(message)
+    return true
+  }
+
   async function payNow() {
-    if (!course || paying) return
+    if (!course || paying || programEnded) return
     if (!isAuthenticated) {
       setPayError(GUEST_PAYMENT_NOTICE)
       return
@@ -338,7 +353,8 @@ export default function Checkout() {
         toast.success('تم تأكيد مقعدك')
         navigate('/thank-you')
         return
-      } catch {
+      } catch (registrationErr) {
+        if (closeForProgramEnded(registrationErr)) return
         // The lean §9 payload can be rejected for fields this screen deliberately
         // does not ask for, and an existing registration answers 409 — in both
         // cases the checkout endpoint still opens a valid paid session.
@@ -346,6 +362,7 @@ export default function Checkout() {
         if (!done) setPayError('تعذر بدء عملية الدفع. حاول مرة أخرى.')
       }
     } catch (err) {
+      if (closeForProgramEnded(err)) return
       setPayError(getApiErrorMessage(err) || 'تعذر بدء عملية الدفع. حاول مرة أخرى.')
     } finally {
       setPaying(false)
@@ -786,15 +803,25 @@ export default function Checkout() {
                   <button
                     type="button"
                     onClick={() => void payNow()}
-                    disabled={paying}
-                    className="emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-70"
+                    disabled={paying || programEnded}
+                    aria-disabled={paying || programEnded || undefined}
+                    data-testid={programEnded ? 'checkout-closed-ended' : undefined}
+                    className={`emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition duration-250 ease-emc disabled:cursor-not-allowed ${
+                      programEnded ? 'bg-slate-200 text-slate-500' : 'bg-customOrange text-white hover:brightness-[1.03] disabled:opacity-70'
+                    }`}
                   >
-                    {paying ? (
-                      <Loader2 size={18} className="animate-spin" aria-hidden />
+                    {programEnded ? (
+                      PROGRAM_ENDED_REGISTRATION_LABEL_AR
                     ) : (
-                      <Lock size={18} aria-hidden />
+                      <>
+                        {paying ? (
+                          <Loader2 size={18} className="animate-spin" aria-hidden />
+                        ) : (
+                          <Lock size={18} aria-hidden />
+                        )}
+                        {paying ? 'جاري تحويلك إلى الدفع' : 'ادفع وأكد مقعدك'}
+                      </>
                     )}
-                    {paying ? 'جاري تحويلك إلى الدفع' : 'ادفع وأكد مقعدك'}
                   </button>
                   {payError ? (
                     <div className="mt-3 rounded-xl border border-line bg-paper2 p-4">

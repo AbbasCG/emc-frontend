@@ -17,6 +17,7 @@ import {
   resolveWorkshopSchedule,
   type ProgramSchedule,
 } from '@/utils/programSchedule'
+import { PROGRAM_ENDED_REGISTRATION_LABEL_AR } from '@/utils/programRegistration'
 
 type WorkshopSpotlightProps = {
   workshops: WorkshopItem[]
@@ -150,6 +151,8 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index, nowMs }: Worksh
 
   const detailHref = workshopDetailPath(workshop)
   const when = workshopWhen(workshop, nowMs)
+  // a row that ended while the page stayed open: no registration (the server refuses it), whatever registration_open says
+  const ended = spotlightSchedule(workshop, nowMs).status === 'ended'
 
   return (
     <motion.div
@@ -238,13 +241,14 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index, nowMs }: Worksh
                 عرض التفاصيل
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
-              {soldOut ? (
+              {ended || soldOut ? (
                 <button
                   type="button"
                   disabled
+                  aria-disabled="true"
                   className="cursor-not-allowed rounded-xl bg-paper2 px-4 py-2.5 text-sm font-black text-ink-300"
                 >
-                  سجل في الورشة
+                  {ended ? PROGRAM_ENDED_REGISTRATION_LABEL_AR : 'سجل في الورشة'}
                 </button>
               ) : (
                 <Link

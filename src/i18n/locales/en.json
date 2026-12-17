@@ -1993,6 +1993,9 @@
       "enrollPath": "Enroll in Track"
     }
   },
+  "programRegistration": {
+    "endedClosed": "Registration closed — the program has ended"
+  },
   "workshopDetailsPage": {
     "shareFallbackTitle": "EMC Workshop",
     "linkCopied": "Link copied",
