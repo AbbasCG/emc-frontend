@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import { CheckCircle2, Info, RotateCcw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, RotateCcw } from 'lucide-react'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import EmcButton from '@/components/ui/EmcButton'
@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import CloseRequest from '../CloseRequest'
 import { PastChip, PlatformPicker } from '../ContentBits'
 import { meccaNlAt } from '../contentDisplay'
+import { copyReadyText } from '../internalNotesText'
 import ProgramContentFacts from '../ProgramContentFacts'
 import ProgramFacts from '../ProgramFacts'
 import { createdDraftsLabel, createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
@@ -85,6 +86,11 @@ export default function WorkshopPlanDialog({
   const checked = drafts.filter((d) => d.checked).length
   const data = state.data
   const canCreate = data?.campaign.can.workshopPlan === true
+  const missing = data?.program?.content?.missing ?? []
+  const missingChips = [
+    ...(missing.includes('axes') ? ['المحاور ناقصة'] : []),
+    ...(missing.includes('audience') ? ['الفئة المستهدفة ناقصة'] : []),
+  ]
 
   const edit = useCallback((slot: PlanDraft['slot'], patch: Partial<PlanDraft>) => {
     setDrafts((list) => list.map((d) => (d.slot === slot ? { ...d, ...patch } : d)))
@@ -241,12 +247,21 @@ export default function WorkshopPlanDialog({
                       <input id={`${id}-on`} type="checkbox" checked={d.checked} disabled={!canCreate || item.cancelled || item.exists} onChange={(e) => edit(item.slot, { checked: e.target.checked })} className="h-4 w-4 accent-navy" />
                       {item.label}
                     </label>
-                    {publishIso && (
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-black text-brand-700">{meccaNlAt(publishIso)}</span>
-                        {d.checked && <PastChip at={publishIso} />}
-                      </span>
-                    )}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {/* Missing program data is a chip for the team beside the proposal, never words inside its text. */}
+                      {!item.exists && !item.cancelled && missingChips.map((c) => (
+                        <span key={c} className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">
+                          <AlertTriangle size={12} aria-hidden="true" />
+                          {c}
+                        </span>
+                      ))}
+                      {publishIso && (
+                        <>
+                          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-black text-brand-700">{meccaNlAt(publishIso)}</span>
+                          {d.checked && <PastChip at={publishIso} />}
+                        </>
+                      )}
+                    </span>
                   </div>
                   {item.note && <p className="mt-1.5 text-[12px] font-bold text-ink-500">{item.note}</p>}
                   {item.exists && !item.cancelled && (
@@ -259,7 +274,9 @@ export default function WorkshopPlanDialog({
                       )}
                     </p>
                   )}
-                  {item.preview_text && <p className="mt-1.5 line-clamp-2 text-[12px] font-bold text-ink-500">{item.preview_text}</p>}
+                  {item.preview_text && copyReadyText(item.preview_text) && (
+                    <p className="mt-1.5 line-clamp-2 text-[12px] font-bold text-ink-500">{copyReadyText(item.preview_text)}</p>
+                  )}
                   {d.checked && canCreate && (
                     <div className="mt-3 grid gap-3 md:grid-cols-2">
                       <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${id}-t`}>

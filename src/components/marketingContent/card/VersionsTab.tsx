@@ -26,6 +26,8 @@ import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
 import { useWorkshopLinksHref, type ProgramLinks } from './workshopLinks'
 import AutoGrowTextarea from '../AutoGrowTextarea'
+import { InternalNoteWarning } from '../internalNotes'
+import { copyReadyText } from '../internalNotesText'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -50,7 +52,8 @@ function CopyButton({ text, label }: { text: string | null; label: string }) {
   if (!text) return null
 
   return (
-    <button type="button" onClick={() => void copyText(text)} aria-label={label} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-ink-50 hover:text-navy emc-focus-ring">
+    // Copy-ready: only the text, without any legacy «[… غير مسجل …]» team placeholder (the stored text is unchanged).
+    <button type="button" onClick={() => void copyText(copyReadyText(text))} aria-label={label} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[12px] font-black text-ink-500 hover:bg-ink-50 hover:text-navy emc-focus-ring">
       <Copy size={14} aria-hidden="true" />
       نسخ النص
     </button>
@@ -175,6 +178,7 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
         <AutoGrowTextarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <InternalNoteWarning text={text} />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-f`}>
@@ -238,6 +242,7 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
         <AutoGrowTextarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <InternalNoteWarning text={text} />
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <EmcButton type="submit" variant="secondary" loading={busy} disabled={text.trim() === '' || (revision !== null && !dirty)}>
@@ -397,6 +402,7 @@ function VersionPanel({ piece, version, detail, links }: { piece: Piece; version
       : <div>
           <p className="text-[12px] font-black text-ink-400">{version.status === 'published' ? 'النص المنشور' : 'النص'}</p>
           <p className="mt-1 whitespace-pre-wrap rounded-xl bg-ink-50 p-3 text-sm leading-relaxed text-navy">{version.text || <span className="text-ink-300">لم يُكتب بعد.</span>}</p>
+          <InternalNoteWarning text={version.text} />
         </div>
       }
 

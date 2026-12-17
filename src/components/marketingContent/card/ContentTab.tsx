@@ -9,6 +9,7 @@ import {
   PLATFORMS,
   updatePiece,
   type Piece,
+  type ProgramBlock,
   type PieceType,
 } from '@/api/marketingContentApi'
 import type { AssistField } from '@/api/marketingAssistApi'
@@ -21,6 +22,7 @@ import AutoGrowTextarea from '../AutoGrowTextarea'
 import ProgramContentFacts from '../ProgramContentFacts'
 import ProgramFacts from '../ProgramFacts'
 import { useCampaignProgram } from './workshopLinks'
+import { EditorNote, InternalNoteWarning } from '../internalNotes'
 
 /**
  * «المحتوى»: the brief (title, audience, message, caption, call to action), the design text, and the planning fields (type, design
@@ -74,8 +76,7 @@ function PlanningFacts({ piece }: { piece: Piece }) {
  * The campaign's program as the content was planned from it: day, time, trainer (ProgramFacts) and its description, axes and
  * audience with their sources, or a plain note for what neither the program nor its workshop request has.
  */
-function ProgramSection({ piece }: { piece: Piece }) {
-  const program = useCampaignProgram(piece.campaign)
+function ProgramSection({ program }: { program: ProgramBlock | null }) {
   if (!program) return null
 
   return (
@@ -110,6 +111,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
     setDraft(rebaseDraft(seen, piece, draft))
   }
   const busy = detail.busy === 'content'
+  const program = useCampaignProgram(piece.campaign)
   useModalGuard('mkt-content', { dirty, busy })
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -137,6 +139,13 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         }}
       />
     : null
+  // Program data neither the program nor its workshop request has: a team note beside the fields built from it (never in the text).
+  const missingData = program?.content?.missing ?? []
+  const missingNote: Partial<Record<'audience' | 'message' | 'caption' | 'cta', string>> = {
+    ...(missingData.includes('description') ? { message: 'وصف البرنامج غير مسجّل في البرنامج ولا في طلب الورشة — أكمله قبل النشر.' } : {}),
+    ...(missingData.includes('audience') ? { audience: 'الفئة المستهدفة غير مسجّلة في البرنامج ولا في طلب الورشة — أكملها قبل النشر.' } : {}),
+    ...(missingData.includes('axes') ? { caption: 'المحاور غير مسجّلة في البرنامج ولا في طلب الورشة — أكملها قبل النشر.' } : {}),
+  }
   const field = (k: 'audience' | 'message' | 'caption' | 'cta', label: string) =>
     piece.can.editBase ?
       <div className="grid content-start gap-1.5">
@@ -145,8 +154,15 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
           {assist(k, label)}
         </div>
         <AutoGrowTextarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
+        {/* Under the field, so side-by-side fields keep their tops aligned. */}
+        {missingNote[k] && <EditorNote>{missingNote[k]}</EditorNote>}
+        <InternalNoteWarning text={draft[k]} />
       </div>
-    : <ReadValue label={label} value={piece[k]} />
+    : <div className="grid content-start gap-1.5">
+        <ReadValue label={label} value={piece[k]} />
+        {missingNote[k] && <EditorNote>{missingNote[k]}</EditorNote>}
+        <InternalNoteWarning text={piece[k]} />
+      </div>
 
   return (
     // The window's scroller keeps focused controls clear of the sticky «حفظ المحتوى» bar (scroll-padding-bottom, PieceDialog). A
@@ -162,7 +178,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
       onSubmit={(e) => { e.preventDefault(); if (dirty) void save() }}
     >
       <PlanningFacts piece={piece} />
-      <ProgramSection piece={piece} />
+      <ProgramSection program={program} />
       <section aria-labelledby={`${uid}-base`} className="space-y-3">
         <h3 id={`${uid}-base`} className="text-sm font-black text-navy">النص الأساسي</h3>
         {!piece.can.editBase && <p className="text-[12px] font-bold text-ink-400">للقراءة فقط: يعدّل النص الأساسي مدير الإعلام والتسويق، ومسؤول المحتوى في مرحلتي الفكرة والكتابة.</p>}
@@ -202,6 +218,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
             <AutoGrowTextarea id={`${uid}-dt`} className={areaClass} value={draft.design_text} maxLength={10000} onChange={(e) => set('design_text', e.target.value)} />
           </label>
         : <ReadValue label="النص الذي يظهر على التصميم" value={piece.design_text} />}
+        <InternalNoteWarning text={piece.can.editDesignText || piece.can.editBase ? draft.design_text : piece.design_text} />
       </section>
 
       <section aria-labelledby={`${uid}-plan`} className="space-y-3">
