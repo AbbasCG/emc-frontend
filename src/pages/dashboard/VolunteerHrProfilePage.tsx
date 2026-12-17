@@ -1,3 +1,4 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import axios from 'axios'
@@ -536,15 +537,16 @@ export default function VolunteerHrProfilePage() {
               hint={CV_INSTRUCTION}
               compress
             />
-            <AppFileUpload
+            <ImageUploadField
+              kind="avatar"
               label="الصورة الشخصية"
               name="profile_photo"
               file={form.profile_photo ?? null}
-              onChange={(f) => set('profile_photo', f)}
+              onFileChange={(f) => set('profile_photo', f)}
               error={errors.profile_photo}
-              accept="image/*"
-              hint="JPG أو PNG أو WEBP — يمكن استخدام الصورة في الملف التعريفي بعد موافقتك"
-              imageContext="avatar"
+              compress="avatar"
+              hint="يمكن استخدام الصورة في الملف التعريفي بعد موافقتك."
+              previewClassName="max-w-[12rem]"
             />
             <Field label="رابط LinkedIn" error={errors.linkedin_url}>
               <input value={form.linkedin_url ?? ''} onChange={(e) => set('linkedin_url', e.target.value)} className={inputCls} dir="ltr" />

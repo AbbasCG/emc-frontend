@@ -78,6 +78,12 @@ export function resolveCourseCoverImageUrl(course: Course): string | null {
   return null
 }
 
+/** The smaller card cover (`image_card_url`, bounded 800×450); falls back to the detail cover for an older server. */
+export function resolveCourseCardImageUrl(course: Course | Record<string, unknown>): string | null {
+  const x = course as Record<string, unknown>
+  return absMediaUrl(x.image_card_url) ?? resolveCourseCoverImageUrl(course as Course)
+}
+
 /** حالة النشر العربية؛ لم نتعرّف عليها — لا نعرض صفًا */
 export function mapCourseStatusArabic(status: unknown, isPublished: unknown): string | null {
   let key = ''

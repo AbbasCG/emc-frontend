@@ -1,9 +1,8 @@
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { Link } from 'react-router'
 import { publicProgramPath, publicSectionOf } from '@/utils/programLinks'
 import { motion } from 'framer-motion'
 import {
-  BookOpen,
   Clock,
   MapPin,
   Monitor,
@@ -17,6 +16,7 @@ import type { Course } from '../../types'
 import { formatPrice } from '../../utils/course'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
+import CoverImage from '@/components/ui/CoverImage'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { resolveCourseSeatMetrics } from '@/utils/courseDetailPageData'
 import { toLatinDigits } from '@/utils/publicDetailFormat'
@@ -122,9 +122,7 @@ function HomeCourseCard({ course }: Props) {
     course.cover_image
 
   const imgSrc = rawImg ? (resolvePublicAssetUrl(rawImg) ?? rawImg) : null
-  // Remember which URL failed so a new image URL gets a fresh attempt.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const showImg = imgSrc != null && imgSrc !== failedSrc
+  const cardSrc = course.image_card_url ? (resolvePublicAssetUrl(course.image_card_url) ?? course.image_card_url) : null
 
   const isFree = course.type === 'free' || Boolean(course.is_free) || Number(course.price) === 0
   const isOnline = Boolean(course.is_online)
@@ -210,26 +208,16 @@ function HomeCourseCard({ course }: Props) {
 
         {/* Thumbnail & Title Layout */}
         <div className="flex items-start gap-4 mb-4">
-          <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-2xl bg-slate-100 border border-slate-100 sm:w-32">
-            {showImg ? (
-              <img
-                src={imgSrc}
-                alt={course.title}
-                onError={() => setFailedSrc(imgSrc)}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                loading="lazy"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-deepBlue to-customBlue text-white/30">
-                <BookOpen size={24} />
-              </div>
-            )}
-
-            {isEnded && (
-              <div className="absolute top-1 right-1 z-10">
-                <CourseStatusBadge isEnded placement="overlay" />
-              </div>
-            )}
+          <div className="flex w-24 shrink-0 flex-col items-center gap-1.5 sm:w-32">
+            <CoverImage
+              src={imgSrc}
+              cardSrc={cardSrc}
+              alt={course.title}
+              className="rounded-2xl border border-slate-100"
+              imgClassName="transition-transform duration-500 group-hover:scale-105"
+            />
+            {/* status sits under the cover, never on it (the cover's own title/logo stays visible) */}
+            {isEnded && <CourseStatusBadge isEnded placement="inline" />}
           </div>
 
           <div className="min-w-0 flex-1 text-start">

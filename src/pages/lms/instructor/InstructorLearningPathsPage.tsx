@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
@@ -67,38 +68,31 @@ function PathCard({ path, index }: { path: LearningPath; index: number }) {
         to={`/dashboard/instructor/learning-paths/${path.id}`}
         className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-[#0077B6]/40 hover:shadow-xl"
       >
-        {/* Cover image / gradient */}
-        <div className="relative h-32 shrink-0 overflow-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6]">
-          {path.featured_image ? (
-            <img
-              src={path.featured_image}
-              alt={path.title}
-              className="h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <>
-              {/* Decorative pattern */}
-              <div className={`absolute inset-0 bg-gradient-to-br ${cfg.glow} opacity-40`} />
-              <GraduationCap className="absolute inset-0 m-auto h-14 w-14 text-white/10" />
-            </>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0C2A4B]/70 via-transparent to-transparent" />
-
-          {/* Status badge */}
-          <div className="absolute bottom-3 right-3">
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-black backdrop-blur-sm ${cfg.badge}`}>
-              {cfg.label}
-            </span>
+        {/* Cover — shown whole; status and certificate sit under it, never on it */}
+        {path.featured_image ? (
+          <CoverImage
+            src={path.featured_image}
+            cardSrc={path.image_card_url}
+            alt={path.title}
+            className="shrink-0"
+            imgClassName="transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-gradient-to-br from-[#0C2A4B] to-[#0077B6]">
+            {/* Decorative pattern */}
+            <div className={`absolute inset-0 bg-gradient-to-br ${cfg.glow} opacity-40`} />
+            <GraduationCap className="absolute inset-0 m-auto h-14 w-14 text-white/10" />
           </div>
-
-          {/* Certificate badge */}
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3">
+          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-black ${cfg.badge}`}>
+            {cfg.label}
+          </span>
           {path.certificate_name && (
-            <div className="absolute bottom-3 left-3">
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 text-[9px] font-black text-amber-200 backdrop-blur-sm">
-                <Award className="h-3 w-3" />
-                شهادة
-              </span>
-            </div>
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">
+              <Award className="h-3 w-3" />
+              شهادة
+            </span>
           )}
         </div>
 

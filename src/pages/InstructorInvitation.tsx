@@ -1,3 +1,4 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -5,7 +6,6 @@ import { motion } from 'framer-motion'
 import { AlertCircle, Ban, CheckCircle2, Clock, Eye, EyeOff, GraduationCap, Loader2, LockKeyhole, MailWarning, ShieldAlert } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
 import RegistrationConsent, { type RegistrationConsentValue } from '@/components/auth/RegistrationConsent'
-import AppFileUpload from '@/components/ui/AppFileUpload'
 import CountrySelect from '@/components/forms/CountrySelect'
 import TimezoneSelect from '@/components/profile/TimezoneSelect'
 import type { Country } from '@/lib/countries'
@@ -498,16 +498,17 @@ export default function InstructorInvitation() {
               </Field>
 
               <div data-testid="invitation-image">
-                <AppFileUpload
+                <ImageUploadField
+                  kind="trainer_photo"
                   label="صورتك الشخصية"
                   name="image"
                   file={image}
-                  onChange={setImage}
+                  onFileChange={setImage}
                   required={imageRequired}
-                  accept="image/jpeg,image/png,image/webp"
-                  imageContext="instructor"
-                  hint="JPG أو PNG أو WebP؛ تُضغط تلقائيًا."
+                  compress="instructor"
+                  hint="تُضغط تلقائيًا قبل الإرسال."
                   error={fieldError('image')}
+                  previewClassName="max-w-[12rem]"
                 />
               </div>
 

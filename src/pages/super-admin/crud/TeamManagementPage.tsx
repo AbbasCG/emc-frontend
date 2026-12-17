@@ -1,3 +1,4 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router'
@@ -46,6 +47,9 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { RowActionsMenu } from '@/pages/super-admin/crud/shared/RowActions'
+
+/** POST /admin/team-profiles/{id}/photo accepts up to 4 MB (AdminTeamProfileController::PHOTO_MAX_KB). */
+const TEAM_PHOTO_MAX_KB = 4096
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
@@ -176,10 +180,9 @@ function MemberCard({
   onDetail: () => void
   onEdit: () => void
   onDelete: () => void
-  onPhotoUpload: (file: File) => void
+  onPhotoUpload: () => void
   onManageAccount: () => void
 }) {
-  const photoInputRef = useRef<HTMLInputElement>(null)
   const src = member.image
 
   const isPublic = member.is_active !== false
@@ -233,26 +236,13 @@ function MemberCard({
               {
                 key: 'photo',
                 label: member.image ? 'تغيير الصورة' : 'إضافة صورة',
-                onClick: () => photoInputRef.current?.click(),
+                onClick: onPhotoUpload,
               },
               { key: 'delete', label: 'حذف', onClick: onDelete, destructive: true },
             ]}
           />
         </div>
       </div>
-
-      {/* Hidden file input for photo upload */}
-      <input
-        ref={photoInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) onPhotoUpload(file)
-          e.target.value = ''
-        }}
-      />
 
       {/* Badges */}
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -291,7 +281,7 @@ function DeptSection({
   onDetail: (r: FlatRow) => void
   onEdit: (r: FlatRow) => void
   onDelete: (r: FlatRow) => void
-  onPhotoUpload: (r: FlatRow, file: File) => void
+  onPhotoUpload: (r: FlatRow) => void
   onManageAccount: (r: FlatRow) => void
 }) {
   const leaders = dept.members.filter((m) => m.is_leader).length
@@ -354,7 +344,7 @@ function DeptSection({
                 onDetail={() => onDetail(r)}
                 onEdit={() => onEdit(r)}
                 onDelete={() => onDelete(r)}
-                onPhotoUpload={(file) => onPhotoUpload(r, file)}
+                onPhotoUpload={() => onPhotoUpload(r)}
                 onManageAccount={() => onManageAccount(r)}
               />
             </motion.div>
@@ -1280,7 +1270,7 @@ export default function TeamManagementPage() {
   const [editProfile, setEditProfile] = useState<AdminTeamProfile | null>(null)
   const [loadingProfile, setLoadingProfile] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<FlatRow | null>(null)
-  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoRow, setPhotoRow] = useState<FlatRow | null>(null)
 
   // Account management state
   const [accountProfile, setAccountProfile] = useState<AdminTeamProfile | null>(null)
@@ -1420,26 +1410,17 @@ export default function TeamManagementPage() {
     )
   }
 
+  /** Upload from the photo dialog: a failure is thrown back so the field says why and keeps the previous photo. */
   async function handlePhotoUpload(row: FlatRow, file: File) {
-    setPhotoUploading(true)
-    try {
-      const updated = await uploadTeamProfilePhoto(row.member.id, file)
-      setDepts((prev) =>
-        prev.map((d) => ({
-          ...d,
-          members: d.members.map((m) =>
-            m.id === row.member.id
-              ? { ...m, image: updated.resolved_photo_url ?? updated.image }
-              : m,
-          ),
-        })),
-      )
-      successToast('تم رفع الصورة بنجاح.')
-    } catch {
-      errorToast('تعذّر رفع الصورة.')
-    } finally {
-      setPhotoUploading(false)
-    }
+    const updated = await uploadTeamProfilePhoto(row.member.id, file)
+    const image = updated.resolved_photo_url ?? updated.image
+    setDepts((prev) =>
+      prev.map((d) => ({
+        ...d,
+        members: d.members.map((m) => (m.id === row.member.id ? { ...m, image } : m)),
+      })),
+    )
+    setPhotoRow((r) => (r && r.member.id === row.member.id ? { ...r, member: { ...r.member, image } } : r))
   }
 
   function handleSaved(_saved: AdminTeamProfile) {
@@ -1608,13 +1589,6 @@ export default function TeamManagementPage() {
         </div>
       )}
 
-      {/* ── Photo uploading indicator ──────────────────────────────────────── */}
-      {photoUploading && (
-        <div className="flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700">
-          <Loader2 size={15} className="animate-spin" /> جارٍ رفع الصورة...
-        </div>
-      )}
-
       {/* ── Loading skeleton ───────────────────────────────────────────────── */}
       {loading && (
         <div className="space-y-4">
@@ -1672,7 +1646,7 @@ export default function TeamManagementPage() {
                   onDetail={setDetail}
                   onEdit={(r) => void openEdit(r)}
                   onDelete={setDeleteTarget}
-                  onPhotoUpload={(r, file) => void handlePhotoUpload(r, file)}
+                  onPhotoUpload={(r) => setPhotoRow(r)}
                   onManageAccount={(r) => void openAccountModal(r)}
                 />
               )
@@ -1742,6 +1716,29 @@ export default function TeamManagementPage() {
 
       {/* ── Detail drawer ──────────────────────────────────────────────────── */}
       <DetailDrawer row={detail} onClose={() => setDetail(null)} />
+
+      {/* Photo: guidance before choosing, the chosen photo shown whole, a failed upload keeps the previous one */}
+      <CenteredDialog
+        open={photoRow !== null}
+        onClose={() => setPhotoRow(null)}
+        title={photoRow ? `صورة ${photoRow.member.name_ar}` : 'الصورة'}
+        size="sm"
+        testId="team-member-photo"
+        bodyClassName="bg-white"
+      >
+        {photoRow ?
+          <ImageUploadField
+            kind="trainer_photo"
+            label="صورة العضو"
+            name="photo"
+            maxKb={TEAM_PHOTO_MAX_KB}
+            currentUrl={photoRow.member.image}
+            onUpload={(file) => handlePhotoUpload(photoRow, file)}
+            onUploaded={() => successToast('تم رفع الصورة بنجاح.')}
+            previewClassName="max-w-xs"
+          />
+        : null}
+      </CenteredDialog>
     </div>
   )
 }

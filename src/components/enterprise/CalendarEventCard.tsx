@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import {
   CalendarClock, MapPin, Video, BookOpen, Users, CheckSquare, Layers,
   ExternalLink, Clock, ChevronLeft, GraduationCap, Route,
@@ -128,10 +129,10 @@ export default function CalendarEventCard({ event, onEdit, onDelete, onClick }: 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 gap-4">
           {event.image_url && (
-            <img
+            <CoverImage
               src={event.image_url}
               alt=""
-              className="hidden h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-slate-100 sm:block"
+              className="hidden w-28 shrink-0 rounded-xl ring-1 ring-slate-100 sm:block"
             />
           )}
           <div className="min-w-0 flex-1">

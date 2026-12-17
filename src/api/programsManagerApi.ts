@@ -47,6 +47,7 @@ export interface RecentCourse {
   slug: string
   status: string
   image_url: string | null
+  image_card_url?: string | null
   instructor_name: string | null
   instructor_id: number | null
   registrations_count: number

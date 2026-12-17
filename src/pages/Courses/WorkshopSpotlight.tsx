@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import type { WorkshopItem } from '@/services/coursesApi'
-import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
+import CoverImage from '@/components/ui/CoverImage'
 import { formatEuroInteger } from '@/utils/currency'
 import { WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { workshopDetailPath } from '@/utils/programLinks'
@@ -132,14 +132,13 @@ const WorkshopRow = memo(function WorkshopRow({ workshop, index }: WorkshopRowPr
 
         <div className="relative flex flex-col gap-4 py-6 pe-1 ps-3 text-start sm:flex-row sm:items-center sm:gap-6 sm:py-7 sm:ps-4">
           {/* Thumbnail flying-page clip, not a rounded box */}
-          <div className="emc-page-clip-sm relative aspect-video w-32 shrink-0 sm:w-44">
-            <img
-              src={EMC_COURSE_COVER_PLACEHOLDER}
-              alt={workshop.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          </div>
+          <CoverImage
+            src={workshop.cover_image}
+            cardSrc={workshop.cover_image_card}
+            alt={workshop.title}
+            className="emc-page-clip-sm w-32 shrink-0 sm:w-44"
+            imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+          />
 
           {/* Content serif title + ONE calm meta line */}
           <div className="min-w-0 flex-1">

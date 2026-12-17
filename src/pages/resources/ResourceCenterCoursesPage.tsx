@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import QRCode from 'qrcode'
@@ -213,29 +214,28 @@ function CourseCard({
       transition={{ duration: 0.18 }}
       className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100 transition-shadow hover:shadow-md"
     >
-      <div className="relative h-32 bg-gradient-to-br from-deepBlue to-customBlue">
-        {course.course_thumbnail || course.course_image ? (
-          <img
-            src={course.course_thumbnail ?? course.course_image ?? ''}
-            alt={course.title}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center">
-            <BookMarked className="text-white/70" size={32} />
-          </div>
-        )}
-        <div className="absolute inset-x-2 top-2 flex items-center justify-between">
-          <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-black text-deepBlue">
-            {TYPE_LABELS[course.program_type] ?? course.program_type}
-          </span>
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusBadgeClass(course.status)}`}>
-            {STATUS_LABELS[course.status] ?? course.status}
-          </span>
+      {course.course_thumbnail || course.course_image ? (
+        <CoverImage
+          src={course.course_image ?? course.course_thumbnail ?? null}
+          cardSrc={course.course_thumbnail ?? null}
+          alt={course.title}
+        />
+      ) : (
+        <div className="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-deepBlue to-customBlue">
+          <BookMarked className="text-white/70" size={32} />
         </div>
+      )}
+      {/* type, status and favourite sit under the cover, never on it */}
+      <div className="flex items-center gap-1.5 px-4 pt-3">
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-deepBlue">
+          {TYPE_LABELS[course.program_type] ?? course.program_type}
+        </span>
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusBadgeClass(course.status)}`}>
+          {STATUS_LABELS[course.status] ?? course.status}
+        </span>
         <button
           onClick={() => onFavorite(course.id)}
-          className="absolute bottom-2 left-2 rounded-full bg-white/90 p-1.5 transition hover:bg-white"
+          className="ms-auto rounded-full bg-slate-50 p-1.5 ring-1 ring-slate-100 transition hover:bg-white"
         >
           <Heart size={14} className={course.is_favorite ? 'fill-rose-500 text-rose-500' : 'text-slate-400'} />
         </button>

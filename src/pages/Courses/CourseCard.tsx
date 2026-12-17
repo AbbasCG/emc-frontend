@@ -8,6 +8,7 @@ import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { useAuth } from '@/contexts/AuthContext'
 import { ENDED_COURSE_LABEL_AR } from '@/utils/courseEnded'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import CoverImage from '@/components/ui/CoverImage'
 import { OPEN_ENROLLMENT_LABEL, seatsLine } from '@/data/webSpec'
 import {
   gatePublicEnrollClick,
@@ -41,10 +42,6 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
-  const imgSrc = course.thumbnail
-    ? resolvePublicAssetUrl(course.thumbnail) ?? course.thumbnail
-    : course.cover_placeholder
-
   const priceLabel = course.is_free ? 'مجاناً' : toLatinDigits(formatEuroInteger(course.price, 'ar'))
 
   // seats_count from the API means REMAINING seats (cards have always rendered
@@ -74,20 +71,20 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
     >
       <article className="emc-row group">
         <div className="flex flex-col gap-4 py-6 pe-1 ps-3 text-start sm:flex-row sm:items-stretch sm:gap-6 sm:py-7 sm:ps-4">
-          {/* Cover flying-page clip, not a rounded box */}
-          <div className="emc-page-clip-sm relative aspect-video w-full shrink-0 sm:w-40 md:w-56">
-            <img
-              src={imgSrc}
+          {/* Cover flying-page clip, not a rounded box — shown whole; the status sits under it, never on it */}
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-40 md:w-56">
+            <CoverImage
+              src={course.thumbnail ? resolvePublicAssetUrl(course.thumbnail) ?? course.thumbnail : null}
+              cardSrc={course.thumbnail_card ?? null}
+              fallbackSrc={course.cover_placeholder}
               alt={course.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 ease-emc-out group-hover:scale-[1.03]"
+              className="emc-page-clip-sm"
+              imgClassName="transition-transform duration-300 ease-emc-out group-hover:scale-[1.03]"
             />
             {(seatsFull || course.is_ended) && (
-              <div className="absolute inset-0 flex items-end bg-night/55">
-                <p className="w-full pb-2.5 text-center text-xs font-black text-white">
-                  {course.is_ended ? ENDED_COURSE_LABEL_AR : 'اكتملت المقاعد'}
-                </p>
-              </div>
+              <p className="rounded-lg bg-night/80 px-2 py-1 text-center text-xs font-black text-white">
+                {course.is_ended ? ENDED_COURSE_LABEL_AR : 'اكتملت المقاعد'}
+              </p>
             )}
           </div>
 

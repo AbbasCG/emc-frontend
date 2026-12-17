@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -301,10 +302,11 @@ export default function InstructorLearningPathDetailPage() {
                     >
                       {/* Thumbnail */}
                       {course.image_url ? (
-                        <img
+                        <CoverImage
                           src={course.image_url}
+                          cardSrc={course.image_card_url}
                           alt={course.title}
-                          className="h-16 w-20 shrink-0 rounded-2xl object-cover"
+                          className="w-28 shrink-0 self-start rounded-2xl"
                         />
                       ) : (
                         <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0C2A4B]/10 to-[#0077B6]/10">

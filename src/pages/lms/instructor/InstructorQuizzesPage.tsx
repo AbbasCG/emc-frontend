@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -46,19 +47,18 @@ function CourseHeroSection({ course, quizCount }: { course: TeachingCourseLms | 
       className="overflow-hidden rounded-3xl border border-slate-200 bg-white"
     >
       <div className="flex flex-col sm:flex-row">
-        <div className="h-32 shrink-0 bg-gradient-to-bl from-deepBlue to-customBlue sm:h-auto sm:w-48">
-          {(course.image_url ?? course.image ?? course.thumbnail) ? (
-            <img
-              src={course.image_url ?? course.image ?? course.thumbnail ?? undefined}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <BookOpen className="h-9 w-9 text-white/60" />
-            </div>
-          )}
-        </div>
+        {(course.image_url ?? course.image ?? course.thumbnail) ? (
+          <CoverImage
+            src={course.image_url ?? course.image ?? course.thumbnail ?? null}
+            cardSrc={course.image_card_url}
+            alt=""
+            className="shrink-0 sm:w-48 sm:self-center"
+          />
+        ) : (
+          <div className="flex aspect-video shrink-0 items-center justify-center bg-gradient-to-bl from-deepBlue to-customBlue sm:w-48">
+            <BookOpen className="h-9 w-9 text-white/60" />
+          </div>
+        )}
         <div className="flex-1 p-5">
           <h2 className="text-[16px] font-black text-deepBlue">{course.title}</h2>
           {course.description && (

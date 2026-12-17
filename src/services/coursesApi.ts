@@ -3,7 +3,7 @@ import { fetchCoursesFromApi } from '@/api/coursesApi.public'
 import { unwrapData } from '@/api/unwrap'
 import type { Course } from '@/types'
 import { mapApiCourseToCourseItem } from '@/utils/mapApiCourseToCourseItem'
-import { EMC_COURSE_COVER_PLACEHOLDER } from '@/utils/publicCourseDisplay'
+import { EMC_COURSE_COVER_PLACEHOLDER, resolveCourseCardImageUrl, resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 
 /** Local UI fixtures are impossible in production even if an environment variable is misconfigured. */
 export const USE_MOCK_DATA = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_CATALOG === 'true'
@@ -41,6 +41,8 @@ export type CourseItem = {
   effective_enrollment_count: number
   seats_count: number | null
   thumbnail: string | null
+  /** `image_card_url` (smaller card cover); falls back to `thumbnail`. */
+  thumbnail_card?: string | null
   /** data-URI SVG when no cover */
   cover_placeholder: string
   catalog_type: CourseCatalogType
@@ -89,6 +91,9 @@ export type WorkshopItem = {
   is_free: boolean
   /** 'one_session' (the program form's workshop) or a legacy 'workshop': decides the detail page (workshopDetailPath). */
   program_type?: string | null
+  /** Cover (image_url) and the smaller card cover (image_card_url), already absolute; null → placeholder. */
+  cover_image?: string | null
+  cover_image_card?: string | null
 }
 
 export type FetchCoursesParams = {
@@ -280,6 +285,8 @@ export async function fetchUpcomingWorkshops() {
         price: typeof w.price === 'number' ? w.price : Number(w.price ?? 0),
         is_free: typeof w.is_free === 'boolean' ? w.is_free : Number(w.price ?? 0) <= 0,
         program_type: typeof w.program_type === 'string' ? w.program_type : null,
+        cover_image: resolveCourseCoverImageUrl(w as Course),
+        cover_image_card: resolveCourseCardImageUrl(w),
       }))
   return { data }
 }

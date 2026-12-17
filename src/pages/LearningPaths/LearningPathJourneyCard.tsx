@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import CoverImage from '@/components/ui/CoverImage'
 import { motion } from 'framer-motion'
 import { Award, BadgeCheck, Route } from 'lucide-react'
 import type { LearningPath } from '@/api/learningPathsApi'
@@ -60,19 +61,18 @@ export default function LearningPathJourneyCard({ path, index, enrolled }: Props
       <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,400px)_1fr] lg:gap-14 lg:px-8 lg:py-16">
         {/* Image flying-page mask, floated inline-start */}
         <Link to={href} aria-label={path.title} className="group block">
-          <div className="emc-page-clip relative aspect-[4/3]">
-            {cover ?
-              <img
-                src={cover}
-                alt=""
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-              />
-            : <div className="flex h-full w-full items-center justify-center bg-navy">
-                <Route className="h-12 w-12 text-ice/40" aria-hidden />
-              </div>
-            }
-          </div>
+          {cover ?
+            <CoverImage
+              src={cover}
+              cardSrc={resolvePublicAssetUrl(path.image_card_url) ?? null}
+              alt=""
+              className="emc-page-clip"
+              imgClassName="transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+          : <div className="emc-page-clip flex aspect-video w-full items-center justify-center bg-navy">
+              <Route className="h-12 w-12 text-ice/40" aria-hidden />
+            </div>
+          }
         </Link>
 
         {/* Editorial body */}

@@ -1,3 +1,5 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
+import CoverImage from '@/components/ui/CoverImage'
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -13,7 +15,6 @@ import {
   Award,
   Star,
   X,
-  ImageIcon,
   AlertTriangle,
   CheckCircle,
   Eye,
@@ -47,6 +48,9 @@ import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { Course } from '@/types'
 import { formatEuro } from '@/utils/currency'
 import RegistrationSourceReport from '@/components/marketing/RegistrationSourceReport'
+
+/** The path endpoint also accepts gif (stored unchanged). */
+const COVER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif']
 
 const CourseProgramFormModal = lazy(() =>
   import('./programs/CourseProgramFormModal').then((m) => ({ default: m.CourseProgramFormModal })),
@@ -483,13 +487,6 @@ function FormModal({
   const set = (key: keyof FormState, value: unknown) =>
     setForm((f) => ({ ...f, [key]: value }))
 
-  const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    set('featured_image_file', file)
-    set('featured_image_preview', URL.createObjectURL(file))
-  }
-
   const handleSubmit = async () => {
     if (!form.title.trim()) { setError('عنوان المسار مطلوب'); return }
     if (!form.start_date.trim()) { setError('تاريخ بداية المسار مطلوب'); return }
@@ -723,33 +720,17 @@ function FormModal({
           {/* Step 2 Media + Pricing */}
           {step === 2 && (
             <div className="space-y-4">
-              <div>
-                <label className="mb-2 block text-sm font-bold text-slate-700">صورة الغلاف</label>
-                <label className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center transition hover:border-customBlue/50 hover:bg-customBlue/5">
-                  {form.featured_image_preview ? (
-                    <img
-                      src={form.featured_image_preview}
-                      alt="preview"
-                      className="h-40 w-full rounded-xl object-cover"
-                    />
-                  ) : (
-                    <>
-                      <ImageIcon className="mb-3 h-10 w-10 text-slate-300" />
-                      <p className="text-sm font-semibold text-slate-500">اضغط لرفع صورة الغلاف</p>
-                      <p className="mt-1 text-xs text-slate-400">PNG, JPG, WEBP حتى 4MB</p>
-                    </>
-                  )}
-                  <input type="file" accept="image/*" className="hidden" onChange={handleImage} />
-                </label>
-                {form.featured_image_preview && (
-                  <button
-                    onClick={() => { set('featured_image_file', null); set('featured_image_preview', null) }}
-                    className="mt-2 text-xs text-red-500 hover:underline"
-                  >
-                    إزالة الصورة
-                  </button>
-                )}
-              </div>
+              <ImageUploadField
+                kind="program_cover"
+                label="صورة الغلاف"
+                name="featured_image"
+                file={form.featured_image_file}
+                onFileChange={(f) => set('featured_image_file', f)}
+                currentUrl={form.featured_image_preview}
+                onRemoveCurrent={() => set('featured_image_preview', null)}
+                extensions={COVER_EXTENSIONS}
+                previewClassName="max-w-lg"
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-sm font-bold text-slate-700">السعر (€)</label>
@@ -1298,13 +1279,13 @@ export default function LearningPathsManagementPage() {
                     {/* Path */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-customBlue to-navy">
-                          {p.featured_image ? (
-                            <img src={p.featured_image} alt={p.title} className="h-full w-full object-cover" />
-                          ) : (
+                        {p.featured_image ? (
+                          <CoverImage src={p.featured_image} cardSrc={p.image_card_url} alt={p.title} className="w-20 shrink-0 rounded-xl" />
+                        ) : (
+                          <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-customBlue to-navy">
                             <GraduationCap className="absolute inset-0 m-auto h-6 w-6 text-white/40" />
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <div>
                           <p className="line-clamp-1 font-black text-navy group-hover:text-customBlue">
                             {p.title}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
@@ -416,12 +417,15 @@ export default function LearningPathDetailView({
               className="text-right"
             >
               {path.featured_image ?
-                <img
+                <CoverImage
                   src={path.featured_image}
+                  variant="detail"
                   alt={path.title}
-                  className="emc-page-clip h-48 w-full object-cover"
+                  loading="eager"
+                  backdrop="blur"
+                  className="emc-page-clip"
                 />
-              : <div className="emc-page-clip flex h-48 w-full items-center justify-center bg-navy">
+              : <div className="emc-page-clip flex aspect-video w-full items-center justify-center bg-navy">
                   <GraduationCap className="h-16 w-16 text-ice/40" aria-hidden />
                 </div>
               }

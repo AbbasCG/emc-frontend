@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import CoverImage from '@/components/ui/CoverImage'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { Award, BadgeCheck, ChevronLeft, Clock, Route, Users } from 'lucide-react'
@@ -25,6 +26,7 @@ type Props = {
 function LearningPathShowcaseCard({ path, index, enrolled }: Props) {
   const href = learningPathPublicPath(path)
   const cover = resolvePublicAssetUrl(path.featured_image) ?? null
+  const cardCover = resolvePublicAssetUrl(path.image_card_url) ?? null
   const duration = formatPathDuration(path)
   const price = formatPathPrice(path)
   const level = levelLabelAr(path.level)
@@ -43,22 +45,22 @@ function LearningPathShowcaseCard({ path, index, enrolled }: Props) {
       className="group overflow-hidden rounded-3xl border border-line bg-white transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-brand-200"
     >
       <div className="grid gap-0 lg:grid-cols-[minmax(0,280px)_1fr_minmax(0,230px)]">
-        {/* Cover */}
-        <div className="relative aspect-video overflow-hidden lg:aspect-auto lg:min-h-full">
+        {/* Cover — shown whole; the «مميز» badge sits under it, never on it */}
+        <div className="flex flex-col gap-2 p-3 lg:p-4">
           {cover ?
-            <img
+            <CoverImage
               src={cover}
+              cardSrc={cardCover}
               alt=""
-              className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
+              className="rounded-2xl"
+              imgClassName="transition duration-700 group-hover:scale-[1.03]"
             />
-          : <div className={`flex h-full min-h-[180px] w-full items-center justify-center ${PLACEHOLDER_GRADIENT}`}>
+          : <div className={`flex aspect-video w-full items-center justify-center rounded-2xl ${PLACEHOLDER_GRADIENT}`}>
               <Route className="h-14 w-14 text-white/30" aria-hidden />
             </div>
           }
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0C2A4B]/75 via-[#0C2A4B]/20 to-transparent" />
-
           {path.is_featured && (
-            <span className="absolute start-3 top-3 rounded-md bg-[#F28C00] px-2 py-1 text-[10px] font-black text-white">
+            <span className="self-start rounded-md bg-[#F28C00] px-2 py-1 text-[10px] font-black text-white">
               مميز
             </span>
           )}

@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -30,7 +31,7 @@ function courseThumb(c: Course) {
     ?? (c as { thumbnail?: string }).thumbnail
     ?? (c as { cover_image?: string }).cover_image
     ?? c.image ?? null
-  if (src) return <img src={src} alt={c.title} className="h-9 w-12 shrink-0 rounded-xl object-cover" />
+  if (src) return <CoverImage src={src} cardSrc={c.image_card_url} alt={c.title} className="w-16 shrink-0 rounded-xl" />
   return (
     <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100">
       <BookOpen className="h-4 w-4 text-slate-300" />

@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import {
   ArrowLeft,
   Award,
@@ -16,10 +17,9 @@ import {
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router'
-import { useState } from 'react'
 import type { Course, Enrollment } from '@/types'
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
-import { resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
+import { resolveCourseCoverImageUrl, resolveCourseCardImageUrl } from '@/utils/publicCourseDisplay'
 import { getLevelFromScore, progressFromStatus } from '@/api/placementApi'
 import { fmtDate, formatStudentDateTime } from '@/components/lms/lmsFormatters'
 import PaymentRequiredCta from './PaymentRequiredCta'
@@ -82,8 +82,7 @@ export default function StudentMyCourseCard({ enrollment }: { enrollment: Enroll
   const { course, completed_sessions, total_sessions, status } = enrollment
 
   const imageUrl = resolveCourseCoverImageUrl(course)
-  const [imgError, setImgError] = useState(false)
-  const showFallback = !imageUrl || imgError
+  const showFallback = !imageUrl
 
   const pct =
     total_sessions > 0 ? Math.round((completed_sessions / total_sessions) * 100)
@@ -150,35 +149,33 @@ export default function StudentMyCourseCard({ enrollment }: { enrollment: Enroll
       className="group flex flex-col overflow-hidden rounded-3xl border border-deepBlue/[0.06] bg-white shadow-emc ring-1 ring-deepBlue/[0.03] transition-shadow duration-300 ease-emc-out hover:shadow-emc-lg"
     >
       {/* ── Image ─────────────────────────────────────────────────────── */}
-      <div className="relative h-36 overflow-hidden sm:h-40">
-        {showFallback ? (
-          <div
-            aria-hidden
-            className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-deepBlue via-deepBlue to-customBlue"
-          >
-            <img
-              src="/brand/logos/logo_full_white.png" alt="" loading="lazy" draggable={false}
-              className="h-16 w-auto opacity-90 drop-shadow-lg"
-              width={160} height={64}
-            />
-          </div>
-        ) : (
+      {showFallback ? (
+        <div
+          aria-hidden
+          className="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-deepBlue via-deepBlue to-customBlue"
+        >
           <img
-            src={imageUrl!} alt="" loading="lazy"
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]"
-            onError={() => setImgError(true)}
+            src="/brand/logos/logo_full_white.png" alt="" loading="lazy" draggable={false}
+            className="h-16 w-auto opacity-90 drop-shadow-lg"
+            width={160} height={64}
           />
-        )}
+        </div>
+      ) : (
+        <CoverImage
+          src={imageUrl}
+          cardSrc={resolveCourseCardImageUrl(course)}
+          alt=""
+          imgClassName="transition duration-700 group-hover:scale-[1.04]"
+        />
+      )}
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-deepBlue/85 via-deepBlue/10 to-transparent" />
-
-        {/* Status badges */}
-        <div className="absolute right-3 top-3 flex flex-wrap gap-1.5">
-          <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm backdrop-blur-[2px] ${badgeColor}`}>
+      {/* Status badges — under the cover, never on it */}
+        <div className="flex flex-wrap gap-1.5 px-5 pt-4" dir="rtl">
+          <span className={`rounded-full px-3 py-1 text-[11px] font-black text-white shadow-sm ${badgeColor}`}>
             {statusArabic(enrollment)}
           </span>
           {paymentBlocked ? (
-            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-black text-white shadow-sm backdrop-blur-[2px] ${
+            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-black text-white shadow-sm ${
               access?.block_reason === 'payment_failed' ? 'bg-red-600/95' : 'bg-customOrange/95'
             }`}>
               {access?.payment_under_review ? (<><Hourglass className="h-3 w-3" aria-hidden /> تم استلام الدفعة — قيد المراجعة</>)
@@ -187,7 +184,7 @@ export default function StudentMyCourseCard({ enrollment }: { enrollment: Enroll
                : (<><CreditCard className="h-3 w-3" aria-hidden /> بانتظار الدفع</>)}
             </span>
           ) : placementLocked && (
-            <span className={`rounded-full px-3 py-1 text-[10px] font-black text-white shadow-sm backdrop-blur-[2px] ${
+            <span className={`rounded-full px-3 py-1 text-[10px] font-black text-white shadow-sm ${
               placementState === 'awaiting_result' ? 'bg-purple-600/95'
               : placementState === 'waiting'       ? 'bg-emerald-600/95'
               : placementState === 'oral'          ? 'bg-customBlue/95'
@@ -201,15 +198,11 @@ export default function StudentMyCourseCard({ enrollment }: { enrollment: Enroll
           )}
         </div>
 
-        <div className="absolute bottom-2.5 left-3 right-3">
-          <h3 className="line-clamp-2 text-right text-[15px] font-black leading-snug text-white drop-shadow-sm sm:text-[16px]">
-            {course.title}
-          </h3>
-        </div>
-      </div>
-
       {/* ── Body ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col p-5 text-right" dir="rtl">
+      <div className="flex flex-1 flex-col p-5 pt-3 text-right" dir="rtl">
+        <h3 className="mb-2 line-clamp-2 text-right text-[15px] font-black leading-snug text-deepBlue sm:text-[16px]">
+          {course.title}
+        </h3>
 
         {/* Instructor */}
         <p className="text-[12px] font-bold text-deepBlue/70">

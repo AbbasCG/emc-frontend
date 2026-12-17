@@ -8,6 +8,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import type { PublicWorkshop } from '@/api/workshopsApi.public'
 import { formatPublicDate, formatPublicTime, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
+import CoverImage from '@/components/ui/CoverImage'
 import { resolveCertificateAvailability } from '@/utils/programCertificateAvailability'
 import { workshopPriceLabel } from './workshopPrice'
 import PremiumSnapshot from '@/components/public/course-detail/premium/PremiumSnapshot'
@@ -274,13 +275,16 @@ export default function WorkshopDetailView({
             className="hidden shrink-0 flex-col gap-2 lg:flex lg:w-[400px] xl:w-[460px]"
           >
             <div className="group relative overflow-hidden rounded-2xl border border-white/15">
-              <img
+              <CoverImage
                 src={coverUrl}
+                variant="detail"
                 alt=""
+                ratio={16 / 10}
                 loading="eager"
-                className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+                fetchPriority="high"
+                backdrop="blur"
+                imgClassName="transition-transform duration-700 group-hover:scale-[1.02]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[rgb(42,69,104)]/45 via-transparent to-transparent" />
             </div>
           </motion.div>
         </div>

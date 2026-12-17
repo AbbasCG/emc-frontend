@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
@@ -553,12 +554,12 @@ export default function WorkshopRequestDetailPage() {
 
               {workshopImage ?
                 <figure className="mb-4">
-                  <img
+                  <CoverImage
                     src={workshopImage}
+                    variant="detail"
                     alt={`صورة الورشة: ${detail.program_name}`}
-                    className="aspect-video w-full rounded-2xl object-cover ring-1 ring-slate-200"
-                    loading="lazy"
-                    data-testid="workshop-image"
+                    className="rounded-2xl ring-1 ring-slate-200"
+                    imgTestId="workshop-image"
                   />
                   <figcaption className="mt-1.5 text-[11px] font-semibold text-slate-500">صورة الورشة المرفقة مع الطلب</figcaption>
                 </figure>

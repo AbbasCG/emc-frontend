@@ -65,6 +65,8 @@ export interface MaterialItem {
   preview_available?: boolean
   preview_api_path?: string | null
   image_url: string | null
+  /** Smaller card cover; falls back to image_url. */
+  image_card_url?: string | null
   presenter: { name: string | null; photo_url: string | null; photo_downloadable: boolean; photo_source: string | null }
   links: MaterialLink[]
   can_have_links: boolean

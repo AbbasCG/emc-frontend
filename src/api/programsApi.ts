@@ -10,6 +10,7 @@ import {
 import { mapApiCourseToCourseItem } from '@/utils/mapApiCourseToCourseItem'
 import { extractCoursesList } from '@/api/coursesApi.public'
 import type { Course } from '@/types'
+import { resolveCourseCardImageUrl, resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 
 export type ProgramCategory = {
   label: string
@@ -71,6 +72,8 @@ function mapWorkshopsFromUnknown(rows: unknown): WorkshopItem[] {
       total_spots: Number(w.total_spots ?? w.capacity ?? 0),
       price: Number(w.price ?? 0),
       is_free: typeof w.is_free === 'boolean' ? w.is_free : Number(w.price ?? 0) <= 0,
+      cover_image: resolveCourseCoverImageUrl(w as Course),
+      cover_image_card: resolveCourseCardImageUrl(w),
     }))
     .filter((w) => w.id > 0 && w.slug)
 }

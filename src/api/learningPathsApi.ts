@@ -93,6 +93,7 @@ export interface LearningPathCourse {
   slug: string
   short_description: string | null
   image_url: string | null
+  image_card_url?: string | null
   duration: string | null
   level: string | null
   sort_order: number
@@ -119,6 +120,8 @@ export interface LearningPath {
   short_description: string | null
   full_description: string | null
   featured_image: string | null
+  /** Smaller card cover (bounded 800×450); falls back to featured_image. */
+  image_card_url?: string | null
   duration: string | null
   duration_unit: string
   language: string | null

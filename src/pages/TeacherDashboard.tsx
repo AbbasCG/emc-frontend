@@ -1,3 +1,4 @@
+import CoverImage from '@/components/ui/CoverImage'
 import {
   AlertCircle,
   BookOpen,
@@ -432,24 +433,25 @@ function ActiveCourseCard({ cp, i }: { cp: CoursePriority; i: number }) {
       whileHover={{ y: -3, transition: { duration: 0.15 } }}
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md"
     >
-      {/* Cover */}
-      <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[#0B1E38] to-[#0077B6]">
-        {imageUrl
-          ? <img src={imageUrl} alt={course.title} className="h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105" />
-          : <div className="flex h-full items-center justify-center"><BookOpen size={28} className="text-white/20" /></div>}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B1E38]/70 to-transparent" />
-        {hasLive && (
-          <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
-            <Radio size={8} />مباشر
-          </span>
-        )}
-        {!hasLive && hasToday && (
-          <span className="absolute left-3 top-3 rounded-full bg-[#0077B6] px-2 py-0.5 text-[9px] font-black text-white">اليوم</span>
-        )}
-        {pendingCount > 0 && (
-          <span className="absolute right-3 top-3 rounded-full bg-[#F28C00] px-2 py-0.5 text-[9px] font-black text-white">{n(pendingCount)} تسليم</span>
-        )}
-      </div>
+      {/* Cover — shown whole; live/today/pending chips sit under it, never on it */}
+      {imageUrl
+        ? <CoverImage src={imageUrl} alt={course.title} imgClassName="transition-transform duration-500 group-hover:scale-105" />
+        : <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-[#0B1E38] to-[#0077B6]"><BookOpen size={28} className="text-white/20" /></div>}
+      {(hasLive || hasToday || pendingCount > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3">
+          {hasLive && (
+            <span className="flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-black text-white">
+              <Radio size={8} />مباشر
+            </span>
+          )}
+          {!hasLive && hasToday && (
+            <span className="rounded-full bg-[#0077B6] px-2 py-0.5 text-[9px] font-black text-white">اليوم</span>
+          )}
+          {pendingCount > 0 && (
+            <span className="ms-auto rounded-full bg-[#F28C00] px-2 py-0.5 text-[9px] font-black text-white">{n(pendingCount)} تسليم</span>
+          )}
+        </div>
+      )}
 
       {/* Body */}
       <div className="flex flex-1 flex-col gap-3 p-4">

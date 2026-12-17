@@ -257,6 +257,8 @@ export type TeachingCourseLms = {
   thumbnail?: string | null
   image?: string | null
   image_url?: string | null
+  /** Smaller card cover; falls back to image_url. */
+  image_card_url?: string | null
   // Ticket 2 canonical course counters — all backend-computed, never
   // recalculated in the frontend.
   assigned_students_count?: number | null

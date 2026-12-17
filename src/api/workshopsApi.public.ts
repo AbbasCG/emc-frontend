@@ -37,6 +37,8 @@ export type PublicWorkshop = {
   duration_hours: number | null
   certificate_name: string | null
   cover_image: string | null
+  /** `image_card_url` (smaller card cover); null → use cover_image. */
+  cover_image_card?: string | null
   external_registration_url: string | null
   is_ended?: boolean | null
   computed_status?: string | null
@@ -163,6 +165,7 @@ export function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
       course?.course_image,
       course?.cover_image,
     ),
+    cover_image_card: pickStr(o.image_card_url, course?.image_card_url),
     external_registration_url: pickStr(
       o.external_registration_url,
       o.registration_url,

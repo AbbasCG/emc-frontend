@@ -1,3 +1,4 @@
+import ImageUploadField from '@/components/ui/ImageUploadField'
 import { CvFileField } from '@/components/ui/CvFileField'
 import { useState, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -33,6 +34,9 @@ import {
 } from '@/api/ambassadorApplicationApi'
 import { getLaravelFieldErrors } from '@/api/apiErrors'
 import toast from '@/lib/toast'
+
+/** StoreAmbassadorApplicationRequest: photo_file jpg/jpeg/png/webp, at most 2 MB. */
+const AMBASSADOR_PHOTO_MAX_KB = 2048
 
 /* ── Enum Option Maps (machine value → Arabic label) ────────────────────── */
 
@@ -1262,12 +1266,15 @@ export default function AmbassadorApply() {
                       accept="image/*,.pdf"
                       hint="صورة واضحة أو PDF اختياري"
                     />
-                    <FileUploadZone
-                      label="صورة شخصية رسمية"
+                    <ImageUploadField
+                      kind="avatar"
+                      label="صورة شخصية رسمية (اختياري)"
+                      name="photo_file"
                       file={form.photo_file}
-                      onFile={(f) => set('photo_file', f)}
-                      accept="image/jpeg,image/png,image/webp"
-                      hint="JPG أو PNG أو WebP، حجم أقصى 2 ميغابايت اختياري"
+                      onFileChange={(f) => set('photo_file', f)}
+                      maxKb={AMBASSADOR_PHOTO_MAX_KB}
+                      error={errors.photo_file}
+                      previewClassName="max-w-[12rem]"
                     />
                   </>
                 )}

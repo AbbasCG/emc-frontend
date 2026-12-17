@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import ImageUploadField from '@/components/ui/ImageUploadField'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Settings, Save, Eye, ArrowLeft, RefreshCw, Type, Palette,
   Image, FileText, Sliders, ChevronDown, ChevronUp, CheckSquare, Square,
-  Upload, AlertCircle, ExternalLink,
+  AlertCircle, ExternalLink,
 } from 'lucide-react'
 import AdminLmsShell from '@/components/lms/AdminLmsShell'
 import {
@@ -199,33 +200,26 @@ function AssetUploader({ label, field, templateId, onUploaded }: {
   templateId: number | null
   onUploaded: (url: string, path: string) => void
 }) {
-  const [uploading, setUploading] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const handleFile = async (file: File) => {
-    if (!templateId) return
-    setUploading(true)
-    try {
-      const res = await uploadTemplateAsset(templateId, field, file)
-      onUploaded(res.url, res.path)
-    } finally {
-      setUploading(false)
-    }
-  }
+  // the file just saved, shown whole (contained) so the admin sees the logo / signature as uploaded
+  const [savedUrl, setSavedUrl] = useState<string | null>(null)
 
   return (
-    <div>
-      <label className="mb-1 block text-[11px] font-medium text-white/50">{label}</label>
-      <button
-        disabled={uploading || !templateId}
-        onClick={() => inputRef.current?.click()}
-        className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-white/60 transition-colors hover:bg-white/20 disabled:opacity-40"
-      >
-        {uploading ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
-        {uploading ? 'جارٍ الرفع…' : 'رفع صورة'}
-      </button>
-      <input ref={inputRef} type="file" accept="image/*" className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); e.target.value = '' }} />
+    <div className="rounded-xl bg-white p-3">
+      <ImageUploadField
+        kind="logo"
+        label={label}
+        name={field}
+        currentUrl={savedUrl}
+        disabled={!templateId}
+        onUpload={async (file) => {
+          if (!templateId) throw new Error('احفظ القالب أولًا ثم ارفع الصورة.')
+          const res = await uploadTemplateAsset(templateId, field, file)
+          setSavedUrl(res.url)
+          onUploaded(res.url, res.path)
+        }}
+        chooseLabel="رفع صورة"
+        previewClassName="max-w-[14rem]"
+      />
     </div>
   )
 }
