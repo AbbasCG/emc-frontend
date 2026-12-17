@@ -97,6 +97,15 @@ export type RolePageAccess = {
   pageDefaults: string[]
   /** Pages that MAY be a role default (backend rule: everything not SYSTEM_PROTECTED). */
   eligible: EligiblePageEntry[]
+  /**
+   * «Available to every signed-in user» pages. Granted to this role unless listed in `baselineExcluded`;
+   * empty for a root role (super_admin / tech_admin), which opens every page anyway.
+   */
+  baselineKeys: string[]
+  baselineExcluded: string[]
+  /** Platform owner viewing the super_admin / tech_admin role: may withdraw pages from every such account but the owner. */
+  canWithdraw: boolean
+  withdrawn: string[]
 }
 
 function normalizeRolePageAccess(payload: unknown): RolePageAccess {
@@ -111,6 +120,10 @@ function normalizeRolePageAccess(payload: unknown): RolePageAccess {
     },
     pageDefaults: asStringList(d.page_defaults),
     eligible: eligibleList(d.eligible),
+    baselineKeys: asStringList(d.baseline_keys),
+    baselineExcluded: asStringList(d.baseline_excluded),
+    canWithdraw: bool(d.can_withdraw),
+    withdrawn: asStringList(d.withdrawn),
   }
 }
 
@@ -134,6 +147,28 @@ export async function saveRolePageAccess(roleId: number | string, pageDefaults: 
   )
   const d = asRecord(unwrapData<unknown>(res.data)) ?? {}
   return asStringList(d.page_defaults)
+}
+
+export type RolePageAccessSaved = { pageDefaults: string[]; baselineExcluded: string[]; withdrawn: string[] | null }
+
+/**
+ * PUT /admin/roles/{role}/page-access with the full-control fields. `baselineExcluded` / `withdrawn` are sent only when given:
+ * an omitted field is left as stored by the backend. `withdrawn` is accepted for the platform owner on a root role only.
+ */
+export async function saveRolePageAccessSettings(
+  roleId: number | string,
+  settings: { pageDefaults: string[]; baselineExcluded?: string[]; withdrawn?: string[] },
+): Promise<RolePageAccessSaved> {
+  const body: Record<string, string[]> = { page_defaults: settings.pageDefaults }
+  if (settings.baselineExcluded) body.baseline_excluded = settings.baselineExcluded
+  if (settings.withdrawn) body.withdrawn = settings.withdrawn
+  const res = await apiClient.put<unknown>(`/admin/roles/${roleId}/page-access`, body, silent)
+  const d = asRecord(unwrapData<unknown>(res.data)) ?? {}
+  return {
+    pageDefaults: asStringList(d.page_defaults),
+    baselineExcluded: asStringList(d.baseline_excluded),
+    withdrawn: Array.isArray(d.withdrawn) ? asStringList(d.withdrawn) : null,
+  }
 }
 
 /* ── Phase 2A — Department default page access ─────────────────────────── */
@@ -209,6 +244,9 @@ export type UserPageAccessOverrides = {
   overrides: Record<string, UserPageAccessState>
   /** The subset of pages THIS actor may set for THIS user — actor-scoped by the backend. */
   grantable: EligiblePageEntry[]
+  /** Platform owner viewing another super_admin / tech_admin account: may withdraw pages from it. */
+  canWithdraw: boolean
+  withdrawn: string[]
 }
 
 function normalizeOverrideMap(raw: unknown): Record<string, UserPageAccessState> {
@@ -234,6 +272,8 @@ function normalizeUserOverrides(payload: unknown): UserPageAccessOverrides {
     },
     overrides: normalizeOverrideMap(d.overrides),
     grantable: eligibleList(d.grantable),
+    canWithdraw: bool(d.can_withdraw),
+    withdrawn: asStringList(d.withdrawn),
   }
 }
 
@@ -263,6 +303,21 @@ export async function saveUserPageAccessOverrides(
   return normalizeOverrideMap(d.overrides)
 }
 
+/**
+ * PUT /admin/users/{user}/page-access-overrides with the platform owner's withdrawals for a super_admin / tech_admin account.
+ * The overrides are sent unchanged (root authority ignores them, but the endpoint replaces them as a whole).
+ */
+export async function saveUserPageWithdrawals(
+  userId: number | string,
+  current: Record<string, UserPageAccessState>,
+  withdrawn: string[],
+): Promise<string[]> {
+  const { allow, deny } = splitOverrideStates(current)
+  const res = await apiClient.put<unknown>(`/admin/users/${userId}/page-access-overrides`, { allow, deny, withdrawn }, silent)
+  const d = asRecord(unwrapData<unknown>(res.data)) ?? {}
+  return asStringList(d.withdrawn)
+}
+
 /** Split an editor's state map into the two arrays the backend expects. DEFAULT entries are simply dropped. */
 export function splitOverrideStates(
   states: Record<string, UserPageAccessState | 'default'>,
@@ -289,6 +344,7 @@ export type PageAccessSource =
   | 'department_member'
   | 'role'
   | 'authenticated_baseline'
+  | 'owner_withdrawn'
   | 'none'
 
 export type EffectivePageAccessRow = {
@@ -334,6 +390,7 @@ const SOURCES: readonly PageAccessSource[] = [
   'department_member',
   'role',
   'authenticated_baseline',
+  'owner_withdrawn',
   'none',
 ]
 

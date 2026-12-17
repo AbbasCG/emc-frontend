@@ -298,7 +298,7 @@ function RolesTab() {
       <div className="rounded-2xl border border-customBlue/20 bg-customBlue/5 p-4 text-sm leading-relaxed text-navy">
         <p className="font-semibold">صفحات الدور الافتراضية</p>
         <p className="mt-1 text-slate-700">
-          هذه الصفحات تُمنح افتراضيًا لجميع المستخدمين الذين يحملون هذا الدور. المنح فقط — لا يوجد منع على مستوى الدور.
+          هذه الصفحات تُمنح افتراضيًا لجميع المستخدمين الذين يحملون هذا الدور. والصفحات المتاحة لكل المستخدمين المسجلين يمكن إغلاقها عن الدور كله من هنا دفعة واحدة.
         </p>
       </div>
 

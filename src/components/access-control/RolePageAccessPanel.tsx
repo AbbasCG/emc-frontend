@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import {
   fetchRolePageAccess,
-  saveRolePageAccess,
+  saveRolePageAccessSettings,
   type EligiblePageEntry,
 } from '@/api/accessControlApi'
 import { fetchPageAccessCatalog, type PageAccessCatalog } from '@/api/pageAccessCatalogApi'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { PageAccessScopeNotice } from '@/components/access-control/AccessBadges'
 import { PageAccessSelector } from '@/components/access-control/PageAccessSelector'
+import { OwnerWithdrawalEditor } from '@/components/access-control/OwnerWithdrawalEditor'
 import { buildSelectorRows, sameKeySet } from '@/components/access-control/selectorRows'
 import { ErrorPanel } from '@/pages/super-admin/crud/shared/States'
 import { errorToast, successToast } from '@/lib/toast'
@@ -20,9 +21,11 @@ import { errorToast, successToast } from '@/lib/toast'
  * from "الصلاحيات": that tab grants business permissions, this one only decides
  * which dashboard pages a role opens by default.
  *
- * POSITIVE ONLY — there is no role-level DENY. Unchecking a page removes it from
- * the submitted array; the backend then deletes the row. A negative state is
- * never invented here.
+ * Unchecking an ordinary page removes it from the submitted defaults (the backend deletes the row). The «available to every
+ * signed-in user» pages are checked by default and can be switched off for the WHOLE role: unchecking one sends it in
+ * `baseline_excluded` (e.g. «مهامي ومسؤولياتي» for the student role), instead of denying it user by user.
+ *
+ * On the super_admin / tech_admin role the platform owner gets the withdrawal editor instead (OwnerWithdrawalEditor).
  *
  * Saving is an ATOMIC FULL REPLACE in one request, so a category bulk action is
  * never a burst of per-page calls.
@@ -37,8 +40,12 @@ export function RolePageAccessPanel({
 }) {
   const [catalog, setCatalog] = useState<PageAccessCatalog | null>(null)
   const [eligible, setEligible] = useState<EligiblePageEntry[]>([])
+  // the CHECKED set: stored defaults + baseline pages not excluded
   const [saved, setSaved] = useState<string[]>([])
   const [draft, setDraft] = useState<string[]>([])
+  const [storedDefaults, setStoredDefaults] = useState<string[]>([])
+  const [baselineKeys, setBaselineKeys] = useState<string[]>([])
+  const [withdrawal, setWithdrawal] = useState<{ withdrawn: string[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,9 +61,13 @@ export function RolePageAccessPanel({
         fetchRolePageAccess(roleId),
         fetchPageAccessCatalog().catch(() => null),
       ])
+      const checked = checkedSet(access.pageDefaults, access.baselineKeys, access.baselineExcluded)
       setEligible(access.eligible)
-      setSaved(access.pageDefaults)
-      setDraft(access.pageDefaults)
+      setStoredDefaults(access.pageDefaults)
+      setBaselineKeys(access.baselineKeys)
+      setSaved(checked)
+      setDraft(checked)
+      setWithdrawal(access.canWithdraw ? { withdrawn: access.withdrawn } : null)
       setCatalog(cat)
     } catch (e) {
       setError(getApiErrorMessage(e))
@@ -76,11 +87,11 @@ export function RolePageAccessPanel({
         catalog,
         eligible,
         'محمية من النظام — لا يمكن إسنادها كوصول افتراضي لأي دور.',
-        // Phase 2G.2 — baseline pages are already granted to everyone; shown
-        // inherited so the Role editor cannot imply it grants or revokes them.
-        'متاح لجميع المستخدمين المسجلين — لا يُدار من هنا.',
+        // a root role reports no baseline keys: it opens every page with full system authority,
+        // so its baseline rows are not something this editor can switch off
+        !loading && baselineKeys.length === 0 ? 'هذا الدور يفتح كل الصفحات بصلاحية النظام الكاملة.' : undefined,
       ),
-    [catalog, eligible],
+    [catalog, eligible, loading, baselineKeys],
   )
 
   const dirty = !sameKeySet(saved, draft)
@@ -88,9 +99,15 @@ export function RolePageAccessPanel({
   async function onSave() {
     setSaving(true)
     try {
-      const stored = await saveRolePageAccess(roleId, draft)
-      setSaved(stored)
-      setDraft(stored)
+      const result = await saveRolePageAccessSettings(roleId, {
+        // a baseline page is never re-stored as a default; one stored earlier is kept only while it stays checked
+        pageDefaults: draft.filter((k) => !baselineKeys.includes(k) || storedDefaults.includes(k)),
+        baselineExcluded: baselineKeys.filter((k) => !draft.includes(k)),
+      })
+      const checked = checkedSet(result.pageDefaults, baselineKeys, result.baselineExcluded)
+      setStoredDefaults(result.pageDefaults)
+      setSaved(checked)
+      setDraft(checked)
       successToast('تم حفظ الوصول الافتراضي للصفحات لهذا الدور')
     } catch (e) {
       errorToast(getApiErrorMessage(e))
@@ -108,9 +125,33 @@ export function RolePageAccessPanel({
     )
   }
 
+  if (withdrawal && !loading) {
+    return (
+      <div dir="rtl" className="space-y-3 text-right rtl:text-right">
+        <OwnerWithdrawalEditor
+          key={String(roleId)}
+          catalog={catalog}
+          withdrawn={withdrawal.withdrawn}
+          subjectAr={`كل حسابات دور «${roleLabelAr}» عدا حسابك`}
+          onSave={async (keys) => {
+            const result = await saveRolePageAccessSettings(roleId, { pageDefaults: storedDefaults, withdrawn: keys })
+            return result.withdrawn ?? keys
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div dir="rtl" className="space-y-3 text-right rtl:text-right">
       <PageAccessScopeNotice />
+
+      {baselineKeys.length ?
+        <p className="rounded-2xl border border-ink-100 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold text-muted-600">
+          الصفحات المتاحة لجميع المستخدمين المسجلين مفعّلة لهذا الدور افتراضيًا. ألغِ تحديد أي منها لإغلاقها عن كل
+          مستخدمي الدور دفعة واحدة.
+        </p>
+      : null}
 
       <PageAccessSelector
         mode="toggle"
@@ -154,4 +195,13 @@ export function RolePageAccessPanel({
       : null}
     </div>
   )
+}
+
+/** The checked set the editor shows: stored role defaults plus every baseline page the role has not switched off. */
+function checkedSet(pageDefaults: string[], baselineKeys: string[], baselineExcluded: string[]): string[] {
+  const out = new Set(pageDefaults)
+  for (const k of baselineKeys) {
+    if (!baselineExcluded.includes(k)) out.add(k)
+  }
+  return [...out]
 }

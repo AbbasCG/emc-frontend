@@ -72,6 +72,7 @@ const SOURCE_STYLE: Record<PageAccessSource, { cls: string; fallbackAr: string }
   department_member: { cls: 'bg-teal-50 text-teal-700 ring-teal-200', fallbackAr: 'من الإدارة' },
   role:              { cls: 'bg-indigo-50 text-indigo-700 ring-indigo-200', fallbackAr: 'من الدور' },
   authenticated_baseline: { cls: 'bg-slate-100 text-slate-700 ring-slate-300', fallbackAr: 'متاح لجميع المستخدمين المسجلين' },
+  owner_withdrawn:   { cls: 'bg-amber-100 text-amber-900 ring-amber-300', fallbackAr: 'سحبها مالك المنصة' },
   none:              { cls: 'bg-slate-100 text-slate-500 ring-slate-200', fallbackAr: 'لا يوجد مصدر' },
 }
 
