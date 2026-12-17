@@ -88,6 +88,16 @@
   --z-datetime-popover: 300;
   --z-toast: 400;
   --dashboard-header-height: 4rem;
+  /* The width the dashboard sidebar takes from the right edge (0 without the dashboard shell or below lg, where it overlays).
+     Windows opened with `centerInContent` centre between the content area's real edges with it. Keep in step with the
+     sidebar's w-[252px] and the shell's lg:grid-cols-[minmax(0,1fr)_252px] in DashboardLayout.tsx. */
+  --emc-sidebar-inset: 0px;
+}
+
+@media (min-width: 1024px) {
+  :root:has(.emc-shell) {
+    --emc-sidebar-inset: 252px;
+  }
 }
 
 * {

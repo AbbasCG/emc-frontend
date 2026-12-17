@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, Megaphone, RotateCcw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Megaphone, RotateCcw, Search } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import {
@@ -13,11 +13,34 @@ import {
 } from '@/api/marketingMaterialsApi'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import MaterialDetailDrawer from '@/components/marketing/MaterialDetailDrawer'
-import MaterialListItem from '@/components/marketing/MaterialListItem'
+import MaterialListItem, { type MaterialsView } from '@/components/marketing/MaterialListItem'
+import { cn } from '@/lib/utils'
 import { TYPE_FILTERS } from '@/components/marketing/materialFormat'
 import { formatEnglishCount } from '@/utils/formatEnglishNumber'
 
 const PER_PAGE = 20
+
+/** The viewer's «شبكة / قائمة» choice, kept on this device. */
+const VIEW_KEY = 'emc.marketing.materials.view'
+
+function readView(): MaterialsView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'
+  } catch {
+    return 'grid'
+  }
+}
+
+/**
+ * The grid follows the CONTENT width (not the viewport): a column is at least 18rem (or the whole width when narrower) and at least a
+ * third of the row, so it is 1 column on a phone, 2 on a medium width and 3 at most on a wide one.
+ */
+const GRID = 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(max(min(100%,18rem),calc((100%_-_1.5rem)/3)),1fr))]'
+
+const VIEWS: ReadonlyArray<{ id: MaterialsView; label: string; icon: typeof LayoutGrid }> = [
+  { id: 'grid', label: 'شبكة', icon: LayoutGrid },
+  { id: 'list', label: 'قائمة', icon: List },
+]
 
 type ListState =
   | { status: 'loading'; rows: MaterialItem[]; meta: MaterialsListMeta | null }
@@ -57,6 +80,15 @@ export default function MarketingMaterialsPage() {
   const debouncedSearch = useDebouncedValue(searchInput, 350)
   const [list, setList] = useState<ListState>({ status: 'loading', rows: [], meta: null })
   const [attempt, setAttempt] = useState(0)
+  const [view, setView] = useState<MaterialsView>(readView)
+  const chooseView = (next: MaterialsView) => {
+    setView(next)
+    try {
+      window.localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      /* private mode: the choice lasts for this visit */
+    }
+  }
 
   // Re-arm the loading state during render when the query changes (react.dev "adjusting state when a prop changes").
   const [seenQuery, setSeenQuery] = useState({ q, type, page, attempt })
@@ -162,24 +194,43 @@ export default function MarketingMaterialsPage() {
               className="h-10 w-full rounded-xl border border-slate-200 bg-white pe-3 ps-9 text-sm font-semibold text-deepBlue placeholder:text-slate-400 focus:border-customBlue focus:outline-none focus:ring-2 focus:ring-customBlue/20"
             />
           </div>
-          <div role="group" aria-label="نوع المادة" className="flex flex-wrap gap-1.5">
-            {TYPE_FILTERS.map((f) => {
-              const active = type === f.value
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="نوع المادة" className="flex flex-wrap gap-1.5">
+              {TYPE_FILTERS.map((f) => {
+                const active = type === f.value
 
-              return (
+                return (
+                  <button
+                    key={f.value || 'all'}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateQuery({ type: f.value || null, page: null })}
+                    className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-black transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue ${
+                      active ? 'bg-deepBlue text-white' : 'border border-slate-200 bg-white text-deepBlue hover:bg-slate-50'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div role="group" aria-label="طريقة العرض" className="inline-flex gap-1 rounded-xl bg-ink-50 p-1 ring-1 ring-ink-100">
+              {VIEWS.map((v) => (
                 <button
-                  key={f.value || 'all'}
+                  key={v.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => updateQuery({ type: f.value || null, page: null })}
-                  className={`min-h-9 rounded-xl px-3.5 py-1.5 text-xs font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue ${
-                    active ? 'bg-deepBlue text-white' : 'border border-slate-200 bg-white text-deepBlue hover:bg-slate-50'
-                  }`}
+                  aria-pressed={view === v.id}
+                  onClick={() => chooseView(v.id)}
+                  className={cn(
+                    'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-black transition-colors emc-focus-ring',
+                    view === v.id ? 'bg-white text-navy shadow-emc-xs ring-1 ring-ink-200' : 'text-ink-500 hover:text-navy',
+                  )}
                 >
-                  {f.label}
+                  <v.icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                  {v.label}
                 </button>
-              )
-            })}
+              ))}
+            </div>
           </div>
         </div>
 
@@ -204,10 +255,10 @@ export default function MarketingMaterialsPage() {
         : null}
 
         {list.status === 'loading' && list.rows.length === 0 ?
-          <ul className="space-y-2" aria-busy="true" aria-label="جارٍ تحميل المواد">
-            {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="flex animate-pulse items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-                <span className="size-16 shrink-0 rounded-xl bg-slate-100 sm:size-20" />
+          <ul className={view === 'grid' ? GRID : 'space-y-2'} aria-busy="true" aria-label="جارٍ تحميل المواد">
+            {Array.from({ length: view === 'grid' ? 6 : 4 }, (_, i) => (
+              <li key={i} className="flex animate-pulse items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <span className="size-16 shrink-0 rounded-xl bg-slate-100" />
                 <span className="flex-1 space-y-2">
                   <span className="block h-3 w-24 rounded bg-slate-100" />
                   <span className="block h-4 w-3/4 rounded bg-slate-100" />
@@ -224,9 +275,9 @@ export default function MarketingMaterialsPage() {
             </p>
           </div>
         : list.rows.length > 0 ?
-          <ul className={`space-y-2 transition-opacity ${list.status === 'loading' ? 'opacity-60' : ''}`} aria-busy={list.status === 'loading'}>
+          <ul className={cn(view === 'grid' ? GRID : 'space-y-2', 'transition-opacity', list.status === 'loading' && 'opacity-60')} aria-busy={list.status === 'loading'} data-view={view} data-testid="materials-list">
             {list.rows.map((item) => (
-              <MaterialListItem key={item.key} item={item} onOpen={openItem} />
+              <MaterialListItem key={item.key} item={item} onOpen={openItem} view={view} />
             ))}
           </ul>
         : null}

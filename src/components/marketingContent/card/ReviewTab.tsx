@@ -21,6 +21,7 @@ import { PlatformMark, RevisionStatusChip, VersionStatusChip } from '../ContentB
 import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
 import { ACTIVITY_LABELS, ALL_OWN_WORK_NOTE, approveSummaryText, OWN_WORK_NOTE, revisionIsOwnWork, versionIsOwnWork } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
+import AutoGrowTextarea from '../AutoGrowTextarea'
 
 /**
  * «المراجعة»: the status of every platform text, «اعتماد النسخ الجاهزة» (approves ONLY texts waiting for review that this reviewer
@@ -50,7 +51,7 @@ function ChangesForm({ label, busy, onSubmit, onCancel }: { label: string; busy:
     >
       <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-n`}>
         {label}
-        <textarea
+        <AutoGrowTextarea
           id={`${uid}-n`}
           required
           aria-required="true"
@@ -212,7 +213,7 @@ function Comments({ piece }: { piece: Piece }) {
       {canComment && (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
           <label htmlFor={`${uid}-c`} className="sr-only">تعليق جديد</label>
-          <textarea id={`${uid}-c`} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} placeholder="اكتب تعليقك" className="min-h-[72px] w-full rounded-xl border border-ink-200 px-3 py-2 text-sm text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" />
+          <AutoGrowTextarea id={`${uid}-c`} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} placeholder="اكتب تعليقك" className="min-h-[72px] w-full rounded-xl border border-ink-200 px-3 py-2 text-sm text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" />
           <div className="flex justify-end">
             <EmcButton size="sm" type="submit" variant="dark" loading={busy} disabled={!body.trim()}>إضافة التعليق</EmcButton>
           </div>

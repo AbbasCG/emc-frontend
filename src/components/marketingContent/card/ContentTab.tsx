@@ -17,6 +17,7 @@ import { meccaNlAt } from '../contentDisplay'
 import { contentPatch, draftOf, rebaseDraft, titleError, type Draft } from './cardModel'
 import { PlatformName } from '../ContentBits'
 import type { PieceDetail } from './usePieceDetail'
+import AutoGrowTextarea from '../AutoGrowTextarea'
 
 /**
  * «المحتوى»: the brief (title, audience, message, caption, call to action), the design text, and the planning fields (type, design
@@ -123,7 +124,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
           <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-${k}`}>{label}</label>
           {assist(k, label)}
         </div>
-        <textarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
+        <AutoGrowTextarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
       </div>
     : <ReadValue label={label} value={piece[k]} />
 
@@ -177,7 +178,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         {piece.can.editDesignText || piece.can.editBase ?
           <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={`${uid}-dt`}>
             <span className="sr-only">نص التصميم</span>
-            <textarea id={`${uid}-dt`} className={areaClass} value={draft.design_text} maxLength={10000} onChange={(e) => set('design_text', e.target.value)} />
+            <AutoGrowTextarea id={`${uid}-dt`} className={areaClass} value={draft.design_text} maxLength={10000} onChange={(e) => set('design_text', e.target.value)} />
           </label>
         : <ReadValue label="النص الذي يظهر على التصميم" value={piece.design_text} />}
       </section>
@@ -225,7 +226,10 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
       </section>
 
       {(piece.can.editBase || piece.can.editDesignText || piece.can.editPlanning || piece.can.changeRequiresDesign || piece.can.addPlatforms) && (
-        <div className="sticky bottom-0 z-10 -mx-1 flex justify-end gap-2 border-t border-ink-100 bg-white/95 px-1 py-2" data-testid="content-save-bar">
+        // Flush with the window's sides (the negative margins cancel the body's px-4 / sm:px-6) and its bottom (PieceDialog drops the
+        // body's bottom padding on this tab). Opaque, so it reads as the window's action bar; the fields above stay reachable (the
+        // scroller's scroll-padding keeps a focused one clear of it).
+        <div className="sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-ink-100 bg-white px-4 py-3 sm:-mx-6 sm:px-6" data-testid="content-save-bar">
           {dirty && <EmcButton variant="ghost" disabled={busy} onClick={() => setDraft(draftOf(piece))}>تجاهل التعديلات</EmcButton>}
           <EmcButton type="submit" variant="dark" disabled={!dirty || titleMissing !== null} loading={busy}>حفظ المحتوى</EmcButton>
         </div>

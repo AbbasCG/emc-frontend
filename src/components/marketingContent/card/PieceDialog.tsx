@@ -27,6 +27,7 @@ import PieceStepper from './PieceStepper'
 import ReviewTab from './ReviewTab'
 import { usePieceDetail, type PieceDetail } from './usePieceDetail'
 import VersionsTab from './VersionsTab'
+import AutoGrowTextarea from '../AutoGrowTextarea'
 
 /**
  * The content card: a routed, centered window over the planner (/dashboard/marketing/planner/pieces/:id). Closing returns to the planner
@@ -56,7 +57,7 @@ function CancelForm({ piece, detail, onDone }: { piece: Piece; detail: PieceDeta
     >
       <label htmlFor={`${uid}-r`} className="grid gap-1.5 text-[13px] font-black text-navy">
         سبب إلغاء القطعة (يظهر في سجلها)
-        <textarea
+        <AutoGrowTextarea
           id={`${uid}-r`}
           value={reason}
           maxLength={2000}
@@ -240,11 +241,13 @@ export default function PieceDialog({
       size="xl"
       fixedHeight
       compactMobileHeader
+      centerInContent
       // A tab switch shows the new tab from its top (the body is one scroller for every tab).
       scrollResetKey={tab}
       // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
-      // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind.
-      bodyClassName="scroll-pb-[5.5rem]"
+      // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind. On that tab the body has
+      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it.
+      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && 'pb-0 sm:pb-0')}
       testId="piece-dialog"
       eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}

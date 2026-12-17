@@ -25,6 +25,7 @@ import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
 import type { PieceDetail } from './usePieceDetail'
 import { useWorkshopLinksHref, type ProgramLinks } from './workshopLinks'
+import AutoGrowTextarea from '../AutoGrowTextarea'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -173,7 +174,7 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
           <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
-        <textarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <AutoGrowTextarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-f`}>
@@ -236,7 +237,7 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
           <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>النص المعدَّل</label>
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
-        <textarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
+        <AutoGrowTextarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <EmcButton type="submit" variant="secondary" loading={busy} disabled={text.trim() === '' || (revision !== null && !dirty)}>

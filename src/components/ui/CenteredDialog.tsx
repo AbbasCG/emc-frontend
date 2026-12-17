@@ -88,6 +88,12 @@ export interface CenteredDialogProps {
    * `title` for a tooltip); unchanged from the small breakpoint up. For windows with a lot above the body (a card with tabs).
    */
   compactMobileHeader?: boolean
+  /**
+   * Centre the window between the content area's real edges, not the viewport's: from lg up the dashboard sidebar's width
+   * (`--emc-sidebar-inset`, index.css) is left out on the right, and the window never grows wider than what remains. Responds to
+   * the viewport width by CSS alone. Opt-in; other windows stay centred on the viewport.
+   */
+  centerInContent?: boolean
   /** Accessible name of the close button. */
   closeLabel?: string
   /** Where focus starts: the first control of the body (default) or the window itself (a read-only view). */
@@ -121,6 +127,7 @@ export function CenteredDialog({
   scrollBody = true,
   fixedHeight = false,
   compactMobileHeader = false,
+  centerInContent = false,
   closeLabel = 'إغلاق النافذة',
   initialFocus = 'body',
   describedBy,
@@ -254,7 +261,10 @@ export function CenteredDialog({
             aria-hidden="true"
           />
           <div
-            className="fixed inset-0 z-modal-content flex items-center justify-center p-2 sm:p-6"
+            className={cn(
+              'fixed inset-0 z-modal-content flex items-center justify-center p-2 sm:p-6',
+              centerInContent && 'lg:pr-[calc(var(--emc-sidebar-inset,0px)+1.5rem)]',
+            )}
             dir="rtl"
             onMouseDown={(e) => {
               pressStart.current = e.target === e.currentTarget
@@ -281,17 +291,20 @@ export function CenteredDialog({
               exit={reduce ? undefined : { opacity: 0, scale: 0.985, y: 6 }}
               transition={{ duration: reduce ? 0 : 0.14, ease: [0.22, 0.61, 0.36, 1] }}
               className={cn(
-                'flex w-full flex-col overflow-hidden border border-deepBlue/10 bg-white shadow-[0_28px_90px_-20px_rgba(15,23,42,0.45)] outline-none',
+                // `isolate`: the sticky header / footer layers stay clipped by the rounded corners (Chromium can paint a composited
+                // child past an `overflow-hidden` radius on a transformed parent); they also take the panel's radius themselves.
+                'isolate flex w-full flex-col overflow-hidden border border-deepBlue/10 bg-white shadow-[0_28px_90px_-20px_rgba(15,23,42,0.45)] outline-none',
                 // Mobile: almost the whole screen. From the small breakpoint up: a centered card sized by its content.
                 'h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] rounded-2xl sm:h-auto sm:max-h-[94dvh] sm:rounded-3xl',
                 SIZES[size],
                 // A body that lays itself out (its own scroll area and sticky footer) needs a definite height to fill.
                 (!scrollBody || fixedHeight) && 'sm:h-[94dvh]',
+                centerInContent && 'max-w-full',
               )}
             >
               <header
                 className={cn(
-                  'sticky top-0 z-10 flex flex-none items-start gap-3 border-b border-deepBlue/[0.08] bg-white px-4 sm:px-6 sm:py-4',
+                  'sticky top-0 z-10 flex flex-none items-start gap-3 rounded-t-[inherit] border-b border-deepBlue/[0.08] bg-white px-4 sm:px-6 sm:py-4',
                   compactMobileHeader ? 'pb-0 pt-2.5' : 'py-3.5',
                 )}
                 data-compact-mobile={compactMobileHeader || undefined}
@@ -338,7 +351,7 @@ export function CenteredDialog({
                 {children}
               </div>
 
-              {footer ? <footer className="flex-none border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
+              {footer ? <footer className="flex-none rounded-b-[inherit] border-t border-deepBlue/[0.08] bg-white px-4 py-3 sm:px-6">{typeof footer === 'function' ? footer(requestClose) : footer}</footer> : null}
             </motion.div>
           </div>
 

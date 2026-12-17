@@ -110,6 +110,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
       open
       onClose={onClose}
       size="lg"
+      centerInContent
       testId="material-detail"
       closeLabel="إغلاق"
       eyebrow={
