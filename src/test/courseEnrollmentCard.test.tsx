@@ -311,12 +311,12 @@ describe('CourseEnrollmentCard — ended course', () => {
     expect(mockSubmitCourseRegistration).not.toHaveBeenCalled()
   })
 
-  it('keeps the ended badge but still allows enrolment when registration is explicitly reopened', async () => {
+  it('stays closed when ended even if registration_open is still on (one rule with the cards)', async () => {
     renderCard({ course: course({ is_ended: true, registration_open: true }) })
 
     expect(screen.getByText('انتهت')).toBeInTheDocument()
-    expect(screen.queryByText(ENDED_COURSE_DETAIL_MESSAGE)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'سجّل الدخول لإكمال التسجيل' })).toBeInTheDocument()
+    expect(screen.getByText(ENDED_COURSE_DETAIL_MESSAGE)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'سجّل الدخول لإكمال التسجيل' })).not.toBeInTheDocument()
   })
 
   it('has no axe violations in the ended state', async () => {

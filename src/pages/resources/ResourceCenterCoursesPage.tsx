@@ -209,15 +209,18 @@ function CourseCard({
   onFavorite,
   onShare,
   onQr,
+  nowMs: pageNowMs,
 }: {
   course: ResourceCenterCourse
   onToast: (m: string) => void
   onFavorite: (id: number) => void
   onShare: (c: ResourceCenterCourse) => void
   onQr: (c: ResourceCenterCourse) => void
+  /** The page's schedule clock (one clock per page); default: the shared clock. */
+  nowMs?: number
 }) {
-  const nowMs = useScheduleNow()
-  const when = scheduleWord(course, nowMs)
+  const ownNowMs = useScheduleNow()
+  const when = scheduleWord(course, pageNowMs ?? ownNowMs)
   return (
     <motion.div
       layout
@@ -515,6 +518,7 @@ export default function ResourceCenterCoursesPage() {
           <AnimatePresence>
             {visibleCourses.map((c) => (
               <CourseCard
+                nowMs={nowMs}
                 key={c.id}
                 course={c}
                 onToast={setToast}

@@ -11,6 +11,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { PASSWORD_CHANGE_PATH } from './lib/passwordChangeGate'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { PageAccessProvider } from './contexts/PageAccessContext'
+import { ScheduleClockProvider } from './hooks/useScheduleNow'
 import DashboardAccessGuard from './components/DashboardAccessGuard'
 import EnglishInstituteGuard from './components/EnglishInstituteGuard'
 import AppToaster from './components/feedback/AppToaster'
@@ -423,6 +424,8 @@ function App() {
         <AppToaster />
         <AuthProvider>
           <PageAccessProvider>
+          {/* one schedule clock for every program status / order on the page (useScheduleNow) */}
+          <ScheduleClockProvider>
           <Routes>
 
             {/* ── Public routes Navbar + Footer layout ── */}
@@ -988,6 +991,7 @@ function App() {
             </Route>
 
           </Routes>
+          </ScheduleClockProvider>
           </PageAccessProvider>
         </AuthProvider>
         <PwaInstallBanner />

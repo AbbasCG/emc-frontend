@@ -63,7 +63,7 @@ export type CourseItem = {
   /** Last day / time (Amsterdam wall time): the schedule fallback for an API without the schedule fields. */
   end_date?: string | null
   end_time?: string | null
-  /** The server's registration decision (it already closes an ended program); null = not sent. Registration never follows the badge. */
+  /** The server's registration word; null = not sent. The register button: programRegistrationClosedReason (ended, this, seats). */
   registration_open?: boolean | null
   progress?: number
 } & ProgramScheduleFields

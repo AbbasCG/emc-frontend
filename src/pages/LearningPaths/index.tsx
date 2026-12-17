@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -96,6 +97,7 @@ function TrackBandLead({ path, t }: { path: LearningPath; t: TFunction }) {
 }
 
 export default function LearningPathsPage() {
+  const nowMs = useScheduleNow()
   const { t } = useTranslation()
   const { dir } = useLanguage()
   const { isAuthenticated, user } = useAuth()
@@ -358,7 +360,7 @@ export default function LearningPathsPage() {
                   className={`scroll-mt-32 ${i % 2 === 1 ? 'bg-brand-50/30' : 'bg-paper'}`}
                 >
                   <TrackBandLead path={path} t={t} />
-                  <LearningPathJourneyCard path={path} index={i} enrolled={enrolledIds.has(path.id)} />
+                  <LearningPathJourneyCard path={path} index={i} enrolled={enrolledIds.has(path.id)} nowMs={nowMs} />
                 </div>
               ))}
             </div>

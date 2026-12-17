@@ -1,3 +1,4 @@
+import { amsterdamWallClockParts } from '@/utils/amsterdamTime'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import CoverImage from '@/components/ui/CoverImage'
 import {
@@ -85,17 +86,36 @@ function enrich(sessions: LmsSession[]): EnrichedSession[] {
   })
 }
 
-function sessionDateStr(s: LmsSession): string {
-  const raw = s.starts_at ?? s.date
-  return raw ? raw.slice(0, 10) : ''
+/**
+ * The Amsterdam calendar day ('YYYY-MM-DD') of a session value: an instant with an offset is read on the Amsterdam clock (its UTC
+ * digits are the wrong day around midnight); a naive value is already Amsterdam wall time.
+ */
+function amsterdamDayOf(raw: string | null | undefined): string {
+  if (!raw) return ''
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) && /\d[T ]\d/.test(raw)) return amsterdamWallClockParts(raw)?.date ?? raw.slice(0, 10)
+  return raw.slice(0, 10)
 }
 
-const todayKey = new Date().toISOString().slice(0, 10)
-const tomorrowKey = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10) })()
+/** Today in Amsterdam, shifted by whole calendar days (read when called: a page left open past midnight moves on). */
+function amsterdamDayKey(offsetDays = 0): string {
+  const today = amsterdamWallClockParts(new Date())?.date ?? new Date().toISOString().slice(0, 10)
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + offsetDays)).toISOString().slice(0, 10)
+}
 
-function isToday(d: string): boolean { return d === todayKey }
-function isTomorrow(d: string): boolean { return d === tomorrowKey }
-function isFuture(d: string): boolean { return d > todayKey }
+/** 0 (Sunday) … 6 of a calendar day key. */
+function weekdayOfDayKey(key: string): number {
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+function sessionDateStr(s: LmsSession): string {
+  return amsterdamDayOf(s.starts_at ?? s.date)
+}
+
+function isToday(d: string): boolean { return d === amsterdamDayKey() }
+function isTomorrow(d: string): boolean { return d === amsterdamDayKey(1) }
+function isFuture(d: string): boolean { return d > amsterdamDayKey() }
 
 function nameInitials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase()
@@ -680,14 +700,12 @@ export default function TeacherDashboard() {
 
   // ── Charts data ──────────────────────────────────────────────────────────
   const weeklySessionsData = useMemo(() => {
-    const today = new Date()
+    const todayKey = amsterdamDayKey()
     const dayNames = ['أح', 'اث', 'ثل', 'أر', 'خم', 'جم', 'سب']
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(today)
-      d.setDate(today.getDate() - 6 + i)
-      const key = d.toISOString().slice(0, 10)
+      const key = amsterdamDayKey(-6 + i)
       return {
-        label: dayNames[d.getDay()],
+        label: dayNames[weekdayOfDayKey(key)],
         value: allSessions.filter((s) => sessionDateStr(s) === key).length,
         highlight: key === todayKey,
       }
@@ -695,15 +713,13 @@ export default function TeacherDashboard() {
   }, [allSessions])
 
   const submissionsWeekData = useMemo(() => {
-    const today = new Date()
+    const todayKey = amsterdamDayKey()
     const dayNames = ['أح', 'اث', 'ثل', 'أر', 'خم', 'جم', 'سب']
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(today)
-      d.setDate(today.getDate() - 6 + i)
-      const key = d.toISOString().slice(0, 10)
+      const key = amsterdamDayKey(-6 + i)
       return {
-        label: dayNames[d.getDay()],
-        value: (dashStats?.submissions ?? []).filter((s) => s.submitted_at?.slice(0, 10) === key).length,
+        label: dayNames[weekdayOfDayKey(key)],
+        value: (dashStats?.submissions ?? []).filter((s) => amsterdamDayOf(s.submitted_at) === key).length,
         highlight: key === todayKey,
       }
     })

@@ -2,6 +2,7 @@ import { programPublicPath, type PublicSection, learningPathPublicPath } from '@
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { enrollActionLabel } from '@/utils/enrollmentRedirect'
+import { programRegistrationClosedReason } from '@/utils/programRegistration'
 import type { EnrollIntent } from '@/lib/enrollIntent'
 import type { StudentCourseAccess } from '@/api/studentApi'
 
@@ -122,9 +123,8 @@ export function resolveCourseEnrollCta(input: {
   courseId: number
   /** Arabic course title — carried into the guest QuickJoin intent (modal header / success state). */
   courseTitle?: string
+  /** The program has ended: registration is closed whatever registration_open says (programRegistrationClosedReason). */
   isEnded?: boolean
-  /** True when admin keeps registration_open on an ended course (override). */
-  allowEndedEnrollment?: boolean
   /** True when this course belongs to a learning path and cannot be enrolled directly */
   isPartOfLearningPath?: boolean
   /** Slug of the owning learning path, used to build the "view path" link */
@@ -147,7 +147,6 @@ export function resolveCourseEnrollCta(input: {
     courseId,
     courseTitle,
     isEnded = false,
-    allowEndedEnrollment = false,
     isPartOfLearningPath,
     learningPathSlug,
     isPaid = false,
@@ -167,14 +166,15 @@ export function resolveCourseEnrollCta(input: {
     }
   }
 
-  if (isEnded && !allowEndedEnrollment) {
+  // the one rule of cards and detail pages: ended, then registration closed, then no seat left
+  const closedReason = programRegistrationClosedReason({ ended: isEnded, registrationOpen, seatsFull })
+  if (closedReason === 'ended') {
     return { label: 'انتهت الدورة', disabled: true, variant: 'muted' }
   }
-
-  if (!registrationOpen) {
+  if (closedReason === 'closed') {
     return { label: 'التسجيل مغلق', disabled: true, variant: 'muted' }
   }
-  if (seatsFull) {
+  if (closedReason === 'full') {
     return { label: 'المقاعد مكتملة', disabled: true, variant: 'muted' }
   }
   if (alreadyEnrolled && access) {

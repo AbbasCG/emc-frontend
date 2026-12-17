@@ -22,6 +22,8 @@ type Props = {
   path: LearningPath
   index: number
   enrolled: boolean
+  /** The page's schedule clock (one clock per page); default: the shared clock. */
+  nowMs?: number
 }
 
 /**
@@ -41,7 +43,7 @@ function remainingSeats(path: LearningPath): number | null {
  * at the inline-start, serif title, the journey-stations rail drawn directly
  * on the band, a typographic price block, and a text CTA + one solid action.
  */
-export default function LearningPathJourneyCard({ path, index, enrolled }: Props) {
+export default function LearningPathJourneyCard({ path, index, enrolled, nowMs: pageNowMs }: Props) {
   const href = learningPathPublicPath(path)
   const cover = resolvePublicAssetUrl(path.featured_image) ?? null
   const duration = formatPathDuration(path)
@@ -52,8 +54,8 @@ export default function LearningPathJourneyCard({ path, index, enrolled }: Props
   const tinted = index % 2 === 1
   const seatsUrgency = path.enrollment_open ? seatsLine(remainingSeats(path)) : null
   // the shared status (date-only for a path), the word only — §1.3: no dates on the card; registration stays enrollment_open's
-  const nowMs = useScheduleNow()
-  const scheduleStatus = resolveProgramSchedule(path, nowMs).status
+  const ownNowMs = useScheduleNow()
+  const scheduleStatus = resolveProgramSchedule(path, pageNowMs ?? ownNowMs).status
 
   return (
     <motion.article

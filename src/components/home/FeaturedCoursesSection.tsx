@@ -266,7 +266,7 @@ export default function FeaturedCoursesSection() {
           >
             {displayedCourses.map((course, i) => (
               <div key={course.id}>
-                <HomeCourseCard course={course} index={i} />
+                <HomeCourseCard course={course} index={i} nowMs={nowMs} />
               </div>
             ))}
           </motion.div>

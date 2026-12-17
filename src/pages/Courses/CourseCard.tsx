@@ -15,6 +15,7 @@ import {
 } from '@/utils/publicEnrollAuth'
 import { programPublicPath, sectionOfProgram } from '@/utils/programLinks'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { programRegistrationClosedReason } from '@/utils/programRegistration'
 import {
   formatProgramScheduleDate,
   formatProgramScheduleTime,
@@ -28,6 +29,8 @@ type CourseCardProps = {
   /** Kept for call-site compatibility (/programs passes it) — the editorial row is the one view. */
   viewMode?: 'grid' | 'list'
   index?: number
+  /** The page's schedule clock (one clock per page); default: the shared clock. */
+  nowMs?: number
 }
 
 function deliveryLabelAr(course: CourseItem): string {
@@ -46,23 +49,28 @@ function deliveryLabelAr(course: CourseItem): string {
 /** Design Language 2.0 — the course entry is an editorial list row (emc-row), not a boxed card.
  *  One hairline seat below, hover = paper tint + sliding sky bar; the ONLY box-like element is
  *  the money action «سجل الآن». */
-function CourseCard({ course, index = 0 }: CourseCardProps) {
+function CourseCard({ course, index = 0, nowMs: nowMsProp }: CourseCardProps) {
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
   const priceLabel = course.is_free ? 'مجاناً' : toLatinDigits(formatEuroInteger(course.price, 'ar'))
 
-  // When: the shared schedule (programSchedule), re-read on this clock — the badge only, never the register button.
-  const nowMs = useScheduleNow()
+  // When: the shared schedule (programSchedule) on the page's clock.
+  const ownNowMs = useScheduleNow()
+  const nowMs = nowMsProp ?? ownNowMs
   const schedule = resolveProgramSchedule(course, nowMs)
   const isEnded = schedule.status === 'ended'
   const moment = programScheduleMoment(schedule)
 
-  // Whether one can register: the server's registration fields (registration_open already closes an ended program; an older API
-  // without it: its is_ended word) and the seats. seats_count from the API means REMAINING seats — full is when none remain.
-  const registrationClosed = course.registration_open === false || (course.registration_open == null && course.is_ended)
-  const seatsFull = !registrationClosed && course.seats_count != null && course.seats_count <= 0
-  const registerDisabled = registrationClosed || seatsFull
+  // Whether one can register: the one rule (programRegistration) — closed when ended, when the server closed registration, or when
+  // no seat is left. seats_count from the API means REMAINING seats — full is when none remain.
+  const closedReason = programRegistrationClosedReason({
+    status: schedule.status,
+    registrationOpen: course.registration_open,
+    seatsFull: course.seats_count != null && course.seats_count <= 0,
+  })
+  const seatsFull = closedReason === 'full'
+  const registerDisabled = closedReason != null
 
   // §1.3 — a paid product never shows a start date. Enrollment is open, and the
   // only urgency is the real remaining-seat count (hidden when the API omits it).

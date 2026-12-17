@@ -3,11 +3,13 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import WorkshopsPage from '@/pages/Workshops'
 import CourseCard from '@/pages/Courses/CourseCard'
+import WorkshopListCard from '@/pages/Workshops/WorkshopListCard'
+import WorkshopSpotlight from '@/pages/Courses/WorkshopSpotlight'
 import * as workshopsApi from '@/api/workshopsApi.public'
 import type { PublicWorkshop } from '@/api/workshopsApi.public'
-import type { CourseItem } from '@/services/coursesApi'
+import type { CourseItem, WorkshopItem } from '@/services/coursesApi'
 
-/** The /workshops tabs, their counts and every card's badge read ONE status (programSchedule) on ONE clock; registration never follows it. */
+/** The /workshops tabs, their counts and every card's badge read ONE status (programSchedule) on ONE clock. */
 vi.mock('@/api/workshopsApi.public', async (orig) => ({ ...(await orig<typeof import('@/api/workshopsApi.public')>()), fetchPublicWorkshopsPage: vi.fn() }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ar' } }),
@@ -83,7 +85,7 @@ describe('WorkshopsPage: tab counts, order and card badges agree, and flip on ti
     })
     expect(badgeOf('فيتامين د')).toHaveAttribute('data-status', 'live')
     expect([count('upcoming'), count('past')]).toEqual(['2', '1'])
-    // the registration follows registration_open, not the badge: still open while it runs
+    // a live workshop with open registration keeps its register button (only ENDED closes it)
     expect(within(screen.getByText('فيتامين د').closest('article') as HTMLElement).getByText('workshopsPage.card.register')).toBeInTheDocument()
 
     // 21:00 Amsterdam
@@ -115,7 +117,7 @@ function course(over: Partial<CourseItem> = {}): CourseItem {
 const renderCard = (c: CourseItem) => render(<MemoryRouter><CourseCard course={c} /></MemoryRouter>)
 const registerButton = () => screen.getByRole('button', { name: 'سجل الآن' })
 
-describe('CourseCard: the register button follows the registration fields, not the badge', () => {
+describe('CourseCard: the register button — closed when ended, when registration is closed, or when full', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-17T10:00:00Z'))
@@ -124,10 +126,10 @@ describe('CourseCard: the register button follows the registration fields, not t
 
   const endedSchedule = { schedule_status: 'ended', schedule_starts_at: '2026-12-01T09:00:00Z', schedule_ends_at: '2026-12-10T10:00:00Z', schedule_time_known: true }
 
-  it('an ended program the server keeps open stays registrable (badge «منتهية», button enabled)', () => {
+  it('an ended program is closed even when registration_open is still true (badge «منتهية», button disabled)', () => {
     renderCard(course({ ...endedSchedule, is_ended: true, registration_open: true }))
     expect(screen.getByTestId('course-card-status')).toHaveTextContent('منتهية')
-    expect(registerButton()).toBeEnabled()
+    expect(registerButton()).toBeDisabled()
   })
 
   it('an ended program the server closes stays closed', () => {
@@ -135,7 +137,7 @@ describe('CourseCard: the register button follows the registration fields, not t
     expect(registerButton()).toBeDisabled()
   })
 
-  it('a coming program whose registration the server closed is not registrable, whatever the badge', () => {
+  it('a coming program whose registration the server closed is not registrable, and its status stays «قادمة»', () => {
     renderCard(course({ schedule_status: 'upcoming', schedule_starts_at: '2026-12-20T09:00:00Z', schedule_ends_at: '2026-12-20T10:00:00Z', registration_open: false }))
     expect(screen.getByTestId('course-card-schedule')).toHaveAttribute('data-status', 'upcoming')
     expect(registerButton()).toBeDisabled()
@@ -164,5 +166,65 @@ describe('CourseCard: the register button follows the registration fields, not t
   it('an older API without registration_open: its is_ended word closes it', () => {
     renderCard(course({ is_ended: true, registration_open: null }))
     expect(registerButton()).toBeDisabled()
+  })
+
+  it('a program with no seat left is closed', () => {
+    renderCard(course({ schedule_status: 'upcoming', schedule_starts_at: '2026-12-20T09:00:00Z', schedule_ends_at: '2026-12-20T10:00:00Z', registration_open: true, seats_count: 0 }))
+    expect(screen.getByTestId('course-card-status')).toHaveTextContent('اكتملت المقاعد')
+    expect(registerButton()).toBeDisabled()
+  })
+})
+
+describe('the /workshops card: an ended workshop never offers registration', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const renderWs = (w: PublicWorkshop) => render(<MemoryRouter><WorkshopListCard workshop={w} nowMs={Date.now()} /></MemoryRouter>)
+
+  it('ended + registration_open true → «ended», no register button', () => {
+    renderWs(ws(1, '2026-12-01T18:00:00Z', '2026-12-01T20:00:00Z', { schedule_status: 'ended', registration_open: true }))
+    expect(screen.getByTestId('workshop-schedule-badge')).toHaveAttribute('data-status', 'ended')
+    expect(screen.getAllByText('workshopsPage.card.ended').length).toBeGreaterThan(0)
+    expect(screen.queryByText('workshopsPage.card.register')).toBeNull()
+  })
+
+  it('a coming workshop with closed registration keeps its «قادمة» badge and no register button', () => {
+    renderWs(ws(2, '2026-12-20T18:00:00Z', '2026-12-20T20:00:00Z', { registration_open: false }))
+    expect(screen.getByTestId('workshop-schedule-badge')).toHaveAttribute('data-status', 'upcoming')
+    expect(screen.queryByText('workshopsPage.card.register')).toBeNull()
+  })
+})
+
+describe('the /courses workshop spotlight', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const item = (over: Partial<WorkshopItem>): WorkshopItem => ({
+    id: 1, title: 'ورشة', date: '', time: '', duration_hours: 2, trainer_name: 'م', is_online: true, spots_remaining: 5, total_spots: 10,
+    slug: 'warsha', price: 0, is_free: true, program_type: 'one_session', ...over,
+  })
+
+  it('a live workshop without a known next meeting says «جارية الآن», never «الموعد لم يحدد بعد»', () => {
+    render(
+      <MemoryRouter>
+        <WorkshopSpotlight
+          loading={false}
+          workshops={[item({ schedule_status: 'live', schedule_starts_at: '2026-12-10T09:00:00Z', schedule_ends_at: '2026-12-24T10:00:00Z', schedule_time_known: true })]}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/جارية الآن/)).toBeInTheDocument()
+    expect(screen.queryByText(/الموعد لم يحدد بعد/)).toBeNull()
+  })
+
+  it('a workshop with no date at all still says «الموعد لم يحدد بعد»', () => {
+    render(<MemoryRouter><WorkshopSpotlight loading={false} workshops={[item({})]} /></MemoryRouter>)
+    expect(screen.getByText(/الموعد لم يحدد بعد/)).toBeInTheDocument()
   })
 })

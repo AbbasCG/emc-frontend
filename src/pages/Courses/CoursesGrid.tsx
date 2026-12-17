@@ -14,6 +14,8 @@ type CoursesGridProps = {
   sectionId?: string
   /** Optional: lets the empty state offer a one-click filter reset. */
   onResetFilters?: () => void
+  /** The page's schedule clock, handed to every row (one clock per page). */
+  nowMs?: number
 }
 
 const PAGE_SIZE = 12
@@ -80,7 +82,7 @@ function EmptyState({
 }
 
 /** Full editorial list: all filtered courses, first 12 up front + «عرض المزيد» appending 12 more. */
-function AllCoursesList({ courses }: { courses: CourseItem[] }) {
+function AllCoursesList({ courses, nowMs }: { courses: CourseItem[]; nowMs?: number }) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
   // Reset pagination whenever the filtered result set changes — adjusted during
@@ -99,7 +101,7 @@ function AllCoursesList({ courses }: { courses: CourseItem[] }) {
     <div>
       <div>
         {visible.map((course, i) => (
-          <CourseCard key={course.id} course={course} index={i} />
+          <CourseCard key={course.id} course={course} index={i} nowMs={nowMs} />
         ))}
       </div>
 
@@ -136,6 +138,7 @@ function CoursesGrid({
   embedded = false,
   sectionId = 'catalog-courses',
   onResetFilters,
+  nowMs,
 }: CoursesGridProps) {
   const listBody = (
     <>
@@ -152,7 +155,7 @@ function CoursesGrid({
             <div>
               <AnimatePresence>
                 {courses.map((course, i) => (
-                  <CourseCard key={course.id} course={course} index={i} />
+                  <CourseCard key={course.id} course={course} index={i} nowMs={nowMs} />
                 ))}
               </AnimatePresence>
             </div>
@@ -162,7 +165,7 @@ function CoursesGrid({
           </>
         ) : (
           /* /courses discovery page: every filtered course, load-more past 12 */
-          <AllCoursesList courses={courses} />
+          <AllCoursesList courses={courses} nowMs={nowMs} />
         )
       )}
     </>

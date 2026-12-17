@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import WorkshopsPage from '@/pages/Workshops'
@@ -40,7 +40,13 @@ function renderPage(rows: PublicWorkshop[]) {
 
 const titles = () => screen.getAllByTestId('card').map((c) => c.textContent)
 
-beforeEach(() => fetchPage.mockReset())
+beforeEach(() => {
+  fetchPage.mockReset()
+  // a fixed «today» before the rows' dates (1 Dec 2026 onward): the rows are read on the clock, an old is_ended:false keeps nothing open
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T12:00:00Z'))
+})
+afterEach(() => vi.useRealTimers())
 
 describe('WorkshopsPage filters', () => {
   it('orders upcoming first (nearest date) then past (most recent), with counts on the timing tabs', async () => {
@@ -93,11 +99,11 @@ describe('WorkshopsPage filters', () => {
     expect(titles()).toEqual(['w1'])
   })
 
-  it('a passed end date counts as past when the server sends no ended word (like the card badge), and the hour is padded before sorting', async () => {
+  it('a passed end date counts as past (like the card badge), and the hour is padded before sorting', async () => {
     renderPage([
       ws(1, { start_date: '2099-01-05', start_time: '10:00' }),
       ws(2, { start_date: '2099-01-05', start_time: '9:00' }),
-      ws(3, { start_date: '2020-01-01', end_date: '2020-01-01', is_ended: undefined, computed_status: undefined }),
+      ws(3, { start_date: '2020-01-01', end_date: '2020-01-01', is_ended: false, computed_status: 'published' }),
     ])
     await waitFor(() => expect(titles()).toEqual(['w2', 'w1', 'w3']))
     expect(within(screen.getByTestId('workshops-timing-past')).getByText('1')).toBeInTheDocument()

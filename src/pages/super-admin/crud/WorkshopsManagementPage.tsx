@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNow } from '@/hooks/useNow'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { amsterdamWallClockParts } from '@/utils/amsterdamTime'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 import { Link } from 'react-router'
 import { CalendarDays, RefreshCw } from 'lucide-react'
 import type { CatalogWorkshopRow } from '@/api/superAdminCatalogApi'
@@ -28,10 +30,22 @@ import {
 type Mode = 'all' | 'online' | 'offline'
 type Tab = 'upcoming' | 'past'
 
-function workshopTs(w: CatalogWorkshopRow): number | null {
-  if (!w.date) return null
-  const t = Date.parse(String(w.date))
-  return Number.isFinite(t) ? t : null
+/**
+ * Past = the requested day is over in Amsterdam (the shared schedule rule of a one-session program). A date-only value is an Amsterdam
+ * calendar day, never UTC midnight (Date.parse would make it past from 01:00 on that very day); an instant with an offset is read on
+ * the Amsterdam clock. No date = still to come.
+ */
+function isPastWorkshopRequest(w: CatalogWorkshopRow, nowMs: number): boolean {
+  const raw = String(w.date ?? '').trim()
+  if (!raw) return false
+  let wall: { date: string; time: string | null } | null = null
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    wall = amsterdamWallClockParts(raw)
+  } else if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    wall = { date: raw.slice(0, 10), time: /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})/.exec(raw)?.[1] ?? null }
+  }
+  if (!wall) return false
+  return resolveProgramSchedule({ start_date: wall.date, start_time: wall.time }, nowMs, { singleDay: true }).status === 'ended'
 }
 
 export default function WorkshopsManagementPage() {
@@ -82,7 +96,7 @@ export default function WorkshopsManagementPage() {
     setLoading(false)
   }, [])
 
-  const nowMs = useNow()
+  const nowMs = useScheduleNow()
 
   const filteredBase = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -98,18 +112,11 @@ export default function WorkshopsManagementPage() {
   }, [rows, q, mode])
 
   const filtered = useMemo(() => {
-    return filteredBase.filter((w) => {
-      const ts = workshopTs(w)
-      if (tab === 'upcoming') return ts == null || ts >= nowMs
-      return ts != null && ts < nowMs
-    })
+    return filteredBase.filter((w) => (tab === 'past') === isPastWorkshopRequest(w, nowMs))
   }, [filteredBase, tab, nowMs])
 
   const upcomingCount = useMemo(() => {
-    return rows.filter((w) => {
-      const ts = workshopTs(w)
-      return ts == null || ts >= nowMs
-    }).length
+    return rows.filter((w) => !isPastWorkshopRequest(w, nowMs)).length
   }, [rows, nowMs])
   const pastCount = rows.length - upcomingCount
 

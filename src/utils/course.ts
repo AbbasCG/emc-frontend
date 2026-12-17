@@ -1,5 +1,6 @@
 import type { Course } from '../types'
 import { formatEuro } from './currency'
+import { amsterdamWallClockParts } from './amsterdamTime'
 
 export const courseImages = [
   'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80',
@@ -33,6 +34,24 @@ export function formatPrice(price: Course['price']) {
   })
 }
 
+/**
+ * The Amsterdam calendar day a program date names ('YYYY-MM-DD'). A date-only value (or a wall-clock date + time without an offset) is
+ * that day as written — never `new Date('YYYY-MM-DD')`, which is UTC midnight and shows the previous day to a visitor west of UTC; an
+ * instant with an offset is read on the Amsterdam clock.
+ */
+function programCalendarDay(value: string): string | null {
+  const raw = value.trim()
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) && /\d[T ]\d/.test(raw)) return amsterdamWallClockParts(raw)?.date ?? null
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(raw)
+  return m ? m[1]! : null
+}
+
+/** A calendar day → an instant inside it (noon UTC), formatted with timeZone UTC: the same day in every browser zone. */
+function dayInstant(day: string): Date {
+  const [y, mo, d] = day.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, mo - 1, d, 12))
+}
+
 export function formatSchedule(startDate?: string | null, endDate?: string | null) {
   if (!startDate && !endDate) return 'المدة تحدد قريباً'
 
@@ -40,31 +59,38 @@ export function formatSchedule(startDate?: string | null, endDate?: string | nul
     day: 'numeric',
     month: 'short',
     numberingSystem: 'latn',
+    timeZone: 'UTC',
   })
 
-  const start = startDate ? formatter.format(new Date(startDate)) : ''
-  const end = endDate ? formatter.format(new Date(endDate)) : ''
+  const startDay = startDate ? programCalendarDay(startDate) : null
+  const endDay = endDate ? programCalendarDay(endDate) : null
+  const start = startDay ? formatter.format(dayInstant(startDay)) : ''
+  const end = endDay ? formatter.format(dayInstant(endDay)) : ''
 
   return [start, end].filter(Boolean).join(' - ')
 }
 
 export function formatSingleDate(date?: string | null) {
-  if (!date) return 'يحدد قريباً'
+  const day = date ? programCalendarDay(date) : null
+  if (!day) return 'يحدد قريباً'
 
   return new Intl.DateTimeFormat('ar', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     numberingSystem: 'latn',
-  }).format(new Date(date))
+    timeZone: 'UTC',
+  }).format(dayInstant(day))
 }
 
 export function formatDuration(startDate?: string | null, endDate?: string | null) {
   if (!startDate || !endDate) return ''
+  const startDay = programCalendarDay(startDate)
+  const endDay = programCalendarDay(endDate)
+  if (!startDay || !endDay) return ''
 
-  const start = new Date(startDate)
-  const end = new Date(endDate)
-  const diffInDays = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / 86400000))
+  // whole Amsterdam calendar days between the two dates (no browser-zone or DST hour drift)
+  const diffInDays = Math.max(1, Math.ceil((dayInstant(endDay).getTime() - dayInstant(startDay).getTime()) / 86400000))
   const weeks = Math.max(1, Math.ceil(diffInDays / 7))
 
   return `${String(weeks)} ${weeks === 1 ? 'أسبوع' : 'أسابيع'}`

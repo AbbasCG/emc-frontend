@@ -252,6 +252,7 @@ export default function ProgramsPage() {
         viewMode={viewMode}
         embedded
         sectionId="program-courses"
+        nowMs={nowMs}
       />
 
       <ProgramsHelpCTA />

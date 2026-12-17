@@ -11,7 +11,13 @@ import WorkshopListCard from './WorkshopListCard'
 import WorkshopsFilterBar, { type FilterOption, type WorkshopTiming } from './WorkshopsFilterBar'
 import { fetchPublicWorkshopsPage, type PublicWorkshop } from '@/api/workshopsApi.public'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
-import { matchesProgramTiming, resolveProgramSchedule, sortProgramsBySchedule, type ProgramTiming } from '@/utils/programSchedule'
+import {
+  matchesProgramTiming,
+  programScheduleOptions,
+  resolveWorkshopSchedule,
+  sortProgramsBySchedule,
+  type ProgramTiming,
+} from '@/utils/programSchedule'
 
 const PER_PAGE = 200 // load all, filter client-side
 
@@ -115,7 +121,8 @@ export default function WorkshopsPage() {
   }, [allWorkshops, search, instructorFilter, modeFilter, priceFilter])
 
   const timingCounts = useMemo<Record<WorkshopTiming, number>>(() => {
-    const schedules = matching.map((w) => resolveProgramSchedule(w, nowMs))
+    // the same rule as each card (resolveWorkshopSchedule): tab counts, the filter, the order and the badges never disagree
+    const schedules = matching.map((w) => resolveWorkshopSchedule(w, nowMs))
     const count = (tab: WorkshopTiming) => schedules.filter((s) => matchesProgramTiming(s, TAB_TIMING[tab])).length
     return { all: matching.length, upcoming: count('upcoming'), past: count('past') }
   }, [matching, nowMs])
@@ -123,8 +130,8 @@ export default function WorkshopsPage() {
   // The WHOLE filtered list in schedule order before the client paging: «الكل» live → upcoming (nearest) → ended (latest) → no date;
   // «القادمة» nearest first; «السابقة» the most recent first.
   const filtered = useMemo(() => {
-    const rows = timing === 'all' ? matching : matching.filter((w) => matchesProgramTiming(resolveProgramSchedule(w, nowMs), TAB_TIMING[timing]))
-    return sortProgramsBySchedule(rows, nowMs, timing === 'upcoming' ? 'upcoming' : 'all')
+    const rows = timing === 'all' ? matching : matching.filter((w) => matchesProgramTiming(resolveWorkshopSchedule(w, nowMs), TAB_TIMING[timing]))
+    return sortProgramsBySchedule(rows, nowMs, timing === 'upcoming' ? 'upcoming' : 'all', (w) => programScheduleOptions(w, 'workshop'))
   }, [matching, timing, nowMs])
 
   // Reset page on filter change — done during render (react.dev "adjusting state when a

@@ -29,7 +29,8 @@ import WorkshopDetailView from '@/components/public/workshop-detail/WorkshopDeta
 import PublicPageJoinPanel from '@/components/programJoin/PublicPageJoinPanel'
 import { workshopPriceLabel } from '@/components/public/workshop-detail/workshopPrice'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
-import { resolveProgramSchedule } from '@/utils/programSchedule'
+import { resolveWorkshopSchedule } from '@/utils/programSchedule'
+import { programRegistrationClosedReason } from '@/utils/programRegistration'
 
 const PAGE_TOP = 'pt-[calc(4rem+1rem)] sm:pt-[calc(4.25rem+1.25rem)]'
 
@@ -162,12 +163,14 @@ export default function WorkshopDetailsPage() {
 
   const redirectPath = slug ? `/workshops/${slug}` : '/workshops'
   const externalUrl = workshop?.external_registration_url ?? null
-  // when: the shared schedule (re-read every 30 s); whether one can register: the server's registration_open (it already closes an
-  // ended workshop) — never the badge
-  const scheduleStatus = workshop ? resolveProgramSchedule(workshop, nowMs, { singleDay: true }).status : 'unscheduled'
+  // when: the shared schedule (re-read every 30 s), the same rule as the /workshops card; whether one can register: the one rule
+  // (programRegistration) — closed when ended, when the server closed registration, or when no seat is left
+  const scheduleStatus = workshop ? resolveWorkshopSchedule(workshop, nowMs).status : 'unscheduled'
   const isEnded = scheduleStatus === 'ended'
-  const registrationOpen = workshop?.registration_open !== false
   const seatsFull = (workshop?.seats_remaining ?? 1) <= 0 && (workshop?.seats_total ?? 0) > 0
+  const closedReason = programRegistrationClosedReason({ status: scheduleStatus, registrationOpen: workshop?.registration_open, seatsFull })
+  // open = nothing closes it; «full» keeps its own label (seatsFull) in the view
+  const registrationOpen = closedReason == null || closedReason === 'full'
 
   async function handleShare() {
     const url = window.location.href
@@ -200,7 +203,7 @@ export default function WorkshopDetailsPage() {
       sm ? 'px-5 py-2.5 text-sm' : 'px-7 py-3.5 text-sm'
     }`
 
-    if (isEnded && !registrationOpen) {
+    if (closedReason === 'ended') {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
           {t('workshopDetailsPage.statusEnded')}

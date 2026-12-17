@@ -1,4 +1,5 @@
 import CoverImage from '@/components/ui/CoverImage'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
@@ -298,6 +299,8 @@ function PaginationBar({
 
 export default function ProgramsConsolePage() {
   const navigate = useNavigate()
+  // one schedule clock for the ended / live badges of the table and the cards
+  const nowMs = useScheduleNow()
   const [searchParams, setSearchParams] = useSearchParams()
   const deepLinkId = Number(searchParams.get('id') || '')
 
@@ -801,6 +804,7 @@ export default function ProgramsConsolePage() {
                 key={c.id}
                 c={c}
                 index={i}
+                nowMs={nowMs}
                 onPreview={() => openDetails(c)}
                 onEdit={() => openEdit(c)}
                 onAssign={() => setAssignCourse(c)}
@@ -862,7 +866,7 @@ export default function ProgramsConsolePage() {
                           {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
                           : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
                           : <CrudBadge variant="default">مسودة</CrudBadge>}
-                          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
+                          {isEndedCourse(c, nowMs) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c, nowMs) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
                         </div>
                       </Td>
                       <Td className="text-[12px] font-bold">
@@ -1086,10 +1090,12 @@ function KpiMini({ icon: Icon, label, value, tone }: {
 /* ── ProgramBentoCard ────────────────────────────────────────────────── */
 
 const ProgramBentoCard = memo(function ProgramBentoCard({
-  c, index, onPreview, onEdit, onAssign, onSchedule, onStatusChange, onDelete,
+  c, index, nowMs, onPreview, onEdit, onAssign, onSchedule, onStatusChange, onDelete,
 }: {
   c: CourseVM
   index: number
+  /** The page's schedule clock (the ended / live badges). */
+  nowMs: number
   onPreview: () => void
   onEdit: () => void
   onAssign: () => void
@@ -1130,7 +1136,7 @@ const ProgramBentoCard = memo(function ProgramBentoCard({
           {c._status === 'published' ? <CrudBadge variant="success">منشور</CrudBadge>
           : c._status === 'archived'  ? <CrudBadge variant="danger">مؤرشف</CrudBadge>
           : <CrudBadge variant="default">مسودة</CrudBadge>}
-          {isEndedCourse(c) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
+          {isEndedCourse(c, nowMs) ? <CourseStatusBadge isEnded placement="inline" className="!text-[10px]" /> : isLiveCourse(c, nowMs) ? <CrudBadge variant="accent">{PROGRAM_SCHEDULE_LABEL_AR.live}</CrudBadge> : null}
         </div>
       </div>
 

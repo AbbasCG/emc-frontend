@@ -116,14 +116,16 @@ function nextDay(day: string): string {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
 }
 
-/** Amsterdam wall time → UTC ms; an hour skipped by DST is read one hour later (never throws). */
+/**
+ * Amsterdam wall time → UTC ms (never throws). A repeated hour takes its first occurrence; a time skipped by DST moves forward by the
+ * gap, as Carbon / PHP read it on the server: 02:30 on the spring-forward day = 03:30 CEST.
+ */
 function wall(day: string, time: string): number {
   const exact = amsterdamWallClockToUtc(`${day}T${time}`)
   if (exact) return exact.getTime()
   const [h, mi] = time.split(':').map(Number) as [number, number]
-  const later = amsterdamWallClockToUtc(`${day}T${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(mi).padStart(2, '0')}`)
-  if (later) return later.getTime() - 3_600_000
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  // read with the offset in force before the gap (CET, +01:00): the same instant as the wall time pushed forward by the gap
   return Date.UTC(y, m - 1, d, h, mi) - 3_600_000
 }
 
@@ -218,7 +220,9 @@ function fromDates(r: Row, nowMs: number, singleDay: boolean): ProgramSchedule {
     }
   }
 
-  if (endDay == null && startDay != null && singleDay) endDay = startDay
+  // no end date: a one-session program ends on its start day — the next day when its end time is not after its start time (overnight,
+  // e.g. 22:00–01:00); a multi-day one stays open (its times are a daily slot, not the end of the program)
+  if (endDay == null && startDay != null && singleDay) endDay = startHm != null && endHm != null && endHm <= startHm ? nextDay(startDay) : startDay
   let endsAt: number | null = null
   let endsExclusive: number | null = null
   if (endDay != null) {
@@ -252,6 +256,20 @@ export type ResolveScheduleOptions = {
 }
 
 /**
+ * The options of one row, the same for everything a page derives from it (its badge, tab, counter and place in the order).
+ * `kind: 'workshop'` = a row of a workshop list (/workshops, the spotlight, the workshop page): one-session, like the server reads a
+ * program of type workshop.
+ */
+export function programScheduleOptions(row: object | null | undefined, kind?: 'workshop'): ResolveScheduleOptions {
+  return { singleDay: kind === 'workshop' || isSingleDayRow((row ?? {}) as Row) }
+}
+
+/** The schedule of a row of a workshop list: `resolveProgramSchedule` with the workshop options. */
+export function resolveWorkshopSchedule(row: object | null | undefined, nowMs: number): ProgramSchedule {
+  return resolveProgramSchedule(row, nowMs, programScheduleOptions(row, 'workshop'))
+}
+
+/**
  * The schedule of one program row at `nowMs`. Accepts any program payload (course, workshop, learning path, catalog item, student
  * row): the server's schedule fields when present, else its date + time fields read as Amsterdam wall time.
  */
@@ -260,13 +278,10 @@ export function resolveProgramSchedule(row: object | null | undefined, nowMs: nu
   if (isServerStatus(r.schedule_status)) return fromServer(r, nowMs)
 
   const schedule = fromDates(r, nowMs, opts.singleDay ?? isSingleDayRow(r))
-  // an older API: its own «ended» word is kept (a closed program never reopens here)
+  // an older API: its «ended» word is kept (a closed program never reopens here); its «not ended» is a snapshot of when it was sent,
+  // so it never freezes a row as live — the dates decide
   if (schedule.status !== 'ended' && (isFlagTrue(r.is_ended) || String(r.computed_status ?? '').toLowerCase() === 'ended')) {
     return { ...schedule, status: 'ended', nextStartsAt: null, nextEndsAt: null }
-  }
-  // …and so is its explicit «not ended» (its meetings may run past the dates of the row): never ended from the dates alone
-  if (schedule.status === 'ended' && isFlagFalse(r.is_ended)) {
-    return { ...schedule, status: schedule.startsAt != null && nowMs >= schedule.startsAt ? 'live' : 'upcoming' }
   }
   return schedule
 }
@@ -312,47 +327,50 @@ export function programTimingQueryParam(timing: ProgramTiming | string | null | 
 
 // ─── Ordering ────────────────────────────────────────────────────────────────
 
-const RANK_ALL: Record<ProgramScheduleStatus, number> = { live: 0, upcoming: 1, ended: 2, unscheduled: 3 }
+export type ProgramScheduleOrder = 'all' | 'upcoming'
 
-function nextKey(s: ProgramSchedule): number | null {
-  return s.nextStartsAt ?? s.startsAt
+/**
+ * The sort key of one schedule (compare ascending, the first number then the second): the same key as the server's
+ * ProgramScheduleStatus::sortKey.
+ *   «الكل»     0 live (next meeting soonest) · 1 upcoming (next start soonest) · 2 open-ended live (no end, no dated next meeting — an
+ *              old open course: most recently started first) · 3 ended (latest end first) · 4 no date
+ *   «القادمة»  0 live + upcoming (next start soonest) · 1 open-ended live (most recently started first) · 2 ended · 3 no date
+ */
+export function programScheduleSortKey(s: ProgramSchedule, order: ProgramScheduleOrder = 'all'): [number, number] {
+  const next = s.nextStartsAt ?? s.startsAt
+  const openLive = s.status === 'live' && s.endsAt == null && s.nextStartsAt == null
+  const comingKey = next ?? s.endsAt ?? Number.POSITIVE_INFINITY
+  if (order === 'upcoming') {
+    if (openLive) return [1, -(s.startsAt ?? 0)]
+    if (s.status === 'live' || s.status === 'upcoming') return [0, comingKey]
+    if (s.status === 'ended') return [2, -(s.endsAt ?? 0)]
+    return [3, 0]
+  }
+  if (openLive) return [2, -(s.startsAt ?? 0)]
+  if (s.status === 'live') return [0, next ?? 0]
+  if (s.status === 'upcoming') return [1, comingKey]
+  if (s.status === 'ended') return [3, -(s.endsAt ?? 0)]
+  return [4, 0]
 }
 
-function ascNullLast(a: number | null, b: number | null): number {
-  if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1
-  return a - b
+function compareKeys(a: [number, number], b: [number, number]): number {
+  if (a[0] !== b[0]) return a[0] - b[0]
+  if (a[1] === b[1]) return 0
+  return a[1] < b[1] ? -1 : 1
 }
 
 /**
- * «الكل»: live first, then upcoming by the nearest next start, then ended by the most recent end, then no date. Equal keys → 0
- * (a stable sort keeps the order the rows came in).
+ * «الكل»: live first, then upcoming by the nearest next start, then open-ended live ones (most recently started first), then ended by
+ * the most recent end, then no date. Equal keys → 0 (a stable sort keeps the order the rows came in).
  */
 export function compareProgramsBySchedule(a: ProgramSchedule, b: ProgramSchedule): number {
-  const r = RANK_ALL[a.status] - RANK_ALL[b.status]
-  if (r !== 0) return r
-  switch (a.status) {
-    case 'live':
-      return ascNullLast(nextKey(a), nextKey(b))
-    case 'upcoming':
-      return ascNullLast(nextKey(a) ?? a.endsAt, nextKey(b) ?? b.endsAt)
-    case 'ended':
-      return (b.endsAt ?? 0) - (a.endsAt ?? 0)
-    default:
-      return 0
-  }
+  return compareKeys(programScheduleSortKey(a, 'all'), programScheduleSortKey(b, 'all'))
 }
 
-/** «القادمة»: the nearest next meeting first (live ones, whose meeting is running or next, lead); ended / no date after. */
+/** «القادمة»: the nearest next meeting first (live ones lead), then open-ended live ones, then ended, then no date. */
 export function compareUpcomingBySchedule(a: ProgramSchedule, b: ProgramSchedule): number {
-  const group = (s: ProgramSchedule) => (s.status === 'live' || s.status === 'upcoming' ? 0 : s.status === 'ended' ? 1 : 2)
-  const g = group(a) - group(b)
-  if (g !== 0) return g
-  if (group(a) === 0) return ascNullLast(nextKey(a) ?? a.endsAt, nextKey(b) ?? b.endsAt)
-  if (group(a) === 1) return (b.endsAt ?? 0) - (a.endsAt ?? 0)
-  return 0
+  return compareKeys(programScheduleSortKey(a, 'upcoming'), programScheduleSortKey(b, 'upcoming'))
 }
-
-export type ProgramScheduleOrder = 'all' | 'upcoming'
 
 /** The default value of a catalog sort select: the schedule order (live, upcoming nearest, ended latest, no date), as the server lists. */
 export const DEFAULT_PROGRAM_SORT = 'schedule'
@@ -362,11 +380,11 @@ export function sortProgramsBySchedule<T extends object>(
   rows: readonly T[],
   nowMs: number,
   order: ProgramScheduleOrder = 'all',
-  opts?: ResolveScheduleOptions,
+  opts?: ResolveScheduleOptions | ((row: T) => ResolveScheduleOptions),
 ): T[] {
   const cmp = order === 'upcoming' ? compareUpcomingBySchedule : compareProgramsBySchedule
   return rows
-    .map((row, i) => ({ row, i, s: resolveProgramSchedule(row, nowMs, opts) }))
+    .map((row, i) => ({ row, i, s: resolveProgramSchedule(row, nowMs, typeof opts === 'function' ? opts(row) : opts) }))
     .sort((a, b) => cmp(a.s, b.s) || a.i - b.i)
     .map((x) => x.row)
 }

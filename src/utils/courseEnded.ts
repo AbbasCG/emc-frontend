@@ -35,14 +35,14 @@ function isUnpublished(c: EndedLike): boolean {
 
 /**
  * Ended = the program's schedule is over (resolveProgramSchedule: the server's schedule fields re-read on this clock). An older
- * payload without them: its own is_ended / computed_status, else — published rows only — the date + time as Amsterdam wall time.
+ * payload without them: its «ended» word (is_ended true / computed_status ended) is kept; otherwise — published rows only — the
+ * date + time as Amsterdam wall time decide. Its is_ended false is a snapshot of when it was sent: it never keeps a row open.
  */
 export function resolveCourseIsEnded(input: EndedLike | Course | Record<string, unknown>, nowMs: number = Date.now()): boolean {
   const c = input as EndedLike
   // draft / archived / cancelled keep their own label: never «ended» (the server's is_ended has the same gate)
   if (typeof c.schedule_status === 'string' && c.schedule_status !== '') return !isUnpublished(c) && isProgramScheduleEnded(c, nowMs)
   if (c.is_ended === true || c.is_ended === 1) return true
-  if (c.is_ended === false || c.is_ended === 0) return false
   if (String(c.computed_status ?? '').toLowerCase() === 'ended') return true
   return isPublishedLike(c) && isProgramScheduleEnded(c, nowMs)
 }
@@ -55,13 +55,10 @@ export function resolveCourseComputedStatus(c: EndedLike, nowMs: number = Date.n
   return 'draft'
 }
 
+/**
+ * An ended program cannot be registered for, whatever its registration_open says (programRegistrationClosedReason: the one rule of
+ * cards and detail pages). Kept as a named helper for the enrollment card.
+ */
 export function endedCourseBlocksEnrollment(c: EndedLike, nowMs: number = Date.now()): boolean {
-  if (!resolveCourseIsEnded(c, nowMs)) return false
-  const open = c.registration_open
-  if (open === true || open === 1) return false
-  if (typeof open === 'string') {
-    const s = open.trim().toLowerCase()
-    if (s === '1' || s === 'true') return false
-  }
-  return true
+  return resolveCourseIsEnded(c, nowMs)
 }
