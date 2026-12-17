@@ -14,40 +14,40 @@ import {
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
 import { rememberFunnelContact, trackFunnelEvent } from '@/lib/funnelEvents'
-import { useNow } from '@/hooks/useNow'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import {
+  formatProgramScheduleDate,
+  formatProgramScheduleTime,
+  programScheduleLabelKey,
+  programScheduleMoment,
+  resolveProgramSchedule,
+  type ProgramScheduleStatus,
+} from '@/utils/programSchedule'
 import { workshopDetailPath } from '@/utils/programLinks'
 
 type Props = {
   workshop: PublicWorkshop
   index?: number
+  /** The page's clock, so the card's badge agrees with the page's tabs and counts; omitted → the card's own clock. */
+  nowMs?: number
 }
 
-function formatStartDate(iso: string | null, lang: string): string | null {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return null
-  const locale = lang === 'nl' ? 'nl-NL' : lang === 'en' ? 'en-US' : 'ar-SA'
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    numberingSystem: 'latn',
-  }).format(d)
+const STATUS_BADGE: Record<ProgramScheduleStatus, string> = {
+  live: 'bg-emerald-600 text-white',
+  upcoming: 'bg-sky-50 text-customBlue ring-1 ring-sky-100',
+  ended: 'bg-rose-600/90 text-white',
+  unscheduled: 'bg-slate-100 text-slate-600 ring-1 ring-slate-200',
 }
 
-/** "18:00:00" / "18:00" → "18:00" */
-function formatTime(t: string | null): string | null {
-  if (!t) return null
-  const m = /^(\d{1,2}):(\d{2})/.exec(t.trim())
-  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null
-}
-
-export default function WorkshopListCard({ workshop, index = 0 }: Props) {
+export default function WorkshopListCard({ workshop, index = 0, nowMs: pageNowMs }: Props) {
   const { t } = useTranslation()
   const { lang } = useLanguage()
   const { isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
-  const nowMs = useNow()
+  const ownNowMs = useScheduleNow()
+  const nowMs = pageNowMs ?? ownNowMs
+  const schedule = resolveProgramSchedule(workshop, nowMs, { singleDay: true })
+  const isEnded = schedule.status === 'ended'
 
   const imgSrc =
     workshop.cover_image ?
@@ -55,8 +55,10 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     : null
   const cardSrc = workshop.cover_image_card ? (resolvePublicAssetUrl(workshop.cover_image_card) ?? workshop.cover_image_card) : null
 
-  const dateLabel = formatStartDate(workshop.start_date, lang)
-  const timeLabel = formatTime(workshop.start_time)
+  // the start of a coming workshop, the next meeting of a running one; a date without a time when only the date is known (Amsterdam)
+  const moment = programScheduleMoment(schedule)
+  const dateLabel = moment ? formatProgramScheduleDate(moment.at, lang) : null
+  const timeLabel = moment?.showTime ? formatProgramScheduleTime(moment.at) : null
 
   const deliveryLabel =
     workshop.is_online ? t('workshopsPage.card.online')
@@ -84,7 +86,7 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
    * property names do not change.
    */
   function handleRegisterClick() {
-    if (isEnded) return
+    if (!canRegister) return
     const proceeded = gatePublicEnrollClick({
       isAuthenticated,
       redirectPath: `${workshopDetailPath(workshop)}#enroll`,
@@ -99,12 +101,6 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     })
   }
 
-  const isEnded = Boolean(
-    workshop.is_ended ||
-    workshop.computed_status === 'ended' ||
-    (workshop.end_date && new Date(workshop.end_date).getTime() < nowMs)
-  )
-
   const seatsTotal = workshop.seats_total
   const seatsRemaining = workshop.seats_remaining
   const capacityRatio =
@@ -113,7 +109,9 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
     : null
   const lowSeats = capacityRatio != null && capacityRatio < 0.2
 
-  const soldOut = isEnded || seatsRemaining === 0 || !workshop.registration_open
+  // Registration follows the server's registration fields (registration_open already closes an ended workshop) and the seats, never
+  // the badge: the badge says when, the button says whether one can still register.
+  const canRegister = workshop.registration_open && seatsRemaining !== 0
 
   return (
     <motion.article
@@ -135,11 +133,9 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
         <span className="rounded-md bg-navy/80 px-2 py-1 text-[10px] font-black text-white">
           {deliveryLabel}
         </span>
-        {isEnded && (
-          <span className="rounded-md bg-rose-600/90 px-2 py-1 text-[10px] font-black text-white">
-            {t('workshopsPage.card.ended')}
-          </span>
-        )}
+        <span data-testid="workshop-schedule-badge" data-status={schedule.status} className={`rounded-md px-2 py-1 text-[10px] font-black ${STATUS_BADGE[schedule.status]}`}>
+          {isEnded ? t('workshopsPage.card.ended') : t(programScheduleLabelKey(schedule.status))}
+        </span>
         {workshop.is_free && (
           <span className="rounded-md bg-brand-50 px-2 py-1 text-[10px] font-black text-brand-700 ring-1 ring-brand-100">
             مجاناً
@@ -242,15 +238,16 @@ export default function WorkshopListCard({ workshop, index = 0 }: Props) {
               {t('workshopsPage.card.details')}
               <ArrowLeftIcon size={14} />
             </Link>
-            {isEnded ? (
+            {canRegister ? null : isEnded ? (
               <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-500">
                 {t('workshopsPage.card.ended')}
               </span>
-            ) : soldOut ? (
+            ) : (
               <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-black text-slate-400">
                 {t('workshopsPage.card.soldOut')}
               </span>
-            ) : (
+            )}
+            {canRegister && (
               <button
                 type="button"
                 onClick={handleRegisterClick}

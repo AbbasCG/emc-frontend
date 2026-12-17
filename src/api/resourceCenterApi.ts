@@ -20,6 +20,18 @@ export interface ResourceCenterCourse {
   track?: { id: number; title?: string | null } | null
   public_url: string
   is_favorite: boolean
+  /** The program's own dates and the server's schedule (read with resolveProgramSchedule). */
+  start_date?: string | null
+  start_time?: string | null
+  end_date?: string | null
+  end_time?: string | null
+  is_ended?: boolean | null
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
 }
 
 export interface ResourceCenterFilters {

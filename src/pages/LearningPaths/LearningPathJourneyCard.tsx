@@ -15,6 +15,8 @@ import {
   levelLabelAr,
 } from './learningPathDisplay'
 import { learningPathPublicPath } from '@/utils/programLinks'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { PROGRAM_SCHEDULE_LABEL_AR, resolveProgramSchedule } from '@/utils/programSchedule'
 
 type Props = {
   path: LearningPath
@@ -49,6 +51,9 @@ export default function LearningPathJourneyCard({ path, index, enrolled }: Props
   const fallbackCount = coursesCountLabel(path)
   const tinted = index % 2 === 1
   const seatsUrgency = path.enrollment_open ? seatsLine(remainingSeats(path)) : null
+  // the shared status (date-only for a path), the word only — §1.3: no dates on the card; registration stays enrollment_open's
+  const nowMs = useScheduleNow()
+  const scheduleStatus = resolveProgramSchedule(path, nowMs).status
 
   return (
     <motion.article
@@ -98,6 +103,14 @@ export default function LearningPathJourneyCard({ path, index, enrolled }: Props
                 <span>{path.language}</span>
               </>
             )}
+            {scheduleStatus === 'live' || scheduleStatus === 'ended' ?
+              <>
+                <span aria-hidden>·</span>
+                <span data-testid="path-schedule-status" className={scheduleStatus === 'live' ? 'font-black text-success' : 'font-black text-ink-400'}>
+                  {PROGRAM_SCHEDULE_LABEL_AR[scheduleStatus]}
+                </span>
+              </>
+            : null}
             {enrolled ?
               <span className="ms-auto inline-flex items-center gap-1 font-black text-customBlue">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden />

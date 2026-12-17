@@ -72,6 +72,13 @@ export interface MaterialItem {
   can_have_links: boolean
   workshop_request_id: number | null
   created_at: string | null
+  /** The program schedule (resolveProgramSchedule); absent on an older API. */
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
 }
 
 export interface MaterialsListMeta {

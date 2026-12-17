@@ -1,5 +1,7 @@
 import type { Course } from '@/types'
 import type { AdminRegistrationRow } from '@/api/adminCoursesApi'
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 
 export type ProgramKind = 'course' | 'workshop' | 'program' | 'track'
 
@@ -76,14 +78,14 @@ export function isScheduledCourse(c: Course): boolean {
   return !missingCourseDate(c)
 }
 
-export function isEndedCourse(c: Course): boolean {
-  const x = c as Record<string, unknown>
-  if (x.is_ended === true || x.is_ended === 1) return true
-  const computed = String(x.computed_status ?? '').toLowerCase()
-  if (computed === 'ended') return true
-  const endDate = String(c.end_date ?? '').slice(0, 10)
-  if (!endDate) return false
-  return isPublishedCourse(c) && new Date(endDate + 'T23:59:59') < new Date()
+/** «انتهت»: the shared rule (programSchedule via resolveCourseIsEnded) — the same as the server's ended counter and filter. */
+export function isEndedCourse(c: Course, nowMs: number = Date.now()): boolean {
+  return resolveCourseIsEnded(c, nowMs)
+}
+
+/** «جارية الآن»: a published program between its first start and its last end (programSchedule). */
+export function isLiveCourse(c: Course, nowMs: number = Date.now()): boolean {
+  return isPublishedCourse(c) && resolveProgramSchedule(c, nowMs).status === 'live'
 }
 
 export function countNewRegsForCourse(rows: AdminRegistrationRow[], courseId: number, days = 7): number {

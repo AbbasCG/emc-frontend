@@ -23,6 +23,8 @@ import {
   type ResourceCenterCourse,
   type ResourceCenterFilters,
 } from '@/api/resourceCenterApi'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { PROGRAM_SCHEDULE_LABEL_AR, resolveProgramSchedule } from '@/utils/programSchedule'
 
 type ViewMode = 'grid' | 'table'
 
@@ -38,6 +40,15 @@ const TYPE_LABELS: Record<string, string> = {
   one_session: 'جلسة واحدة',
   full_program: 'برنامج كامل',
 }
+
+/** The schedule word of a published row (programSchedule, on this clock): the publication badge says the rest. */
+function scheduleWord(course: ResourceCenterCourse, nowMs: number): string | null {
+  if (course.status !== 'published') return null
+  if (!course.schedule_status && !course.start_date && !course.end_date) return null
+  return PROGRAM_SCHEDULE_LABEL_AR[resolveProgramSchedule(course, nowMs).status]
+}
+
+const SCHEDULE_WORD_CLASS = 'rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-black text-customBlue'
 
 function statusBadgeClass(status: string) {
   if (status === 'published') return 'bg-emerald-50 text-emerald-700'
@@ -205,6 +216,8 @@ function CourseCard({
   onShare: (c: ResourceCenterCourse) => void
   onQr: (c: ResourceCenterCourse) => void
 }) {
+  const nowMs = useScheduleNow()
+  const when = scheduleWord(course, nowMs)
   return (
     <motion.div
       layout
@@ -233,6 +246,7 @@ function CourseCard({
         <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusBadgeClass(course.status)}`}>
           {STATUS_LABELS[course.status] ?? course.status}
         </span>
+        {when ? <span data-testid="library-schedule-status" className={SCHEDULE_WORD_CLASS}>{when}</span> : null}
         <button
           onClick={() => onFavorite(course.id)}
           className="ms-auto rounded-full bg-slate-50 p-1.5 ring-1 ring-slate-100 transition hover:bg-white"
@@ -303,6 +317,7 @@ export default function ResourceCenterCoursesPage() {
   const [programType, setProgramType] = useState('')
   const [sort, setSort] = useState<ResourceCenterFilters['sort']>('latest')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const nowMs = useScheduleNow()
   const [toast, setToast] = useState<string | null>(null)
   const [shareCourse, setShareCourse] = useState<ResourceCenterCourse | null>(null)
   const [qrCourse, setQrCourse] = useState<ResourceCenterCourse | null>(null)
@@ -535,6 +550,7 @@ export default function ResourceCenterCoursesPage() {
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusBadgeClass(c.status)}`}>
                         {STATUS_LABELS[c.status] ?? c.status}
                       </span>
+                      {scheduleWord(c, nowMs) ? <span className={`ms-1 ${SCHEDULE_WORD_CLASS}`}>{scheduleWord(c, nowMs)}</span> : null}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{c.effective_enrollment_count ?? c.registrations_count ?? 0}</td>
                     <td className="px-4 py-3">

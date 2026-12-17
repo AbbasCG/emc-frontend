@@ -23,41 +23,29 @@ import ProgramJoinStickyCard from '@/components/programJoin/ProgramJoinStickyCar
 import { useStudentDashboardData } from '@/hooks/useStudentDashboardData'
 import { fetchStudentLearningPaths } from '@/api/learningPathsApi'
 import type { Course, Enrollment } from '@/types'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
 import { useEffect, useMemo, useState } from 'react'
 
-function hasScheduledDate(course: Course): boolean {
-  const d = course.start_date
-  if (d == null) return false
-  const s = String(d).trim()
-  return s !== '' && s !== '—'
-}
-
-function isFutureScheduledStart(course: Course): boolean {
-  if (!hasScheduledDate(course)) return false
-  const t = new Date(String(course.start_date)).getTime()
-  if (Number.isNaN(t)) return false
-  const endOfToday = new Date()
-  endOfToday.setHours(23, 59, 59, 999)
-  return t > endOfToday.getTime()
+/** Waiting for its schedule: not started yet, or no date (programSchedule: Amsterdam wall time, never UTC midnight). */
+function isWaitingSchedule(course: Course, nowMs: number): boolean {
+  const status = resolveProgramSchedule(course, nowMs).status
+  return status === 'upcoming' || status === 'unscheduled'
 }
 
 type CoursesTabId = 'active' | 'upcoming' | 'completed' | 'pending'
 
-function tabForEnrollment(e: Enrollment): CoursesTabId {
+function tabForEnrollment(e: Enrollment, nowMs: number): CoursesTabId {
   if (e.status === 'completed') return 'completed'
 
-  // Course whose end date/time is past → treat as completed regardless of enrollment status
-  if (
-    e.course.is_ended === true ||
-    e.course.computed_status === 'ended' ||
-    e.course.lifecycle_status === 'completed'
-  ) return 'completed'
+  // The program's schedule is over (the shared rule) → completed regardless of enrollment status
+  if (resolveCourseIsEnded(e.course, nowMs) || e.course.lifecycle_status === 'completed') return 'completed'
 
   // Placement approved or explicit can_start flag → student may enter course
   const canLearn = e.can_start_learning || e.placement_status === 'completed'
   if (canLearn) {
-    const waitingSchedule = !hasScheduledDate(e.course) || isFutureScheduledStart(e.course)
-    return e.completed_sessions === 0 && waitingSchedule ? 'upcoming' : 'active'
+    return e.completed_sessions === 0 && isWaitingSchedule(e.course, nowMs) ? 'upcoming' : 'active'
   }
 
   // Oral assessment done + final level set, but class not assigned yet
@@ -66,8 +54,7 @@ function tabForEnrollment(e: Enrollment): CoursesTabId {
   // Still awaiting admin approval or placement in progress
   if (e.status === 'pending') return 'pending'
 
-  const waitingSchedule = !hasScheduledDate(e.course) || isFutureScheduledStart(e.course)
-  return e.completed_sessions === 0 && waitingSchedule ? 'upcoming' : 'active'
+  return e.completed_sessions === 0 && isWaitingSchedule(e.course, nowMs) ? 'upcoming' : 'active'
 }
 
 const QUICK_ACTIONS = [
@@ -101,6 +88,7 @@ export default function StudentMyCoursesPage() {
   } = useStudentDashboardData()
 
   const [tab, setTab] = useState<CoursesTabId>('active')
+  const nowMs = useScheduleNow()
   const [pathCourseIds, setPathCourseIds] = useState<Set<number>>(new Set())
 
   useEffect(() => {
@@ -117,9 +105,9 @@ export default function StudentMyCoursesPage() {
 
   const buckets = useMemo(() => {
     const grouped: Record<CoursesTabId, Enrollment[]> = { active: [], upcoming: [], completed: [], pending: [] }
-    for (const e of enrollmentsMerged) grouped[tabForEnrollment(e)].push(e)
+    for (const e of enrollmentsMerged) grouped[tabForEnrollment(e, nowMs)].push(e)
     return grouped
-  }, [enrollmentsMerged])
+  }, [enrollmentsMerged, nowMs])
 
   // Derived from the same lifecycle buckets tabForEnrollment computed above — never a
   // separate ad-hoc date/status check, so this count can't disagree with the tabs.

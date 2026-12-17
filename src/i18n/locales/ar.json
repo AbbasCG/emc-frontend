@@ -2179,6 +2179,13 @@
       "published": "منشورة",
       "archived": "مؤرشفة",
       "draft": "مسودة"
+    },
+    "schedule": {
+      "upcoming": "قادمة",
+      "live": "جارية الآن",
+      "ended": "منتهية",
+      "unscheduled": "موعد غير محدد",
+      "nextMeeting": "اللقاء القادم"
     }
   },
   "commandPalette": {

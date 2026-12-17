@@ -196,8 +196,10 @@ describe('WEEKDAY_LABELS — Wednesday is spelled correctly', () => {
 
 // ── courseEnded: single-digit end_time hour ──────────────────────────────────
 
-describe('resolveCourseIsEnded — a single-digit end_time hour builds a valid ISO instant', () => {
+describe('resolveCourseIsEnded — a single-digit end_time hour reads as the same Amsterdam instant', () => {
   const END_DATE = '2026-07-25'
+  /** Amsterdam wall time of END_DATE (CEST, UTC+2) as a UTC instant: independent of the machine zone. */
+  const ams = (hms: string) => Date.parse(`${END_DATE}T${hms}+02:00`)
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -209,45 +211,37 @@ describe('resolveCourseIsEnded — a single-digit end_time hour builds a valid I
 
   const course = (end_time: string) => ({ status: 'published', end_date: END_DATE, end_time })
 
-  it('pads "9:00" to 09:00:59 — still live at 09:00:30', () => {
-    // Pre-fix this built '2026-07-25T9:00', which either fails to parse (course
-    // silently reads as not-ended) or parses as 09:00:00 with no :59 padding.
-    vi.setSystemTime(new Date(Date.parse(`${END_DATE}T09:00:30`)))
+  it('"9:00" is padded: still on at 08:59:59, ended at 09:00 (the end is exclusive)', () => {
+    vi.setSystemTime(new Date(ams('08:59:59')))
     expect(resolveCourseIsEnded(course('9:00'))).toBe(false)
-  })
-
-  it('pads "9:00" to 09:00:59 — ended at 09:01:00', () => {
-    vi.setSystemTime(new Date(Date.parse(`${END_DATE}T09:01:00`)))
+    vi.setSystemTime(new Date(ams('09:00:00')))
     expect(resolveCourseIsEnded(course('9:00'))).toBe(true)
     expect(resolveCourseComputedStatus(course('9:00'))).toBe('ended')
   })
 
   it('pads a single-digit hour that already carries seconds', () => {
-    vi.setSystemTime(new Date(Date.parse(`${END_DATE}T09:00:30`)))
+    vi.setSystemTime(new Date(ams('09:00:30')))
     expect(resolveCourseIsEnded(course('9:00:00'))).toBe(true)
     expect(resolveCourseIsEnded(course('9:01:00'))).toBe(false)
   })
 
   it('treats "9:00" and "09:00" as the very same instant', () => {
-    for (const ts of [
-      Date.parse(`${END_DATE}T08:59:59`),
-      Date.parse(`${END_DATE}T09:00:30`),
-      Date.parse(`${END_DATE}T09:00:59`),
-      Date.parse(`${END_DATE}T09:01:00`),
-    ]) {
+    for (const ts of [ams('08:59:59'), ams('09:00:00'), ams('09:00:59'), ams('09:01:00')]) {
       vi.setSystemTime(new Date(ts))
       expect(resolveCourseIsEnded(course('9:00'))).toBe(resolveCourseIsEnded(course('09:00')))
     }
   })
 
-  it('keeps the two-digit and malformed paths behaving exactly as before', () => {
-    vi.setSystemTime(new Date(Date.parse(`${END_DATE}T18:30:30`)))
-    expect(resolveCourseIsEnded(course('18:30'))).toBe(false)
-    expect(resolveCourseIsEnded(course('18:30:00'))).toBe(true)
+  it('two-digit and malformed times: a malformed time falls back to the end of the Amsterdam day', () => {
+    vi.setSystemTime(new Date(ams('18:30:30')))
+    expect(resolveCourseIsEnded(course('18:31'))).toBe(false)
+    expect(resolveCourseIsEnded(course('18:30'))).toBe(true)
     expect(resolveCourseIsEnded(course('18:30:00.000'))).toBe(true)
     expect(resolveCourseIsEnded(course('مساءً'))).toBe(false)
     expect(resolveCourseIsEnded(course('   '))).toBe(false)
-    vi.setSystemTime(new Date(Date.parse(`${END_DATE}T23:59:59`) + 1))
+    vi.setSystemTime(new Date(ams('23:59:59')))
+    expect(resolveCourseIsEnded(course('مساءً'))).toBe(false)
+    vi.setSystemTime(new Date(ams('23:59:59') + 1000))
     expect(resolveCourseIsEnded(course('مساءً'))).toBe(true)
   })
 })

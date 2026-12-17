@@ -1,3 +1,4 @@
+import { pickProgramScheduleFields } from '@/utils/programSchedule'
 import type { ClassAssignment, Course, Enrollment } from '@/types'
 import type { StudentClassAssignment, StudentListedCourse, StudentRegistrationRow } from '@/api/studentApi'
 import { normalizeRegistrationStatus } from './statusLabels'
@@ -59,6 +60,7 @@ function enrollmentFromRegistration(r: StudentRegistrationRow): Enrollment {
       is_ended: r.is_ended ?? undefined,
       computed_status: r.computed_status ?? undefined,
       lifecycle_status: r.lifecycle_status ?? undefined,
+      ...pickProgramScheduleFields(r),
       meeting_link: r.meeting_link ?? undefined,
       join_url: r.join_url ?? undefined,
       course_image: r.course_cover_url ?? undefined,
@@ -95,6 +97,7 @@ function enrollmentFromListedCourse(c: StudentListedCourse): Enrollment {
       is_ended: c.is_ended ?? undefined,
       computed_status: c.computed_status ?? undefined,
       lifecycle_status: c.lifecycle_status ?? undefined,
+      ...pickProgramScheduleFields(c),
       meeting_link: c.meeting_link ?? undefined,
       join_url: c.join_url ?? undefined,
       requires_placement_test: c.requires_placement_test,
@@ -187,6 +190,9 @@ export function mergeStudentEnrollments(
           is_ended: c.is_ended ?? prev.course.is_ended ?? undefined,
           computed_status: c.computed_status ?? prev.course.computed_status ?? undefined,
           lifecycle_status: c.lifecycle_status ?? prev.course.lifecycle_status ?? undefined,
+          // the schedule travels with the freshest row that carries it
+          ...pickProgramScheduleFields(prev.course),
+          ...pickProgramScheduleFields(c),
           meeting_link: c.meeting_link ?? prev.course.meeting_link ?? undefined,
           join_url: c.join_url ?? prev.course.join_url ?? undefined,
           image_url: c.cover_url ?? prev.course.image_url ?? undefined,

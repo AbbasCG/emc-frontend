@@ -242,6 +242,13 @@ export type TeachingCourseLms = {
   end_time?: string | null
   is_ended?: boolean | null
   computed_status?: string | null
+  /** The program schedule (resolveProgramSchedule): ISO UTC instants. */
+  schedule_status?: string | null
+  schedule_starts_at?: string | null
+  schedule_ends_at?: string | null
+  next_meeting_starts_at?: string | null
+  next_meeting_ends_at?: string | null
+  schedule_time_known?: boolean | null
   status_label_ar?: string | null
   track?: { id: number; title: string; name?: string } | null
   description?: string | null

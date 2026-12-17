@@ -1,3 +1,4 @@
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import CoverImage from '@/components/ui/CoverImage'
 import {
   ArrowLeft,
@@ -57,11 +58,9 @@ function formatScheduleLine(course: Course): string | null {
   return formattedDate
 }
 
-/** Course lifecycle end has passed, per the backend's centralized CourseComputedStatus —
- *  never re-derived from raw dates on the frontend. */
+/** The program is over: the shared schedule rule (resolveCourseIsEnded — the same as «دوراتي»'s tabs), or a completed lifecycle. */
 function isEndedByLifecycle(course: Course): boolean {
-  const c = course as Record<string, unknown>
-  return c.is_ended === true || c.computed_status === 'ended' || c.lifecycle_status === 'completed'
+  return resolveCourseIsEnded(course) || (course as Record<string, unknown>).lifecycle_status === 'completed'
 }
 
 function statusArabic(enrollment: Enrollment): string {

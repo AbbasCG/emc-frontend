@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { Link, useNavigate } from 'react-router'
 import type { CourseItem } from '@/services/coursesApi'
 import { formatEuroInteger } from '@/utils/currency'
-import { toLatinDigits } from '@/utils/publicDetailFormat'
+import { toLatinDigits, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import { useAuth } from '@/contexts/AuthContext'
 import { ENDED_COURSE_LABEL_AR } from '@/utils/courseEnded'
@@ -14,6 +14,14 @@ import {
   gatePublicEnrollClick,
 } from '@/utils/publicEnrollAuth'
 import { programPublicPath, sectionOfProgram } from '@/utils/programLinks'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import {
+  formatProgramScheduleDate,
+  formatProgramScheduleTime,
+  PROGRAM_SCHEDULE_LABEL_AR,
+  programScheduleMoment,
+  resolveProgramSchedule,
+} from '@/utils/programSchedule'
 
 type CourseCardProps = {
   course: CourseItem
@@ -44,16 +52,27 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
 
   const priceLabel = course.is_free ? 'مجاناً' : toLatinDigits(formatEuroInteger(course.price, 'ar'))
 
-  // seats_count from the API means REMAINING seats (cards have always rendered
-  // «registrations / seats_count متبقٍ») — full is when none remain, never when
-  // registrations exceed it.
-  const seatsFull = !course.is_ended && course.seats_count != null && course.seats_count <= 0
-  const registerDisabled = course.is_ended || seatsFull
+  // When: the shared schedule (programSchedule), re-read on this clock — the badge only, never the register button.
+  const nowMs = useScheduleNow()
+  const schedule = resolveProgramSchedule(course, nowMs)
+  const isEnded = schedule.status === 'ended'
+  const moment = programScheduleMoment(schedule)
+
+  // Whether one can register: the server's registration fields (registration_open already closes an ended program; an older API
+  // without it: its is_ended word) and the seats. seats_count from the API means REMAINING seats — full is when none remain.
+  const registrationClosed = course.registration_open === false || (course.registration_open == null && course.is_ended)
+  const seatsFull = !registrationClosed && course.seats_count != null && course.seats_count <= 0
+  const registerDisabled = registrationClosed || seatsFull
 
   // §1.3 — a paid product never shows a start date. Enrollment is open, and the
   // only urgency is the real remaining-seat count (hidden when the API omits it).
-  const enrollmentOpen = !course.is_ended && !seatsFull
+  const enrollmentOpen = !registerDisabled
   const seatsUrgency = enrollmentOpen ? seatsLine(course.seats_count) : null
+  // a free program says when (Amsterdam): its start while coming, its next meeting while running; the date only when no time is known
+  const whenLabel =
+    course.is_free && moment && !isEnded
+      ? `${formatProgramScheduleDate(moment.at, 'ar')}${moment.showTime ? ` · ${formatProgramScheduleTime(moment.at)} ${WORKSHOP_TZ_LABEL}` : ''}`
+      : null
 
   const metaParts: string[] = [
     `مع ${course.trainer.name}`,
@@ -81,20 +100,28 @@ function CourseCard({ course, index = 0 }: CourseCardProps) {
               className="emc-page-clip-sm"
               imgClassName="transition-transform duration-300 ease-emc-out group-hover:scale-[1.03]"
             />
-            {(seatsFull || course.is_ended) && (
-              <p className="rounded-lg bg-night/80 px-2 py-1 text-center text-xs font-black text-white">
-                {course.is_ended ? ENDED_COURSE_LABEL_AR : 'اكتملت المقاعد'}
+            {(seatsFull || isEnded) && (
+              <p data-testid="course-card-status" className="rounded-lg bg-night/80 px-2 py-1 text-center text-xs font-black text-white">
+                {isEnded ? ENDED_COURSE_LABEL_AR : 'اكتملت المقاعد'}
               </p>
             )}
           </div>
 
           {/* Content column title + one calm meta line */}
           <div className="flex min-w-0 flex-1 flex-col justify-center">
-            {enrollmentOpen && (
+            {(enrollmentOpen || schedule.status === 'live' || schedule.status === 'upcoming') && (
               <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold">
-                <span className="rounded-full border border-line px-2.5 py-0.5 text-ocean">
-                  {OPEN_ENROLLMENT_LABEL}
-                </span>
+                {schedule.status === 'live' || schedule.status === 'upcoming' ? (
+                  <span data-testid="course-card-schedule" data-status={schedule.status} className={schedule.status === 'live' ? 'text-success' : 'text-ink-400'}>
+                    {PROGRAM_SCHEDULE_LABEL_AR[schedule.status]}
+                    {whenLabel ? ` · ${whenLabel}` : ''}
+                  </span>
+                ) : null}
+                {enrollmentOpen && (
+                  <span className="rounded-full border border-line px-2.5 py-0.5 text-ocean">
+                    {OPEN_ENROLLMENT_LABEL}
+                  </span>
+                )}
                 {seatsUrgency && <span className="text-ink-400">{seatsUrgency}</span>}
               </p>
             )}

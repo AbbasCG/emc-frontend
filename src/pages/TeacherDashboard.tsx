@@ -1,3 +1,4 @@
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import CoverImage from '@/components/ui/CoverImage'
 import {
   AlertCircle,
@@ -613,7 +614,7 @@ export default function TeacherDashboard() {
           .sort((a, b) => (a.starts_at ?? '') < (b.starts_at ?? '') ? -1 : 1)[0] ?? null
 
         const st = String(c.status ?? '').toLowerCase()
-        const isCompleted = st.includes('complet') || c.is_ended === true
+        const isCompleted = st.includes('complet') || resolveCourseIsEnded(c)
 
         return { course: c, hasLive, hasToday, hasTomorrow, pendingCount, nextSession, isCompleted }
       })
@@ -640,7 +641,7 @@ export default function TeacherDashboard() {
   // ── Derived KPI values ──────────────────────────────────────────────────
   const activeCourseCount = courses.filter((c) => {
     const st = String(c.status ?? '').toLowerCase()
-    return !st.includes('complet') && !c.is_ended
+    return !st.includes('complet') && !resolveCourseIsEnded(c)
   }).length
   const studentsCount = dashStats?.studentsCount ?? 0
   const submissionsPending = dashStats?.submissionsPending ?? 0

@@ -13,6 +13,7 @@ import { resolveCertificateAvailability } from '@/utils/programCertificateAvaila
 import { workshopPriceLabel } from './workshopPrice'
 import PremiumSnapshot from '@/components/public/course-detail/premium/PremiumSnapshot'
 import type { MetricWidget } from '@/components/public/course-detail/CourseDetailMetricsDashboard'
+import type { ProgramScheduleStatus } from '@/utils/programSchedule'
 
 const PAGE_TOP = 'pt-[calc(4rem+1rem)] sm:pt-[calc(4.25rem+1.25rem)]'
 const STICKY_TOP = 'lg:top-[calc(4.25rem+0.75rem)]'
@@ -73,6 +74,8 @@ export type WorkshopDetailViewProps = {
   workshop: PublicWorkshop
   coverUrl: string
   isEnded: boolean
+  /** The shared schedule status (programSchedule): a running workshop says «جارية الآن». */
+  scheduleStatus?: ProgramScheduleStatus
   registrationOpen: boolean
   seatsFull: boolean
   /** The enroll action (hero «lg», sidebar «sm»): the public page's live CTA, or the preview's disabled one. */
@@ -97,6 +100,7 @@ export default function WorkshopDetailView({
   workshop,
   coverUrl,
   isEnded,
+  scheduleStatus,
   registrationOpen,
   seatsFull,
   renderCta,
@@ -214,6 +218,11 @@ export default function WorkshopDetailView({
               {isEnded ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/45 bg-rose-500/22 px-3 py-1 text-[11px] font-black text-white">
                   {t('workshopDetailsPage.statusEnded')}
+                </span>
+              ) : scheduleStatus === 'live' ? (
+                <span data-testid="workshop-detail-live" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/45 bg-emerald-300/22 px-3 py-1 text-[11px] font-black text-white">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-100" />
+                  {t('shared.schedule.live')}
                 </span>
               ) : registrationOpen && !seatsFull ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/45 bg-emerald-300/22 px-3 py-1 text-[11px] font-black text-white">

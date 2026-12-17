@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import CoursesHero from './CoursesHero'
 import FilterBar from './FilterBar'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { DEFAULT_PROGRAM_SORT, matchesProgramTiming, normalizeProgramTiming, resolveProgramSchedule, sortProgramsBySchedule } from '@/utils/programSchedule'
 import CoursesGrid from './CoursesGrid'
 import LearningPathsTeaserSection from './LearningPathsTeaserSection'
 import WorkshopSpotlight from './WorkshopSpotlight'
@@ -33,6 +35,7 @@ export default function CoursesPage() {
   const workshopsLoading = workshopsQ.loading
 
   const loadError = coursesQ.error != null
+  const nowMs = useScheduleNow()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('all')
@@ -41,7 +44,7 @@ export default function CoursesPage() {
   const [activeLevel, setActiveLevel] = useState<string>('all')
   const [activeProgramType, setActiveProgramType] = useState('all')
   const [activeAvailability, setActiveAvailability] = useState('all')
-  const [sortBy, setSortBy] = useState('newest')
+  const [sortBy, setSortBy] = useState(DEFAULT_PROGRAM_SORT)
 
   const resetFilters = useCallback(() => {
     setSearchQuery('')
@@ -51,7 +54,7 @@ export default function CoursesPage() {
     setActiveLevel('all')
     setActiveProgramType('all')
     setActiveAvailability('all')
-    setSortBy('newest')
+    setSortBy(DEFAULT_PROGRAM_SORT)
   }, [])
 
   const categoryOptions = useMemo(() => {
@@ -157,57 +160,37 @@ export default function CoursesPage() {
       result = result.filter((c) => c.catalog_type === activeProgramType)
     }
 
-    if (activeAvailability === 'ended') {
-      result = result.filter((c) => c.is_ended)
-    } else if (activeAvailability === 'active') {
-      result = result.filter((c) => !c.is_ended)
-    }
+    // one status for the filter, the order and every card (programSchedule, on this page's clock)
+    const ended = new Set(result.filter((c) => resolveProgramSchedule(c, nowMs).status === 'ended').map((c) => c.id))
+    const timing = normalizeProgramTiming(activeAvailability)
+    if (timing !== 'all') result = result.filter((c) => matchesProgramTiming(resolveProgramSchedule(c, nowMs), timing))
 
+    // Explicit sorts keep the ended ones last; the default «حسب الموعد» is the shared schedule order on the WHOLE list.
+    const endedLast = (a: CourseItem, b: CourseItem) => Number(ended.has(a.id)) - Number(ended.has(b.id))
     switch (sortBy) {
       case 'popular':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return b.registrations_count - a.registrations_count
-        })
+        result.sort((a, b) => endedLast(a, b) || b.registrations_count - a.registrations_count)
         break
       case 'newest':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return b.id - a.id
-        })
+        result.sort((a, b) => endedLast(a, b) || b.id - a.id)
         break
       case 'price_low':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return a.price - b.price
-        })
+        result.sort((a, b) => endedLast(a, b) || a.price - b.price)
         break
       case 'price_high':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return b.price - a.price
-        })
+        result.sort((a, b) => endedLast(a, b) || b.price - a.price)
         break
       case 'duration':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return a.duration_weeks - b.duration_weeks
-        })
+        result.sort((a, b) => endedLast(a, b) || a.duration_weeks - b.duration_weeks)
         break
-      case 'soonest': {
-        const ts = (x: CourseItem) => (x.start_date ? new Date(x.start_date).getTime() : Number.POSITIVE_INFINITY)
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return ts(a) - ts(b)
-        })
+      case 'soonest':
+        result = sortProgramsBySchedule(result, nowMs, 'upcoming')
         break
-      }
       case 'name_az':
-        result.sort((a, b) => {
-          if (a.is_ended !== b.is_ended) return a.is_ended ? 1 : -1
-          return a.title.localeCompare(b.title, lang)
-        })
+        result.sort((a, b) => endedLast(a, b) || a.title.localeCompare(b.title, lang))
         break
+      default:
+        result = sortProgramsBySchedule(result, nowMs, timing === 'upcoming' ? 'upcoming' : 'all')
     }
 
     return result
@@ -222,6 +205,7 @@ export default function CoursesPage() {
     activeAvailability,
     sortBy,
     lang,
+    nowMs,
   ])
 
   return (

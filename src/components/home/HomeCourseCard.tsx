@@ -17,27 +17,28 @@ import { formatPrice } from '../../utils/course'
 import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import CoverImage from '@/components/ui/CoverImage'
-import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { resolveCourseSeatMetrics } from '@/utils/courseDetailPageData'
-import { toLatinDigits } from '@/utils/publicDetailFormat'
+import { toLatinDigits, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
 import { useLanguage } from '@/i18n/useLanguage'
 import { staggerItem } from '@/utils/animations'
-import { useNow } from '@/hooks/useNow'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import {
+  formatProgramScheduleDate,
+  formatProgramScheduleTime,
+  programScheduleMoment,
+  resolveProgramSchedule,
+  type ProgramScheduleMoment,
+} from '@/utils/programSchedule'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
 type Props = { course: Course; index?: number }
 
-function formatArabicDate(dateStr?: string | null, lang = 'ar'): string | null {
-  if (!dateStr) return null
-  try {
-    const d = new Date(dateStr)
-    if (isNaN(d.getTime())) return null
-    const locale = lang === 'nl' ? 'nl-NL' : lang === 'en' ? 'en-US' : 'ar-EG'
-    return d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
-  } catch {
-    return null
-  }
+/** The card's date (Amsterdam calendar date, never UTC midnight) with its Amsterdam time when known. */
+function formatMomentLabel(moment: ProgramScheduleMoment | null, lang: string): string | null {
+  if (!moment) return null
+  const date = formatProgramScheduleDate(moment.at, lang)
+  return moment.showTime ? `${date} · ${formatProgramScheduleTime(moment.at)} ${WORKSHOP_TZ_LABEL}` : date
 }
 
 function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 'path' | 'course'; label: string; badgeCls: string; isFree: boolean } {
@@ -113,7 +114,7 @@ function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'cours
 function HomeCourseCard({ course }: Props) {
   const { t } = useTranslation()
   const { lang } = useLanguage()
-  const nowMs = useNow()
+  const nowMs = useScheduleNow()
   const rawImg =
     course.course_image ||
     course.image_url ||
@@ -131,19 +132,17 @@ function HomeCourseCard({ course }: Props) {
   const hours = course.training_hours ? Math.round(Number(course.training_hours)) : null
 
   const isWorkshop = course.program_type === 'workshop' || Boolean((course as Record<string, unknown>).is_workshop)
-  const isEnded =
-    resolveCourseIsEnded(course) ||
-    Boolean(
-      isWorkshop &&
-        course.start_date &&
-        Date.parse(course.start_date) + 24 * 60 * 60 * 1000 < nowMs,
-    )
+  // one status for the badge and the order of the section (programSchedule), re-read on this clock
+  const schedule = resolveProgramSchedule(course, nowMs)
+  const isEnded = schedule.status === 'ended'
+  const isLive = schedule.status === 'live'
+  const moment = programScheduleMoment(schedule)
   // the address of its kind (a one-session workshop too), the same one that is copied and shared
   const detailHref = publicProgramPath(isWorkshop ? 'workshops' : publicSectionOf(course), course.slug)
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course, t)
-  const formattedDate = formatArabicDate(course.start_date, lang)
+  const formattedDate = formatMomentLabel(moment, lang)
   const outcomeHook = resolveOutcomeHook(course, t)
   const levelText = resolveLevelText(course, tier.kind, t)
 
@@ -178,6 +177,12 @@ function HomeCourseCard({ course }: Props) {
             {isEnded ? (
               <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
                 {t('home.card.ended')}
+              </span>
+            ) : isLive ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                <Calendar size={11} className="text-emerald-600" />
+                <span>{t('shared.schedule.live')}</span>
+                {formattedDate ? <span className="font-semibold">· {t('shared.schedule.nextMeeting')}: {formattedDate}</span> : null}
               </span>
             ) : formattedDate ? (
               <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">

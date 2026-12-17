@@ -6,7 +6,8 @@ import { PlatformMark } from '@/components/marketingContent/ContentBits'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { LINK_UNAVAILABLE_LABEL, materialDateLabel, registrationTone, TYPE_LABEL } from './materialFormat'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { LINK_UNAVAILABLE_LABEL, materialDateLabel, materialScheduleLabel, registrationTone, TYPE_LABEL } from './materialFormat'
 
 export type MaterialsView = 'grid' | 'list'
 
@@ -113,6 +114,8 @@ function Links({ item }: { item: MaterialItem }) {
 export default function MaterialListItem({ item, onOpen, view = 'grid' }: Props) {
   const typeLabel = TYPE_LABEL[item.type] ?? item.type_label
   const grid = view === 'grid'
+  const nowMs = useScheduleNow()
+  const scheduleLabel = materialScheduleLabel(item, nowMs)
 
   return (
     <li
@@ -147,6 +150,7 @@ export default function MaterialListItem({ item, onOpen, view = 'grid' }: Props)
           <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-slate-500">
             <CalendarDays className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0">{materialDateLabel(item.date)}</span>
+            {scheduleLabel ? <span data-testid="material-schedule-status" className="shrink-0 text-slate-400">· {scheduleLabel}</span> : null}
           </p>
         </div>
         {!grid && <ChevronLeft className="mt-1 size-5 shrink-0 text-slate-300 transition-colors group-hover:text-customBlue md:hidden" aria-hidden />}

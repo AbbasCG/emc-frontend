@@ -1,3 +1,4 @@
+import { PROGRAM_SCHEDULE_LABEL_AR, resolveProgramSchedule } from '@/utils/programSchedule'
 import { materialPreviewHref, type MaterialItem, type MaterialType, type RegistrationState } from '@/api/marketingMaterialsApi'
 import { formatEnglishPercent } from '@/utils/formatEnglishNumber'
 
@@ -40,6 +41,15 @@ export function materialDateLabel(date: MaterialItem['date']): string {
   const end = date.end_date && date.end_date.slice(0, 10) !== (date.start_date ?? '').slice(0, 10) ? formatCalendarDay(date.end_date) : null
 
   return [start, end ? `حتى ${end}` : null, time].filter(Boolean).join(' · ')
+}
+
+/**
+ * «جارية الآن» / «قادمة» / «منتهية» / «موعد غير محدد» from the server's schedule fields re-read on this clock (programSchedule); null
+ * with an older API (no schedule fields: the date line alone speaks).
+ */
+export function materialScheduleLabel(item: Pick<MaterialItem, 'schedule_status'> & object, nowMs: number): string | null {
+  if (!item.schedule_status) return null
+  return PROGRAM_SCHEDULE_LABEL_AR[resolveProgramSchedule(item, nowMs).status]
 }
 
 /** Token classes of the registration-state chip (text never relies on colour alone: the label says it). */

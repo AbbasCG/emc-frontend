@@ -2184,6 +2184,13 @@
       "published": "Published",
       "archived": "Archived",
       "draft": "Draft"
+    },
+    "schedule": {
+      "upcoming": "Upcoming",
+      "live": "Live now",
+      "ended": "Ended",
+      "unscheduled": "Date to be announced",
+      "nextMeeting": "Next meeting"
     }
   },
   "commandPalette": {

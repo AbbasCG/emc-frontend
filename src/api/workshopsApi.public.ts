@@ -3,6 +3,7 @@ import { rememberViaWindowFrom } from '@/utils/registrationSource'
 import { unwrapData } from '@/api/unwrap'
 import { normalizePublicCertificateName } from '@/utils/programCertificateAvailability'
 import { toProgramJoinPath } from '@/utils/programJoinPath'
+import { pickProgramScheduleFields, type ProgramScheduleFields } from '@/utils/programSchedule'
 
 const silent = { skipErrorToast: true as const }
 
@@ -43,7 +44,7 @@ export type PublicWorkshop = {
   is_ended?: boolean | null
   computed_status?: string | null
   status_label_ar?: string | null
-}
+} & ProgramScheduleFields
 
 export type WorkshopsQuery = {
   page?: number
@@ -58,6 +59,10 @@ export type WorkshopsQuery = {
   price_type?: 'all' | 'free' | 'paid'
   /** 'workshop': the legacy workshop rows only (finance manual payments); one-session programs left out on the server. */
   program_type?: 'workshop'
+  /** upcoming (with the live ones) | live | ended | unscheduled: the same rule as the badge (server-side, before paging). */
+  timing?: 'upcoming' | 'live' | 'ended' | 'unscheduled'
+  /** 'latest' = the old order; omitted = the schedule order. */
+  sort?: 'latest'
 }
 
 export type WorkshopsPageResult = {
@@ -171,6 +176,7 @@ export function normalizeWorkshopRow(raw: unknown): PublicWorkshop | null {
       o.registration_url,
       o.external_url,
     ),
+    ...pickProgramScheduleFields(o),
   }
 }
 
@@ -224,6 +230,8 @@ export async function fetchPublicWorkshopsPage(q: WorkshopsQuery = {}): Promise<
   if (q.date_to?.trim()) params.date_to = q.date_to.trim()
   if (q.price_type && q.price_type !== 'all') params.price_type = q.price_type
   if (q.program_type) params.program_type = q.program_type
+  if (q.timing) params.timing = q.timing
+  if (q.sort) params.sort = q.sort
 
   try {
     const res = await apiClient.get<unknown>('/workshops', { ...silent, params })

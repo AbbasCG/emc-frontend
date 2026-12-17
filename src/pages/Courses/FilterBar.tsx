@@ -1,5 +1,6 @@
 import { memo, Fragment, type ReactNode } from 'react'
 import { ChevronDown, AlertCircle, Search, X } from 'lucide-react'
+import { DEFAULT_PROGRAM_SORT } from '@/utils/programSchedule'
 
 type SelectOption = { value: string; label: string }
 
@@ -71,13 +72,16 @@ const priceFilters = [
   { value: 'paid', label: 'مدفوع' },
 ]
 
+/** The status filter: the shared schedule timing (programSchedule): «القادمة» takes the running ones too. */
 const availabilityFilters = [
   { value: 'all', label: 'الحالة' },
-  { value: 'active', label: 'متاحة' },
-  { value: 'ended', label: 'انتهت' },
+  { value: 'upcoming', label: 'القادمة' },
+  { value: 'live', label: 'جارية الآن' },
+  { value: 'ended', label: 'منتهية' },
 ]
 
 const sortOptions = [
+  { value: DEFAULT_PROGRAM_SORT, label: 'حسب الموعد' },
   { value: 'popular', label: 'الأكثر تسجيلاً' },
   { value: 'newest', label: 'الأحدث إضافة' },
   { value: 'soonest', label: 'الأقرب انطلاقاً' },
@@ -189,7 +193,7 @@ function FilterBar({
     (activeLanguage !== undefined && activeLanguage !== 'all') ||
     (activeInstructor !== undefined && activeInstructor !== 'all') ||
     Boolean(search && search.trim()) ||
-    sortBy !== 'popular'
+    sortBy !== DEFAULT_PROGRAM_SORT
 
   function resetAll() {
     if (onResetAll) {
@@ -205,7 +209,7 @@ function FilterBar({
     onLanguageChange?.('all')
     onInstructorChange?.('all')
     onSearchChange?.('')
-    onSortChange('popular')
+    onSortChange(DEFAULT_PROGRAM_SORT)
   }
 
   const selects: Array<{ key: string; node: ReactNode }> = [
@@ -263,7 +267,7 @@ function FilterBar({
   selects.push({
     key: 'sort',
     node: (
-      <TextSelect label="ترتيب النتائج" value={sortBy} options={sortOptions} onChange={onSortChange} defaultValue="popular" />
+      <TextSelect label="ترتيب النتائج" value={sortBy} options={sortOptions} onChange={onSortChange} defaultValue={DEFAULT_PROGRAM_SORT} />
     ),
   })
 

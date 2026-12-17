@@ -10,6 +10,8 @@ import Skeleton from '@/components/ui/Skeleton'
 import WorkshopListCard from './WorkshopListCard'
 import WorkshopsFilterBar, { type FilterOption, type WorkshopTiming } from './WorkshopsFilterBar'
 import { fetchPublicWorkshopsPage, type PublicWorkshop } from '@/api/workshopsApi.public'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { matchesProgramTiming, resolveProgramSchedule, sortProgramsBySchedule, type ProgramTiming } from '@/utils/programSchedule'
 
 const PER_PAGE = 200 // load all, filter client-side
 
@@ -23,36 +25,14 @@ function workshopMode(w: PublicWorkshop): WorkshopMode {
   return 'offline'
 }
 
-/** Past = the same rule as the card's «منتهية» badge (WorkshopListCard): the server says it ended, or its end date has passed. */
-function isPastWorkshop(w: PublicWorkshop, nowMs: number = Date.now()): boolean {
-  return Boolean(
-    w.is_ended === true ||
-      String(w.computed_status ?? '').toLowerCase() === 'ended' ||
-      (w.end_date && new Date(w.end_date).getTime() < nowMs),
-  )
-}
-
-/** A sortable start key: 'YYYY-MM-DD HH:MM' with the hour padded ('9:00' → '09:00'); empty without a start date. */
-function startKey(w: PublicWorkshop): string {
-  if (!w.start_date) return ''
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(w.start_time ?? '').trim())
-  return m ? `${w.start_date} ${m[1].padStart(2, '0')}:${m[2]}` : w.start_date
-}
-
-/** Upcoming before past; upcoming by nearest start, past by most recent start; no date last within its group. */
-function compareWorkshops(a: PublicWorkshop, b: PublicWorkshop): number {
-  const pa = isPastWorkshop(a)
-  const pb = isPastWorkshop(b)
-  if (pa !== pb) return pa ? 1 : -1
-  const ka = startKey(a)
-  const kb = startKey(b)
-  if (!ka || !kb) return ka ? -1 : kb ? 1 : 0
-  return pa ? kb.localeCompare(ka) : ka.localeCompare(kb)
-}
+/** The timing tab → the shared timing filter: «القادمة» takes the live ones too, «السابقة» = ended. */
+const TAB_TIMING: Record<WorkshopTiming, ProgramTiming> = { all: 'all', upcoming: 'upcoming', past: 'ended' }
 
 export default function WorkshopsPage() {
   const { t } = useTranslation()
   const { dir } = useLanguage()
+  // one clock for the tabs, their counts, the order and every card's badge (they always agree; a page left open flips on time)
+  const nowMs = useScheduleNow()
   const [allWorkshops, setAllWorkshops] = useState<PublicWorkshop[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -135,15 +115,17 @@ export default function WorkshopsPage() {
   }, [allWorkshops, search, instructorFilter, modeFilter, priceFilter])
 
   const timingCounts = useMemo<Record<WorkshopTiming, number>>(() => {
-    const past = matching.filter((w) => isPastWorkshop(w)).length
-    return { all: matching.length, upcoming: matching.length - past, past }
-  }, [matching])
+    const schedules = matching.map((w) => resolveProgramSchedule(w, nowMs))
+    const count = (tab: WorkshopTiming) => schedules.filter((s) => matchesProgramTiming(s, TAB_TIMING[tab])).length
+    return { all: matching.length, upcoming: count('upcoming'), past: count('past') }
+  }, [matching, nowMs])
 
-  // Upcoming first (nearest date first), then the past ones (most recent first).
+  // The WHOLE filtered list in schedule order before the client paging: «الكل» live → upcoming (nearest) → ended (latest) → no date;
+  // «القادمة» nearest first; «السابقة» the most recent first.
   const filtered = useMemo(() => {
-    const rows = timing === 'all' ? matching : matching.filter((w) => isPastWorkshop(w) === (timing === 'past'))
-    return [...rows].sort(compareWorkshops)
-  }, [matching, timing])
+    const rows = timing === 'all' ? matching : matching.filter((w) => matchesProgramTiming(resolveProgramSchedule(w, nowMs), TAB_TIMING[timing]))
+    return sortProgramsBySchedule(rows, nowMs, timing === 'upcoming' ? 'upcoming' : 'all')
+  }, [matching, timing, nowMs])
 
   // Reset page on filter change — done during render (react.dev "adjusting state when a
   // prop changes") so no stale page is painted before the reset lands.
@@ -290,7 +272,7 @@ export default function WorkshopsPage() {
           <>
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {pageRows.map((w, i) => (
-                <WorkshopListCard key={w.id} workshop={w} index={i} />
+                <WorkshopListCard key={w.id} workshop={w} index={i} nowMs={nowMs} />
               ))}
             </div>
 

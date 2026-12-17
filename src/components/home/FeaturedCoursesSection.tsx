@@ -10,6 +10,7 @@ import type { Course } from '../../types'
 import { extractCoursesList, fetchCoursesFromApi } from '../../api/coursesApi.public'
 import apiClient from '@/api/axios'
 import { sortFeaturedPrograms } from '@/utils/featuredPrograms'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { staggerContainer } from '@/utils/animations'
 
 type TierTabId = 'all' | 'workshops' | 'courses' | 'paths'
@@ -138,6 +139,7 @@ export default function FeaturedCoursesSection() {
   const [courses, setCourses] = useState<Course[]>([])
   const [activeTier, setActiveTier] = useState<TierTabId>('all')
   const [loading, setLoading] = useState(true)
+  const nowMs = useScheduleNow()
 
   useEffect(() => {
     let active = true
@@ -167,12 +169,12 @@ export default function FeaturedCoursesSection() {
     }
   }, [courses])
 
-  // Filter by active tier, then apply enterprise ranking (upcoming first, newest, ended last)
+  // Filter by active tier, then the shared schedule order on the whole list (live, upcoming nearest, ended latest, no date), then slice
   const displayedCourses = useMemo(() => {
     const filtered = courses.filter((c) => matchTier(c, activeTier))
-    const sorted = sortFeaturedPrograms(filtered)
+    const sorted = sortFeaturedPrograms(filtered, nowMs)
     return sorted.slice(0, 8)
-  }, [courses, activeTier])
+  }, [courses, activeTier, nowMs])
 
   return (
     <section

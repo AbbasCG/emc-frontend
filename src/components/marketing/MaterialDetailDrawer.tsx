@@ -1,3 +1,4 @@
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import axios from 'axios'
@@ -16,7 +17,7 @@ import RegistrationSourceReport from './RegistrationSourceReport'
 import MaterialImageSection from './MaterialImageSection'
 import MaterialLinksSection from './MaterialLinksSection'
 import MaterialPresenterSection from './MaterialPresenterSection'
-import { materialDateLabel, registrationTone, TYPE_LABEL } from './materialFormat'
+import { materialDateLabel, materialScheduleLabel, registrationTone, TYPE_LABEL } from './materialFormat'
 
 type Props = {
   target: { type: MaterialType; id: number }
@@ -48,6 +49,8 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
   const [abilities, setAbilities] = useState<MaterialAbilities | null>(fallbackAbilities)
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const nowMs = useScheduleNow()
+  const scheduleLabel = item ? materialScheduleLabel(item, nowMs) : null
 
   useEffect(() => {
     let alive = true
@@ -127,6 +130,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
             <span className="inline-flex items-center gap-1">
               <CalendarDays className="size-3.5 text-customBlue" aria-hidden />
               {materialDateLabel(item.date)}
+              {scheduleLabel ? <span className="text-slate-400">· {scheduleLabel}</span> : null}
             </span>
             <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black ${registrationTone(item.registration?.state ?? 'none')}`}>
               {item.registration?.label || 'لا يوجد تسجيل عام'}

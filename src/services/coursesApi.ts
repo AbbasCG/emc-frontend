@@ -3,6 +3,7 @@ import { fetchCoursesFromApi } from '@/api/coursesApi.public'
 import { unwrapData } from '@/api/unwrap'
 import type { Course } from '@/types'
 import { mapApiCourseToCourseItem } from '@/utils/mapApiCourseToCourseItem'
+import { pickProgramScheduleFields, type ProgramScheduleFields } from '@/utils/programSchedule'
 import { EMC_COURSE_COVER_PLACEHOLDER, resolveCourseCardImageUrl, resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
 
 /** Local UI fixtures are impossible in production even if an environment variable is misconfigured. */
@@ -57,10 +58,15 @@ export type CourseItem = {
   start_time: string | null
   language: string | null
   program_kind_raw: string | null
-  /** True when course is published but its end_date has passed */
+  /** The server's ended word at load time (resolveCourseIsEnded); the live status is resolveProgramSchedule(item, now). */
   is_ended: boolean
+  /** Last day / time (Amsterdam wall time): the schedule fallback for an API without the schedule fields. */
+  end_date?: string | null
+  end_time?: string | null
+  /** The server's registration decision (it already closes an ended program); null = not sent. Registration never follows the badge. */
+  registration_open?: boolean | null
   progress?: number
-}
+} & ProgramScheduleFields
 
 export type TrackItem = {
   id: number
@@ -94,7 +100,9 @@ export type WorkshopItem = {
   /** Cover (image_url) and the smaller card cover (image_card_url), already absolute; null → placeholder. */
   cover_image?: string | null
   cover_image_card?: string | null
-}
+  end_date?: string | null
+  end_time?: string | null
+} & ProgramScheduleFields
 
 export type FetchCoursesParams = {
   category?: string
@@ -248,7 +256,8 @@ export async function fetchUpcomingWorkshops() {
     await new Promise<void>((r) => setTimeout(r, 300))
     return { data: mockWorkshops }
   }
-  const response = await apiClient.get('/workshops', { skipErrorToast: true })
+  // the coming ones (running included), nearest first: the server filters and orders the whole set before paging
+  const response = await apiClient.get('/workshops', { skipErrorToast: true, params: { timing: 'upcoming' } })
     const rows = unwrapData<Record<string, unknown>[]>(response.data)
     const data: WorkshopItem[] = (rows ?? [])
       .filter((w): w is Record<string, unknown> => Boolean(w?.id && w?.slug && w?.title))
@@ -287,6 +296,9 @@ export async function fetchUpcomingWorkshops() {
         program_type: typeof w.program_type === 'string' ? w.program_type : null,
         cover_image: resolveCourseCoverImageUrl(w as Course),
         cover_image_card: resolveCourseCardImageUrl(w),
+        end_date: typeof w.end_date === 'string' ? w.end_date : null,
+        end_time: typeof w.end_time === 'string' ? w.end_time : null,
+        ...pickProgramScheduleFields(w),
       }))
   return { data }
 }
