@@ -26,6 +26,7 @@ import {
 } from '@/utils/publicEnrollAuth'
 import PublicMobileEnrollBar from '@/components/public/detail/PublicMobileEnrollBar'
 import WorkshopDetailView from '@/components/public/workshop-detail/WorkshopDetailView'
+import PublicPageJoinPanel from '@/components/programJoin/PublicPageJoinPanel'
 import { workshopPriceLabel } from '@/components/public/workshop-detail/workshopPrice'
 import { useNow } from '@/hooks/useNow'
 
@@ -306,6 +307,7 @@ export default function WorkshopDetailsPage() {
       renderCta={renderCta}
       onShare={() => void handleShare()}
       enrollRef={enrollRef}
+      joinPanel={<PublicPageJoinPanel slug={w.course_slug} />}
       seo={
         <PublicSeo
           title={w.title}

@@ -83,6 +83,8 @@ export type WorkshopDetailViewProps = {
   seo?: ReactNode
   /** The mobile floating enroll bar, last in <main>. */
   mobileBar?: ReactNode
+  /** «انضم الآن» of a registered participant, at the top of the light content area (the public page; never the preview). */
+  joinPanel?: ReactNode
 }
 
 /**
@@ -101,6 +103,7 @@ export default function WorkshopDetailView({
   enrollRef,
   seo,
   mobileBar,
+  joinPanel,
 }: WorkshopDetailViewProps) {
   const { t } = useTranslation()
   const { lang, dir } = useLanguage()
@@ -285,6 +288,8 @@ export default function WorkshopDetailView({
 
       {/* ── LIGHT CONTENT AREA ── */}
       <div className="bg-gradient-to-b from-[rgb(240,244,248)] to-slate-50">
+
+        {joinPanel}
 
         {/* ── SECTION 2: Metrics snapshot (same as PremiumSnapshot in CourseDetails) ── */}
         <PremiumSnapshot items={metrics} />

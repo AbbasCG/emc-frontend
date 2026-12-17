@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import PublicSeo from '@/components/public/PublicSeo'
 import { CourseJsonLd } from '@/components/public/JsonLd'
 import CourseDetailView from '@/components/public/course-detail/CourseDetailView'
+import PublicPageJoinPanel from '@/components/programJoin/PublicPageJoinPanel'
 import { resolveCourseEnrollCta } from '@/utils/publicCourseDetailCta'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { hasEnrollIntentHost, setEnrollIntent } from '@/lib/enrollIntent'
@@ -411,12 +412,16 @@ export default function CourseDetails() {
         </>
       }
       banner={
-        justEnrolled ? (
-          <div className="flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
-            <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-            {t('courseDetailsPage.justEnrolledBanner')}
-          </div>
-        ) : null
+        <>
+          {justEnrolled ? (
+            <div className="flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
+              <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+              {t('courseDetailsPage.justEnrolledBanner')}
+            </div>
+          ) : null}
+          {/* «انضم الآن» for a registered participant: the same join as /programs/{slug} (nothing for a visitor) */}
+          <PublicPageJoinPanel slug={settledCourse?.slug} />
+        </>
       }
       afterBody={
         <>
