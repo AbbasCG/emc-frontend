@@ -251,7 +251,8 @@ export default function ProfilePage() {
   async function onUploadAvatar(file: File) {
     const next = await uploadProfileAvatar(file)
     setProfile(next)
-    await refreshUser()
+    // the photo is saved at this point; a failed session refresh must not be reported as a failed upload
+    void refreshUser()
   }
 
   async function onRemoveAvatar() {

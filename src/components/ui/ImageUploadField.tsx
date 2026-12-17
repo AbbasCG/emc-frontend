@@ -15,6 +15,7 @@ import {
   type ImageUploadKind,
 } from '@/utils/imageUploadSpecs'
 import { compressImage, isCompressibleImage } from '@/utils/compressImage'
+import { errorToast } from '@/lib/toast'
 import type { ImageContext } from '@/utils/compressImage'
 
 export type ImageUploadFieldTestIds = {
@@ -136,17 +137,29 @@ export default function ImageUploadField({
   const [dragging, setDragging] = useState(false)
   const [dims, setDims] = useState<{ file: File; w: number; h: number } | null>(null)
 
-  // one object URL per picked file, released when the file changes or the field unmounts
-  const preview = useMemo(
-    () => (picked && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(picked) : null),
-    [picked],
-  )
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview)
-    },
-    [preview],
-  )
+  // One object URL per picked file, made and released by the same effect: a StrictMode remount (or any re-run) makes a fresh
+  // URL after revoking the old one, so the preview never points at a revoked URL. A stale entry (another file) is ignored.
+  const [previewEntry, setPreviewEntry] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => {
+    if (!picked || typeof URL.createObjectURL !== 'function') return
+    const url = URL.createObjectURL(picked)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is an external resource owned by this effect; state only exposes it to render
+    setPreviewEntry({ file: picked, url })
+    return () => URL.revokeObjectURL(url)
+  }, [picked])
+  const preview = picked && previewEntry?.file === picked ? previewEntry.url : null
+
+  // busy is also kept in a ref: a drop or a pick that lands while compressing/uploading is ignored (immediate mode must never start
+  // a second upload), and the ref is current even inside a handler created before the last render
+  const busyRef = useRef(false)
+  // a failure that lands after the field closed (its dialog was dismissed mid-upload) still has to reach the person
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const current = currentUrl && String(currentUrl).trim() ? String(currentUrl).trim() : null
   const shownSrc = preview ?? current
@@ -164,7 +177,8 @@ export default function ImageUploadField({
   }
 
   const runUpload = async (f: File) => {
-    if (!onUpload) return
+    if (!onUpload || busyRef.current) return
+    busyRef.current = true
     setBusy('uploading')
     setLocalError(null)
     try {
@@ -172,17 +186,23 @@ export default function ImageUploadField({
       setPicked(null)
       onUploaded?.()
     } catch (e) {
+      const message = imageUploadErrorMessage(e)
+      if (!mountedRef.current) {
+        errorToast(message)
+        return
+      }
       // the server kept the previous image: drop the local preview so the screen shows what is really saved
       setPicked(null)
-      setLocalError(imageUploadErrorMessage(e))
+      setLocalError(message)
     } finally {
-      setBusy('idle')
+      busyRef.current = false
+      if (mountedRef.current) setBusy('idle')
     }
   }
 
   const take = async (raw: File | undefined | null) => {
     if (inputRef.current) inputRef.current.value = ''
-    if (!raw || disabled) return
+    if (!raw || disabled || busyRef.current) return
     const typeProblem = imageFileProblem(raw, { extensions: spec.extensions, max_kb: Number.MAX_SAFE_INTEGER })
     if (typeProblem) {
       setLocalError(typeProblem)
@@ -190,12 +210,14 @@ export default function ImageUploadField({
     }
     let chosen = raw
     if (compress && isCompressibleImage(raw)) {
+      busyRef.current = true
       setBusy('compressing')
       try {
         chosen = (await compressImage(raw, undefined, compress)).file
       } catch {
         chosen = raw
       } finally {
+        busyRef.current = false
         setBusy('idle')
       }
     }

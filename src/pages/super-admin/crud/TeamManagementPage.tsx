@@ -48,9 +48,6 @@ import { errorToast, successToast } from '@/lib/toast'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { RowActionsMenu } from '@/pages/super-admin/crud/shared/RowActions'
 
-/** POST /admin/team-profiles/{id}/photo accepts up to 4 MB (AdminTeamProfileController::PHOTO_MAX_KB). */
-const TEAM_PHOTO_MAX_KB = 4096
-
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
 function initials(name: string): string {
@@ -1731,7 +1728,6 @@ export default function TeamManagementPage() {
             kind="trainer_photo"
             label="صورة العضو"
             name="photo"
-            maxKb={TEAM_PHOTO_MAX_KB}
             currentUrl={photoRow.member.image}
             onUpload={(file) => handlePhotoUpload(photoRow, file)}
             onUploaded={() => successToast('تم رفع الصورة بنجاح.')}

@@ -727,7 +727,8 @@ function FormModal({
                 file={form.featured_image_file}
                 onFileChange={(f) => set('featured_image_file', f)}
                 currentUrl={form.featured_image_preview}
-                onRemoveCurrent={() => set('featured_image_preview', null)}
+                // no «إزالة الصورة» for the saved cover: the update endpoint keeps the existing featured_image when none is sent
+                // (AdminLearningPathController::handleImageUpload), so a removal could not be saved; a new pick can still be undone
                 extensions={COVER_EXTENSIONS}
                 previewClassName="max-w-lg"
               />

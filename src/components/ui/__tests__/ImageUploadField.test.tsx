@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ImageUploadField from '../ImageUploadField'
@@ -5,6 +6,8 @@ import { resetImageUploadSpecsCache } from '@/api/imageUploadSpecsApi'
 
 const get = vi.fn()
 vi.mock('@/api/axios', () => ({ default: { get: (...args: unknown[]) => get(...args) } }))
+const errorToast = vi.fn()
+vi.mock('@/lib/toast', () => ({ errorToast: (...args: unknown[]) => errorToast(...args) }))
 
 let urlCount = 0
 beforeEach(() => {
@@ -12,6 +15,7 @@ beforeEach(() => {
   get.mockReset()
   get.mockRejectedValue(new Error('Network Error'))
   urlCount = 0
+  errorToast.mockReset()
   URL.createObjectURL = vi.fn(() => `blob:pick-${++urlCount}`)
   URL.revokeObjectURL = vi.fn()
 })
@@ -127,5 +131,76 @@ describe('ImageUploadField', () => {
     })
     await waitFor(() => expect(screen.getByTestId('image-upload-error')).toHaveTextContent('تعذّر الاتصال بالخادم'))
     expect(screen.getByTestId('image-upload-current')).toHaveAttribute('src', '/old.webp')
+  })
+
+  it('ignores a drop or a pick while an upload is running: immediate mode never starts a second upload', async () => {
+    let finish: () => void = () => {}
+    const onUpload = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    render(<ImageUploadField kind="avatar" label="الصورة" currentUrl="/old.webp" onUpload={onUpload} />)
+    await act(async () => {
+      pick(imageFile('a.png'))
+    })
+    expect(onUpload).toHaveBeenCalledTimes(1)
+
+    const frame = screen.getByTestId('image-upload-preview').parentElement as HTMLElement
+    await act(async () => {
+      fireEvent.drop(frame, { dataTransfer: { files: [imageFile('dropped.png')] } })
+      pick(imageFile('b.png'))
+    })
+    expect(onUpload).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      finish()
+    })
+    await act(async () => {
+      fireEvent.drop(screen.getByTestId('image-upload-current').parentElement as HTMLElement, { dataTransfer: { files: [imageFile('next.png')] } })
+    })
+    expect(onUpload).toHaveBeenCalledTimes(2)
+  })
+
+  it('releases the preview URL when the pick is replaced and when it is cancelled', async () => {
+    render(<ImageUploadField kind="program_cover" label="صورة الغلاف" currentUrl="/old.webp" />)
+    await act(async () => {
+      pick(imageFile('a.png'))
+    })
+    expect(screen.getByTestId('image-upload-preview')).toHaveAttribute('src', 'blob:pick-1')
+    await act(async () => {
+      pick(imageFile('b.png'))
+    })
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pick-1')
+    expect(screen.getByTestId('image-upload-preview')).toHaveAttribute('src', 'blob:pick-2')
+
+    fireEvent.click(screen.getByRole('button', { name: /التراجع عن الاختيار/ }))
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pick-2')
+    expect(screen.getByTestId('image-upload-current')).toHaveAttribute('src', '/old.webp')
+  })
+
+  it('under StrictMode the shown preview URL is never one that was already revoked', async () => {
+    render(
+      <StrictMode>
+        <ImageUploadField kind="program_cover" label="صورة الغلاف" />
+      </StrictMode>,
+    )
+    await act(async () => {
+      pick(imageFile('a.png'))
+    })
+    const shown = screen.getByTestId('image-upload-preview').getAttribute('src')
+    const revoked = vi.mocked(URL.revokeObjectURL).mock.calls.map(([u]) => u)
+    expect(shown).toMatch(/^blob:pick-/)
+    expect(revoked).not.toContain(shown)
+  })
+
+  it('a failure that lands after the field closed still reaches the person as an error toast', async () => {
+    let fail: (e: unknown) => void = () => {}
+    const onUpload = vi.fn(() => new Promise<void>((_, reject) => { fail = reject }))
+    const { unmount } = render(<ImageUploadField kind="trainer_photo" label="الصورة" onUpload={onUpload} />)
+    await act(async () => {
+      pick(imageFile('a.png'))
+    })
+    unmount()
+    await act(async () => {
+      fail({ response: { status: 500, data: {} } })
+    })
+    expect(errorToast).toHaveBeenCalledWith(expect.stringContaining('بقيت الصورة السابقة كما هي'))
   })
 })
