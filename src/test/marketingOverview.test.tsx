@@ -171,7 +171,7 @@ describe('overview page', () => {
 
   it.each([
     [/متأخرة: 2/, '/dashboard/marketing/planner?view=list&overdue=1'],
-    [/غير مُسندة: 3/, '/dashboard/marketing/planner?view=list&unassigned=any'],
+    [/^محتوى غير مُسند: 3\./, '/dashboard/marketing/planner?view=list&unassigned=any'],
     [/^بلا مصمم: 1$/, '/dashboard/marketing/planner?view=list&unassigned=designer'],
     [/أفراح: القطع المفتوحة 3/, '/dashboard/marketing/planner?view=list&assignee_id=5'],
     [/الخميس .*فتح قطع اليوم/, '/dashboard/marketing/planner?view=list&piece_ids=12'],
@@ -459,8 +459,8 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدم الحملات: 2 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(7)
-    expect(list.contains(document.activeElement)).toBe(true)
-    expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true)
+    // the focus moves in an effect after the rows render: wait for it instead of reading it in the same tick
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true))
     expect(screen.getByRole('link', { name: 'كل الحملات (7)' })).toHaveAttribute('href', '/dashboard/marketing/planner?platform=tiktok')
     expect(model.allCampaignsHref()).toBe('/dashboard/marketing/planner')
   })
@@ -488,6 +488,36 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(within(pieces[1]).getByRole('img', { name: 'فيسبوك' })).toBeInTheDocument()
     expect(pieces[1]).toHaveTextContent('معتمدة')
     expect(screen.queryByText('لا نشر')).toBeNull()
+  })
+
+  it('the week: the first 5 lines show; «عرض المزيد» reveals the rest of the same answer, «عرض أقل» folds back to 5', async () => {
+    // 7 pieces over two days, one line each (hours apart so their order is fixed)
+    const line = (n: number) => ({ kind: 'scheduled', piece_id: 100 + n, version_id: 200 + n, platform: 'instagram', at: `2026-12-${n < 4 ? 17 : 18}T0${n}:00:00Z`, title: `قطعة ${n}`, campaign_title: 'الأسطول', stage: 'approved', late: false })
+    serve({ ...FULL, schedule: days([1, 2, 3, 4, 5, 6, 7].map(line)) })
+    renderOverview()
+    const week = await screen.findByTestId('overview-week')
+    const lines = () => within(week).getAllByRole('link', { name: /قطعة \d/ })
+    expect(lines()).toHaveLength(5)
+    expect(screen.queryByRole('button', { name: /^عرض أقل من جدول النشر/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من جدول النشر: 2 متبقية' }))
+    expect(lines()).toHaveLength(7)
+    // nothing was fetched again: the same answer, the same week
+    expect(http.get.mock.calls.filter(([u]) => u === '/marketing/content/overview')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^عرض المزيد من جدول النشر/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من جدول النشر' }))
+    expect(lines()).toHaveLength(5)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'عرض المزيد من جدول النشر: 2 متبقية' })).toHaveFocus())
+  })
+
+  it('the week: exactly 5 lines show whole, with no «عرض المزيد» and no «عرض أقل»', async () => {
+    const line = (n: number) => ({ kind: 'scheduled', piece_id: 100 + n, version_id: 200 + n, platform: 'tiktok', at: `2026-12-17T0${n}:00:00Z`, title: `قطعة ${n}`, campaign_title: 'الأسطول', stage: 'approved', late: false })
+    serve({ ...FULL, schedule: days([1, 2, 3, 4, 5].map(line)) })
+    renderOverview()
+    const week = await screen.findByTestId('overview-week')
+    expect(within(week).getAllByRole('link', { name: /قطعة \d/ })).toHaveLength(5)
+    expect(screen.queryByRole('button', { name: /جدول النشر/ })).toBeNull()
   })
 
   it('scheduleRows folds a piece\'s versions and keeps «منشور» only when all are published', () => {

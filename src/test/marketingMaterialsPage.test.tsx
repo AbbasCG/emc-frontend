@@ -111,13 +111,14 @@ describe('the materials list', () => {
 
     renderAt('/dashboard/marketing/materials')
 
-    const first = await screen.findByTestId('material-row-workshop:12')
+    // the testid is on the card's «open» button (the title); the card itself is its list item
+    const first = (await screen.findByTestId('material-row-workshop:12')).closest('li') as HTMLElement
     expect(first).toHaveTextContent('ورشة')
     expect(first).toHaveTextContent('ورشة الإكسل')
     expect(first).toHaveTextContent('التسجيل مفتوح')
     expect(first).toHaveTextContent('2027')
     expect(first).toHaveTextContent('18:00')
-    const second = screen.getByTestId('material-row-course:7')
+    const second = screen.getByTestId('material-row-course:7').closest('li') as HTMLElement
     expect(second).toHaveTextContent('دورة التصميم')
     expect(second).toHaveTextContent('لم يُحدَّد الموعد')
     expect(second).toHaveTextContent('التسجيل مغلق')

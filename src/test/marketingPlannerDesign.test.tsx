@@ -177,15 +177,16 @@ describe('planner filters', () => {
     expect(screen.getByRole('button', { name: /^مسؤول المحتوى/ })).toHaveFocus()
   })
 
-  it('platform: each option is the badge AND the name; the URL drives the selection', async () => {
+  it('platform: each option is the official logo AND the name; the URL drives the selection', async () => {
     renderPlanner('/dashboard/marketing/planner?platform=tiktok')
     const button = await screen.findByRole('button', { name: /^المنصة/ })
-    expect(button).toHaveTextContent('TT')
+    // the logo is decorative beside the written name (no second announcement)
+    expect(button.querySelector('[data-platform="tiktok"]')).toHaveAttribute('aria-hidden', 'true')
     expect(button).toHaveTextContent('تيك توك')
     fireEvent.click(button)
     const list = screen.getByRole('listbox', { name: 'المنصة' })
     const ig = within(list).getByRole('option', { name: 'إنستغرام' })
-    expect(ig).toHaveTextContent('IG')
+    expect(ig.querySelector('[data-platform="instagram"] svg')).not.toBeNull()
     expect(within(list).getByRole('option', { name: 'تيك توك' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.click(within(list).getByRole('option', { name: 'كل المنصات' }))
     await waitFor(() => expect(loc()).not.toContain('platform='))

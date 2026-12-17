@@ -140,9 +140,15 @@ describe('card window', () => {
     await within(dialog).findByRole('heading', { name: 'كاروسيل تجريبي' })
     const meta = within(dialog).getByTestId('piece-header-meta')
     expect(meta).toHaveClass('max-h-[22dvh]', 'overflow-y-auto', 'sm:max-h-none')
-    // The stage strip and the status line sit inside the capped block; the tabs stay outside it, always visible.
-    expect(meta).toContainElement(within(dialog).getByTestId('piece-stepper'))
+    // The status line sits inside the capped block; the stage strip has its own row under it (with a top rule), then the tabs,
+    // both outside the cap and always visible.
+    expect(meta).toContainElement(within(dialog).getByTestId('piece-status-line'))
+    const stageRow = within(dialog).getByTestId('piece-stage-row')
+    expect(stageRow).toContainElement(within(dialog).getByTestId('piece-stepper'))
+    expect(stageRow).toHaveClass('border-t', 'pt-2.5')
+    expect(meta).not.toContainElement(stageRow)
     expect(meta).not.toContainElement(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' }))
+    expect(stageRow.compareDocumentPosition(within(dialog).getByRole('tablist', { name: 'أقسام القطعة' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(dialog).getByTestId('piece-flag-reasons')).toHaveClass('hidden', 'sm:flex')
 
     // scroll-padding-bottom on the scroller itself (covers buttons and pickers, not only text fields).

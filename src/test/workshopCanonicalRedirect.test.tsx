@@ -6,7 +6,8 @@ import * as workshopsApi from '@/api/workshopsApi.public'
 
 /** `/workshops/:slug`: an old (alias) slug moves, once, to the canonical address the API names, keeping the query and the hash. */
 vi.mock('@/api/workshopsApi.public', async (orig) => ({ ...(await orig<typeof import('@/api/workshopsApi.public')>()), fetchPublicWorkshopBySlug: vi.fn() }))
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
+// a visitor: the public page's join panel (useOptionalAuth) stays hidden
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }), useOptionalAuth: () => null }))
 vi.mock('@/i18n/useLanguage', () => ({ useLanguage: () => ({ dir: 'rtl', lang: 'ar', language: 'ar' }) }))
 vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
 vi.mock('@/api/studentApi', () => ({ fetchStudentRegistrations: vi.fn().mockResolvedValue([]) }))

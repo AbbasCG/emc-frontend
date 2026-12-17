@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axeCheck } from './axe'
@@ -152,5 +152,70 @@ describe('registration link vs post link, and «إدارة روابط الورش
     expect(links.workshopLinksHref({ type: 'course', id: 5, title: null, kind: 'course' })).toBe('/dashboard/marketing/materials?item=course:5')
     expect(links.workshopLinksHref({ type: 'course', id: 5, title: null, kind: null })).toBeNull()
     expect(links.workshopLinksHref(null)).toBeNull()
+  })
+})
+
+describe('«نسخ النص» of a platform carries that platform\'s link', () => {
+  const write = vi.fn((_t: string) => Promise.resolve())
+  beforeEach(() => {
+    write.mockClear()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true })
+  })
+
+  const withText = (text: string, link: Raw) => ({ versions: [{ id: 70, platform: 'instagram', is_active: true, status: 'approved', text, lock_version: 1, link }] })
+
+  it('the public page in the text becomes the platform link; the toast and the preview name it', async () => {
+    serveCampaign({ type: 'course', id: 12, title: 'ورشة', kind: 'workshop' })
+    render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: true }, withText('سجّل الآن: https://emc.test/workshops/t', { url: 'https://emc.test/workshops/t?via=ab12', kind: 'platform', code: 'ab12' }))} detail={detail} />
+      </MemoryRouter>,
+    )
+    const box = screen.getByTestId('platform-copy')
+    expect(within(box).getByTestId('platform-copy-link')).toHaveTextContent('https://emc.test/workshops/t?via=ab12')
+    fireEvent.click(within(box).getByRole('button', { name: 'نسخ نص إنستغرام' }))
+    await waitFor(() => expect(write).toHaveBeenCalledWith('سجّل الآن: https://emc.test/workshops/t?via=ab12'))
+    expect(toast.successToast).toHaveBeenCalledWith('تم النسخ مع رابط إنستغرام.')
+    expect(within(box).queryByRole('note')).toBeNull()
+  })
+
+  it('a paused platform link: the copy keeps the public page and says it will not count for the platform, with «إدارة الروابط»', async () => {
+    http.get.mockImplementation((url: string) => {
+      if (url === '/marketing/content/campaigns/3') return ok({ id: 3, title: 'حملة', status: 'active', item: { type: 'course', id: 12, title: 'ورشة', kind: 'workshop' } })
+      if (url === '/marketing/materials/workshop/12/links') return ok([{ platform: 'instagram', exists: true, code: 'ab12', url: 'https://emc.test/workshops/t?via=ab12', active: false }])
+
+      return ok([])
+    })
+    render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: true }, withText('نص بلا رابط', { url: 'https://emc.test/workshops/t', kind: 'public', code: null }))} detail={detail} />
+      </MemoryRouter>,
+    )
+    const box = screen.getByTestId('platform-copy')
+    expect(await within(box).findByText(/رابط إنستغرام موقوف — النسخة لن تُنسب للمنصة/)).toBeInTheDocument()
+    expect(await within(box).findByRole('link', { name: /إدارة الروابط/ })).toHaveAttribute('href', '/dashboard/marketing/materials?item=workshop:12')
+    fireEvent.click(within(box).getByRole('button', { name: 'نسخ نص إنستغرام' }))
+    await waitFor(() => expect(write).toHaveBeenCalledWith('نص بلا رابط\nhttps://emc.test/workshops/t'))
+    expect(toast.successToast).toHaveBeenCalledWith('تم النسخ مع الرابط العام.')
+  })
+
+  it('coming back to the tab (after «إدارة الروابط» in a new one) reads the campaign and its links again', async () => {
+    serveCampaign({ type: 'course', id: 12, title: 'ورشة', kind: 'workshop' })
+    render(
+      <MemoryRouter>
+        <VersionsTab piece={piece({ id: 3, title: 'حملة', linked_to_program: true })} detail={detail} />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('link', { name: /^إدارة روابط الورشة/ })
+    const reads = () => http.get.mock.calls.filter(([u]) => u === '/marketing/content/campaigns/3').length
+    expect(reads()).toBe(1)
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(reads()).toBe(2))
+    // focus and visibility arrive together: the second within a second is ignored
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(reads()).toBe(2)
+    // the button stays while the new answer arrives
+    expect(screen.getByRole('link', { name: /^إدارة روابط الورشة/ })).toBeInTheDocument()
   })
 })
