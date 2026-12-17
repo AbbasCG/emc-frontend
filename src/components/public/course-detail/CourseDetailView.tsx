@@ -260,7 +260,7 @@ export default function CourseDetailView({
               : 'bg-orange-50 text-orange-800 ring-orange-100'
           }`}>
             {derived.isEnded ?
-              t('courseDetailsPage.sidebar.statusEnded')
+              t(`programRegistration.ended.${sectionOfProgram(course) === 'workshops' ? 'workshop' : 'course'}`)
             : registration.open && !seatsFull ?
               OPEN_ENROLLMENT_LABEL
             : seatsFull ? t('courseDetailsPage.sidebar.statusFull')

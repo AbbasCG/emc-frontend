@@ -22,7 +22,8 @@ import { formatEuro } from '@/utils/currency'
 import { formatNumberEn } from '@/utils/publicDetailFormat'
 import { LAUNCH_PROMISE, OPEN_ENROLLMENT_LABEL, REFUND_LINE, seatsLine } from '@/data/webSpec'
 import type { Course } from '@/types'
-import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { ENDED_COURSE_DETAIL_MESSAGE, resolveCourseIsEnded } from '@/utils/courseEnded'
+import { programPublicPath } from '@/utils/programLinks'
 import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programEndedErrorMessage } from '@/utils/programRegistration'
 
 /**
@@ -190,7 +191,7 @@ export default function Checkout() {
   const localTransferAvailable = LOCAL_TRANSFER_COUNTRIES.includes(countryCode)
   const price = course ? resolveDisplayPrice(course, countryCode) : null
   // §1.3 — the shared spec helper renders the line only for a real number.
-  const seatsUrgency = seatsLine(resolveSeatsRemaining(course))
+  const seatsUrgency = programEnded ? null : seatsLine(resolveSeatsRemaining(course))
   const trainingHours = Number(course?.training_hours)
   const totalLabel =
     appliedCoupon ? appliedCoupon.pricing.formatted_final : (price?.formatted ?? '')
@@ -412,9 +413,11 @@ export default function Checkout() {
             {course.title}
           </h1>
           <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-            <span className="rounded-full border border-line px-3 py-1 text-xs font-black text-ink-500">
-              {OPEN_ENROLLMENT_LABEL}
-            </span>
+            {programEnded ? null : (
+              <span className="rounded-full border border-line px-3 py-1 text-xs font-black text-ink-500">
+                {OPEN_ENROLLMENT_LABEL}
+              </span>
+            )}
             {Number.isFinite(trainingHours) && trainingHours > 0 ? (
               <span className="rounded-full border border-line px-3 py-1 text-xs font-black tabular-nums text-ink-500">
                 {formatNumberEn(trainingHours)} ساعة تدريب
@@ -428,424 +431,448 @@ export default function Checkout() {
           </div>
         </header>
 
-        <div className="mt-8">
-          <CheckoutSteps
-            steps={STEPS}
-            current={step}
-            reached={reached}
-            onSelect={(id) => setStep(id)}
-          />
-        </div>
-
-        {/* ── Step 1 بياناتك ───────────────────────────────────────────── */}
-        <section className="mt-8 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-black text-navy">بياناتك</h2>
-            {step !== 1 && (
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="emc-focus-ring text-xs font-black text-customBlue"
-              >
-                تعديل
-              </button>
-            )}
-          </div>
-
-          {step === 1 ? (
-            <div className="mt-5 grid gap-5">
-              <div>
-                <label className={labelCls} htmlFor="checkout-full-name">
-                  الاسم الكامل
-                </label>
-                <span className="mt-1 block text-xs font-bold text-muted-500">
-                  كما سيظهر في الشهادة
-                </span>
-                <input
-                  id="checkout-full-name"
-                  value={fullName}
-                  autoComplete="name"
-                  onChange={(e) => {
-                    setFullName(e.target.value)
-                    clearError('fullName')
-                  }}
-                  className={inputCls(errors.fullName)}
-                />
-                {errors.fullName ? (
-                  <p className="mt-1.5 text-xs font-bold text-danger">{errors.fullName}</p>
-                ) : null}
-              </div>
-
-              <div>
-                <label className={labelCls} htmlFor="checkout-email">
-                  البريد الإلكتروني
-                </label>
-                <input
-                  id="checkout-email"
-                  type="email"
-                  dir="ltr"
-                  value={email}
-                  autoComplete="email"
-                  onChange={(e) => {
-                    setEmail(e.target.value)
-                    clearError('email')
-                  }}
-                  className={`${inputCls(errors.email)} text-left`}
-                />
-                {errors.email ? (
-                  <p className="mt-1.5 text-xs font-bold text-danger">{errors.email}</p>
-                ) : null}
-              </div>
-
-              <div>
-                <label className={labelCls} htmlFor="checkout-whatsapp">
-                  رقم واتساب
-                </label>
-                <span className="mt-1 block text-xs font-bold text-muted-500">
-                  عليه يصلك تأكيد المقعد وموعد انطلاق دفعتك
-                </span>
-                <div
-                  dir="ltr"
-                  className={`mt-2 flex h-14 w-full overflow-hidden rounded-xl border bg-paper2 ${
-                    errors.whatsapp ? 'border-danger' : 'border-line focus-within:border-customBlue'
-                  }`}
-                >
-                  <span className="flex shrink-0 items-center border-r border-line px-3 text-sm font-black tabular-nums text-navy">
-                    {selectedCountry?.dialCode ?? '+'}
-                  </span>
-                  <input
-                    id="checkout-whatsapp"
-                    type="tel"
-                    dir="ltr"
-                    value={whatsapp}
-                    autoComplete="tel"
-                    onChange={(e) => {
-                      setWhatsapp(e.target.value)
-                      clearError('whatsapp')
-                    }}
-                    className="min-w-0 flex-1 bg-transparent px-4 text-left font-semibold text-navy outline-none"
-                  />
-                </div>
-                {errors.whatsapp ? (
-                  <p className="mt-1.5 text-xs font-bold text-danger">{errors.whatsapp}</p>
-                ) : null}
-              </div>
-
-              <div>
-                <label className={labelCls} htmlFor="checkout-country">
-                  البلد
-                </label>
-                <select
-                  id="checkout-country"
-                  value={countryCode}
-                  onChange={(e) => {
-                    setCountryCode(e.target.value)
-                    clearError('country')
-                  }}
-                  className={`${inputCls(errors.country)} cursor-pointer appearance-none`}
-                >
-                  <option value="">اختر بلدك</option>
-                  {ALL_COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                {errors.country ? (
-                  <p className="mt-1.5 text-xs font-bold text-danger">{errors.country}</p>
-                ) : null}
-              </div>
-
-              <button
-                type="button"
-                onClick={goToPayment}
-                className="emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03]"
-              >
-                متابعة إلى الدفع
-                <ArrowLeftIcon size={18} />
-              </button>
-            </div>
-          ) : (
-            <dl className="mt-4 grid gap-1 text-sm font-semibold text-ink-500">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-500">الاسم</dt>
-                <dd className="truncate font-black text-navy">{fullName}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-500">البريد</dt>
-                <dd className="truncate font-black text-navy" dir="ltr">
-                  {email}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-500">البلد</dt>
-                <dd className="font-black text-navy">{selectedCountry?.name ?? ''}</dd>
-              </div>
-            </dl>
-          )}
-        </section>
-
-        {/* ── Step 2 الدفع ─────────────────────────────────────────────── */}
-        <section className="mt-5 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-black text-navy">الدفع</h2>
-            {step === 3 && (
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="emc-focus-ring text-xs font-black text-customBlue"
-              >
-                تعديل
-              </button>
-            )}
-          </div>
-
-          {step === 2 ? (
-            <div className="mt-5 grid gap-3">
-              {(
-                [
-                  { id: 'card' as const, label: 'بطاقة', icon: CreditCard, note: 'دفع آمن عبر بوابة البطاقات' },
-                  { id: 'paypal' as const, label: 'PayPal', icon: Wallet, note: 'من حسابك على PayPal' },
-                ]
-              ).map((option) => {
-                const Icon = option.icon
-                const active = method === option.id
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setMethod(option.id)}
-                    aria-pressed={active}
-                    className={`emc-focus-ring flex w-full items-center gap-3 rounded-xl border p-4 text-right transition duration-250 ease-emc ${
-                      active ? 'border-customBlue bg-brand-50' : 'border-line bg-white'
-                    }`}
-                  >
-                    <Icon size={20} className={active ? 'text-customBlue' : 'text-muted-500'} aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-black text-navy">{option.label}</span>
-                      <span className="block text-xs font-bold text-muted-500">{option.note}</span>
-                    </span>
-                  </button>
-                )
-              })}
-
-              {localTransferAvailable ? (
-                <button
-                  type="button"
-                  onClick={chooseBankTransfer}
-                  aria-pressed={method === 'bank_transfer'}
-                  className={`emc-focus-ring flex w-full items-center gap-3 rounded-xl border p-4 text-right transition duration-250 ease-emc ${
-                    method === 'bank_transfer' ? 'border-customBlue bg-brand-50' : 'border-line bg-white'
-                  }`}
-                >
-                  <Landmark
-                    size={20}
-                    className={method === 'bank_transfer' ? 'text-customBlue' : 'text-muted-500'}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-black text-navy">تحويل بنكي محلي</span>
-                    <span className="block text-xs font-bold text-muted-500">
-                      متاح لبلدك تأكيد المقعد بعد مطابقة التحويل
-                    </span>
-                  </span>
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={goToConfirm}
-                className="emc-focus-ring mt-2 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03]"
-              >
-                متابعة إلى التأكيد
-                <ArrowLeftIcon size={18} />
-              </button>
-            </div>
-          ) : step === 3 ? (
-            <p className="mt-4 text-sm font-black text-navy">
-              {method === 'card' ? 'بطاقة' : method === 'paypal' ? 'PayPal' : 'تحويل بنكي محلي'}
+        {programEnded ? (
+          // an ended program is never paid for: no steps, no card / PayPal / bank transfer, only the closed action
+          <section data-testid="checkout-program-ended" className="mt-8 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
+            <p role="alert" className="text-sm font-bold leading-7 text-ink-500">
+              {payError || ENDED_COURSE_DETAIL_MESSAGE}
             </p>
-          ) : (
-            <p className="mt-4 text-sm font-semibold text-muted-500">
-              بطاقة أو PayPal، وتحويل بنكي محلي حيث يتوفر.
-            </p>
-          )}
-        </section>
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              data-testid="checkout-closed-ended"
+              className="mt-4 inline-flex h-14 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 text-base font-black text-slate-500"
+            >
+              {PROGRAM_ENDED_REGISTRATION_LABEL_AR}
+            </button>
+            <Link to={programPublicPath(course)} className="emc-cta-line mt-4 text-sm">
+              تفاصيل البرنامج
+              <ArrowLeftIcon size={14} />
+            </Link>
+          </section>
+        ) : (
+          <>
+            <div className="mt-8">
+              <CheckoutSteps
+                steps={STEPS}
+                current={step}
+                reached={reached}
+                onSelect={(id) => setStep(id)}
+              />
+            </div>
 
-        {/* ── Step 3 التأكيد ───────────────────────────────────────────── */}
-        <section className="mt-5 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
-          <h2 className="font-display text-lg font-black text-navy">التأكيد</h2>
-
-          {step === 3 ? (
-            <div className="mt-5 grid gap-6">
-              {/* Order summary the price never appears bare (§11) */}
-              <dl className="grid gap-2 border-b border-line pb-5 text-sm font-semibold">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-500">البرنامج</dt>
-                  <dd className="truncate font-black text-navy">{course.title}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-500">سعر EMC للوصول</dt>
-                  <dd className="font-black tabular-nums text-navy" dir="ltr">
-                    {price?.formatted}
-                  </dd>
-                </div>
-                {appliedCoupon ? (
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-muted-500">رمز {appliedCoupon.coupon.code}</dt>
-                    <dd className="font-black tabular-nums text-success" dir="ltr">
-                      - {appliedCoupon.pricing.formatted_discount}
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="flex justify-between gap-3 pt-2">
-                  <dt className="font-black text-navy">الإجمالي</dt>
-                  <dd className="font-display text-xl font-black tabular-nums text-navy" dir="ltr">
-                    {totalLabel}
-                  </dd>
-                </div>
-              </dl>
-
-              {/* رمز الخصم preview only; the backend re-validates at checkout */}
-              <div>
-                {appliedCoupon ? (
+            {/* ── Step 1 بياناتك ───────────────────────────────────────────── */}
+            <section className="mt-8 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-black text-navy">بياناتك</h2>
+                {step !== 1 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setAppliedCoupon(null)
-                      setCouponCode('')
-                      setCouponError('')
-                      setCouponOpen(false)
-                    }}
-                    className="emc-focus-ring inline-flex items-center gap-1.5 text-xs font-black text-muted-500"
+                    onClick={() => setStep(1)}
+                    className="emc-focus-ring text-xs font-black text-customBlue"
                   >
-                    <X size={13} aria-hidden />
-                    إزالة رمز الخصم
-                  </button>
-                ) : couponOpen ? (
-                  <div>
-                    <label className={labelCls} htmlFor="checkout-coupon">
-                      رمز الخصم
-                    </label>
-                    <div className="mt-2 flex items-center gap-2">
-                      <input
-                        id="checkout-coupon"
-                        value={couponCode}
-                        dir="ltr"
-                        autoComplete="off"
-                        onChange={(e) => {
-                          setCouponCode(e.target.value)
-                          setCouponError('')
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            void applyCoupon()
-                          }
-                        }}
-                        className={`h-12 min-w-0 flex-1 rounded-xl border bg-paper2 px-3 text-left font-bold text-navy outline-none ${
-                          couponError ? 'border-danger' : 'border-line focus:border-customBlue'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void applyCoupon()}
-                        disabled={couponChecking || !couponCode.trim()}
-                        className="emc-focus-ring inline-flex h-12 shrink-0 items-center justify-center rounded-xl bg-navy px-5 text-xs font-black text-white disabled:opacity-50"
-                      >
-                        {couponChecking ? (
-                          <Loader2 size={14} className="animate-spin" aria-hidden />
-                        ) : (
-                          'تطبيق'
-                        )}
-                      </button>
-                    </div>
-                    {couponError ? (
-                      <p className="mt-1.5 text-xs font-bold text-danger">{couponError}</p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setCouponOpen(true)}
-                    className="emc-cta-line text-xs"
-                  >
-                    <Tag size={13} aria-hidden />
-                    لديك رمز خصم؟
+                    تعديل
                   </button>
                 )}
               </div>
 
-              {/* وعد الانطلاق verbatim, from the single shared module. Rendered only for paid items */}
-              {!couponCoversAll && (price?.amount ?? 0) > 0 && (
-                <div className="rounded-xl border border-line bg-paper2 p-4 text-right">
-                  <p className="text-sm font-semibold leading-7 text-ink-500">{LAUNCH_PROMISE}</p>
-                  <p className="mt-3 text-sm font-black text-navy">{REFUND_LINE}</p>
-                </div>
-              )}
+              {step === 1 ? (
+                <div className="mt-5 grid gap-5">
+                  <div>
+                    <label className={labelCls} htmlFor="checkout-full-name">
+                      الاسم الكامل
+                    </label>
+                    <span className="mt-1 block text-xs font-bold text-muted-500">
+                      كما سيظهر في الشهادة
+                    </span>
+                    <input
+                      id="checkout-full-name"
+                      value={fullName}
+                      autoComplete="name"
+                      onChange={(e) => {
+                        setFullName(e.target.value)
+                        clearError('fullName')
+                      }}
+                      className={inputCls(errors.fullName)}
+                    />
+                    {errors.fullName ? (
+                      <p className="mt-1.5 text-xs font-bold text-danger">{errors.fullName}</p>
+                    ) : null}
+                  </div>
 
-              {method === 'bank_transfer' ? (
-                <BankTransferPanel
-                  countryName={selectedCountry?.name ?? ''}
-                  amountLabel={totalLabel}
-                  programTitle={course.title}
-                  payerName={fullName.trim()}
-                  pending={transferPending}
-                  onMarkTransferred={() => setTransferPending(true)}
-                />
-              ) : (
-                <div>
-                  {couponCoversAll ? (
-                    <p className="mb-3 text-sm font-black text-success">
-                      رمز الخصم يغطي كامل القيمة لن تحتاج إلى الدفع.
-                    </p>
-                  ) : null}
+                  <div>
+                    <label className={labelCls} htmlFor="checkout-email">
+                      البريد الإلكتروني
+                    </label>
+                    <input
+                      id="checkout-email"
+                      type="email"
+                      dir="ltr"
+                      value={email}
+                      autoComplete="email"
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        clearError('email')
+                      }}
+                      className={`${inputCls(errors.email)} text-left`}
+                    />
+                    {errors.email ? (
+                      <p className="mt-1.5 text-xs font-bold text-danger">{errors.email}</p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label className={labelCls} htmlFor="checkout-whatsapp">
+                      رقم واتساب
+                    </label>
+                    <span className="mt-1 block text-xs font-bold text-muted-500">
+                      عليه يصلك تأكيد المقعد وموعد انطلاق دفعتك
+                    </span>
+                    <div
+                      dir="ltr"
+                      className={`mt-2 flex h-14 w-full overflow-hidden rounded-xl border bg-paper2 ${
+                        errors.whatsapp ? 'border-danger' : 'border-line focus-within:border-customBlue'
+                      }`}
+                    >
+                      <span className="flex shrink-0 items-center border-r border-line px-3 text-sm font-black tabular-nums text-navy">
+                        {selectedCountry?.dialCode ?? '+'}
+                      </span>
+                      <input
+                        id="checkout-whatsapp"
+                        type="tel"
+                        dir="ltr"
+                        value={whatsapp}
+                        autoComplete="tel"
+                        onChange={(e) => {
+                          setWhatsapp(e.target.value)
+                          clearError('whatsapp')
+                        }}
+                        className="min-w-0 flex-1 bg-transparent px-4 text-left font-semibold text-navy outline-none"
+                      />
+                    </div>
+                    {errors.whatsapp ? (
+                      <p className="mt-1.5 text-xs font-bold text-danger">{errors.whatsapp}</p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label className={labelCls} htmlFor="checkout-country">
+                      البلد
+                    </label>
+                    <select
+                      id="checkout-country"
+                      value={countryCode}
+                      onChange={(e) => {
+                        setCountryCode(e.target.value)
+                        clearError('country')
+                      }}
+                      className={`${inputCls(errors.country)} cursor-pointer appearance-none`}
+                    >
+                      <option value="">اختر بلدك</option>
+                      {ALL_COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.country ? (
+                      <p className="mt-1.5 text-xs font-bold text-danger">{errors.country}</p>
+                    ) : null}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => void payNow()}
-                    disabled={paying || programEnded}
-                    aria-disabled={paying || programEnded || undefined}
-                    data-testid={programEnded ? 'checkout-closed-ended' : undefined}
-                    className={`emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition duration-250 ease-emc disabled:cursor-not-allowed ${
-                      programEnded ? 'bg-slate-200 text-slate-500' : 'bg-customOrange text-white hover:brightness-[1.03] disabled:opacity-70'
-                    }`}
+                    onClick={goToPayment}
+                    className="emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03]"
                   >
-                    {programEnded ? (
-                      PROGRAM_ENDED_REGISTRATION_LABEL_AR
-                    ) : (
-                      <>
-                        {paying ? (
-                          <Loader2 size={18} className="animate-spin" aria-hidden />
-                        ) : (
-                          <Lock size={18} aria-hidden />
-                        )}
-                        {paying ? 'جاري تحويلك إلى الدفع' : 'ادفع وأكد مقعدك'}
-                      </>
-                    )}
+                    متابعة إلى الدفع
+                    <ArrowLeftIcon size={18} />
                   </button>
-                  {payError ? (
-                    <div className="mt-3 rounded-xl border border-line bg-paper2 p-4">
-                      <p className="text-sm font-bold leading-7 text-ink-500">{payError}</p>
-                      {!isAuthenticated ? (
-                        <Link
-                          to={buildPublicLoginHref(`/checkout/${course.slug}`)}
-                          className="emc-cta-line mt-2 text-xs"
-                        >
-                          تسجيل الدخول والعودة إلى هنا
-                          <ArrowLeftIcon size={13} />
-                        </Link>
+                </div>
+              ) : (
+                <dl className="mt-4 grid gap-1 text-sm font-semibold text-ink-500">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-500">الاسم</dt>
+                    <dd className="truncate font-black text-navy">{fullName}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-500">البريد</dt>
+                    <dd className="truncate font-black text-navy" dir="ltr">
+                      {email}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-500">البلد</dt>
+                    <dd className="font-black text-navy">{selectedCountry?.name ?? ''}</dd>
+                  </div>
+                </dl>
+              )}
+            </section>
+
+            {/* ── Step 2 الدفع ─────────────────────────────────────────────── */}
+            <section className="mt-5 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-black text-navy">الدفع</h2>
+                {step === 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="emc-focus-ring text-xs font-black text-customBlue"
+                  >
+                    تعديل
+                  </button>
+                )}
+              </div>
+
+              {step === 2 ? (
+                <div className="mt-5 grid gap-3">
+                  {(
+                    [
+                      { id: 'card' as const, label: 'بطاقة', icon: CreditCard, note: 'دفع آمن عبر بوابة البطاقات' },
+                      { id: 'paypal' as const, label: 'PayPal', icon: Wallet, note: 'من حسابك على PayPal' },
+                    ]
+                  ).map((option) => {
+                    const Icon = option.icon
+                    const active = method === option.id
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setMethod(option.id)}
+                        aria-pressed={active}
+                        className={`emc-focus-ring flex w-full items-center gap-3 rounded-xl border p-4 text-right transition duration-250 ease-emc ${
+                          active ? 'border-customBlue bg-brand-50' : 'border-line bg-white'
+                        }`}
+                      >
+                        <Icon size={20} className={active ? 'text-customBlue' : 'text-muted-500'} aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-black text-navy">{option.label}</span>
+                          <span className="block text-xs font-bold text-muted-500">{option.note}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+
+                  {localTransferAvailable ? (
+                    <button
+                      type="button"
+                      onClick={chooseBankTransfer}
+                      aria-pressed={method === 'bank_transfer'}
+                      className={`emc-focus-ring flex w-full items-center gap-3 rounded-xl border p-4 text-right transition duration-250 ease-emc ${
+                        method === 'bank_transfer' ? 'border-customBlue bg-brand-50' : 'border-line bg-white'
+                      }`}
+                    >
+                      <Landmark
+                        size={20}
+                        className={method === 'bank_transfer' ? 'text-customBlue' : 'text-muted-500'}
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-black text-navy">تحويل بنكي محلي</span>
+                        <span className="block text-xs font-bold text-muted-500">
+                          متاح لبلدك تأكيد المقعد بعد مطابقة التحويل
+                        </span>
+                      </span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={goToConfirm}
+                    className="emc-focus-ring mt-2 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-customOrange text-base font-black text-white transition duration-250 ease-emc hover:brightness-[1.03]"
+                  >
+                    متابعة إلى التأكيد
+                    <ArrowLeftIcon size={18} />
+                  </button>
+                </div>
+              ) : step === 3 ? (
+                <p className="mt-4 text-sm font-black text-navy">
+                  {method === 'card' ? 'بطاقة' : method === 'paypal' ? 'PayPal' : 'تحويل بنكي محلي'}
+                </p>
+              ) : (
+                <p className="mt-4 text-sm font-semibold text-muted-500">
+                  بطاقة أو PayPal، وتحويل بنكي محلي حيث يتوفر.
+                </p>
+              )}
+            </section>
+
+            {/* ── Step 3 التأكيد ───────────────────────────────────────────── */}
+            <section className="mt-5 rounded-2xl border border-line bg-white p-5 text-right sm:p-6">
+              <h2 className="font-display text-lg font-black text-navy">التأكيد</h2>
+
+              {step === 3 ? (
+                <div className="mt-5 grid gap-6">
+                  {/* Order summary the price never appears bare (§11) */}
+                  <dl className="grid gap-2 border-b border-line pb-5 text-sm font-semibold">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-500">البرنامج</dt>
+                      <dd className="truncate font-black text-navy">{course.title}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-500">سعر EMC للوصول</dt>
+                      <dd className="font-black tabular-nums text-navy" dir="ltr">
+                        {price?.formatted}
+                      </dd>
+                    </div>
+                    {appliedCoupon ? (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-muted-500">رمز {appliedCoupon.coupon.code}</dt>
+                        <dd className="font-black tabular-nums text-success" dir="ltr">
+                          - {appliedCoupon.pricing.formatted_discount}
+                        </dd>
+                      </div>
+                    ) : null}
+                    <div className="flex justify-between gap-3 pt-2">
+                      <dt className="font-black text-navy">الإجمالي</dt>
+                      <dd className="font-display text-xl font-black tabular-nums text-navy" dir="ltr">
+                        {totalLabel}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* رمز الخصم preview only; the backend re-validates at checkout */}
+                  <div>
+                    {appliedCoupon ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedCoupon(null)
+                          setCouponCode('')
+                          setCouponError('')
+                          setCouponOpen(false)
+                        }}
+                        className="emc-focus-ring inline-flex items-center gap-1.5 text-xs font-black text-muted-500"
+                      >
+                        <X size={13} aria-hidden />
+                        إزالة رمز الخصم
+                      </button>
+                    ) : couponOpen ? (
+                      <div>
+                        <label className={labelCls} htmlFor="checkout-coupon">
+                          رمز الخصم
+                        </label>
+                        <div className="mt-2 flex items-center gap-2">
+                          <input
+                            id="checkout-coupon"
+                            value={couponCode}
+                            dir="ltr"
+                            autoComplete="off"
+                            onChange={(e) => {
+                              setCouponCode(e.target.value)
+                              setCouponError('')
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                void applyCoupon()
+                              }
+                            }}
+                            className={`h-12 min-w-0 flex-1 rounded-xl border bg-paper2 px-3 text-left font-bold text-navy outline-none ${
+                              couponError ? 'border-danger' : 'border-line focus:border-customBlue'
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void applyCoupon()}
+                            disabled={couponChecking || !couponCode.trim()}
+                            className="emc-focus-ring inline-flex h-12 shrink-0 items-center justify-center rounded-xl bg-navy px-5 text-xs font-black text-white disabled:opacity-50"
+                          >
+                            {couponChecking ? (
+                              <Loader2 size={14} className="animate-spin" aria-hidden />
+                            ) : (
+                              'تطبيق'
+                            )}
+                          </button>
+                        </div>
+                        {couponError ? (
+                          <p className="mt-1.5 text-xs font-bold text-danger">{couponError}</p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCouponOpen(true)}
+                        className="emc-cta-line text-xs"
+                      >
+                        <Tag size={13} aria-hidden />
+                        لديك رمز خصم؟
+                      </button>
+                    )}
+                  </div>
+
+                  {/* وعد الانطلاق verbatim, from the single shared module. Rendered only for paid items */}
+                  {!couponCoversAll && (price?.amount ?? 0) > 0 && (
+                    <div className="rounded-xl border border-line bg-paper2 p-4 text-right">
+                      <p className="text-sm font-semibold leading-7 text-ink-500">{LAUNCH_PROMISE}</p>
+                      <p className="mt-3 text-sm font-black text-navy">{REFUND_LINE}</p>
+                    </div>
+                  )}
+
+                  {method === 'bank_transfer' ? (
+                    <BankTransferPanel
+                      countryName={selectedCountry?.name ?? ''}
+                      amountLabel={totalLabel}
+                      programTitle={course.title}
+                      payerName={fullName.trim()}
+                      pending={transferPending}
+                      onMarkTransferred={() => setTransferPending(true)}
+                    />
+                  ) : (
+                    <div>
+                      {couponCoversAll ? (
+                        <p className="mb-3 text-sm font-black text-success">
+                          رمز الخصم يغطي كامل القيمة لن تحتاج إلى الدفع.
+                        </p>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => void payNow()}
+                        disabled={paying || programEnded}
+                        aria-disabled={paying || programEnded || undefined}
+                        data-testid={programEnded ? 'checkout-closed-ended' : undefined}
+                        className={`emc-focus-ring inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition duration-250 ease-emc disabled:cursor-not-allowed ${
+                          programEnded ? 'bg-slate-200 text-slate-500' : 'bg-customOrange text-white hover:brightness-[1.03] disabled:opacity-70'
+                        }`}
+                      >
+                        {programEnded ? (
+                          PROGRAM_ENDED_REGISTRATION_LABEL_AR
+                        ) : (
+                          <>
+                            {paying ? (
+                              <Loader2 size={18} className="animate-spin" aria-hidden />
+                            ) : (
+                              <Lock size={18} aria-hidden />
+                            )}
+                            {paying ? 'جاري تحويلك إلى الدفع' : 'ادفع وأكد مقعدك'}
+                          </>
+                        )}
+                      </button>
+                      {payError ? (
+                        <div className="mt-3 rounded-xl border border-line bg-paper2 p-4">
+                          <p className="text-sm font-bold leading-7 text-ink-500">{payError}</p>
+                          {!isAuthenticated ? (
+                            <Link
+                              to={buildPublicLoginHref(`/checkout/${course.slug}`)}
+                              className="emc-cta-line mt-2 text-xs"
+                            >
+                              تسجيل الدخول والعودة إلى هنا
+                              <ArrowLeftIcon size={13} />
+                            </Link>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
-                  ) : null}
+                  )}
                 </div>
+              ) : (
+                <p className="mt-4 text-sm font-semibold text-muted-500">
+                  ملخص طلبك ووعد الانطلاق قبل الدفع.
+                </p>
               )}
-            </div>
-          ) : (
-            <p className="mt-4 text-sm font-semibold text-muted-500">
-              ملخص طلبك ووعد الانطلاق قبل الدفع.
-            </p>
-          )}
-        </section>
+            </section>
+          </>
+        )}
       </div>
     </main>
   )

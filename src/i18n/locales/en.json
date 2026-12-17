@@ -1994,7 +1994,12 @@
     }
   },
   "programRegistration": {
-    "endedClosed": "Registration closed — the program has ended"
+    "endedClosed": "Registration closed — the program has ended",
+    "ended": {
+      "workshop": "Workshop ended",
+      "course": "Course ended",
+      "path": "Path ended"
+    }
   },
   "workshopDetailsPage": {
     "shareFallbackTitle": "EMC Workshop",

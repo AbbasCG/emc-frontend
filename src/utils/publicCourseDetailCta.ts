@@ -2,7 +2,7 @@ import { programPublicPath, type PublicSection, learningPathPublicPath } from '@
 import { studentLearnHref } from '@/utils/studentLearnNavigation'
 import { buildPublicLoginHref } from '@/utils/publicEnrollAuth'
 import { enrollActionLabel } from '@/utils/enrollmentRedirect'
-import { PROGRAM_ENDED_REGISTRATION_LABEL_AR, programRegistrationClosedReason } from '@/utils/programRegistration'
+import { PROGRAM_ENDED_LABEL_AR, PROGRAM_ENDED_REGISTRATION_LABEL_AR, programRegistrationClosedReason } from '@/utils/programRegistration'
 import type { EnrollIntent } from '@/lib/enrollIntent'
 import type { StudentCourseAccess } from '@/api/studentApi'
 
@@ -171,8 +171,11 @@ export function resolveCourseEnrollCta(input: {
   // the one rule of cards and detail pages: ended, then registration closed, then no seat left
   const closedReason = programRegistrationClosedReason({ ended: isEnded, registrationOpen, seatsFull })
   if (closedReason === 'ended') {
-    // an enrolled learner keeps today's «انتهت الدورة»; anyone else sees the closed register action (the server refuses it too)
-    if (alreadyEnrolled) return { label: 'انتهت الدورة', disabled: true, variant: 'muted' }
+    // an enrolled learner reads its kind ended («انتهت الورشة» / «انتهت الدورة»); anyone else sees the closed register action (the
+    // server refuses it too)
+    if (alreadyEnrolled) {
+      return { label: PROGRAM_ENDED_LABEL_AR[publicSection === 'workshops' ? 'workshop' : 'course'], disabled: true, variant: 'muted' }
+    }
     return { label: PROGRAM_ENDED_REGISTRATION_LABEL_AR, disabled: true, variant: 'muted', programEnded: true }
   }
   if (closedReason === 'closed') {

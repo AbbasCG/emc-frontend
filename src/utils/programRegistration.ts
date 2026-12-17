@@ -67,3 +67,16 @@ export function programEndedErrorMessage(err: unknown): string | null {
   }
   return PROGRAM_ENDED_REGISTRATION_LABEL_AR
 }
+
+/** What a program is, for the words that name it ended: a workshop, a course, or a learning path. */
+export type ProgramEndedKind = 'workshop' | 'course' | 'path'
+
+/**
+ * «انتهت الورشة» / «انتهت الدورة» / «انتهى المسار»: the ended wording shown to an enrolled learner and on ended status chips. A visitor's
+ * register button keeps PROGRAM_ENDED_REGISTRATION_LABEL_AR. Pages translated with i18n read `programRegistration.ended.{kind}`.
+ */
+export const PROGRAM_ENDED_LABEL_AR: Readonly<Record<ProgramEndedKind, string>> = {
+  workshop: 'انتهت الورشة',
+  course: 'انتهت الدورة',
+  path: 'انتهى المسار',
+}
