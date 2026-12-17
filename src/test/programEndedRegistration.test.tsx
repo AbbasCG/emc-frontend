@@ -7,6 +7,11 @@ import CourseCard from '@/pages/Courses/CourseCard'
 import LearningPathJourneyCard from '@/pages/LearningPaths/LearningPathJourneyCard'
 import PublicDetailCtaButton from '@/components/public/detail/PublicDetailCtaButton'
 import LearningPathDetail from '@/pages/LearningPathDetail'
+import Checkout from '@/pages/Checkout'
+import { mapApiCourseToCourseItem } from '@/utils/mapApiCourseToCourseItem'
+import { deriveCourseDetail } from '@/utils/courseDetailDerived'
+import { OPEN_ENROLLMENT_LABEL } from '@/data/webSpec'
+import type { Course } from '@/types'
 import type { CourseItem } from '@/services/coursesApi'
 import type { LearningPath } from '@/api/learningPathsApi'
 import {
@@ -33,6 +38,10 @@ const pathsApi = vi.hoisted(() => ({
 vi.mock('@/api/learningPathsApi', () => pathsApi)
 vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
 vi.mock('@/api/sourceClaimsApi', () => ({ captureViaVisit: vi.fn() }))
+
+const mockFetchCourseBySlug = vi.fn()
+vi.mock('@/api/coursesApi.public', () => ({ fetchCourseBySlug: (...a: unknown[]) => mockFetchCourseBySlug(...a) }))
+vi.mock('@/api/registrationsApi', () => ({ submitCourseRegistration: vi.fn() }))
 
 const mockInitiateCheckout = vi.fn()
 vi.mock('@/api/checkoutApi', () => ({
@@ -283,5 +292,110 @@ describe('learning-path page: the server refuses an ended path (422 program_ende
     expect(closed.length).toBeGreaterThan(0)
     for (const b of closed) expect(b).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'courseDetailsPage.enrollAction.path' })).toBeNull()
+  })
+})
+
+/** Rows as production sent them (17 Dec 2026): ended by the schedule, while registration_open / registration_status still say open. */
+const PROD_ENDED_COURSE = {
+  id: 41, title: 'المستوى a1', slug: 'englsh-a1', status: 'published', program_type: 'course', price: 0, type: 'free',
+  schedule_status: 'ended', schedule_starts_at: '2026-08-03T07:00:00Z', schedule_ends_at: '2026-09-02T22:00:00Z', schedule_time_known: true,
+  is_ended: true, computed_status: 'ended', registration_open: true, registration_status: 'open', start_date: '2026-08-03', end_date: '2026-09-03',
+}
+const PROD_ENDED_WORKSHOP = {
+  id: 98, title: 'فيتامين د', slug: 'fytamyn-d', status: 'published', program_type: 'one_session', public_section: 'workshops', price: 0,
+  type: 'free', schedule_status: 'ended', schedule_starts_at: '2026-12-17T18:00:00Z', schedule_ends_at: '2026-12-17T18:45:00Z',
+  schedule_time_known: true, is_ended: true, computed_status: 'ended', registration_open: true, registration_status: 'open',
+  start_date: '2026-12-17', end_date: '2026-12-17', start_time: '19:00:00', end_time: '19:45:00',
+  public_schedule: { confirmed: false, timezone: 'Europe/Amsterdam', meetings_count: 0, first: null, last: null, next: null },
+}
+
+describe('production rows: the ended rule comes from the schedule, not registration_open / registration_status', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T21:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('the /courses list card (API row → CourseItem → CourseCard) shows the closed label on a disabled button', () => {
+    render(<MemoryRouter><CourseCard course={mapApiCourseToCourseItem(PROD_ENDED_COURSE)} /></MemoryRouter>)
+    const button = screen.getByTestId('course-card-register')
+    expect(button).toHaveTextContent(CLOSED)
+    expect(button).toBeDisabled()
+    expect(screen.queryByText('سجل الآن')).toBeNull()
+    expect(screen.queryByText(OPEN_ENROLLMENT_LABEL)).toBeNull()
+  })
+
+  it('the program page never reads «التسجيل مفتوح» for an ended workshop (hero chip, journey, sidebar read registration)', () => {
+    const derived = deriveCourseDetail(PROD_ENDED_WORKSHOP as unknown as Course)
+    expect(derived.isEnded).toBe(true)
+    expect(derived.registration.open).toBe(false)
+  })
+
+  it('a coming program keeps its open registration', () => {
+    const derived = deriveCourseDetail({
+      ...PROD_ENDED_WORKSHOP, schedule_status: 'upcoming', schedule_starts_at: '2026-12-20T18:00:00Z', schedule_ends_at: '2026-12-20T19:00:00Z',
+      is_ended: false, computed_status: 'published',
+    } as unknown as Course)
+    expect(derived.isEnded).toBe(false)
+    expect(derived.registration.open).toBe(true)
+  })
+})
+
+describe('per-kind ended wording for an enrolled learner (the visitor keeps the closed register label)', () => {
+  const base = { registrationOpen: true, seatsFull: false, isAuthenticated: true, courseSlug: 'x', courseId: 1, isEnded: true }
+
+  it('a workshop: «انتهت الورشة»; a course: «انتهت الدورة»', () => {
+    expect(resolveCourseEnrollCta({ ...base, alreadyEnrolled: true, publicSection: 'workshops' }).label).toBe('انتهت الورشة')
+    expect(resolveCourseEnrollCta({ ...base, alreadyEnrolled: true, publicSection: 'courses' }).label).toBe('انتهت الدورة')
+  })
+
+  it('a visitor of an ended workshop sees the closed register label', () => {
+    expect(resolveCourseEnrollCta({ ...base, alreadyEnrolled: false, publicSection: 'workshops' }).label).toBe(CLOSED)
+  })
+})
+
+describe('/checkout of an ended program: no way to pay', () => {
+  beforeEach(() => {
+    auth.value = { isAuthenticated: true, user: { id: 5, name: 'سارة', role: 'student' }, isLoading: false }
+  })
+  afterEach(() => {
+    auth.value = { isAuthenticated: false, user: null, isLoading: false }
+    mockFetchCourseBySlug.mockReset()
+  })
+
+  const renderCheckout = () =>
+    render(
+      <MemoryRouter initialEntries={['/checkout/englsh-a1']}>
+        <Routes>
+          <Route path="/checkout/:slug" element={<Checkout />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+  it('an ended paid program: the closed label, no steps, no card / PayPal / bank transfer, no pay button, no «تسجيل مفتوح»', async () => {
+    mockFetchCourseBySlug.mockResolvedValue({ ...PROD_ENDED_COURSE, type: 'paid', price: 120, is_paid: true, capacity: 20, seats_remaining: 5 })
+    renderCheckout()
+
+    const closed = await screen.findByTestId('checkout-closed-ended')
+    expect(closed).toHaveTextContent(CLOSED)
+    expect(closed).toBeDisabled()
+    expect(closed).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByText('تحويل بنكي محلي')).toBeNull()
+    expect(screen.queryByText('ادفع وأكد مقعدك')).toBeNull()
+    expect(screen.queryByText('متابعة إلى التأكيد')).toBeNull()
+    expect(screen.queryByText('بياناتك')).toBeNull()
+    expect(screen.queryByText(OPEN_ENROLLMENT_LABEL)).toBeNull()
+  })
+
+  it('a coming paid program keeps the checkout steps', async () => {
+    mockFetchCourseBySlug.mockResolvedValue({
+      ...PROD_ENDED_COURSE, type: 'paid', price: 120, is_paid: true, schedule_status: 'upcoming', schedule_starts_at: '2027-02-01T09:00:00Z',
+      schedule_ends_at: '2027-03-01T09:00:00Z', is_ended: false, computed_status: 'published', start_date: '2027-02-01', end_date: '2027-03-01',
+    })
+    renderCheckout()
+
+    expect(await screen.findAllByText('بياناتك')).not.toHaveLength(0)
+    expect(screen.getByText(OPEN_ENROLLMENT_LABEL)).toBeInTheDocument()
+    expect(screen.queryByTestId('checkout-closed-ended')).toBeNull()
   })
 })

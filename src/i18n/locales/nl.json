@@ -1995,7 +1995,12 @@
     }
   },
   "programRegistration": {
-    "endedClosed": "Inschrijving gesloten — het programma is afgelopen"
+    "endedClosed": "Inschrijving gesloten — het programma is afgelopen",
+    "ended": {
+      "workshop": "Workshop afgelopen",
+      "course": "Cursus afgelopen",
+      "path": "Leertraject afgelopen"
+    }
   },
   "workshopDetailsPage": {
     "shareFallbackTitle": "EMC Workshop",

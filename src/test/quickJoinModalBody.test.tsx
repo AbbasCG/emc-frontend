@@ -209,6 +209,18 @@ describe('QuickJoinModalBody — free course', () => {
     expect(screen.queryByText('quickJoin.success.titleWithProgram')).not.toBeInTheDocument()
   })
 
+  it('a 422 program_ended (the course ended) shows the server\'s words, never the generic «complete on the page» state', async () => {
+    submitCourseRegistration.mockRejectedValue(httpError(422, { code: 'program_ended', message: 'انتهى هذا البرنامج ولا يقبل تسجيلات جديدة.' }))
+    const user = userEvent.setup()
+    open()
+    await fillAndSubmit(user)
+
+    await waitFor(() => expect(screen.getByText('quickJoin.conflict.title')).toBeInTheDocument())
+    expect(screen.getByText('انتهى هذا البرنامج ولا يقبل تسجيلات جديدة.')).toBeInTheDocument()
+    expect(screen.queryByText('quickJoin.partial.title')).not.toBeInTheDocument()
+    expect(screen.queryByText('quickJoin.success.titleWithProgram')).not.toBeInTheDocument()
+  })
+
   it('sends the visitor to the course page to finish when the registration needs more', async () => {
     submitCourseRegistration.mockRejectedValue(httpError(422, { message: 'missing profile fields' }))
     const user = userEvent.setup()
@@ -273,6 +285,16 @@ describe('QuickJoinModalBody — learning path', () => {
     await fillAndSubmit(user)
 
     await waitFor(() => expect(screen.getByText('تدرّس هذا المسار')).toBeInTheDocument())
+  })
+
+  it('a 422 program_ended from a paid path checkout shows the server\'s words', async () => {
+    checkoutLearningPath.mockRejectedValue(httpError(422, { code: 'program_ended', message_ar: 'انتهى هذا المسار.' }))
+    const user = userEvent.setup()
+    open({ ...FREE_PATH, isFree: false, price: 90 })
+    await fillAndSubmit(user)
+
+    await waitFor(() => expect(screen.getByText('انتهى هذا المسار.')).toBeInTheDocument())
+    expect(screen.queryByText('quickJoin.partial.title')).not.toBeInTheDocument()
   })
 
   it('goes to the payment page for a paid path', async () => {

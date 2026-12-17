@@ -35,6 +35,7 @@ import {
   sourceFromPublicPageVisit,
 } from '@/utils/registrationSource'
 import { captureViaVisit } from '@/api/sourceClaimsApi'
+import { ENDED_COURSE_DETAIL_MESSAGE } from '@/utils/courseEnded'
 
 const CourseDetailRelatedCarousel = lazy(
   () => import('@/components/public/course-detail/CourseDetailRelatedCarousel'),
@@ -256,7 +257,16 @@ export default function CourseDetails() {
     [relatedCourses],
   )
 
-  const derived = useMemo(() => (course ? deriveCourseDetail(course) : null), [course])
+  const scheduleDerived = useMemo(() => (course ? deriveCourseDetail(course) : null), [course])
+  // the server refused a checkout because the program ended (422 program_ended): the page reads ended everywhere (status chips,
+  // «التسجيل مفتوح», the journey, every register action), the same as a program whose schedule ended
+  const derived = useMemo(
+    () =>
+      scheduleDerived && serverEnded && !scheduleDerived.isEnded ?
+        { ...scheduleDerived, isEnded: true, endedMessage: ENDED_COURSE_DETAIL_MESSAGE, registration: { open: false, labelAr: 'التسجيل مغلق' } }
+      : scheduleDerived,
+    [scheduleDerived, serverEnded],
+  )
 
   async function handleShare() {
     // the program's own address (/workshops/{slug} or /courses/{slug}), never this tab's query (?payment=cancelled, ?enrolled=1)
@@ -361,7 +371,7 @@ export default function CourseDetails() {
     publicSection: section,
     enrollLabel: t(section === 'workshops' ? 'courseDetailsPage.enrollAction.workshop' : 'courseDetailsPage.enrollAction.course'),
     courseId: course.id,
-    isEnded: derived.isEnded || serverEnded,
+    isEnded: derived.isEnded,
     isPartOfLearningPath,
     learningPathSlug,
     isPaid: Boolean(courseX2.is_paid),

@@ -1989,7 +1989,12 @@
     }
   },
   "programRegistration": {
-    "endedClosed": "التسجيل مغلق — انتهى البرنامج"
+    "endedClosed": "التسجيل مغلق — انتهى البرنامج",
+    "ended": {
+      "workshop": "انتهت الورشة",
+      "course": "انتهت الدورة",
+      "path": "انتهى المسار"
+    }
   },
   "workshopDetailsPage": {
     "shareFallbackTitle": "ورشة من EMC",

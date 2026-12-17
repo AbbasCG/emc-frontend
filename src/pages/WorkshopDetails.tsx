@@ -206,7 +206,7 @@ export default function WorkshopDetailsPage() {
     if (closedReason === 'ended' && alreadyEnrolled) {
       return (
         <span className={`${base} cursor-not-allowed bg-slate-300 text-slate-500`}>
-          {t('workshopDetailsPage.statusEnded')}
+          {t('programRegistration.ended.workshop')}
         </span>
       )
     }

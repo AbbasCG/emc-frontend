@@ -137,7 +137,8 @@ export function deriveCourseDetail(course: Course): CourseDetailDerived {
   const L = ITEM_LABELS[itemType]
   const isFree = course.type === 'free'
   const isEnded = resolveCourseIsEnded(course)
-  const registration = mapRegistrationOpen(course)
+  // an ended program is never «التسجيل مفتوح» (hero chip, journey, sidebar), whatever registration_open / registration_status say
+  const registration = isEnded ? { open: false, labelAr: 'التسجيل مغلق' } : mapRegistrationOpen(course)
   const coverUrl = resolveCourseCoverImageUrl(course) ?? EMC_COURSE_COVER_PLACEHOLDER
   const instructor = resolvePublicCourseInstructor(course)
   const deliveryAr = mapDeliveryTypeArabic(course, apiExtra)
