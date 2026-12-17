@@ -19,8 +19,13 @@ import { useEffectiveAction } from './shareActionUi'
 
 /** Join states shown to anyone the server already lets wait or join (an active enrollment, or a payment under review). */
 const ALWAYS: readonly ShareActionType[] = ['wait', 'join']
-/** States about the meeting shown only to a registered viewer (a visitor reads them from the page's own CTA). */
-const REGISTERED_ONLY: readonly ShareActionType[] = ['ended', 'cancelled', 'verify_email', 'unavailable']
+/**
+ * States about the meeting shown only to a viewer with an ACTIVE registration (a visitor reads them from the page's own CTA).
+ * 'unavailable' is left out: its wording speaks of registering, which the page's own CTA already says.
+ */
+const REGISTERED_ONLY: readonly ShareActionType[] = ['ended', 'cancelled', 'verify_email']
+/** A registration that still stands (`RegistrationStatus` on the server): a cancelled one, or one still waiting for payment, does not. */
+const ACTIVE_REGISTRATION: readonly string[] = ['registered', 'payment_confirmed', 'attended', 'no_show']
 
 const NONE: ShareAction = { type: 'unavailable', labelAr: null, reasonAr: null, href: null, opensAt: null, targetCode: null }
 
@@ -52,7 +57,7 @@ export default function PublicPageJoinPanel({ slug }: { slug: string | null | un
   // a «wait» turns into «join» by itself once its opening time passes (the same clock as /programs/{slug})
   const action = useEffectiveAction(share?.action ?? NONE)
   if (!share) return null
-  const registered = Boolean(share.viewer.registrationStatus)
+  const registered = ACTIVE_REGISTRATION.includes(share.viewer.registrationStatus ?? '')
   if (!ALWAYS.includes(action.type) && !(registered && REGISTERED_ONLY.includes(action.type))) return null
 
   const zone = resolveViewerZone(share.viewer.timezone)

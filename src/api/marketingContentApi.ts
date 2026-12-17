@@ -1337,6 +1337,8 @@ export interface PlanItem {
   cancelled: boolean
   /** The server's note on this slot (e.g. «القطعة ملغاة — لن تُعاد»). */
   note: string | null
+  /** The program fields THIS draft lacks, when the server names them per proposal; null: not sent (the dialog maps it per slot). */
+  missing: ProgramContentKey[] | null
 }
 
 export interface WorkshopPlan {
@@ -1373,6 +1375,7 @@ export function normalizePlanItem(v: unknown): PlanItem | null {
     existing_piece_id: intOrNull(r.existing_piece_id),
     cancelled: bool(r.cancelled),
     note: strOrNull(r.note) ?? (bool(r.cancelled) ? CANCELLED_NOTE : null),
+    missing: Array.isArray(r.missing) ? r.missing.filter((k): k is ProgramContentKey => (CONTENT_KEYS as readonly unknown[]).includes(k)) : null,
   }
 }
 

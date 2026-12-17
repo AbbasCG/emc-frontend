@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fetchCampaign, type Campaign, type CampaignItem, type ProgramBlock } from '@/api/marketingContentApi'
 import { fetchMaterialLinks, type MaterialType } from '@/api/marketingMaterialsApi'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
@@ -8,6 +8,10 @@ import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
  * The piece answer names its campaign only, so the campaign's program (`item`, with the materials type in `kind`) is read once per
  * campaign from GET /marketing/content/campaigns/{id} and kept for the session. The same read gives the card its program block
  * (description, axes and audience with their sources: `useCampaignProgram`).
+ *
+ * The reads are kept only while the tab stays in view: «إدارة الروابط» opens the materials page in a new tab, so when this tab
+ * becomes visible or takes the focus again both caches are dropped and every mounted card reads its campaign and links afresh
+ * (at most once per second; what the card showed stays until the new answer arrives).
  */
 
 export const MATERIALS_PATH = '/dashboard/marketing/materials'
@@ -40,6 +44,46 @@ export function resetWorkshopLinksCache() {
   linkStates.clear()
 }
 
+// Bumped each time the caches are dropped on coming back to the tab; the hooks read it so their effects run again.
+let generation = 0
+let lastRefresh = 0
+const listeners = new Set<() => void>()
+const REFRESH_GAP_MS = 1000
+
+/** Drops both caches and asks every mounted card to read again (focus and visibility fire together: once per second at most). */
+export function refreshWorkshopLinks(now = Date.now()) {
+  if (now - lastRefresh < REFRESH_GAP_MS) return
+  lastRefresh = now
+  resetWorkshopLinksCache()
+  generation += 1
+  listeners.forEach((l) => l())
+}
+
+function onBack() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  refreshWorkshopLinks()
+}
+
+function subscribe(listener: () => void) {
+  if (listeners.size === 0 && typeof window !== 'undefined') {
+    window.addEventListener('focus', onBack)
+    document.addEventListener('visibilitychange', onBack)
+  }
+  listeners.add(listener)
+
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0 && typeof window !== 'undefined') {
+      window.removeEventListener('focus', onBack)
+      document.removeEventListener('visibilitychange', onBack)
+    }
+  }
+}
+
+function useReadGeneration(): number {
+  return useSyncExternalStore(subscribe, () => generation, () => generation)
+}
+
 function campaignRead(id: number): Promise<Campaign | null> {
   let p = cache.get(id)
   if (!p) {
@@ -66,6 +110,7 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
   const allowed = !access || access.canAccessPath(MATERIALS_PATH) !== false
   const id = campaign && campaign.linked_to_program && allowed ? campaign.id : null
   const [found, setFound] = useState<{ id: number; links: ProgramLinks | null } | null>(null)
+  const gen = useReadGeneration()
 
   useEffect(() => {
     if (id === null) return
@@ -79,7 +124,7 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, gen])
 
   return id !== null && found?.id === id ? found.links : null
 }
@@ -90,6 +135,7 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
 export function useCampaignProgram(campaign: { id: number; linked_to_program: boolean } | null | undefined): ProgramBlock | null {
   const id = campaign && campaign.linked_to_program ? campaign.id : null
   const [found, setFound] = useState<{ id: number; program: ProgramBlock | null } | null>(null)
+  const gen = useReadGeneration()
 
   useEffect(() => {
     if (id === null) return
@@ -101,7 +147,7 @@ export function useCampaignProgram(campaign: { id: number; linked_to_program: bo
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, gen])
 
   return id !== null && found?.id === id ? found.program : null
 }
@@ -148,6 +194,7 @@ function programLinkStates(campaignId: number): Promise<Record<string, PlatformL
 export function usePlatformLinkStates(campaign: { id: number; linked_to_program: boolean } | null | undefined, enabled: boolean): Record<string, PlatformLinkState> | null {
   const id = enabled && campaign && campaign.linked_to_program ? campaign.id : null
   const [found, setFound] = useState<{ id: number; states: Record<string, PlatformLinkState> | null } | null>(null)
+  const gen = useReadGeneration()
 
   useEffect(() => {
     if (id === null) return
@@ -159,7 +206,7 @@ export function usePlatformLinkStates(campaign: { id: number; linked_to_program:
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, gen])
 
   return id !== null && found?.id === id ? found.states : null
 }

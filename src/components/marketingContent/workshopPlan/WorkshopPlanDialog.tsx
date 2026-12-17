@@ -23,7 +23,7 @@ import { meccaNlAt } from '../contentDisplay'
 import { copyReadyText } from '../internalNotesText'
 import ProgramContentFacts from '../ProgramContentFacts'
 import ProgramFacts from '../ProgramFacts'
-import { createdDraftsLabel, createDraftsLabel, draftsOf, itemErrorsBySlot, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
+import { createdDraftsLabel, createDraftsLabel, draftsOf, itemErrorsBySlot, missingChipsFor, planErrors, planPayload, plansDiffer, type PlanDraft } from './planModel'
 
 type Loaded = { campaign: Campaign; program: ProgramBlock | null; items: PlanItem[] }
 
@@ -87,10 +87,6 @@ export default function WorkshopPlanDialog({
   const data = state.data
   const canCreate = data?.campaign.can.workshopPlan === true
   const missing = data?.program?.content?.missing ?? []
-  const missingChips = [
-    ...(missing.includes('axes') ? ['المحاور ناقصة'] : []),
-    ...(missing.includes('audience') ? ['الفئة المستهدفة ناقصة'] : []),
-  ]
 
   const edit = useCallback((slot: PlanDraft['slot'], patch: Partial<PlanDraft>) => {
     setDrafts((list) => list.map((d) => (d.slot === slot ? { ...d, ...patch } : d)))
@@ -239,6 +235,8 @@ export default function WorkshopPlanDialog({
               const err = (showErrors ? errors[item.slot] : undefined) ?? serverItemErrors[item.slot]
               const publishIso = d.publishAt ? localInputToUtcIso(d.publishAt) : null
               const id = `${uid}-${item.slot}`
+              // only the fields THIS draft is built on (the server's per-proposal list when it sends one)
+              const missingChips = item.exists || item.cancelled ? [] : missingChipsFor(item, missing)
 
               return (
                 <li key={item.slot} className={cn('rounded-2xl p-3 ring-1', d.checked ? 'bg-white ring-brand-200' : 'bg-ink-50 ring-ink-100')} data-testid={`plan-item-${item.slot}`}>
@@ -249,7 +247,7 @@ export default function WorkshopPlanDialog({
                     </label>
                     <span className="flex flex-wrap items-center gap-1.5">
                       {/* Missing program data is a chip for the team beside the proposal, never words inside its text. */}
-                      {!item.exists && !item.cancelled && missingChips.map((c) => (
+                      {missingChips.map((c) => (
                         <span key={c} className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200">
                           <AlertTriangle size={12} aria-hidden="true" />
                           {c}

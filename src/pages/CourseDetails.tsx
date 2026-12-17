@@ -412,17 +412,15 @@ export default function CourseDetails() {
         </>
       }
       banner={
-        <>
-          {justEnrolled ? (
-            <div className="flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
-              <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-              {t('courseDetailsPage.justEnrolledBanner')}
-            </div>
-          ) : null}
-          {/* «انضم الآن» for a registered participant: the same join as /programs/{slug} (nothing for a visitor) */}
-          <PublicPageJoinPanel slug={settledCourse?.slug} />
-        </>
+        justEnrolled ? (
+          <div className="flex items-center justify-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-800">
+            <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+            {t('courseDetailsPage.justEnrolledBanner')}
+          </div>
+        ) : null
       }
+      // «انضم الآن» for a registered participant, below the hero: the same join as /programs/{slug} (nothing for a visitor)
+      joinPanel={<PublicPageJoinPanel slug={settledCourse?.slug} />}
       afterBody={
         <>
             {/* ── G4 UPSELL BAND this course is a station in a path (editorial seam, no box).

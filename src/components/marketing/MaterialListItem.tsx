@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState, type SyntheticEvent } from 'react'
 import { CalendarDays, ChevronLeft, Copy, ImageIcon } from 'lucide-react'
 import type { MaterialItem, MaterialLink } from '@/api/marketingMaterialsApi'
 import { PlatformMark } from '@/components/marketingContent/ContentBits'
@@ -19,14 +19,21 @@ type Props = {
 /** The platform links already created for the item (the list answer carries them; the detail keeps the row in step). */
 const createdLinks = (item: MaterialItem): MaterialLink[] => item.links.filter((l) => (l.exists ?? Boolean(l.code)) && Boolean(l.url))
 
+/** The preview's widest size (20rem) plus a margin: a chip closer than this to the screen's left edge opens its preview rightward. */
+const PREVIEW_ROOM_PX = 336
+
 /**
- * One created link as a small chip: logo, platform name, copy icon. A click copies the FULL registration address. The address is
- * previewed on hover or keyboard focus (and is the chip's accessible description); the card's detail window shows it in full. A paused
- * link keeps its chip, muted with «موقوف», and cannot be copied.
+ * One created link as a small chip: logo, platform name, copy icon. A click copies the FULL registration address. From `sm` up the
+ * address is previewed on hover or keyboard focus, opening toward the side with room; it is always the chip's accessible description,
+ * and the card's detail window shows it in full (on a phone that window is the place to read it). A paused link keeps its chip, muted
+ * with «موقوف»: it stays reachable by keyboard (`aria-disabled`, never `disabled`) and a click does nothing.
  */
 function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: string }) {
   const active = link.active !== false
   const url = link.url as string
+  const [toRight, setToRight] = useState(false)
+  // measured when the preview is about to show: the chip's right edge minus the preview's width must stay on screen
+  const place = (e: SyntheticEvent<HTMLElement>) => setToRight(e.currentTarget.getBoundingClientRect().right < PREVIEW_ROOM_PX)
   const copy = async () => {
     if (await copyText(url)) successToast(`تم نسخ رابط ${link.platform_label}`)
     else errorToast('تعذّر النسخ. انسخ الرابط يدويًا.')
@@ -34,14 +41,13 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
 
   if (!active) {
     return (
-      // A disabled button gets no pointer events in every browser, so the paused tooltip sits on its wrapper.
       <li className="relative z-10" title="الرابط موقوف، لا يمكن نسخه" data-testid={`material-card-link-${link.platform}`}>
         <button
           type="button"
-          disabled
           aria-disabled="true"
+          onClick={(e) => e.preventDefault()}
           aria-label={`رابط التسجيل موقوف — ${link.platform_label}`}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink-50 px-2 text-[12px] font-black text-ink-400 ring-1 ring-ink-100"
+          className="inline-flex min-h-8 cursor-not-allowed items-center gap-1.5 rounded-lg bg-ink-50 px-2 text-[12px] font-black text-ink-400 ring-1 ring-ink-100 emc-focus-ring"
         >
           <PlatformMark platform={link.platform} muted decorative className="size-4 rounded-[4px]" />
           {link.platform_label}
@@ -52,8 +58,9 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
   }
 
   return (
-    // Above the card's stretched «open» button (z-10), so a click copies without opening the item.
-    <li className="group/chip relative z-10" data-testid={`material-card-link-${link.platform}`}>
+    // Above the card's stretched «open» button (z-10), so a click copies without opening the item; raised over the neighbouring
+    // chips while its preview shows.
+    <li className="group/chip relative z-10 hover:z-30 focus-within:z-30" data-testid={`material-card-link-${link.platform}`} onPointerEnter={place} onFocus={place}>
       <button
         type="button"
         onClick={() => void copy()}
@@ -66,12 +73,17 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
         <Copy size={14} strokeWidth={1.8} className="text-ink-400 group-hover/chip:text-brand-700" aria-hidden="true" />
       </button>
       {/* Anchored by the chip's right edge (physical `right-0`: the address itself is `dir="ltr"`, so `start-0` would flip to the
-          left) and opening toward the card's inside, never under the sidebar. */}
+          left) and opening toward the card's inside, never under the sidebar; a chip near the screen's left edge anchors by its left
+          edge instead. Shown from `sm` only: on a phone the detail window shows the address. */}
       <span
         id={describedBy}
         role="tooltip"
         dir="ltr"
-        className="pointer-events-none invisible absolute right-0 top-full z-20 mt-1 w-max max-w-[min(20rem,80vw)] break-all rounded-lg bg-navy px-2 py-1 text-left font-latin text-[11px] font-semibold text-white opacity-0 shadow-emc-xs transition-opacity group-focus-within/chip:visible group-focus-within/chip:opacity-100 group-hover/chip:visible group-hover/chip:opacity-100"
+        data-side={toRight ? 'right' : 'left'}
+        className={cn(
+          'pointer-events-none invisible absolute top-full z-20 mt-1 w-max max-w-[min(20rem,80vw)] break-all rounded-lg bg-navy px-2 py-1 text-left font-latin text-[11px] font-semibold text-white opacity-0 shadow-emc-xs transition-opacity sm:group-focus-within/chip:visible sm:group-focus-within/chip:opacity-100 sm:group-hover/chip:visible sm:group-hover/chip:opacity-100',
+          toRight ? 'left-0' : 'right-0',
+        )}
       >
         {url}
       </span>

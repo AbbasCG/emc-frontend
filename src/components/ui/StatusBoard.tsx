@@ -145,9 +145,10 @@ export default function StatusBoard({
           style={layout === 'row' ? { flex: `0 0 ${minColumn}`, width: minColumn } : undefined}
         >
           <header className={cn('flex items-center justify-between gap-2 border-b border-slate-200/70 p-3', c.headerClassName)}>
-            <h3 className="flex min-w-0 items-center gap-1.5 truncate text-xs font-black text-deepBlue">
+            <h3 className="flex min-w-0 items-center gap-1.5 text-xs font-black text-deepBlue">
               {c.marker && <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', c.marker)} />}
-              {c.label}
+              {/* `truncate` on the flex container does not clip its text; the label itself truncates */}
+              <span className="truncate">{c.label}</span>
             </h3>
             <span className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-black text-slate-500 shadow-sm ring-1 ring-slate-200/60" data-testid="column-count">
               {c.count}

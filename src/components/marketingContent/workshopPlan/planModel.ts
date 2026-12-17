@@ -1,5 +1,5 @@
 import { countLabel, NOUNS } from '../contentDisplay'
-import { localInputToUtcIso, utcIsoToLocalInput, type PlanItem, type PlanItemInput, type Platform } from '@/api/marketingContentApi'
+import { localInputToUtcIso, utcIsoToLocalInput, type PlanItem, type PlanItemInput, type PlanSlot, type Platform, type ProgramContentKey } from '@/api/marketingContentApi'
 
 /** Editable state of the workshop plan window (pure: seeded from the server's proposal, turned back into the POST body). */
 
@@ -88,4 +88,30 @@ export function itemErrorsBySlot(fieldErrors: Record<string, string>, sent: Plan
   }
 
   return out
+}
+
+/** Which program fields each draft is built on: the axes feed the carousel, the description the announcement, the audience every draft. */
+const SLOT_NEEDS: Record<PlanSlot, readonly ProgramContentKey[]> = {
+  announcement: ['description', 'audience'],
+  carousel: ['axes', 'audience'],
+  morning_reminder: ['audience'],
+  reminder_30m: ['audience'],
+  live_now: ['audience'],
+  other: ['audience'],
+}
+
+const MISSING_CHIP: Record<ProgramContentKey, string> = {
+  description: 'الوصف ناقص',
+  axes: 'المحاور ناقصة',
+  audience: 'الفئة المستهدفة ناقصة',
+}
+
+/**
+ * The «ناقص» chips of one proposed draft: the server's own list for that proposal when it sends one, otherwise the program's missing
+ * fields this slot is built on (`SLOT_NEEDS`).
+ */
+export function missingChipsFor(item: Pick<PlanItem, 'slot' | 'missing'>, programMissing: readonly ProgramContentKey[]): string[] {
+  const keys = item.missing ?? programMissing.filter((k) => SLOT_NEEDS[item.slot].includes(k))
+
+  return (['description', 'axes', 'audience'] as const).filter((k) => keys.includes(k)).map((k) => MISSING_CHIP[k])
 }
