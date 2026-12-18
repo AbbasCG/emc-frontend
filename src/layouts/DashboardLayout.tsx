@@ -319,13 +319,22 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     [groups, accessPages, accessStatus, user?.permissions],
   )
   // The account's own saved order (server decides eligibility), applied inside each group after access and dedupe.
-  const sidebarOrder = useSidebarOrder(user?.id)
+  const sidebarOrder = useSidebarOrder(user?.id, accessPages)
   const accessibleGroups = useMemo(
     () => applySidebarOrder(resolvedNav.groups, sidebarOrder.order),
     [resolvedNav.groups, sidebarOrder.order],
   )
-  const [orderMode, setOrderMode] = useState(false)
-  const canOrderSidebar = sidebarOrder.eligible && resolvedNav.state === 'ready' && accessibleGroups.length > 0
+  // Something to move: at least one section with two or more pages that have a stable id.
+  const hasMovableSidebarItems = accessibleGroups.some((g) => g.items.filter((i) => i.id).length >= 2)
+  const canOrderSidebar = sidebarOrder.eligible && resolvedNav.state === 'ready' && hasMovableSidebarItems
+  // Order mode belongs to the account that opened it. It ends as soon as ordering stops being possible (eligibility or
+  // access changed) or another account signs in, and does not come back by itself. Adjusted during render, like the
+  // expanded-groups state below, so a stale editor never paints.
+  const orderUserKey = user?.id == null ? null : String(user.id)
+  const [orderModeFor, setOrderModeFor] = useState<string | null>(null)
+  if (orderModeFor !== null && (!canOrderSidebar || orderModeFor !== orderUserKey)) setOrderModeFor(null)
+  const orderMode = orderModeFor !== null && orderModeFor === orderUserKey && canOrderSidebar
+  const setOrderMode = (on: boolean) => setOrderModeFor(on ? orderUserKey : null)
 
   const showSidebarSearch = isAdminSidebarSearchRole(user?.role)
 
@@ -488,7 +497,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
         : null}
 
         {/* ── Navigation (or «ترتيب القائمة» in its place) ── */}
-        {orderMode && canOrderSidebar ?
+        {orderMode ?
           <SidebarOrderEditor
             groups={accessibleGroups}
             onSave={sidebarOrder.save}

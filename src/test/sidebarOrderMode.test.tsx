@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { AxiosError, AxiosHeaders } from 'axios'
 import type { EffectivePageAccessRow } from '@/api/accessControlApi'
 import DashboardLayout from '@/layouts/DashboardLayout'
+import { useSidebarOrder } from '@/hooks/useSidebarOrder'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
 
@@ -112,8 +113,11 @@ describe('«ترتيب القائمة»', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
     expect(screen.queryByRole('navigation', { name: 'قائمة لوحة التحكم' })).toBeNull()
     expect(editorLabels()).toEqual(DEFAULT)
-    expect(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأعلى' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'نقل «إدارة المهام» لأسفل' })).toBeDisabled()
+    // edge arrows stay focusable (aria-disabled) and ignore the click
+    expect(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأعلى' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'نقل «إدارة المهام» لأسفل' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأعلى' }))
+    expect(editorLabels()).toEqual(DEFAULT)
     expect(screen.getByRole('button', { name: 'اسحب لنقل «لوحة التشغيل»' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'نقل «لوحة التشغيل» لأعلى' }))
@@ -127,6 +131,21 @@ describe('«ترتيب القائمة»', () => {
     )
     await waitFor(() => expect(navLabels()).toEqual(['لوحة التشغيل', 'مهامي ومسؤولياتي', 'إدارة المهام']))
     expect(screen.queryByRole('region', { name: 'ترتيب القائمة' })).toBeNull()
+  })
+
+  it('keyboard focus stays on the moved row: same arrow, then the opposite one at the edge', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأسفل' }))
+    expect(editorLabels()).toEqual(['لوحة التشغيل', 'مهامي ومسؤولياتي', 'إدارة المهام'])
+    expect(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأسفل' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأسفل' }))
+    expect(editorLabels()).toEqual(['لوحة التشغيل', 'إدارة المهام', 'مهامي ومسؤولياتي'])
+    // the last row: «لأسفل» is at the edge, focus moves to «لأعلى» of the same row
+    expect(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأعلى' })).toHaveFocus()
   })
 
   it('cancel discards the moves', async () => {
@@ -165,5 +184,41 @@ describe('«ترتيب القائمة»', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ترتيب غير صالح.')
     expect(screen.getByRole('region', { name: 'ترتيب القائمة' })).toBeInTheDocument()
+  })
+})
+
+describe('useSidebarOrder', () => {
+  it('a save sends only ids the server accepts for this account (nav.* and allowed page keys)', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    api.saveSidebarOrder.mockImplementation(async (order: string[]) => state(true, order))
+    const { result } = renderHook(() => useSidebarOrder(7, [row('operations.board'), { ...row('operations.tasks'), allowed: false }]))
+    await waitFor(() => expect(result.current.eligible).toBe(true))
+
+    await act(async () => {
+      await result.current.save(['operations.tasks', 'operations.board', 'nav.ai', 'personal.notifications'])
+    })
+    expect(api.saveSidebarOrder).toHaveBeenCalledWith(['operations.board', 'nav.ai'])
+  })
+
+  it('a save finishing after a user switch does not overwrite the new account', async () => {
+    api.getSidebarOrder.mockResolvedValueOnce(state(true, ['operations.board'])).mockResolvedValueOnce(state(true, ['operations.tasks']))
+    let finishSave: (value: ReturnType<typeof state>) => void = () => {}
+    api.saveSidebarOrder.mockReturnValue(new Promise((resolve) => { finishSave = resolve }))
+    const pages = [row('operations.board'), row('operations.tasks')]
+    const { result, rerender } = renderHook(({ id }) => useSidebarOrder(id, pages), { initialProps: { id: 7 } })
+    await waitFor(() => expect(result.current.order).toEqual(['operations.board']))
+
+    let saving: Promise<unknown> = Promise.resolve()
+    act(() => {
+      saving = result.current.save(['operations.board'])
+    })
+    rerender({ id: 8 })
+    await waitFor(() => expect(result.current.order).toEqual(['operations.tasks']))
+
+    await act(async () => {
+      finishSave(state(true, ['operations.board']))
+      await saving
+    })
+    expect(result.current.order).toEqual(['operations.tasks'])
   })
 })

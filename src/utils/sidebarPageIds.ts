@@ -28,7 +28,10 @@ export const UMBRELLA_PAGE_SUBS: Readonly<Record<string, readonly string[]>> = {
   'personal.partner_portal': ['home', 'programs', 'reports', 'documents'],
 }
 
-/** Structural (non-catalog) sidebar links → their fixed id. Mirrors STRUCTURAL_SIDEBAR_PATHS. */
+/**
+ * Structural (non-catalog) sidebar links → their fixed id. Mirrors STRUCTURAL_SIDEBAR_PATHS. (/dashboard/settings is listed
+ * here but only keeps `nav.settings` when the notification preferences page it redirects to is not allowed.)
+ */
 export const STRUCTURAL_PAGE_IDS: Readonly<Record<string, string>> = {
   '/dashboard/settings': 'nav.settings',
   '/documents': 'nav.documents',
@@ -45,10 +48,10 @@ export function isValidSidebarPageId(id: string): boolean {
   return id.length <= SIDEBAR_PAGE_ID_MAX_LENGTH && SIDEBAR_PAGE_ID_PATTERN.test(id)
 }
 
-/** The stable id of a sidebar href, or null when it has none (see the module comment). */
 /**
  * Menu links that only REDIRECT (App.tsx `<Navigate>`) to another menu destination: the same page reached by a second path.
- * They take the id of the page they land on, so the two entries merge into one. Check with App.tsx when a route changes.
+ * They take the id of the page they land on, so the two entries merge into one — but only when the account may open that
+ * page (see sidebarPageId). Check with App.tsx when a route changes.
  */
 export const REDIRECT_DESTINATIONS: Readonly<Record<string, string>> = {
   '/dashboard/settings': '/dashboard/settings/notifications',
@@ -59,11 +62,37 @@ export const REDIRECT_DESTINATIONS: Readonly<Record<string, string>> = {
   '/dashboard/student/profile': '/dashboard/profile',
 }
 
+/**
+ * The stable id of a sidebar href, or null when it has none (see the module comment).
+ *
+ * A redirecting link takes the id of the page it lands on only when that page is ALLOWED in the manifest (or is a structural
+ * link): the server refuses to store an id whose page the account cannot open, so a denied landing page must never become
+ * the id. Otherwise the link keeps its own id — e.g. /dashboard/settings is `personal.notification_preferences` when that
+ * page is allowed, else `nav.settings`.
+ */
 export function sidebarPageId(href: string, pages: readonly EffectivePageAccessRow[]): string | null {
   const requested = normalizePathname(href)
   const destination = REDIRECT_DESTINATIONS[requested]
-  // The page the redirect lands on; when the manifest does not know that page, the link keeps its own id.
-  return (destination ? pageIdOfPath(destination, pages) : null) ?? pageIdOfPath(requested, pages)
+  if (destination && (STRUCTURAL_PAGE_IDS[destination] || findPageForPath(pages, destination)?.allowed === true)) {
+    const landed = pageIdOfPath(destination, pages)
+    if (landed) return landed
+  }
+  return pageIdOfPath(requested, pages)
+}
+
+/** The catalog key an id is stored against on the server: the part before ':' (`key:sub` umbrellas). */
+export function sidebarPageIdBaseKey(id: string): string {
+  return id.split(':')[0]
+}
+
+/**
+ * The ids the server will accept for this account, in the same order: structural `nav.*` ids always, any other id only when
+ * its base key is an ALLOWED page in the current manifest. PUT /auth/me/sidebar-order refuses the WHOLE list (422) when a
+ * single id is not an allowed page key, so one stale or denied id must never block every save.
+ */
+export function storableSidebarOrder(order: readonly string[], pages: readonly EffectivePageAccessRow[]): string[] {
+  const allowed = new Set(pages.filter((p) => p.allowed).map((p) => p.key))
+  return order.filter((id) => id.startsWith('nav.') || allowed.has(sidebarPageIdBaseKey(id)))
 }
 
 function pageIdOfPath(path: string, pages: readonly EffectivePageAccessRow[]): string | null {
@@ -122,7 +151,7 @@ function pageIdOfPath(path: string, pages: readonly EffectivePageAccessRow[]): s
  * | operations.reports_dashboard | التقارير والتحليلات | التقارير التحليلية |
  * | operations.kpi_dashboard | مؤشرات الأداء |  |
  * | finance.chart_of_accounts | شجرة الحسابات | شجرة الحسابات (CoA) |
- * | personal.notification_preferences | تفضيلات الإشعارات | الإعدادات |
+ * | personal.notification_preferences | تفضيلات الإشعارات | الإعدادات (/dashboard/settings only redirects there; it stays `nav.settings` when that page is not allowed) |
  * | operations.tickets | إدخال تذكرة / مقترح جديد | تذاكر EMC |
  * | administration.tickets_admin | إدارة تذاكر العمليات | إدارة التذاكر |
  * | administration.team_members | أعضاء الإدارات | أعضاء الفريق |
@@ -140,7 +169,6 @@ function pageIdOfPath(path: string, pages: readonly EffectivePageAccessRow[]): s
  * | hr.ambassador_applications | سفراء التحول الرقمي |  |
  * | operations.calendar | التقويم الإداري | التقويم (beside the personal «التقويم» in one menu) |
  * | nav.calendar | التقويم | التقويم الدراسي (/dashboard/student/calendar only redirects to /calendar) |
- * | personal.notification_preferences | تفضيلات الإشعارات | الإعدادات (/dashboard/settings only redirects there) |
  *
  * A page not in this table keeps the label of the (first, non-shared) menu entry that lists it, or its catalog label when
  * it is added from the manifest.
