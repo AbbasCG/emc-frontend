@@ -158,8 +158,20 @@ describe('piece window: reading', () => {
     const missing = within(facts).getAllByText('غير مسجّل في البرنامج ولا في طلب الورشة')
     expect(missing).toHaveLength(1)
     expect(missing[0].closest('div')).toHaveTextContent('الفئة المستهدفة')
+    // The program-data warning sits in «بيانات البرنامج», with where to complete it — not under the piece's filled audience field.
+    expect(missing[0].closest('dd')).toHaveTextContent('أكمل البيانات في سجل البرنامج قبل النشر.')
+    expect(within(form).getByTestId('base-text')).not.toHaveTextContent('الفئة المستهدفة غير مسجّلة')
     expect(within(facts).getByText('الوصف').closest('div')).toHaveTextContent('من سجل البرنامج')
     expect(await axeCheck(container)).toHaveNoViolations()
+  })
+
+  it('an EMPTY piece audience still gets the program-data note beside it', async () => {
+    serve(piece({ audience: '' }))
+    renderCard()
+    const dialog = await screen.findByTestId('piece-dialog')
+    const form = await within(dialog).findByTestId('content-form')
+    await within(form).findByTestId('card-program')
+    await waitFor(() => expect(within(form).getByTestId('base-text')).toHaveTextContent('الفئة المستهدفة غير مسجّلة'))
   })
 
   it('read-only: the texts keep their paragraphs, lists and links; no save bar, and the body keeps its bottom padding', async () => {

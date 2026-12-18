@@ -30,9 +30,13 @@ function Row({ label, source, missing, children }: { label: string; source: Prog
       </dt>
       <dd className="min-w-0">
         {missing ?
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent-50 px-2 py-0.5 text-[13px] font-bold text-accent-900 ring-1 ring-accent-200">
-            <AlertTriangle size={13} aria-hidden="true" />
-            {MISSING}
+          // The program-data warning lives here (not under the piece's own fields): what is missing, and where to complete it.
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent-50 px-2 py-0.5 text-[13px] font-bold text-accent-900 ring-1 ring-accent-200">
+              <AlertTriangle size={13} aria-hidden="true" />
+              {MISSING}
+            </span>
+            <span className="text-[12px] font-bold text-ink-500">أكمل البيانات في سجل البرنامج قبل النشر.</span>
           </span>
         : children}
       </dd>

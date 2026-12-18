@@ -218,7 +218,8 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         }}
       />
     : null
-  // Program data neither the program nor its workshop request has: a team note beside the fields built from it (never in the text).
+  // Program data neither the program nor its workshop request has: «بيانات البرنامج» above always says so. Beside a piece field the
+  // note shows only while that field is still empty — under a filled field it would read as if the piece's own text were missing.
   // Axes typed inside the description are known, so their absence from the separate field raises no note here.
   const content = info?.program.content ?? null
   const missingData = content?.missing ?? []
@@ -237,11 +238,11 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         </div>
         <AutoGrowTextarea id={`${uid}-${k}`} className={areaClass} value={draft[k]} maxLength={10000} onChange={(e) => set(k, e.target.value)} />
         {/* Under the field, so side-by-side fields keep their tops aligned. */}
-        {missingNote[k] && <EditorNote>{missingNote[k]}</EditorNote>}
+        {missingNote[k] && !draft[k].trim() && <EditorNote>{missingNote[k]}</EditorNote>}
         <InternalNoteWarning text={draft[k]} />
       </div>
     : <ReadField label={label} value={piece[k]}>
-        {missingNote[k] && <EditorNote>{missingNote[k]}</EditorNote>}
+        {missingNote[k] && !(piece[k] ?? '').trim() && <EditorNote>{missingNote[k]}</EditorNote>}
         <InternalNoteWarning text={piece[k]} />
       </ReadField>
   const saveBar = hasContentSaveBar(piece)

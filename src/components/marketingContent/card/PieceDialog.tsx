@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { CalendarDays, Copy, RefreshCw } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
@@ -127,6 +127,19 @@ function Footer({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
 }
 
 function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string; counts: Partial<Record<CardTab, number>> }) {
+  const stripRef = useRef<HTMLDivElement>(null)
+  // On a phone the strip scrolls sideways inside itself: on open and on every tab change, bring the selected tab fully into the strip
+  // (only the strip moves — never the page or the window's body).
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const button = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!strip || !button || strip.scrollWidth <= strip.clientWidth) return
+    const s = strip.getBoundingClientRect()
+    const b = button.getBoundingClientRect()
+    const pad = 12
+    if (b.left < s.left + pad) strip.scrollLeft += b.left - s.left - pad
+    else if (b.right > s.right - pad) strip.scrollLeft += b.right - s.right + pad
+  }, [tab])
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     // RTL: ArrowLeft moves to the next tab.
     const n = CARD_TABS.length
@@ -134,12 +147,13 @@ function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) =
     if (target < 0) return
     e.preventDefault()
     onTab(CARD_TABS[target].id)
-    document.getElementById(`${uid}-tab-${CARD_TABS[target].id}`)?.focus()
+    // No browser scroll-into-view: the strip brings the new tab into view itself, so the page and the body never move.
+    document.getElementById(`${uid}-tab-${CARD_TABS[target].id}`)?.focus({ preventScroll: true })
   }
 
   return (
     // One row: on a phone it scrolls sideways if needed (never a second line eating the body's height); wraps from 640px.
-    <div role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+    <div ref={stripRef} role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto overscroll-x-contain sm:flex-wrap sm:overflow-visible">
       {CARD_TABS.map((t, i) => {
         const on = t.id === tab
 
