@@ -19,7 +19,8 @@ import {
   windowKey,
   workshopPlanHref,
 } from '@/components/marketingContent/planner/plannerHelpers'
-import PlannerFilters, { CampaignStrip, ViewSwitch } from '@/components/marketingContent/planner/PlannerFilters'
+import { CampaignStrip } from '@/components/marketingContent/planner/CampaignStrip'
+import PlannerFilters, { ViewSwitch } from '@/components/marketingContent/planner/PlannerFilters'
 import PlannerKanban from '@/components/marketingContent/planner/PlannerKanban'
 import PlannerList from '@/components/marketingContent/planner/PlannerList'
 import {
@@ -318,8 +319,8 @@ export default function MarketingPlannerPage() {
         </div>
       }
     >
-      {/* Order: tabs (in the shell) → campaign cards → filters → the stage board; a clear gap under the tabs. */}
-      <div className="space-y-4 pt-2">
+      {/* Order: title + actions and tabs (in the shell) → «الحملات» → filters → the views; a clear gap under the tabs. */}
+      <div className="space-y-5 pt-2">
         <CampaignStrip
           campaigns={campaigns}
           selected={state.campaign}

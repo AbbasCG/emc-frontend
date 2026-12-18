@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { BarChart3, CalendarDays, ChevronDown, Columns3, List, ListPlus, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, ChevronDown, Columns3, List, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, STAGES, STAGE_LABELS, type Campaign, type Member, type Platform, type Stage } from '@/api/marketingContentApi'
 import { cn } from '@/lib/utils'
-import { PlatformName, ProgressLabel } from '../ContentBits'
-import { countLabel, formatAt, formatProgramDay, MECCA_TIMEZONE, NOUNS, publishedOfLabel } from '../contentDisplay'
+import { PlatformName } from '../ContentBits'
+import { formatProgramDay } from '../contentDisplay'
 import FilterSelect, { type FilterOption } from './FilterSelect'
 import OverviewFilterChips from './OverviewFilterChips'
+
+/** The campaigns grid moved to its own file; re-exported so older imports keep working. */
+export { CampaignStrip } from './CampaignStrip'
 import { activeFilterCount, PLANNER_VIEWS, type PlannerState, type PlannerView } from './plannerQuery'
 
 const selectClass =
@@ -37,84 +40,6 @@ export function ViewSwitch({ view, onChange }: { view: PlannerView; onChange: (v
         </button>
       ))}
     </div>
-  )
-}
-
-/**
- * The campaigns of the module as a strip: a click filters the planner by that campaign (a second click clears it). A campaign
- * tied to a program shows its date in Mecca; «إنشاء خطة الورشة» appears only where the server's `can.workshopPlan` is true.
- */
-export function CampaignStrip({
-  campaigns,
-  selected,
-  onSelect,
-  onWorkshopPlan,
-  onResults,
-  loading,
-}: {
-  campaigns: Campaign[]
-  selected: number | null
-  onSelect: (id: number | null) => void
-  onWorkshopPlan: (id: number) => void
-  /** «نتائج الحملة»: shown for a campaign whose `can.viewResults` is true. */
-  onResults?: (id: number) => void
-  loading: boolean
-}) {
-  if (!loading && campaigns.length === 0) return null
-
-  return (
-    <section aria-label="الحملات" className="relative -mx-1 overflow-x-auto px-1 pb-1">
-      <ul className="flex w-max gap-2">
-        {campaigns.map((c) => {
-          const on = c.id === selected
-          const when = c.program?.starts_at ? formatAt(c.program.starts_at, MECCA_TIMEZONE) : ''
-
-          return (
-            <li key={c.id} className={cn('flex w-60 flex-col gap-1.5 rounded-2xl px-3 py-2 ring-1 transition', on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-ink-100 hover:ring-brand-200')}>
-              <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : c.id)} className="flex flex-1 flex-col gap-0.5 rounded-xl text-right emc-focus-ring">
-                <span className="line-clamp-1 text-[13px] font-black text-navy">{c.title}</span>
-                {when && <span className="text-[11px] font-bold text-ink-500">{when} مكة</span>}
-                <span className="flex items-center justify-between gap-2 text-[11px] font-bold text-ink-400">
-                  <span>{countLabel(c.pieces_count ?? 0, NOUNS.piece)}{c.on_hold ? ' · معلّقة' : ''}</span>
-                  {c.item?.title && !c.program ? <span className="truncate">{c.item.title}</span> : null}
-                </span>
-                {c.progress && <ProgressLabel {...c.progress} label={publishedOfLabel(c.progress.published, c.progress.active)} />}
-              </button>
-              {((onResults && c.can.viewResults) || c.can.workshopPlan) && (
-                // The campaign's actions on one row under it (not stacked), so the cards stay short and the board starts higher.
-                <div className="flex flex-wrap gap-1.5">
-                  {onResults && c.can.viewResults && (
-                    <button
-                      type="button"
-                      onClick={() => onResults(c.id)}
-                      aria-label={`نتائج الحملة: ${c.title}`}
-                      className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg bg-white px-2.5 text-[12px] font-black text-brand-700 ring-1 ring-ink-200 hover:bg-brand-50 emc-focus-ring"
-                    >
-                      <BarChart3 size={14} strokeWidth={1.8} aria-hidden="true" />
-                      نتائج الحملة
-                    </button>
-                  )}
-                  {c.can.workshopPlan && (
-                    <button
-                      type="button"
-                      onClick={() => onWorkshopPlan(c.id)}
-                      aria-label={`إنشاء خطة الورشة: ${c.title}`}
-                      className={cn(
-                        'inline-flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-black emc-focus-ring',
-                        (c.pieces_count ?? 0) === 0 ? 'bg-navy text-white hover:bg-night' : 'bg-white text-navy ring-1 ring-ink-200 hover:bg-ink-50',
-                      )}
-                    >
-                      <ListPlus size={14} strokeWidth={1.8} aria-hidden="true" />
-                      إنشاء خطة الورشة
-                    </button>
-                  )}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </section>
   )
 }
 
