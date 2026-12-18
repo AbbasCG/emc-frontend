@@ -78,7 +78,7 @@ function Harness({ tab = false }: { tab?: boolean }) {
   return (
     <div>
       <PieceAssigneesRow piece={piece} editing={open} onEdit={() => setOpen(true)} />
-      {open && <PieceAssignPanel piece={piece} detail={detail} onClose={() => setOpen(false)} autoFocus />}
+      {open && <PieceAssignPanel piece={piece} detail={detail} onClose={() => setOpen(false)} focusRequest={1} />}
       {tab && <DesignTab piece={piece} detail={detail} />}
     </div>
   )
@@ -285,9 +285,13 @@ describe('assignModel', () => {
     expect(model.assignBlockReason(p({ stage: 'cancelled', can: { assign: false } }))).toBe(model.ASSIGN_REASON_CLOSED)
     expect(model.assignButtonLabel(p())).toBe('إسناد')
     expect(model.assignButtonLabel(p({ designer: { id: 22, name: 'س' } }))).toBe('تغيير الإسناد')
-    // A designer on a text piece does not count.
-    expect(model.assignButtonLabel(p({ requires_design: false, designer: { id: 22, name: 'س' } }))).toBe('إسناد')
     expect(model.assigneeLines(p({ requires_design: false })).map((l) => l.label)).toEqual(['مسؤول المحتوى'])
+    // A designer left on a piece whose «تحتاج تصميمًا» was turned off still holds rights on the server: shown, so it can be cleared.
+    const leftover = p({ requires_design: false, designer: { id: 22, name: 'س' } })
+    expect(model.assignButtonLabel(leftover)).toBe('تغيير الإسناد')
+    expect(model.assigneeLines(leftover).map((l) => l.label)).toEqual(['مسؤول المحتوى', 'المصمم'])
+    expect(model.cardAssigneeParts(leftover).map((x) => x.label)).toEqual(['المحتوى', 'التصميم'])
+    expect(model.assignPayload(leftover, null, null)).toEqual({ designer_id: null })
   })
 
   it('payload has only the changed fields', () => {

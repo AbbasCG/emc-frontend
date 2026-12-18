@@ -40,12 +40,18 @@ function Row({ label, source, missing, children }: { label: string; source: Prog
   )
 }
 
-function AxesList({ items, ordered }: { items: string[]; ordered: boolean }) {
+/** A list of axes; numbered only when the author numbered them, each item keeping its own typed number. */
+function AxesList({ items, numbers }: { items: string[]; numbers?: (number | null)[] }) {
+  const ordered = !!numbers && numbers.length > 0 && numbers.every((n) => n !== null)
   const List = ordered ? 'ol' : 'ul'
 
   return (
     <List className={cn(READING_TEXT, 'space-y-1 break-words ps-5 marker:font-bold marker:text-ink-400', ordered ? 'list-decimal' : 'list-disc')}>
-      {items.map((a, i) => <li key={`${i}-${a}`} className="ps-1"><Linkified text={a} /></li>)}
+      {items.map((a, i) => (
+        <li key={`${i}-${a}`} value={ordered ? (numbers[i] ?? undefined) : undefined} className="ps-1">
+          <Linkified text={a} />
+        </li>
+      ))}
     </List>
   )
 }
@@ -65,9 +71,12 @@ export default function ProgramContentFacts({ content, className }: { content: P
           <div className="space-y-3">
             {typedAxes.intro && <ReadableText text={typedAxes.intro} />}
             <div className="space-y-1.5" data-testid="description-axes">
-              <p className={READING_LABEL}>المحاور (مكتوبة داخل الوصف)</p>
+              {/* The author's own heading («أبرز محاور البرنامج» …), with where it was found. */}
+              <p className={READING_LABEL}>
+                {typedAxes.heading} <span className="font-bold text-ink-400">(مكتوبة داخل الوصف)</span>
+              </p>
               {typedAxes.lead && <ReadableText text={typedAxes.lead} />}
-              <AxesList items={typedAxes.axes} ordered />
+              <AxesList items={typedAxes.axes} numbers={typedAxes.numbers} />
             </div>
             {typedAxes.rest && <ReadableText text={typedAxes.rest} />}
           </div>
@@ -85,7 +94,7 @@ export default function ProgramContentFacts({ content, className }: { content: P
           </dd>
         </div>
       : <Row label="المحاور" source={content.axes.source} missing={axesMissing}>
-          <AxesList items={axes} ordered={false} />
+          <AxesList items={axes} />
         </Row>
       }
       <Row label="الفئة المستهدفة" source={content.audience.source} missing={missing('audience')}>

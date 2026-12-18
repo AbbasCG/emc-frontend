@@ -229,10 +229,23 @@ export default function PieceDialog({
   // A tab, once opened, stays mounted (hidden) so switching tabs never drops unsaved input; its guard still asks on close.
   const [visited, setVisited] = useState<ReadonlySet<CardTab>>(() => new Set([tab]))
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]))
-  // «إسناد» / «تغيير الإسناد» from the header opens the panel at the top of the body (per piece; the «التصميم والتسليم» tab shows
-  // the same panel inline, so it is not shown twice there).
+  // «إسناد» / «تغيير الإسناد» from the header opens the panel at the top of the body (per piece). Like the tabs, it stays mounted
+  // (hidden on «التصميم والتسليم», which shows the same form inline) so a tab switch never drops a pending choice; it takes focus
+  // only when the button asks (`assignFocus`), never on a tab switch.
   const [assignFor, setAssignFor] = useState<number | null>(null)
-  const assignOpen = assignFor === id && tab !== 'design'
+  const [assignFocus, setAssignFocus] = useState(0)
+  const assignOpen = assignFor === id
+  const openAssign = () => {
+    if (tab === 'design') {
+      // The form is already on this tab: take the user to it.
+      const inline = document.getElementById(`${uid}-panel-design`)?.querySelector<HTMLElement>('[data-testid="piece-assign-panel"]')
+      inline?.focus()
+      inline?.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
+    setAssignFor(id)
+    setAssignFocus((n) => n + 1)
+  }
   const date = piece ? cardDate(piece) : null
   const versions = piece ? [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform)) : []
   const eyebrow = piece ? [piece.type ? PIECE_TYPE_LABELS[piece.type] : null, piece.campaign ? `الحملة: ${piece.campaign.title}` : null].filter(Boolean).join(' · ') : ''
@@ -298,7 +311,7 @@ export default function PieceDialog({
               </p>
             )}
             {/* «المسؤولون»: who writes and who designs, and the way to change it (inside the capped block, under the alerts). */}
-            <PieceAssigneesRow piece={piece} editing={assignOpen} onEdit={() => setAssignFor(id)} />
+            <PieceAssigneesRow piece={piece} editing={assignOpen && tab !== 'design'} onEdit={openAssign} />
             </div>
             {/* The stage strip on its own row, apart from the status line (logos, date, reference) and the alerts above it. */}
             <div className="border-t border-ink-100 pt-2.5 sm:pt-3" data-testid="piece-stage-row">
@@ -344,7 +357,11 @@ export default function PieceDialog({
           <EmcButton variant="secondary" onClick={detail.reload}>إعادة المحاولة</EmcButton>
         </div>
       )}
-      {piece && assignOpen && <PieceAssignPanel piece={piece} detail={detail} onClose={() => setAssignFor(null)} autoFocus />}
+      {piece && assignOpen && (
+        <div hidden={tab === 'design'}>
+          <PieceAssignPanel key={piece.id} piece={piece} detail={detail} onClose={() => setAssignFor(null)} focusRequest={assignFocus} />
+        </div>
+      )}
       {piece &&
         CARD_TABS.filter((t) => visited.has(t.id)).map((t) => (
           <div key={t.id} id={`${uid}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${t.id}`} hidden={t.id !== tab}>

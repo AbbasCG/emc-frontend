@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitDescriptionAxes } from '@/components/marketingContent/programText'
+import { readingBlocks, splitDescriptionAxes } from '@/components/marketingContent/programText'
 import { groupedReasons, headerDateLabel } from '@/components/marketingContent/card/cardModel'
 
 /** Reading round — the pure helpers of the piece window: axes typed inside a description, and grouped alert reasons. */
@@ -12,6 +12,7 @@ describe('splitDescriptionAxes', () => {
       heading: 'محاور الورشة',
       lead: '',
       axes: ['هل يمكن الوثوق بحدسنا؟', 'لماذا لا تتذكر العملة نتائجها؟', 'مفارقة الأبواب الثلاثة', 'مفارقة حفلة يد الميلاد', 'فندق هيلبرت و مفهوم اللانهاية'],
+      numbers: [1, 2, 3, 4, 5],
       rest: '',
     })
   })
@@ -33,6 +34,14 @@ describe('splitDescriptionAxes', () => {
     const lead = splitDescriptionAxes('محاور الورشة: نتناول فيها\n1- الحدس\n2- المفارقات')
     expect(lead?.lead).toBe('نتناول فيها')
     expect(lead?.axes).toEqual(['الحدس', 'المفارقات'])
+  })
+
+  it('a version, a range or a time is part of the text, not a new axis; typed numbers are kept', () => {
+    const out = splitDescriptionAxes('محاور الورشة: 1- الذكاء الاصطناعي 2.0 للمعلمين 2- أدوات 10-15 دقيقة\n10:30 استراحة')
+    expect(out?.axes).toEqual(['الذكاء الاصطناعي 2.0 للمعلمين', 'أدوات 10-15 دقيقة'])
+    expect(out?.rest).toBe('10:30 استراحة')
+    expect(splitDescriptionAxes('المحاور:\n١- أ\n٣- ب')?.numbers).toEqual([1, 3])
+    expect(splitDescriptionAxes('المحاور:\n• أ\n• ب')?.numbers).toEqual([null, null])
   })
 
   it('never invents: prose without a list, or a heading-like phrase inside a sentence, is not split', () => {
@@ -60,5 +69,18 @@ describe('grouped header reasons', () => {
     expect(headerDateLabel('مقترح')).toBe('النشر المقترح')
     expect(headerDateLabel('تسليم')).toBe('موعد التسليم')
     expect(headerDateLabel('النشر')).toBe('النشر')
+  })
+})
+
+describe('readingBlocks', () => {
+  it('a time, a decimal or a range at the start of a line stays text, untouched', () => {
+    expect(readingBlocks('10:00 - 12:00 الجلسة الأولى\n3.5 ساعات تدريبية\n10-15 دقيقة')).toEqual([
+      { kind: 'p', lines: ['10:00 - 12:00 الجلسة الأولى', '3.5 ساعات تدريبية', '10-15 دقيقة'] },
+    ])
+  })
+
+  it('a numbered list keeps the numbers its author typed', () => {
+    expect(readingBlocks('1- أ\n3- ب\n١٢. ج')).toEqual([{ kind: 'ol', items: ['أ', 'ب', 'ج'], numbers: [1, 3, 12] }])
+    expect(readingBlocks('- أ\n• ب')).toEqual([{ kind: 'ul', items: ['أ', 'ب'] }])
   })
 })

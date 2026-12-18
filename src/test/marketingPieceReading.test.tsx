@@ -148,7 +148,7 @@ describe('piece window: reading', () => {
     // The axes typed inside the description: a list under its own label; the separate axes field said calmly, audience still flagged.
     const facts = within(program).getByTestId('program-content-facts')
     const typed = within(facts).getByTestId('description-axes')
-    expect(typed).toHaveTextContent('المحاور (مكتوبة داخل الوصف)')
+    expect(typed).toHaveTextContent('محاور الورشة (مكتوبة داخل الوصف)')
     expect(within(typed).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'هل يمكن الوثوق بحدسنا؟',
       'لماذا لا تتذكر العملة نتائجها؟',
