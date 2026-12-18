@@ -197,6 +197,10 @@ describe('ImpactPointsPage — member self view', () => {
     resolveAll(HR)
     renderPage()
     expect(await screen.findByText('المستفيدون من نقاط الأثر')).toBeInTheDocument()
+    // the people list loads after the section heading shows: wait until that first load has landed (its row is on screen) before
+    // taking the count, so a slow runner cannot count it after the snapshot
+    await waitFor(() => expect(mockMembers).toHaveBeenCalled())
+    expect(await screen.findByRole('button', { name: 'تعديل نقاط سارة العلي' })).toBeInTheDocument()
     const membersCalls = mockMembers.mock.calls.length
 
     const forbidden = Object.assign(new Error('Request failed with status code 403'), { isAxiosError: true, response: { status: 403, data: {} } })
