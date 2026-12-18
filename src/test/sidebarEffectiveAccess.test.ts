@@ -64,7 +64,8 @@ describe('the production case: programs_manager + hr.my_requests', () => {
     expect(hrefs(nav.groups)).toContain(HR_HREF)
     const group = nav.groups.find((g) => g.items.some((i) => i.href === HR_HREF))
     expect(group?.title).toBe('الموارد البشرية')
-    expect(group?.items.find((i) => i.href === HR_HREF)?.label).toBe('طلباتي')
+    // The canonical name of hr.my_requests, whichever menu or source lists it (sidebarPageIds.CANONICAL_PAGE_LABELS).
+    expect(group?.items.find((i) => i.href === HR_HREF)?.label).toBe('طلبات احتياج الكادر')
   })
 
   it('works identically for another role, proving nothing keys off the role', () => {
@@ -258,10 +259,10 @@ describe('search', () => {
     const pages = manifest({ sources: ['authenticated_baseline'] })
     const visible = resolve('programs_manager', pages).groups
 
-    expect(hrefs(filterSidebarGroups(visible, 'طلباتي'))).toContain(HR_HREF)
+    expect(hrefs(filterSidebarGroups(visible, 'طلبات احتياج'))).toContain(HR_HREF)
 
     const denied = resolve('programs_manager', manifest({ deny: [HR_KEY] })).groups
-    expect(hrefs(filterSidebarGroups(denied, 'طلباتي'))).not.toContain(HR_HREF)
+    expect(hrefs(filterSidebarGroups(denied, 'طلبات احتياج'))).not.toContain(HR_HREF)
   })
 })
 
@@ -276,7 +277,9 @@ describe('menu and route guard agree for every sidebar item, for every role', ()
     const denying = (key: string) => base.map((r) => (r.key === key ? { ...r, allowed: false, sources: [] as PageAccessSource[] } : r))
 
     for (const role of roles) {
-      const shown = hrefs(resolve(role, base).groups)
+      // A duplicate entry of the same page is merged into one item that keeps the other hrefs as aliases.
+      const shownGroups = resolve(role, base).groups
+      const shown = [...hrefs(shownGroups), ...shownGroups.flatMap((g) => g.items.flatMap((i) => i.aliases ?? []))]
       const seen = new Set<string>()
 
       for (const item of getSidebarByRole(role).flatMap((g) => g.items)) {

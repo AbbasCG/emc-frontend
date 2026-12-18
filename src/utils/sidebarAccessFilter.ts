@@ -2,6 +2,7 @@ import type { EffectivePageAccessRow } from '@/api/accessControlApi'
 import type { SidebarNavGroup, SidebarNavItem } from '@/layouts/dashboardSidebar'
 import { findPageForPath, isPathAllowed } from '@/utils/pageAccessMatch'
 import { CATEGORY_ICON, FALLBACK_ICON, HIDDEN_FROM_SIDEBAR, PERMISSION_GATED_PAGES, STRUCTURAL_SIDEBAR_PATHS, isRetiredDestination } from '@/utils/sidebarNavigationMeta'
+import { LEARNER_LABEL_SUFFIX, LEARNER_PAGE_ID_PREFIX, canonicalPageLabel, sidebarPageId } from '@/utils/sidebarPageIds'
 
 /**
  * SIDEBAR VISIBILITY, derived from backend effective page access.
@@ -142,7 +143,92 @@ export function findUnlistedAccessiblePages(
   )
 }
 
-function appendUnlisted(groups: SidebarNavGroup[], extra: readonly EffectivePageAccessRow[]): SidebarNavGroup[] {
+/* ───────────────────────────────────────────────────────────────────────────
+ * ONE ENTRY PER PAGE
+ *
+ * A page can reach a menu from several sources at once: the role's own sections, the blocks every menu shares (tickets,
+ * «التواصل والمعرفة», «الحساب», learner blocks, «التشغيل والتقارير», ...) and alias URLs of the same page. After access is
+ * decided, every entry gets its stable page id and only one entry per id is kept:
+ *   - the first one in a NON-shared group (the user's own section), else the first one;
+ *   - it carries the canonical name and, as `aliases`, the other hrefs of the dropped copies (so it stays active there);
+ *   - entries without an id are never merged.
+ * ───────────────────────────────────────────────────────────────────────── */
+
+function dedupeByPageId(groups: readonly SidebarNavGroup[], pages: readonly EffectivePageAccessRow[]): SidebarNavGroup[] {
+  const withIds = groups.map((g) => ({
+    ...g,
+    items: g.items.map((item) => {
+      const id = sidebarPageId(item.href, pages)
+      return id ? { ...item, id } : item
+    }),
+  }))
+
+  // Pick the kept occurrence of every id: [group index, item index].
+  const keeper = new Map<string, [number, number]>()
+  withIds.forEach((g, gi) => {
+    g.items.forEach((item, ii) => {
+      if (!item.id) return
+      const current = keeper.get(item.id)
+      if (!current) keeper.set(item.id, [gi, ii])
+      else if (withIds[current[0]].shared && !g.shared) keeper.set(item.id, [gi, ii])
+    })
+  })
+
+  // Alias hrefs of the dropped copies, per id.
+  const aliases = new Map<string, string[]>()
+  withIds.forEach((g, gi) => {
+    g.items.forEach((item, ii) => {
+      if (!item.id) return
+      const [kg, ki] = keeper.get(item.id)!
+      if (kg === gi && ki === ii) return
+      const kept = withIds[kg].items[ki]
+      const list = aliases.get(item.id) ?? []
+      for (const href of [item.href, ...(item.aliases ?? [])]) {
+        if (href !== kept.href && !list.includes(href)) list.push(href)
+      }
+      aliases.set(item.id, list)
+    })
+  })
+
+  return withIds
+    .map((g, gi) => ({
+      ...g,
+      items: g.items.flatMap((item, ii): SidebarNavItem[] => {
+        if (!item.id) return [item]
+        const [kg, ki] = keeper.get(item.id)!
+        if (kg !== gi || ki !== ii) return []
+        const extra = (aliases.get(item.id) ?? []).filter((href) => !(item.aliases ?? []).includes(href))
+        const merged = [...(item.aliases ?? []), ...extra]
+        return [{ ...item, label: canonicalPageLabel(item.id, item.label), ...(merged.length > 0 ? { aliases: merged } : {}) }]
+      }),
+    }))
+    .filter((g) => g.items.length > 0)
+}
+
+/**
+ * Two DIFFERENT pages with the same name in one menu: the learner's own page is the one renamed (« كمتعلّم»), the way
+ * an instructor's «دوراتي» (courses they teach) and the learner's «دوراتي» are told apart.
+ */
+function disambiguateLearnerLabels(groups: SidebarNavGroup[]): SidebarNavGroup[] {
+  const owners = new Map<string, Set<string>>()
+  for (const g of groups) {
+    for (const item of g.items) {
+      const identity = item.id ?? `href:${item.href}`
+      owners.set(item.label, (owners.get(item.label) ?? new Set()).add(identity))
+    }
+  }
+
+  return groups.map((g) => ({
+    ...g,
+    items: g.items.map((item) =>
+      item.id?.startsWith(LEARNER_PAGE_ID_PREFIX) && (owners.get(item.label)?.size ?? 0) > 1 && !item.label.endsWith(LEARNER_LABEL_SUFFIX)
+        ? { ...item, label: `${item.label}${LEARNER_LABEL_SUFFIX}` }
+        : item,
+    ),
+  }))
+}
+
+function appendUnlisted(groups: SidebarNavGroup[], extra: readonly EffectivePageAccessRow[], pages: readonly EffectivePageAccessRow[]): SidebarNavGroup[] {
   if (extra.length === 0) return groups
 
   const result = groups.map((g) => ({ ...g, items: [...g.items] }))
@@ -150,10 +236,12 @@ function appendUnlisted(groups: SidebarNavGroup[], extra: readonly EffectivePage
 
   for (const page of extra) {
     const title = page.categoryLabelAr || 'صفحات أخرى'
+    const id = sidebarPageId(page.primaryRoute, pages)
     const item: SidebarNavItem = {
-      label: page.labelAr || page.key,
+      label: canonicalPageLabel(id, page.labelAr || page.key),
       href: page.primaryRoute,
       icon: CATEGORY_ICON[page.category] ?? FALLBACK_ICON,
+      ...(id ? { id } : {}),
     }
 
     const existing = result.find((g) => g.title === title) ?? added.get(title)
@@ -192,8 +280,50 @@ export function resolveSidebarNavigation(input: {
   const live = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !isRetiredDestination(i.href)) }))
     .filter((g) => g.items.length > 0)
-  const visible = strictFilter(live, pages, permissions)
-  const withGranted = appendUnlisted(visible, findUnlistedAccessiblePages(visible, pages, permissions))
+  const visible = dedupeByPageId(strictFilter(live, pages, permissions), pages)
+  const withGranted = appendUnlisted(visible, findUnlistedAccessiblePages(visible, pages, permissions), pages)
 
-  return { state: 'ready', groups: withGranted.filter((g) => g.items.length > 0) }
+  return { state: 'ready', groups: disambiguateLearnerLabels(withGranted.filter((g) => g.items.length > 0)) }
+}
+
+/**
+ * The account's saved order, applied to the resolved menu.
+ *
+ * Inside each group, the items that have a rank in `order` are permuted among THEIR OWN slots in saved order. Items with
+ * no rank (a page granted after the order was saved) keep their default index; items without an id are untouched; a
+ * revoked page is simply absent. Nothing ever moves to another group.
+ */
+export function applySidebarOrder(groups: readonly SidebarNavGroup[], order: readonly string[]): SidebarNavGroup[] {
+  if (order.length === 0) return [...groups]
+  const rank = new Map<string, number>()
+  order.forEach((id, index) => {
+    if (!rank.has(id)) rank.set(id, index)
+  })
+
+  return groups.map((g) => {
+    const slots: number[] = []
+    g.items.forEach((item, index) => {
+      if (item.id !== undefined && rank.has(item.id)) slots.push(index)
+    })
+    if (slots.length < 2) return g
+
+    const ranked = slots.map((index) => g.items[index]).sort((a, b) => rank.get(a.id!)! - rank.get(b.id!)!)
+    const items = [...g.items]
+    slots.forEach((slot, i) => {
+      items[slot] = ranked[i]
+    })
+
+    return { ...g, items }
+  })
+}
+
+/** The flat list of ids in displayed order, group by group: what PUT /auth/me/sidebar-order stores. */
+export function sidebarOrderFromGroups(groups: readonly SidebarNavGroup[]): string[] {
+  const ids: string[] = []
+  for (const g of groups) {
+    for (const item of g.items) {
+      if (item.id && !ids.includes(item.id)) ids.push(item.id)
+    }
+  }
+  return ids
 }
