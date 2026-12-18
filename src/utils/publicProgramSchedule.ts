@@ -1,4 +1,5 @@
 import type { ProgramLearningFormat, PublicProgramSchedule, PublicScheduleMoment } from '@/types'
+import { amsterdamWallClockParts } from '@/utils/amsterdamTime'
 import { sectionOfProgram, type ProgramLinkSubject } from '@/utils/programLinks'
 import { participantTimezone, resolveViewerZone } from '@/utils/programTime'
 import { ARABIC_GREGORIAN_LOCALE, SCHEDULE_TIMEZONE, formatInZone, timezoneLabelAr } from '@/utils/userTimezone'
@@ -195,12 +196,41 @@ export function dateOnlyScheduleNote(ymd: string | null | undefined): string | n
   return date ? `${date} — يُعلن الوقت لاحقًا` : null
 }
 
-/** A learning path: its own dates when it has them; hidden when it is self-paced (no start date). */
-export function pathScheduleLine(startDate: string | null | undefined, endDate: string | null | undefined, language: string | null | undefined): ScheduleLine {
-  const from = formatCalendarDate(startDate, language)
+/** The bounds the server derives for a path (`schedule_starts_at` / `schedule_ends_at`, UTC instants). */
+export type PathDerivedSchedule = { startsAt?: string | null; endsAt?: string | null }
+
+/**
+ * A path's calendar days (YYYY-MM-DD): its own start_date / end_date when it has them, else the day the server derived from its courses
+ * (a path without a start starts with its first course, one without an end ends with its last), read as the Amsterdam calendar day.
+ */
+export function pathCalendarDates(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  derived: PathDerivedSchedule = {},
+): { start: string | null; end: string | null } {
+  const own = (ymd: string | null | undefined) => (formatCalendarDate(ymd, 'en') ? /^\d{4}-\d{2}-\d{2}/u.exec((ymd ?? '').trim())?.[0] ?? null : null)
+
+  return {
+    start: own(startDate) ?? amsterdamWallClockParts(derived.startsAt)?.date ?? null,
+    end: own(endDate) ?? amsterdamWallClockParts(derived.endsAt)?.date ?? null,
+  }
+}
+
+/**
+ * A learning path: its own dates when it has them, else the ones the server derived from its courses; hidden when it has no start
+ * either way (self-paced).
+ */
+export function pathScheduleLine(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  language: string | null | undefined,
+  derived: PathDerivedSchedule = {},
+): ScheduleLine {
+  const dates = pathCalendarDates(startDate, endDate, derived)
+  const from = formatCalendarDate(dates.start, language)
   if (!from) return { state: 'hidden' }
 
-  return { state: 'dates', fromDate: from, toDate: formatCalendarDate(endDate, language) }
+  return { state: 'dates', fromDate: from, toDate: formatCalendarDate(dates.end, language) }
 }
 
 /** The first confirmed meeting has already begun (a course under way, a workshop that took place). */

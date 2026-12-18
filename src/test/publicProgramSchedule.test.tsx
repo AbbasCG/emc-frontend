@@ -5,7 +5,7 @@ import ProgramScheduleLine from '@/components/public/course-detail/ProgramSchedu
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
 import type { PublicProgramSchedule } from '@/types'
 import { buildJourneySteps, type JourneyInput } from '@/utils/programJourneySteps'
-import { pathScheduleLine, programHasStarted, programLearningFormat, programScheduleLine, programStartLabel, scheduleRows } from '@/utils/publicProgramSchedule'
+import { pathCalendarDates, pathScheduleLine, programHasStarted, programLearningFormat, programScheduleLine, programStartLabel, scheduleRows } from '@/utils/publicProgramSchedule'
 import PremiumSchedule from '@/components/public/course-detail/premium/PremiumSchedule'
 import { deriveCourseDetail } from '@/utils/courseDetailDerived'
 import type { Course } from '@/types'
@@ -102,6 +102,30 @@ describe('programScheduleLine', () => {
     expect(pathScheduleLine(null, null, 'ar').state).toBe('hidden')
     const line = pathScheduleLine('2027-02-01', '2027-05-30', 'ar')
     expect(line).toEqual({ state: 'dates', fromDate: '1 فبراير 2027', toDate: '30 مايو 2027' })
+  })
+
+  // the server's derived bounds: 00:00 Amsterdam on 1 Feb (still 31 Jan in UTC), 23:59:59 Amsterdam on 30 May (21:59:59 UTC)
+  const derived = { startsAt: '2027-01-31T23:00:00Z', endsAt: '2027-05-30T21:59:59Z' }
+
+  it('a path: its own dates win over the derived ones', () => {
+    expect(pathScheduleLine('2027-03-01', '2027-04-15', 'ar', derived)).toEqual({ state: 'dates', fromDate: '1 مارس 2027', toDate: '15 أبريل 2027' })
+    // only the end is its own: the start falls back, the end stays
+    expect(pathScheduleLine(null, '2027-04-15', 'ar', derived)).toEqual({ state: 'dates', fromDate: '1 فبراير 2027', toDate: '15 أبريل 2027' })
+  })
+
+  it('a path without its own dates: the derived first-course start and last-course end, as Amsterdam calendar days', () => {
+    expect(pathScheduleLine(null, null, 'ar', derived)).toEqual({ state: 'dates', fromDate: '1 فبراير 2027', toDate: '30 مايو 2027' })
+    expect(pathScheduleLine('', '', 'ar', derived)).toEqual({ state: 'dates', fromDate: '1 فبراير 2027', toDate: '30 مايو 2027' })
+    // its own start with no end of its own: the end comes from the last course
+    expect(pathScheduleLine('2027-02-01', null, 'ar', { startsAt: null, endsAt: derived.endsAt })).toEqual({ state: 'dates', fromDate: '1 فبراير 2027', toDate: '30 مايو 2027' })
+    expect(pathCalendarDates(null, null, derived)).toEqual({ start: '2027-02-01', end: '2027-05-30' })
+  })
+
+  it('a path with neither its own nor derived dates shows nothing', () => {
+    expect(pathScheduleLine(null, null, 'ar', { startsAt: null, endsAt: null }).state).toBe('hidden')
+    expect(pathScheduleLine(undefined, undefined, 'ar', {}).state).toBe('hidden')
+    // an end alone (no start anywhere) is not a date line
+    expect(pathScheduleLine(null, null, 'ar', { startsAt: null, endsAt: derived.endsAt }).state).toBe('hidden')
   })
 
   it('the journey start follows the confirmed schedule, not a draft start date', () => {
