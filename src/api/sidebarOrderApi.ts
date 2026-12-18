@@ -65,17 +65,43 @@ export async function resetSidebarOrder(): Promise<SidebarOrderState> {
   return normalizeSidebarOrder(res.data)
 }
 
-/** An Arabic message for a failed save/restore (403 not eligible, 422 validation, anything else). */
+export const SIDEBAR_ORDER_MESSAGES = {
+  network: 'تعذّر الاتصال بالخادم. حاول مرة أخرى.',
+  sessionChanged: 'انتهت الجلسة أو تغيّرت. حدّث الصفحة، وإن تكرر ذلك فسجّل الدخول من جديد ثم أعد المحاولة.',
+  unauthenticated: 'انتهت جلستك. سجّل الدخول من جديد ثم أعد المحاولة.',
+  impersonating: 'لا يمكن تغيير ترتيب القائمة أثناء الدخول بحساب مستخدم آخر.',
+  notEligible: 'لا يمكن حفظ الترتيب لهذا الحساب.',
+  tooManyRequests: 'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.',
+  invalid: 'تعذّر حفظ الترتيب: القائمة المرسلة غير صالحة.',
+  server: 'حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.',
+  unknown: 'تعذّر إتمام الطلب. حاول مرة أخرى.',
+} as const
+
+/**
+ * The one Arabic message for a failed save («حفظ الترتيب») or restore («استعادة الترتيب الافتراضي»), by HTTP status:
+ * 419 (CSRF token / session changed — axios does not retry it for a signed-in user), 401, 403 (impersonation or not
+ * eligible), 429, 422 (the server's first field message), 5xx. Only a request that got NO response is a connection failure.
+ */
 export function sidebarOrderErrorMessage(error: unknown): string {
-  if (isAxiosError(error)) {
-    const status = error.response?.status
-    const body = asRecord(error.response?.data) ?? {}
-    if (status === 403) return 'لا يمكن تخصيص ترتيب القائمة لهذا الحساب.'
-    if (status === 422) {
+  if (!isAxiosError(error)) return SIDEBAR_ORDER_MESSAGES.unknown
+  const response = error.response
+  if (!response) return SIDEBAR_ORDER_MESSAGES.network
+
+  const body = asRecord(response.data) ?? {}
+  switch (response.status) {
+    case 419:
+      return SIDEBAR_ORDER_MESSAGES.sessionChanged
+    case 401:
+      return SIDEBAR_ORDER_MESSAGES.unauthenticated
+    case 403:
+      return body.code === 'impersonation_forbidden' ? SIDEBAR_ORDER_MESSAGES.impersonating : SIDEBAR_ORDER_MESSAGES.notEligible
+    case 429:
+      return SIDEBAR_ORDER_MESSAGES.tooManyRequests
+    case 422: {
       const errors = asRecord(body.errors)
-      const first = errors ? Object.values(errors).flat().find((m) => typeof m === 'string') : undefined
-      return typeof first === 'string' && first !== '' ? first : 'تعذّر حفظ الترتيب: القائمة المرسلة غير صالحة.'
+      const first = errors ? Object.values(errors).flat().find((m) => typeof m === 'string' && m !== '') : undefined
+      return typeof first === 'string' ? first : SIDEBAR_ORDER_MESSAGES.invalid
     }
   }
-  return 'تعذّر الاتصال بالخادم. حاول مرة أخرى.'
+  return response.status >= 500 ? SIDEBAR_ORDER_MESSAGES.server : SIDEBAR_ORDER_MESSAGES.unknown
 }
