@@ -4,7 +4,7 @@ import type { EffectivePageAccessRow, PageAccessSource } from '@/api/accessContr
 import { normalizeSidebarOrder } from '@/api/sidebarOrderApi'
 import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup, type SidebarNavItem } from '@/layouts/dashboardSidebar'
 import { applySidebarOrder, resolveSidebarNavigation, sidebarOrderFromGroups } from '@/utils/sidebarAccessFilter'
-import { CANONICAL_PAGE_LABELS, STRUCTURAL_PAGE_IDS, UMBRELLA_PAGE_SUBS, isValidSidebarPageId, sidebarPageId } from '@/utils/sidebarPageIds'
+import { CANONICAL_PAGE_LABELS, STRUCTURAL_PAGE_IDS, UMBRELLA_PAGE_SUBS, isValidSidebarPageId, sidebarPageId, storableSidebarOrder } from '@/utils/sidebarPageIds'
 import { STRUCTURAL_SIDEBAR_PATHS } from '@/utils/sidebarNavigationMeta'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
 
@@ -83,6 +83,20 @@ describe('sidebarPageId', () => {
     expect(sidebarPageId('/nowhere', ALL)).toBeNull()
   })
 
+  it('a redirect takes its landing page id only when that page is allowed; otherwise the link keeps its own id', () => {
+    const deny = (...keys: string[]) => ALL.map((p) => (keys.includes(p.key) ? { ...p, allowed: false, sources: [] } : p))
+
+    // allowed landing page: the two links are one page
+    expect(sidebarPageId('/dashboard/student/notifications', ALL)).toBe('personal.notifications')
+    // denied landing page: the server would refuse personal.notifications, so the link stays the learner sub-page
+    expect(sidebarPageId('/dashboard/student/notifications', deny('personal.notifications'))).toBe('personal.student_learning:notifications')
+    expect(sidebarPageId('/dashboard/student/profile', deny('personal.profile'))).toBe('personal.student_learning:profile')
+    // /dashboard/settings is the notification preferences page when allowed, else the structural nav.settings
+    expect(sidebarPageId('/dashboard/settings', deny('personal.notification_preferences'))).toBe('nav.settings')
+    // a structural landing page needs no manifest row
+    expect(sidebarPageId('/dashboard/student/calendar', deny('personal.student_learning'))).toBe('nav.calendar')
+  })
+
   it('every canonical id has the backend format', () => {
     for (const id of [...Object.keys(CANONICAL_PAGE_LABELS), ...Object.values(STRUCTURAL_PAGE_IDS)]) expect(isValidSidebarPageId(id), id).toBe(true)
   })
@@ -153,6 +167,37 @@ describe('one entry per page after access', () => {
     expect(occurrences(groups, 'personal.student_learning:courses')[0].item.label).toBe('دوراتي كمتعلّم')
     // no clash, no suffix
     expect(occurrences(menu('admin'), 'personal.student_learning:courses')[0].item.label).toBe('دوراتي')
+  })
+})
+
+describe('one entry per page: pages added from the manifest', () => {
+  it('a dropped copy still counts as listing its own page, so that page is not re-appended', () => {
+    const fixture = (key: string) => (baseline.catalog as Fixture[]).find((f) => f.key === key)!
+    const pages = [row(fixture('personal.profile')), row(fixture('personal.student_learning'))]
+    const groups: SidebarNavGroup[] = [
+      { title: 'حسابي', items: [{ label: 'الملف الشخصي', href: '/dashboard/profile', icon: FileText }] },
+      // the learner block's profile link only redirects to /dashboard/profile: merged into the entry above
+      { title: 'تعلّمي', shared: true, items: [{ label: 'ملفي', href: '/dashboard/student/profile', icon: FileText }] },
+    ]
+    const nav = resolveSidebarNavigation({ groups, pages, status: 'ready' })
+    const items = nav.groups.flatMap((g) => g.items)
+    expect(items.map((i) => i.href)).toEqual(['/dashboard/profile'])
+    expect(items[0].aliases).toEqual(['/dashboard/student/profile'])
+    // personal.student_learning (/dashboard/student) is listed by the dropped copy: not added as a new entry
+    expect(items.some((i) => i.href === '/dashboard/student')).toBe(false)
+  })
+})
+
+describe('storableSidebarOrder', () => {
+  it('keeps nav.* and ids whose base key is an allowed page; drops the rest, order intact', () => {
+    const pages = ALL.map((p) => (p.key === 'operations.tasks' ? { ...p, allowed: false, sources: [] } : p))
+    expect(
+      storableSidebarOrder(
+        ['operations.board', 'nav.settings', 'operations.tasks', 'personal.student_learning:courses', 'unknown.page', 'nav.ai'],
+        pages,
+      ),
+    ).toEqual(['operations.board', 'nav.settings', 'personal.student_learning:courses', 'nav.ai'])
+    expect(storableSidebarOrder(['operations.board', 'nav.documents'], [])).toEqual(['nav.documents'])
   })
 })
 

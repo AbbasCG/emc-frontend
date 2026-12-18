@@ -280,8 +280,17 @@ export function resolveSidebarNavigation(input: {
   const live = groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !isRetiredDestination(i.href)) }))
     .filter((g) => g.items.length > 0)
-  const visible = dedupeByPageId(strictFilter(live, pages, permissions), pages)
-  const withGranted = appendUnlisted(visible, findUnlistedAccessiblePages(visible, pages, permissions), pages)
+  const allowedEntries = strictFilter(live, pages, permissions)
+  const visible = dedupeByPageId(allowedEntries, pages)
+  // "Listed" is decided BEFORE the merge: a dropped copy's href (e.g. /dashboard/student/profile, merged into
+  // /dashboard/profile) still counts as listing its own catalog key, so that key is never re-appended as a new entry.
+  // And an appended page never repeats an id the menu already shows (a redirect link may carry the id of its landing page).
+  const shownIds = new Set(visible.flatMap((g) => g.items.flatMap((i) => (i.id ? [i.id] : []))))
+  const unlisted = findUnlistedAccessiblePages(allowedEntries, pages, permissions).filter((p) => {
+    const id = sidebarPageId(p.primaryRoute, pages)
+    return id === null || !shownIds.has(id)
+  })
+  const withGranted = appendUnlisted(visible, unlisted, pages)
 
   return { state: 'ready', groups: disambiguateLearnerLabels(withGranted.filter((g) => g.items.length > 0)) }
 }
