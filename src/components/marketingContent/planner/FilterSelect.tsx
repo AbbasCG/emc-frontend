@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
  * highlighted option followed with `aria-activedescendant`. Arrow keys move, Enter picks, Escape closes and gives focus back to the
  * button. `onSearch` lets the caller also ask the server (debounced by the caller); the shown options are filtered here either way.
  * An option may render its own content (`render`, e.g. a platform badge + name) and a second line (`sub`, e.g. a campaign's date, so
- * two campaigns with the same title can be told apart).
+ * two campaigns with the same title can be told apart). An option may be `disabled` (listed, read, not pickable), and the whole
+ * picker may be `disabled` (e.g. while its list loads or a save runs).
  */
 
 export interface FilterOption {
@@ -18,6 +19,8 @@ export interface FilterOption {
   sub?: string
   /** Custom content in the list and on the button (the `label` is still what is searched and read). */
   render?: ReactNode
+  /** Shown but not pickable (say why in `sub`, e.g. «(أنت) — لا يمكن الإسناد لنفسك»). */
+  disabled?: boolean
 }
 
 const fold = (s: string) =>
@@ -47,6 +50,7 @@ export default function FilterSelect({
   searchPlaceholder = 'اكتب للبحث…',
   onSearch,
   loading = false,
+  disabled = false,
   className,
 }: {
   label: string
@@ -59,6 +63,7 @@ export default function FilterSelect({
   searchPlaceholder?: string
   onSearch?: (query: string) => void
   loading?: boolean
+  disabled?: boolean
   className?: string
 }) {
   const uid = useId()
@@ -92,6 +97,7 @@ export default function FilterSelect({
     if (focusButton) buttonRef.current?.focus()
   }
   const pick = (o: FilterOption) => {
+    if (o.disabled) return
     onChange(o.value === '' ? null : o.value)
     close()
   }
@@ -199,6 +205,7 @@ export default function FilterSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-labelledby={`${uid}-label ${uid}-value`}
+        disabled={disabled}
         onClick={() => (open ? close() : openList())}
         onKeyDown={(e) => {
           if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -206,7 +213,7 @@ export default function FilterSelect({
             openList()
           }
         }}
-        className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white px-3 text-start text-[13px] font-bold text-navy hover:border-ink-300 emc-focus-ring"
+        className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white px-3 text-start text-[13px] font-bold text-navy hover:border-ink-300 emc-focus-ring disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500"
       >
         <span id={`${uid}-value`} className="min-w-0 truncate">
           {selected ? (selected.render ?? selected.label) : value ? 'المختار' : allLabel}
@@ -263,12 +270,14 @@ export default function FilterSelect({
                   id={`${uid}-opt-${i}`}
                   role="option"
                   aria-selected={on}
+                  aria-disabled={o.disabled || undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(o)}
                   onMouseEnter={() => setActive(i)}
                   className={cn(
                     'flex cursor-pointer items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-bold text-navy',
                     i === current && 'bg-brand-50',
+                    o.disabled && 'cursor-not-allowed text-ink-500',
                   )}
                 >
                   <span className="min-w-0">

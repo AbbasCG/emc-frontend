@@ -5,6 +5,7 @@ import { PIECE_TYPE_LABELS, STAGE_LABELS, nextManualStage, type ManualStage, typ
 import { cn } from '@/lib/utils'
 import { PersonName, PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
 import { formatDay, PLATFORM_ORDER } from '../contentDisplay'
+import { cardAssigneeParts } from '../card/assignModel'
 import { cardDate, pieceHref } from './plannerHelpers'
 
 /** Space on a link does nothing by default; on the card it opens it, like Enter. */
@@ -21,7 +22,8 @@ function openOnSpace(e: KeyboardEvent<HTMLAnchorElement>) {
  * layer, so they keep their own click and keyboard. The «الخطوة التالية» button is shown only when the server allows that move for
  * this viewer (`can.move`).
  *
- * The date shown is `cardDate` (plannerHelpers); a piece with no date shows none.
+ * The date shown is `cardDate` (plannerHelpers); a piece with no date shows none. The responsible people: «المسؤول: X», or
+ * «المحتوى: X · التصميم: Y» when the piece needs design (read from the piece, which the planner replaces after a save).
  */
 export default function PieceCard({
   piece,
@@ -100,11 +102,16 @@ export default function PieceCard({
         </p>
       )}
 
-      <div className="mt-2 flex items-end justify-between gap-2">
+      {/* The responsible people on their own lines (a narrow board column would squeeze them beside the progress). */}
+      <ul className="mt-2 space-y-0.5 text-[12px] text-ink-500" data-testid="piece-card-assignees">
+        {cardAssigneeParts(piece).map((part) => (
+          <li key={part.label} className="min-w-0 break-words">
+            {part.label}: <PersonName person={part.person} />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2">
         <ProgressLabel {...piece.progress} />
-        <p className="text-[11px] text-ink-400">
-          المسؤول: <PersonName person={piece.content_owner} />
-        </p>
       </div>
 
       {canNext && onMove && next && (
