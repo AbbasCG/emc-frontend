@@ -468,7 +468,7 @@ function pathToForm(p: LearningPath): FormState {
   }
 }
 
-function FormModal({
+export function FormModal({
   editPath,
   onClose,
   onSaved,
@@ -547,8 +547,15 @@ function FormModal({
       const startError = data?.errors?.start_date?.[0]
       const endError = data?.errors?.end_date?.[0]
       if (startError || endError) {
+        // a date error is said once, under its field; the banner keeps only the other fields' errors (none → no banner)
         setDateErrors({ start_date: startError, end_date: endError })
         setStep(1)
+        const otherErrors = Object.entries(data?.errors ?? {})
+          .filter(([field]) => field !== 'start_date' && field !== 'end_date')
+          .map(([, messages]) => messages?.[0])
+          .filter((m): m is string => Boolean(m))
+        setError(otherErrors.length > 0 ? otherErrors.join(' · ') : null)
+        return
       }
       setError(msg ?? 'حدث خطأ أثناء الحفظ')
     } finally {
