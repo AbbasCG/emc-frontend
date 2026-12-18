@@ -20,7 +20,7 @@ import CloseRequest from '../CloseRequest'
 import { PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
 import { cardDate } from '../planner/plannerHelpers'
-import { CARD_TABS, isTab, type CardTab } from './cardModel'
+import { CARD_TABS, groupedReasons, hasContentSaveBar, headerDateLabel, isTab, type CardTab } from './cardModel'
 import ContentTab from './ContentTab'
 import DesignTab from './DesignTab'
 import PieceStepper from './PieceStepper'
@@ -242,12 +242,13 @@ export default function PieceDialog({
       fixedHeight
       compactMobileHeader
       centerInContent
-      // A tab switch shows the new tab from its top (the body is one scroller for every tab).
-      scrollResetKey={tab}
+      // A tab switch (and another piece) shows the new tab from its top (the body is one scroller for every tab).
+      scrollResetKey={`${id}:${tab}`}
       // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
       // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind. On that tab the body has
-      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it.
-      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && 'pb-0 sm:pb-0')}
+      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it. A read-only viewer has no
+      // bar: the body keeps its bottom padding so the last field never touches the footer.
+      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && piece && hasContentSaveBar(piece) && 'pb-0 sm:pb-0')}
       testId="piece-dialog"
       eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}
@@ -267,7 +268,7 @@ export default function PieceDialog({
               {date && (
                 <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-ink-500">
                   <CalendarDays size={14} aria-hidden="true" className="text-ink-400" />
-                  {date.label}: {formatAt(date.iso)}
+                  {headerDateLabel(date.label)}: {formatAt(date.iso)}
                 </span>
               )}
               {versions.length > 0 && (
@@ -279,11 +280,11 @@ export default function PieceDialog({
               {piece.public_ref && <PublicRef value={piece.public_ref} />}
             </div>
             {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
-              // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
-              // Hidden on a phone: the flags' tooltip and screen-reader text still carry them.
-              <ul aria-hidden="true" className="hidden flex-wrap gap-x-3 text-[12px] font-bold text-ink-500 sm:flex" data-testid="piece-flag-reasons">
-                {piece.on_hold && piece.on_hold_reasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
-                {piece.late && piece.late_reasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
+              // The reasons in words, one line per kind («متأخر: تجاوز موعد تسليم المحتوى، وموعد تسليم التصميم»). The flags beside the
+              // stage chip carry them for screen readers and as a tooltip, so this line is hidden from them (and on a phone).
+              <ul aria-hidden="true" className="hidden flex-wrap gap-x-4 gap-y-0.5 text-[13px] font-bold text-ink-600 sm:flex" data-testid="piece-flag-reasons">
+                {piece.on_hold && piece.on_hold_reasons.length > 0 && <li>معلّقة: {groupedReasons(piece.on_hold_reasons.map((r) => r.label))}</li>}
+                {piece.late && piece.late_reasons.length > 0 && <li className="text-danger">متأخر: {groupedReasons(piece.late_reasons.map((r) => r.label))}</li>}
               </ul>
             )}
             {piece.stage === 'cancelled' && piece.cancel_reason && (
@@ -291,6 +292,7 @@ export default function PieceDialog({
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
+            {/* assignees row — «المسؤولون» goes here (inside the capped block, under the status line and its alerts). */}
             </div>
             {/* The stage strip on its own row, apart from the status line (logos, date, reference) and the alerts above it. */}
             <div className="border-t border-ink-100 pt-2.5 sm:pt-3" data-testid="piece-stage-row">

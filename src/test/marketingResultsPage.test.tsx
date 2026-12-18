@@ -363,6 +363,29 @@ describe('review fixes — results page and the tabs', () => {
     expect(section.parentElement).toHaveClass('grid-cols-1')
   })
 
+  it('a long comparison shows 10 campaigns first; «عرض المزيد» reveals the rest in place, «عرض أقل» folds back', async () => {
+    const base = RESULTS.campaigns[0]
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...base, id: 100 + i, title: `حملة ${i + 1}` }))
+    serve(() => ok({ ...RESULTS, campaigns: many, campaigns_counted: 13 }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results')
+    const table = await screen.findByTestId('results-campaigns')
+    const rows = () => table.querySelectorAll('tbody > tr')
+    expect(rows()).toHaveLength(10)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من مقارنة الحملات: 3 متبقية' }))
+    expect(rows()).toHaveLength(13)
+    // the first newly shown row's «عرض سريع» takes the focus the removed button had
+    await waitFor(() => expect(screen.getByRole('button', { name: 'عرض سريع: نتائج الحملة حملة 11' })).toHaveFocus())
+    expect(resultsCalls()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من مقارنة الحملات' }))
+    expect(rows()).toHaveLength(10)
+  })
+
+  it('two campaigns: no «عرض المزيد»', async () => {
+    renderAt('/dashboard/marketing/planner/results')
+    await screen.findByTestId('results-campaigns')
+    expect(screen.queryByRole('button', { name: /عرض المزيد/ })).toBeNull()
+  })
+
   it('period presets count the days of the chosen zone, not the browser\'s', () => {
     // 22:00 UTC on 30 Nov is already 1 Dec in Riyadh.
     const at = new Date('2026-11-30T22:00:00Z')

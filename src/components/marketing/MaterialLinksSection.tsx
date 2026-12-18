@@ -151,35 +151,35 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
 
   return (
     <section aria-labelledby="material-links-heading" className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="material-links-heading" className="text-sm font-black text-deepBlue">روابط التسجيل حسب المنصة</h3>
-        <p className="text-[11px] font-semibold text-slate-500">
+      <div className="space-y-1.5">
+        <h3 id="material-links-heading" className="text-[15px] font-black text-deepBlue">روابط التسجيل حسب المنصة</h3>
+        <p className="max-w-[70ch] text-[13px] font-semibold leading-relaxed text-ink-600">
           «رابط التسجيل للمنصة» ثابت تشترك فيه كل منشوراتها. يُحتسب للتسجيل أول رابط يفتحه الزائر خلال {countLabel(days, NOUNS.day, 'acc')}. أما «رابط المنشور» فيسجّله المسؤول في بطاقة المحتوى بعد النشر.
         </p>
       </div>
 
       {!available ?
-        <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600" data-testid="links-unavailable">
+        <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-[13px] font-bold text-ink-600" data-testid="links-unavailable">
           {LINK_UNAVAILABLE_LABEL}
         </p>
       : null}
 
       {ready && list.status === 'loading' ?
-        <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500" role="status">
+        <p className="flex items-center gap-1.5 text-[12px] font-bold text-ink-600" role="status">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
           جارٍ تحميل حالة الروابط ونتائجها…
         </p>
       : null}
       {list.status === 'error' ?
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-50 px-3 py-2">
-          <p className="text-[11px] font-bold text-accent-800">تعذّر تحميل حالة الروابط ونتائجها.</p>
+          <p className="text-[13px] font-bold text-accent-800">تعذّر تحميل حالة الروابط ونتائجها.</p>
           <button
             type="button"
             onClick={() => {
               setList({ status: 'loading' })
               setAttempt((n) => n + 1)
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-accent-200 bg-white px-2.5 py-1 text-[11px] font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-accent-200 bg-white px-3 py-1 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
           >
             <RotateCcw className="size-3" aria-hidden />
             إعادة المحاولة
@@ -205,38 +205,38 @@ export default function MaterialLinksSection({ item, platforms, canManageLinks, 
                 }
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-black text-deepBlue">{row.label}</span>
+                    <span className="text-[15px] font-black text-deepBlue">{row.label}</span>
                     {link ?
                       inactive ?
                         <span className={`${chip} border-accent-200 bg-accent-50 text-accent-800`}>موقوف</span>
                       : <span className="emc-chip-success shrink-0 px-2 py-0.5 text-[11px]">مفعّل</span>
                     : null}
                     {link?.code ?
-                      <span className="text-[11px] font-bold text-slate-500">
+                      <span className="text-[12px] font-bold text-ink-600">
                         الرمز: <span className="font-latin" dir="ltr">{link.code}</span>
                       </span>
                     : null}
                   </p>
                   {link ?
-                    <p className={`break-all text-[11px] font-semibold ${inactive ? 'text-slate-400 line-through decoration-slate-300' : 'text-slate-500'}`} dir="ltr">
+                    <p className={`break-all font-latin text-[13px] font-semibold ${inactive ? 'text-ink-500 line-through decoration-slate-300' : 'text-ink-700'}`} dir="ltr">
                       {link.url}
                     </p>
-                  : <p className="text-[11px] font-semibold text-slate-500">{available ? 'لم يُنشأ الرابط بعد' : 'لا يوجد رابط'}</p>}
+                  : <p className="text-[13px] font-semibold text-ink-600">{available ? 'لم يُنشأ الرابط بعد' : 'لا يوجد رابط'}</p>}
                   {inactive ?
-                    <p className="text-[11px] font-bold leading-5 text-accent-800" data-testid={`link-inactive-note-${row.platform}`}>
+                    <p className="max-w-[70ch] text-[13px] font-bold leading-relaxed text-accent-800" data-testid={`link-inactive-note-${row.platform}`}>
                       {link?.deactivated_at ? `أُوقف ${meccaNlAt(link.deactivated_at)}` : 'أُوقف'}
                       {link?.deactivated_by ? ` بواسطة ${link.deactivated_by.name}` : ''}. ما زال يفتح الصفحة، لكن التسجيلات الجديدة عبره تُحسب «الرابط العام».
                     </p>
                   : null}
                   {link && link.registrations !== null && link.registrations !== undefined ?
-                    <p className="text-[11px] font-bold text-slate-600" data-testid={`link-counts-${row.platform}`}>
+                    <p className="text-[13px] font-bold text-ink-700" data-testid={`link-counts-${row.platform}`}>
                       المسجلون <span className="tabular-nums" dir="ltr">{formatEnglishCount(link.registrations)}</span>
                       {' · '}الحاضرون <span className="tabular-nums" dir="ltr">{formatEnglishCount(link.attendees ?? 0)}</span>
                       {' · '}نسبة الحضور <span className="tabular-nums" dir="ltr">{formatRate(link.attendance_rate)}</span>
                     </p>
                   : null}
                   {error ?
-                    <p role="alert" className="text-[11px] font-bold text-accent-800">{error}</p>
+                    <p role="alert" className="text-[13px] font-bold text-accent-800">{error}</p>
                   : null}
                 </div>
               </div>
@@ -308,7 +308,7 @@ function OtherSources({ results }: { results: ResultsBlock }) {
   const others = results.rows.filter((r) => r.kind !== 'platform')
 
   return (
-    <dl className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-bold text-slate-600" data-testid="links-other-sources">
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] font-bold text-ink-700" data-testid="links-other-sources">
       {others.map((r) => (
         <div key={r.source} className="flex gap-1">
           <dt>{r.label}:</dt>

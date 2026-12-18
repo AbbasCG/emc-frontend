@@ -26,7 +26,7 @@ export default function MaterialImageSection({ item, canManageImages, onUploaded
   return (
     <section aria-labelledby={`${headingId}-heading`} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`${headingId}-heading`} className="text-sm font-black text-deepBlue">{heading}</h3>
+        <h3 id={`${headingId}-heading`} className="text-[15px] font-black text-deepBlue">{heading}</h3>
         {visitor ?
           <a
             href={visitor.href}

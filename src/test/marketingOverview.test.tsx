@@ -384,7 +384,9 @@ describe('design round: header, capped lists, schedule rows', () => {
     await screen.findByRole('link', { name: /بانتظار المراجعة: 4/ })
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('نظرة عامة')
-    expect(screen.getByText(/ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع/).textContent).toContain(model.todayLongLabel('Asia/Riyadh'))
+    // The line under the title is today's date only: the panels carry their own titles, nothing repeats them.
+    expect(screen.getByText(model.todayLongLabel('Asia/Riyadh'))).toBeInTheDocument()
+    expect(screen.queryByText(/ما يحتاج تدخلك، وما سيُنشر/)).toBeNull()
     expect(screen.queryByText('الإعلام والتسويق')).toBeNull()
     expect(model.todayLongLabel('Asia/Riyadh', new Date('2026-12-02T09:00:00Z'))).toBe('الأربعاء 2 ديسمبر 2026')
   })
@@ -452,12 +454,12 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(screen.queryByRole('button', { name: /عرض المزيد/ })).toBeNull()
   })
 
-  it('«تقدم الحملات» shows 5 first, «عرض المزيد» reveals the rest; «كل الحملات» opens the planner inside the narrowing', async () => {
+  it('«تقدّم الحملات» shows 5 first, «عرض المزيد» reveals the rest; «كل الحملات» opens the planner inside the narrowing', async () => {
     serve({ ...FULL, campaigns: campaignRows(7) })
     renderOverview('/dashboard/marketing/planner/overview?platform=tiktok')
     const list = await screen.findByTestId('overview-campaigns')
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
-    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدم الحملات: 2 متبقية' }))
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدّم الحملات: 2 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(7)
     // the focus moves in an effect after the rows render: wait for it instead of reading it in the same tick
     await waitFor(() => expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true))
@@ -509,6 +511,28 @@ describe('design round: header, capped lists, schedule rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من جدول النشر' }))
     expect(lines()).toHaveLength(5)
     await waitFor(() => expect(screen.getByRole('button', { name: 'عرض المزيد من جدول النشر: 2 متبقية' })).toHaveFocus())
+  })
+
+  it('«توزيع الشغل» shows 6 first; «عرض المزيد» shows everyone, «عرض أقل» folds back', async () => {
+    const people = Array.from({ length: 9 }, (_, i) => ({ user: { id: 70 + i, name: `عضو ${i + 1}` }, roles: ['designer'], platforms: [], open: 2, by_stage: {}, late: 0, filter: { assignee_id: 70 + i } }))
+    serve({ ...FULL, workload: people })
+    renderOverview()
+    const list = await screen.findByTestId('overview-workload')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من توزيع الشغل: 3 متبقية' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(9)
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[6].contains(document.activeElement)).toBe(true))
+    fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من توزيع الشغل' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
+  })
+
+  it('the narrowing note sits right under the scope, before the indicators', async () => {
+    serve()
+    renderOverview('/dashboard/marketing/planner/overview?platform=tiktok')
+    const note = await screen.findByTestId('overview-scope-note')
+    expect(note).toHaveTextContent('الأرقام مقصورة على نسخ تيك توك.')
+    const row = screen.getByRole('region', { name: 'المؤشرات' })
+    expect(note.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('the week: exactly 5 lines show whole, with no «عرض المزيد» and no «عرض أقل»', async () => {

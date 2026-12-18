@@ -35,7 +35,7 @@ function Tile({ title, value, sub, href, icon, tone = 'neutral', label, extra, c
           <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round(Math.min(1, Math.max(0, bar)) * 100)}%` }} />
         </span>
       )}
-      {sub && <span className="mt-2 block text-[12px] font-bold text-ink-500">{sub}</span>}
+      {sub && <span className="mt-2 block text-[12px] font-bold leading-relaxed text-ink-600">{sub}</span>}
     </>
   )
   const cls = cn('block min-h-[124px] rounded-2xl bg-white p-4 ring-1 ring-ink-100', className)
@@ -89,7 +89,8 @@ function SubLink({ href, children }: { href: string | null; children: ReactNode 
   if (!href) return <span>{children}</span>
 
   return (
-    <Link to={href} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">
+    // A 36px tap target, the text itself unchanged.
+    <Link to={href} className="inline-flex min-h-[36px] items-center rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">
       {children}
     </Link>
   )
@@ -136,7 +137,7 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
             </span>
             <span className="mt-2 block font-latin text-3xl font-black leading-none text-navy">{unassigned.count}</span>
           </MaybeLink>
-          <ul className="mt-2 space-y-0.5 text-[12px] font-bold text-ink-500">
+          <ul className="mt-1 text-[12px] font-bold text-ink-600">
             {unassigned.contentOwner.count > 0 && <li><SubLink href={href(unassigned.contentOwner.filter)}>بلا مسؤول محتوى: {unassigned.contentOwner.count}</SubLink></li>}
             {unassigned.designer.count > 0 && <li><SubLink href={href(unassigned.designer.filter)}>بلا مصمم: {unassigned.designer.count}</SubLink></li>}
             {unassigned.platformOwner.count > 0 && (
@@ -151,7 +152,7 @@ export default function OverviewIndicators({ indicators, base, resultsHref = nul
                 )}
               </li>
             )}
-            {unassigned.count === 0 && <li>كل القطع المفتوحة مُسندة</li>}
+            {unassigned.count === 0 && <li className="mt-1">كل القطع المفتوحة مُسندة</li>}
           </ul>
         </div>
       )}

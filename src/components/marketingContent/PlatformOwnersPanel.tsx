@@ -85,13 +85,14 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
   }
 
   return (
-    <li className="rounded-2xl bg-white p-4 ring-1 ring-ink-100">
+    <li className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="inline-flex items-center gap-2 text-sm font-black text-navy">
+        {/* h2: the page title is the only h1 above these rows (no skipped level). */}
+        <h2 className="inline-flex items-center gap-2 text-[15px] font-black text-navy">
           <PlatformMark platform={row.platform} decorative />
           {row.platform_label}
-        </h3>
-        <p className="text-[12px] font-bold text-ink-400">
+        </h2>
+        <p className="rounded-full bg-ink-50 px-2.5 py-0.5 text-[12px] font-black text-ink-700 ring-1 ring-ink-100">
           {!row.configured ? 'لم يُعيَّن بعد' : row.is_enabled ? (row.backup_active_now ? 'البديل يغطي الآن' : 'مفعّلة') : 'موقوفة'}
         </p>
       </div>
@@ -116,14 +117,14 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
             <EmcDateTimePicker label="بداية نافذة التفويض (بتوقيت جهازك)" value={draft.starts} onChange={(v) => setDraft({ ...draft, starts: v })} showDatePresets={false} />
             <EmcDateTimePicker label="نهاية نافذة التفويض (بتوقيت جهازك)" value={draft.ends} onChange={(v) => setDraft({ ...draft, ends: v })} showDatePresets={false} />
           </>
-        : <p className="text-[12px] font-bold text-ink-500 sm:col-span-2">
+        : <p className="text-[13px] font-bold leading-relaxed text-ink-700 sm:col-span-2">
             نافذة التفويض: {row.delegation_starts_at && row.delegation_ends_at ? `${formatAt(row.delegation_starts_at)} ← ${formatAt(row.delegation_ends_at)}` : 'غير محددة'}
           </p>
         }
       </div>
       {canManage && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 text-[13px] font-bold text-navy">
+          <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-[14px] font-bold text-navy">
             <input type="checkbox" checked={draft.enabled} disabled={busy} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} className="h-4 w-4 accent-navy" />
             المنصة مفعّلة
           </label>
@@ -170,7 +171,7 @@ export default function PlatformOwnersPanel() {
 
   return (
     <div data-testid="platform-owners-panel">
-      {status === 'loading' && <p role="status" className="py-8 text-center text-sm font-bold text-ink-400">جارٍ تحميل مسؤولي المنصات…</p>}
+      {status === 'loading' && <p role="status" className="py-8 text-center text-sm font-bold text-ink-500">جارٍ تحميل مسؤولي المنصات…</p>}
       {status === 'error' && (
         <div role="alert" className="rounded-2xl bg-white p-6 text-center ring-1 ring-ink-100">
           <p className="text-sm font-black text-danger">{error}</p>
@@ -188,9 +189,9 @@ export default function PlatformOwnersPanel() {
       )}
       {status === 'ready' && (
         <>
-          {!canManage && <p role="note" className="mb-3 rounded-xl bg-ink-50 px-3 py-2 text-[13px] font-bold text-ink-500 ring-1 ring-ink-100">للاطلاع فقط: يعيّن مدير الإعلام والتسويق مسؤولي المنصات.</p>}
-          {membersError && canManage && <p role="alert" className="mb-3 rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">تعذّر تحميل أعضاء الإدارة: {membersError}</p>}
-          <ul className="grid gap-3 lg:grid-cols-2">
+          {!canManage && <p role="note" className="mb-4 rounded-xl bg-ink-50 px-3 py-2.5 text-[14px] font-bold text-ink-700 ring-1 ring-ink-100">للاطلاع فقط: يعيّن مدير الإعلام والتسويق مسؤولي المنصات.</p>}
+          {membersError && canManage && <p role="alert" className="mb-4 rounded-xl bg-accent-50 px-3 py-2.5 text-[14px] font-bold text-accent-900">تعذّر تحميل أعضاء الإدارة: {membersError}</p>}
+          <ul className="grid gap-4 lg:grid-cols-2">
             {rows.map((r) => (
               <OwnerRow key={r.platform} row={r} members={members} canManage={canManage} onSaved={setRows} />
             ))}

@@ -15,6 +15,7 @@ import {
   type Version,
 } from '@/api/marketingContentApi'
 import { dualClock } from '../contentDisplay'
+import { groupedReasons } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
 
 /**
@@ -42,16 +43,15 @@ function Clock({ iso }: { iso: string | null }) {
   )
 }
 
+/** Why a held piece cannot be scheduled or logged, in one line (shown once, in the schedule panel, not again under publishing). */
 function HoldNote({ piece }: { piece: Piece }) {
   if (!piece.on_hold) return null
+  const reasons = groupedReasons(piece.on_hold_reasons.map((r) => r.label))
 
   return (
-    <div role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">
-      القطعة معلّقة، فلا تُجدوَل ولا يُسجَّل نشرها حتى يزول السبب:
-      <ul className="mt-1 list-inside list-disc">
-        {piece.on_hold_reasons.map((r) => <li key={r.code}>{r.label}</li>)}
-      </ul>
-    </div>
+    <p role="note" className="max-w-[70ch] rounded-xl bg-accent-50 px-3 py-2 text-[14px] font-bold leading-relaxed text-accent-900">
+      القطعة معلّقة، فلا تُجدوَل ولا يُسجَّل نشرها حتى يزول السبب{reasons ? `: ${reasons}` : '.'}
+    </p>
   )
 }
 
@@ -140,8 +140,7 @@ export function PublishPanel({ piece, version, detail }: { piece: Piece; version
   return (
     <section aria-label={`نشر ${version.platform_label}`} className="space-y-3 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
       <h4 className="text-[13px] font-black text-navy">بعد النشر اليدوي</h4>
-      {showForm && <p className="text-[12px] font-bold text-ink-400">«رابط المنشور» هو عنوان المنشور نفسه على {version.platform_label} بعد نشره، وليس رابط التسجيل.</p>}
-      {!can && version.status === 'approved' && <HoldNote piece={piece} />}
+      {showForm && <p className="max-w-[70ch] text-[13px] font-bold text-ink-500">«رابط المنشور» هو عنوان المنشور نفسه على {version.platform_label} بعد نشره، وليس رابط التسجيل.</p>}
       {showForm && (
         <form
           className="space-y-3"

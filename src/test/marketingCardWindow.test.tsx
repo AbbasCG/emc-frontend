@@ -36,7 +36,10 @@ const PIECE = {
   on_hold: true,
   on_hold_reasons: [{ code: 'no_link', label: 'ينقصها رابط البرنامج' }],
   late: true,
-  late_reasons: [{ code: 'design_due', label: 'تأخر التصميم' }],
+  late_reasons: [
+    { code: 'content_due', label: 'تجاوز موعد تسليم المحتوى' },
+    { code: 'design_due', label: 'تجاوز موعد تسليم التصميم' },
+  ],
   progress: { published: 1, total: 4 },
   audience: 'جمهور تجريبي',
   message: 'رسالة',
@@ -98,7 +101,11 @@ describe('card window', () => {
     expect(within(platforms).getByRole('img', { name: 'إنستغرام' })).toBeInTheDocument()
     expect(within(platforms).getByRole('img', { name: 'تيك توك (غير مفعّلة)' })).toBeInTheDocument()
     expect(line).toHaveTextContent('D04-1')
-    expect(within(dialog).getByTestId('piece-flag-reasons')).toHaveTextContent('معلّقة: ينقصها رابط البرنامج')
+    // Similar alerts grouped: one line per kind.
+    const reasons = within(dialog).getByTestId('piece-flag-reasons')
+    expect(reasons).toHaveTextContent('معلّقة: ينقصها رابط البرنامج')
+    expect(reasons).toHaveTextContent('متأخر: تجاوز موعد تسليم المحتوى، وموعد تسليم التصميم')
+    expect(within(reasons).getAllByRole('listitem', { hidden: true })).toHaveLength(2)
 
     const strip = within(dialog).getByRole('list', { name: 'مراحل البطاقة' })
     const steps = within(strip).getAllByRole('listitem')
@@ -131,6 +138,21 @@ describe('card window', () => {
       expect(heightClasses()).toEqual(first)
       const close = within(dialog).getByRole('button', { name: 'إغلاق النافذة' })
       expect(close.closest('header')).not.toBeNull()
+    }
+  })
+
+  it('every tab opens at its top (the body is the only scroller)', async () => {
+    renderCard()
+    const dialog = await screen.findByTestId('piece-dialog')
+    const form = await within(dialog).findByTestId('content-form')
+    const scroller = form.closest('.overflow-y-auto') as HTMLElement
+    let top = 0
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { top = v } })
+    for (const name of ['نسخ المنصات', 'المراجعة', 'المحتوى']) {
+      top = 480
+      fireEvent.click(within(dialog).getByRole('tab', { name }))
+      await within(dialog).findByRole('tab', { name, selected: true })
+      expect(top).toBe(0)
     }
   })
 

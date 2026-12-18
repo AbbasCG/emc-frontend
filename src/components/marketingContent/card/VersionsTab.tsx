@@ -28,6 +28,7 @@ import { usePlatformLinkStates, useWorkshopLinksHref, type PlatformLinkState, ty
 import AutoGrowTextarea from '../AutoGrowTextarea'
 import { EditorNote, InternalNoteWarning } from '../internalNotes'
 import { platformReadyText, publicPageOf } from '../platformReadyText'
+import ReadableText, { READING_LABEL } from '../ReadableText'
 
 /**
  * «نسخ المنصات»: one text per platform. The platform picker shows every version with its status (dot + words). For the chosen
@@ -37,7 +38,7 @@ import { platformReadyText, publicPageOf } from '../platformReadyText'
  */
 
 const areaClass =
-  'min-h-[160px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold leading-relaxed text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
+  'min-h-[160px] w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-[15px] font-medium leading-[1.8] text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
 
 async function copyText(text: string, done = 'نُسخ النص.') {
   try {
@@ -209,7 +210,7 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(false) }}>
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
+          <label className={READING_LABEL} htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
         <AutoGrowTextarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
@@ -273,7 +274,7 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save(false) }}>
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <label className="text-[13px] font-black text-navy" htmlFor={`${uid}-r`}>النص المعدَّل</label>
+          <label className={READING_LABEL} htmlFor={`${uid}-r`}>النص المعدَّل</label>
           <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
         </div>
         <AutoGrowTextarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
@@ -319,7 +320,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
             <p className="text-[12px] text-ink-400">{open.author ? `كتبها ${open.author.name}` : ''}</p>
           </div>
           {open.changes_note && open.status === 'changes' && <p className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">مطلوب تعديل: {open.changes_note}</p>}
-          {open.can.edit ? <RevisionEditor key={open.id} piece={piece} version={version} revision={open} detail={detail} /> : <p className="whitespace-pre-wrap text-sm text-navy">{open.text}</p>}
+          {open.can.edit ? <RevisionEditor key={open.id} piece={piece} version={version} revision={open} detail={detail} /> : <ReadableText text={open.text} className="rounded-xl bg-white p-3 ring-1 ring-ink-100" />}
           <div className="flex flex-wrap justify-end gap-2">
             {open.can.submit && !open.can.edit && (
               <EmcButton size="sm" variant="dark" loading={detail.busy === `rev-submit-${open.id}`} onClick={() => void detail.run(`rev-submit-${open.id}`, () => revisionAction(open.id, 'submit', open.lock_version), 'أُرسلت المراجعة للاعتماد.')}>
@@ -369,7 +370,7 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
                   <RevisionStatusChip status={r.status} />
                   {r.reviewed_at && <span className="text-[12px] text-ink-400">{formatAt(r.reviewed_at)}{r.reviewed_by ? ` · ${r.reviewed_by.name}` : ''}</span>}
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-navy">{r.text}</p>
+                <ReadableText text={r.text} className="mt-2" />
               </li>
             ))}
           </ul>
@@ -434,9 +435,11 @@ function VersionPanel({ piece, version, detail, links, states }: { piece: Piece;
 
       {canEdit ?
         <VersionEditor key={version.id} piece={piece} version={version} detail={detail} />
-      : <div>
-          <p className="text-[12px] font-black text-ink-400">{version.status === 'published' ? 'النص المنشور' : 'النص'}</p>
-          <p className="mt-1 whitespace-pre-wrap rounded-xl bg-ink-50 p-3 text-sm leading-relaxed text-navy">{version.text || <span className="text-ink-300">لم يُكتب بعد.</span>}</p>
+      : <div className="space-y-1.5">
+          <p className={READING_LABEL}>{version.status === 'published' ? 'النص المنشور' : 'النص'}</p>
+          <div className="rounded-xl bg-white p-4 ring-1 ring-ink-100">
+            <ReadableText text={version.text} empty={<p className="text-[15px] font-bold text-ink-500">لم يُكتب بعد.</p>} />
+          </div>
           <InternalNoteWarning text={version.text} />
         </div>
       }
