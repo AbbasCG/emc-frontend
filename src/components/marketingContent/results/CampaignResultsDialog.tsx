@@ -87,6 +87,8 @@ export default function CampaignResultsDialog({ campaignId, onClose }: { campaig
       size="lg"
       testId="campaign-results-dialog"
       closeLabel="إغلاق"
+      // A results view: focus the window, not the «من يوم» date field (which would open the date picker on a phone).
+      initialFocus="panel"
       bodyClassName="space-y-5"
     >
       <form aria-label="فترة النتائج" onSubmit={(e) => e.preventDefault()} className="grid gap-2.5 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-100 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

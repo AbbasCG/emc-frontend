@@ -197,7 +197,7 @@ export default function FilterSelect({
   const activeId = current >= 0 ? `${uid}-opt-${current}` : undefined
 
   return (
-    <div ref={rootRef} className={cn('relative grid gap-1 text-[12px] font-black text-ink-500', className)}>
+    <div ref={rootRef} className={cn('relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-[12px] font-black text-ink-500', className)}>
       <span id={`${uid}-label`}>{label}</span>
       <button
         ref={buttonRef}
