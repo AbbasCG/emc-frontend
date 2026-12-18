@@ -7,7 +7,7 @@ import { assignPiece, toContentError, type Piece } from '@/api/marketingContentA
 import { PersonName } from '../ContentBits'
 import FilterSelect from '../planner/FilterSelect'
 import { useMarketingMembers } from '../useMarketingMembers'
-import { assignBlockReason, assignButtonLabel, assigneeLines, assignPanelId, assignPayload, memberOptions, UNASSIGNED, type AssignChoice } from './assignModel'
+import { assignBlockReason, assignButtonLabel, assigneeLines, assignPanelId, assignPayload, memberOptions, showsDesigner, UNASSIGNED, type AssignChoice } from './assignModel'
 import type { PieceDetail } from './usePieceDetail'
 
 /**
@@ -19,7 +19,7 @@ import type { PieceDetail } from './usePieceDetail'
  *   // header (one short line, also on a phone):
  *   <PieceAssigneesRow piece={piece} editing={assignOpen} onEdit={() => setAssignOpen(true)} />
  *   // body, above the tab content (not a nested modal, so it works on a phone):
- *   {assignOpen && <PieceAssignPanel piece={piece} detail={detail} onClose={() => setAssignOpen(false)} autoFocus />}
+ *   {assignOpen && <PieceAssignPanel piece={piece} detail={detail} onClose={() => setAssignOpen(false)} focusRequest={n} />}
  *
  * The «التصميم والتسليم» tab renders the same panel inline (`<PieceAssignPanel piece detail />`, no onClose).
  *
@@ -93,7 +93,8 @@ export function PieceAssigneesRow({ piece, onEdit, editing = false }: { piece: P
  * save close it; without (the «التصميم والتسليم» tab) Cancel only drops the unsaved choice. Without `can.assign` it shows the names
  * and the reason, read only.
  */
-export function PieceAssignPanel({ piece, detail, onClose, autoFocus = false }: { piece: Piece; detail: PieceDetail; onClose?: () => void; autoFocus?: boolean }) {
+// A new `focusRequest` (a counter the header button raises) moves focus to the form; a mount or a tab switch alone never does.
+export function PieceAssignPanel({ piece, detail, onClose, focusRequest = 0 }: { piece: Piece; detail: PieceDetail; onClose?: () => void; focusRequest?: number }) {
   const uid = useId()
   const reason = assignBlockReason(piece)
   const canAssign = reason === null
@@ -116,10 +117,10 @@ export function PieceAssignPanel({ piece, detail, onClose, autoFocus = false }: 
 
   const rootRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!autoFocus) return
+    if (!focusRequest) return
     rootRef.current?.focus()
     rootRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [autoFocus])
+  }, [focusRequest])
 
   const reset = () => {
     setOwner(piece.content_owner?.id ?? null)
@@ -154,7 +155,7 @@ export function PieceAssignPanel({ piece, detail, onClose, autoFocus = false }: 
     <section
       ref={rootRef}
       id={onClose ? assignPanelId(piece.id) : undefined}
-      tabIndex={autoFocus ? -1 : undefined}
+      tabIndex={-1}
       aria-labelledby={headingId}
       className={onClose ? 'space-y-3 rounded-2xl bg-ink-50 p-3 outline-none ring-1 ring-ink-100 sm:p-4' : 'space-y-3 outline-none'}
       data-testid="piece-assign-panel"
@@ -174,19 +175,25 @@ export function PieceAssignPanel({ piece, detail, onClose, autoFocus = false }: 
               label="مسؤول المحتوى"
               value={owner === null ? null : String(owner)}
               options={memberOptions(members, piece.content_owner, selfId)}
-              onChange={(v) => setOwner(pick(v))}
+              onChange={(v) => {
+                setOwner(pick(v))
+                setError(null)
+              }}
               allLabel={UNASSIGNED}
               searchable
               searchPlaceholder="ابحث باسم العضو…"
               loading={loading}
               disabled={loading || busy}
             />
-            {piece.requires_design && (
+            {showsDesigner(piece) && (
               <FilterSelect
                 label="المصمم"
                 value={designer === null ? null : String(designer)}
                 options={memberOptions(members, piece.designer, selfId)}
-                onChange={(v) => setDesigner(pick(v))}
+                onChange={(v) => {
+                  setDesigner(pick(v))
+                  setError(null)
+                }}
                 allLabel={UNASSIGNED}
                 searchable
                 searchPlaceholder="ابحث باسم العضو…"

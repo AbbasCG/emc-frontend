@@ -26,9 +26,17 @@ export function assignBlockReason(piece: AssignPiece): string | null {
   return isPieceClosed(piece) ? ASSIGN_REASON_CLOSED : ASSIGN_REASON_FORBIDDEN
 }
 
-/** Someone relevant is assigned (the designer counts only when the piece needs design). */
+/**
+ * The designer is shown when the piece needs design, and also when one is still set after «تحتاج تصميمًا» was turned off: that
+ * person keeps edit rights on the design text on the server, so the team must see them and be able to clear them.
+ */
+export function showsDesigner(piece: Pick<AssignPiece, 'requires_design' | 'designer'>): boolean {
+  return piece.requires_design || piece.designer !== null
+}
+
+/** Someone relevant is assigned (the designer counts only when shown). */
 export function hasAssignee(piece: AssignPiece): boolean {
-  return piece.content_owner !== null || (piece.requires_design && piece.designer !== null)
+  return piece.content_owner !== null || (showsDesigner(piece) && piece.designer !== null)
 }
 
 export function assignButtonLabel(piece: AssignPiece): 'إسناد' | 'تغيير الإسناد' {
@@ -41,10 +49,10 @@ export interface AssigneeLine {
   person: Person | null
 }
 
-/** «مسؤول المحتوى» always; «المصمم» only when the piece needs design. */
+/** «مسؤول المحتوى» always; «المصمم» when the piece needs design or still has one. */
 export function assigneeLines(piece: AssignPiece): AssigneeLine[] {
   const lines: AssigneeLine[] = [{ role: 'content_owner', label: 'مسؤول المحتوى', person: piece.content_owner }]
-  if (piece.requires_design) lines.push({ role: 'designer', label: 'المصمم', person: piece.designer })
+  if (showsDesigner(piece)) lines.push({ role: 'designer', label: 'المصمم', person: piece.designer })
 
   return lines
 }
@@ -52,11 +60,11 @@ export function assigneeLines(piece: AssignPiece): AssigneeLine[] {
 export type AssignChoice = number | null
 export type AssignPayload = { content_owner_id?: number | null; designer_id?: number | null }
 
-/** Only the fields that changed (the designer only when the piece needs design). Empty object = nothing to save. */
+/** Only the fields that changed (the designer only when shown). Empty object = nothing to save. */
 export function assignPayload(piece: AssignPiece, owner: AssignChoice, designer: AssignChoice): AssignPayload {
   const out: AssignPayload = {}
   if (owner !== (piece.content_owner?.id ?? null)) out.content_owner_id = owner
-  if (piece.requires_design && designer !== (piece.designer?.id ?? null)) out.designer_id = designer
+  if (showsDesigner(piece) && designer !== (piece.designer?.id ?? null)) out.designer_id = designer
 
   return out
 }
@@ -75,7 +83,7 @@ export function memberOptions(members: Member[], current: Person | null, selfId:
 
 /** The planner card's compact line: «المحتوى: X · التصميم: Y» when the piece needs design, «المسؤول: X» otherwise. */
 export function cardAssigneeParts(piece: AssignPiece): { label: string; person: Person | null }[] {
-  return piece.requires_design ?
+  return showsDesigner(piece) ?
       [
         { label: 'المحتوى', person: piece.content_owner },
         { label: 'التصميم', person: piece.designer },

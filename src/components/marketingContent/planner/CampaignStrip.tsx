@@ -20,12 +20,13 @@ function Progress({ published, active }: { published: number; active: number }) 
   const pct = active > 0 ? Math.min(100, Math.round((published / active) * 100)) : 0
 
   return (
-    <div className="grid gap-1.5">
-      <p className="text-[13px] font-bold text-ink-600">{publishedLine(published, active)}</p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
-        <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
+    // Spans only: this sits inside the card's button, where block elements are not valid HTML.
+    <span className="grid gap-1.5">
+      <span className="block text-[13px] font-bold text-ink-600">{publishedLine(published, active)}</span>
+      <span className="block h-1.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+        <span className="block h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
+      </span>
+    </span>
   )
 }
 

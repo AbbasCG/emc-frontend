@@ -22,9 +22,10 @@ export function distinctProgramTitle(c: Pick<Campaign, 'title' | 'item' | 'progr
   if (program === title || title.includes(program)) return ''
   if (program.startsWith(title)) {
     const own = c.title.trim()
-    const rest = raw.startsWith(own) ? raw.slice(own.length).replace(/^[\s–—:|·.،,()«»"'-]+/, '').trim() : ''
+    // Cut only when the raw name really starts with the raw title; when they differ in punctuation alone, show the whole name.
+    if (!raw.startsWith(own)) return raw
 
-    return rest || ''
+    return raw.slice(own.length).replace(/^[\s–—:|·.،,()«»"'-]+/, '').trim()
   }
 
   return raw

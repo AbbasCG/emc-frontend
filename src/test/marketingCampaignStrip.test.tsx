@@ -54,6 +54,9 @@ describe('distinctProgramTitle', () => {
     expect(publishedLine(1, 2)).toBe('نُشر 1 من نسختين')
     expect(publishedLine(0, 0)).toBe('لا نسخ بعد')
   })
+  it('a program name that differs from the title only in punctuation is shown whole, not hidden', () => {
+    expect(distinctProgramTitle(camp(1, { title: 'ورشة: الذكاء', program: program('ورشة الذكاء - أساسيات') }))).toBe('ورشة الذكاء - أساسيات')
+  })
 })
 
 describe('CampaignStrip', () => {
