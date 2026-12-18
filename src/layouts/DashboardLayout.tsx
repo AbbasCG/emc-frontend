@@ -35,7 +35,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { subscribeToUserNotifications } from '@/lib/echo'
 import type { PlatformNotification } from '../types/platform'
-import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup } from './dashboardSidebar'
+import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup, type SidebarNavItem } from './dashboardSidebar'
 import { normalizeRole } from '@/utils/dashboardAccess'
 import { usePageAccess } from '@/contexts/PageAccessContext'
 import { resolveSidebarNavigation } from '@/utils/sidebarAccessFilter'
@@ -231,6 +231,11 @@ const pageTitles: Record<string, string> = {
 // Sidebar component
 // ---------------------------------------------------------------------------
 
+/** A menu entry is the current page on its own href or on any alias (the href of a merged duplicate of the same page). */
+function isNavItemActive(pathname: string, item: SidebarNavItem): boolean {
+  return isSidebarItemActive(pathname, item.href) || (item.aliases ?? []).some((alias) => isSidebarItemActive(pathname, alias))
+}
+
 function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { user, logout } = useAuth()
   const location = useLocation()
@@ -266,6 +271,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
       if (OPS_HIDDEN_ROLES.has(role) || !role) return list
       const opsGroup: SidebarNavGroup = {
         title: 'التشغيل والتقارير',
+        // Shared: a page the role's own sections already list (the board in «المهام والعمليات») shows there, not here.
+        shared: true,
         items: [
           { label: 'لوحة التشغيل', href: '/dashboard/operations/board', icon: KanbanSquare },
           { label: 'تقارير الاجتماعات', href: '/dashboard/operations/meeting-reports', icon: ClipboardCheck },
@@ -287,6 +294,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     if (canCreate && !hasDeptFinanceLink) {
       const leaderGroup: SidebarNavGroup = {
         title: 'الإدارة المالية',
+        shared: true,
         items: [{ label: 'الطلبات المالية', href: '/dashboard/department/financial-requests', icon: Wallet }],
       }
       return withOps([
@@ -334,21 +342,25 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   // active route. Adjusted during render (react.dev "adjusting state when a prop
   // changes") so the sidebar never paints with the previous route's search text or a
   // collapsed group; `null` seeds it so the mount pass expands the landing route too.
-  const [seenNav, setSeenNav] = useState<{
-    pathname: string
-    groups: SidebarNavGroup[]
-  } | null>(null)
-  if (seenNav === null || seenNav.pathname !== location.pathname || seenNav.groups !== groups) {
+  //
+  // Keyed on the pathname and a STRING signature of the resolved menu (hrefs + aliases), not on object identity: the
+  // resolved groups are rebuilt whenever the manifest or the saved order changes, and a fresh array every render must
+  // never retrigger this adjustment.
+  const navSignature = accessibleGroups
+    .map((g) => `${g.title ?? ''}:${g.items.map((i) => [i.href, ...(i.aliases ?? [])].join(',')).join(';')}`)
+    .join('|')
+  const [seenNav, setSeenNav] = useState<{ pathname: string; signature: string } | null>(null)
+  if (seenNav === null || seenNav.pathname !== location.pathname || seenNav.signature !== navSignature) {
     if (seenNav !== null && seenNav.pathname !== location.pathname) setSidebarQuery('')
 
     const updates: Record<string, boolean> = {}
-    for (const group of groups) {
+    for (const group of accessibleGroups) {
       if (!group.collapsible || !group.title) continue
-      const hasActiveChild = group.items.some((item) => isSidebarItemActive(location.pathname, item.href))
-      if (hasActiveChild) updates[group.title] = true
+      const hasActiveChild = group.items.some((item) => isNavItemActive(location.pathname, item))
+      if (hasActiveChild && collapsibleExpanded[group.title] !== true) updates[group.title] = true
     }
 
-    setSeenNav({ pathname: location.pathname, groups })
+    setSeenNav({ pathname: location.pathname, signature: navSignature })
     if (Object.keys(updates).length > 0) {
       setCollapsibleExpanded((prev) => ({ ...prev, ...updates }))
     }
@@ -368,8 +380,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     })
   }
 
-  function isActive(href: string) {
-    return isSidebarItemActive(location.pathname, href)
+  function isActive(item: SidebarNavItem) {
+    return isNavItemActive(location.pathname, item)
   }
 
   // Nudge the active link into view on route change — e.g. navigating via the
@@ -511,7 +523,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
               {open ?
                 <ul className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = isActive(item.href)
+                    const active = isActive(item)
                     return (
                       <li key={item.href}>
                         <Link

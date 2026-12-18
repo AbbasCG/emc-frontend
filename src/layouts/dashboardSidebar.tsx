@@ -60,10 +60,24 @@ import { normalizeRole } from '@/utils/dashboardAccess'
 import { ASSIGNEE_WORKSPACE_EXCLUDED_ROLES, ASSIGNEE_WORKSPACE_LABEL, ASSIGNEE_WORKSPACE_PATH } from '@/utils/assigneeWorkspace'
 import { isHidden } from '@/lib/featureFlags'
 
-export type SidebarNavItem = { label: string; href: string; icon: ElementType }
+export type SidebarNavItem = {
+  label: string
+  href: string
+  icon: ElementType
+  /** Stable page id (see utils/sidebarPageIds), set by resolveSidebarNavigation. Null/absent: never merged or reordered. */
+  id?: string
+  /** Hrefs of dropped duplicate entries of the same page: the item is also active on these URLs. */
+  aliases?: string[]
+}
 export type SidebarNavGroup = {
   title?: string
   items: SidebarNavItem[]
+  /**
+   * A block added to many menus (tickets, «التواصل والمعرفة», «الحساب», «مركز الموارد», learner blocks, «السفراء», and the
+   * layout's «التشغيل والتقارير» / «الإدارة المالية»). When a page is listed twice, the copy in a non-shared section wins,
+   * so a shared group only shows pages the user's own sections do not list.
+   */
+  shared?: boolean
   /** When true, renders a collapsible section (RTL). Default expanded. */
   collapsible?: boolean
   /** Controls initial state when no localStorage value is stored. Defaults to true (open). */
@@ -146,6 +160,7 @@ function resourceCenterBlock(opts: { collapsible?: boolean } = {}): SidebarNavGr
   return [
     {
       title: 'مركز الموارد',
+      shared: true,
       ...(opts.collapsible ? { collapsible: true, defaultOpen: false } : {}),
       items: [
         { label: 'مكتبة الدورات', href: '/dashboard/resources/courses', icon: BookMarked },
@@ -160,6 +175,7 @@ function emcTicketsBlock(role: string, opts: { collapsible?: boolean } = {}): Si
   return [
     {
       title: 'منظومة التذاكر (EMC Tickets)',
+      shared: true,
       ...(opts.collapsible ? { collapsible: true, defaultOpen: true } : {}),
       items: [
         { label: 'إدخال تذكرة / مقترح جديد', href: '/dashboard/tickets/new', icon: ShieldQuestion },
@@ -176,6 +192,7 @@ function communicationsBlock(role: string, opts: { collapsible?: boolean } = {})
     ...emcTicketsBlock(role, { collapsible: opts.collapsible }),
     {
       title: 'التواصل والمعرفة',
+      shared: true,
       ...(opts.collapsible ? { collapsible: true, defaultOpen: false } : {}),
       items: [
         { label: 'صالة الاجتماعات', href: '/dashboard/department/meeting-lounge', icon: Presentation },
@@ -188,6 +205,7 @@ function communicationsBlock(role: string, opts: { collapsible?: boolean } = {})
     },
     {
       title: 'الحساب',
+      shared: true,
       items: [{ label: 'الملف الشخصي', href: '/dashboard/profile', icon: UserCog }],
     },
   ]
@@ -334,6 +352,7 @@ function adminSuperAdminSidebar(home = '/dashboard/admin'): SidebarNavGroup[] {
     // ── الحساب ───────────────────────────────────────────────────────────────
     {
       title: 'الحساب',
+      shared: true,
       items: [{ label: 'الملف الشخصي', href: '/dashboard/profile', icon: UserCog }],
     },
   ]
@@ -584,6 +603,7 @@ function techAdminSidebar(): SidebarNavGroup[] {
     // ── Group 7: الحساب ───────────────────────────────────────────────────
     {
       title: 'الحساب',
+      shared: true,
       items: [
         { label: 'الملف الشخصي', href: '/dashboard/profile', icon: UserCog },
       ],
@@ -619,6 +639,7 @@ function learnerBlock(collapsible = true): SidebarNavGroup[] {
   return [
     {
       title: 'تعلّمي والدورات',
+      shared: true,
       collapsible,
       defaultOpen: false,
       items: [
@@ -677,7 +698,7 @@ export function getSidebarByRole(roleRaw?: string | null, ctx?: SidebarContext):
   // «ملف السفير» for an account linked to an ambassador record, whatever its role: a separate «السفراء» group that never replaces or
   // reorders the role's own menu (an account whose role is «سفير» already has it). A trailing «الحساب» group stays last.
   if (ctx?.isAmbassador && !groups.some((g) => g.items.some((item) => item.href === AMBASSADOR_PROFILE_HREF))) {
-    const ambassador: SidebarNavGroup = { title: 'السفراء', items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] }
+    const ambassador: SidebarNavGroup = { title: 'السفراء', shared: true, items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] }
     const last = groups[groups.length - 1]
     groups = last?.title === 'الحساب' ? [...groups.slice(0, -1), ambassador, last] : [...groups, ambassador]
   }
@@ -687,7 +708,7 @@ export function getSidebarByRole(roleRaw?: string | null, ctx?: SidebarContext):
   // An instructor already has a «دوراتي» that means the courses they TEACH; the learner entry is named so the two are never mixed up.
   const label = normalizeRole(roleRaw ?? null) === 'instructor' ? 'دوراتي كمتعلّم' : 'دوراتي'
 
-  const learner: SidebarNavGroup = { title: 'التعلّم', items: [{ label, href: LEARNER_COURSES_HREF, icon: BookOpen }] }
+  const learner: SidebarNavGroup = { title: 'التعلّم', shared: true, items: [{ label, href: LEARNER_COURSES_HREF, icon: BookOpen }] }
   // A trailing «الحساب» group stays last, as it does for every other heading added to a menu.
   const last = groups[groups.length - 1]
   if (last?.title === 'الحساب') return [...groups.slice(0, -1), learner, last]
@@ -1432,7 +1453,7 @@ function roleSidebar(roleRaw?: string | null, ctx?: SidebarContext): SidebarNavG
   // An account whose only role is «سفير»: its profile, plus the shared notifications / account entries.
   if (n === 'ambassador') {
     return [
-      { title: 'السفراء', items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] },
+      { title: 'السفراء', shared: true, items: [{ label: 'ملف السفير', href: AMBASSADOR_PROFILE_HREF, icon: Star }] },
       ...communicationsBlock(n),
     ]
   }
