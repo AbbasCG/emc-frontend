@@ -483,20 +483,27 @@ function FormModal({
   const [form, setForm] = useState<FormState>(editPath ? pathToForm(editPath) : defaultForm())
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState<string | null>(null)
+  // The server's message for a date field (a 422 where an environment turns on programs.require_dates), shown under that field.
+  const [dateErrors, setDateErrors] = useState<{ start_date?: string; end_date?: string }>({})
 
   const set = (key: keyof FormState, value: unknown) =>
     setForm((f) => ({ ...f, [key]: value }))
 
+  const setDate = (key: 'start_date' | 'end_date', value: string) => {
+    set(key, value)
+    setDateErrors((e) => ({ ...e, [key]: undefined }))
+  }
+
   const handleSubmit = async () => {
     if (!form.title.trim()) { setError('عنوان المسار مطلوب'); return }
-    if (!form.start_date.trim()) { setError('تاريخ بداية المسار مطلوب'); return }
-    if (!form.end_date.trim()) { setError('تاريخ انتهاء المسار مطلوب'); return }
+    // Both dates are optional: an empty start starts with the path's first course, an empty end ends with its last.
     if (form.start_date.trim() && form.end_date.trim() && form.end_date < form.start_date) {
       setError('يجب أن يكون تاريخ انتهاء المسار بعد تاريخ البداية')
       return
     }
     setSaving(true)
     setError(null)
+    setDateErrors({})
     try {
       const fd = new FormData()
       fd.append('title',             form.title)
@@ -535,7 +542,14 @@ function FormModal({
         String((saved as unknown as Record<string, unknown>)?.finance_approval_status) === 'pending'
       onSaved(awaitingFinance)
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[] | undefined> } } })?.response?.data
+      const msg = data?.message
+      const startError = data?.errors?.start_date?.[0]
+      const endError = data?.errors?.end_date?.[0]
+      if (startError || endError) {
+        setDateErrors({ start_date: startError, end_date: endError })
+        setStep(1)
+      }
       setError(msg ?? 'حدث خطأ أثناء الحفظ')
     } finally {
       setSaving(false)
@@ -636,24 +650,37 @@ function FormModal({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-bold text-slate-700">تاريخ بداية المسار *</label>
+                  <label htmlFor="path-start-date" className="mb-1 block text-sm font-bold text-slate-700">تاريخ بداية المسار</label>
                   <input
+                    id="path-start-date"
                     type="date"
-                    required
                     value={form.start_date}
-                    onChange={(e) => set('start_date', e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-right text-sm focus:border-customBlue focus:outline-none"
+                    onChange={(e) => setDate('start_date', e.target.value)}
+                    aria-invalid={dateErrors.start_date ? true : undefined}
+                    aria-describedby={dateErrors.start_date ? 'path-start-date-hint path-start-date-error' : 'path-start-date-hint'}
+                    className={`w-full rounded-xl border p-3 text-right text-sm focus:border-customBlue focus:outline-none ${dateErrors.start_date ? 'border-red-300' : 'border-slate-200'}`}
                   />
+                  <p id="path-start-date-hint" className="mt-1 text-xs text-slate-500">اتركه فارغًا ليبدأ المسار مع أول دورة فيه</p>
+                  {dateErrors.start_date && (
+                    <p id="path-start-date-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">{dateErrors.start_date}</p>
+                  )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-bold text-slate-700">تاريخ انتهاء المسار *</label>
+                  <label htmlFor="path-end-date" className="mb-1 block text-sm font-bold text-slate-700">تاريخ انتهاء المسار</label>
                   <input
+                    id="path-end-date"
                     type="date"
-                    required
                     value={form.end_date}
-                    onChange={(e) => set('end_date', e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-right text-sm focus:border-customBlue focus:outline-none"
+                    min={form.start_date || undefined}
+                    onChange={(e) => setDate('end_date', e.target.value)}
+                    aria-invalid={dateErrors.end_date ? true : undefined}
+                    aria-describedby={dateErrors.end_date ? 'path-end-date-hint path-end-date-error' : 'path-end-date-hint'}
+                    className={`w-full rounded-xl border p-3 text-right text-sm focus:border-customBlue focus:outline-none ${dateErrors.end_date ? 'border-red-300' : 'border-slate-200'}`}
                   />
+                  <p id="path-end-date-hint" className="mt-1 text-xs text-slate-500">اتركه فارغًا لينتهي المسار بانتهاء آخر دورة فيه</p>
+                  {dateErrors.end_date && (
+                    <p id="path-end-date-error" role="alert" className="mt-1 text-xs font-semibold text-red-600">{dateErrors.end_date}</p>
+                  )}
                 </div>
               </div>
 

@@ -22,7 +22,9 @@ import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import TrackMonthTimeline from '@/components/tracks/TrackMonthTimeline'
 import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
 import PremiumJourney from '@/components/public/course-detail/premium/PremiumJourney'
-import { formatCalendarDate, pathScheduleLine } from '@/utils/publicProgramSchedule'
+import { formatCalendarDate, pathCalendarDates, pathScheduleLine } from '@/utils/publicProgramSchedule'
+import { resolveProgramSchedule } from '@/utils/programSchedule'
+import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { buildJourneySteps } from '@/utils/programJourneySteps'
 import TrackOutcomesGrid from '@/components/tracks/TrackOutcomesGrid'
 import ValueBreakdown from '@/components/tracks/ValueBreakdown'
@@ -244,6 +246,7 @@ export default function LearningPathDetailView({
   seo,
 }: LearningPathDetailViewProps) {
   const { t, i18n } = useTranslation()
+  const nowMs = useScheduleNow()
 
   // ── Derived display values ──────────────────────────────────────────────────
   const effectivePrice = path.discount_price ?? path.price
@@ -261,12 +264,18 @@ export default function LearningPathDetailView({
     : null
 
   const whatsappCourses = (path.courses ?? []).filter((c) => c.whatsapp_community_url)
-  // A path shows a date only when it has its own (start_date); a self-paced path shows none, and its journey says so.
-  const scheduleLine = pathScheduleLine(path.start_date, path.end_date, i18n.language)
+  // A path's own dates win; without them it takes the ones the server derived from its courses (first course start, last course end).
+  // A path always reads as a date range (never its «next meeting», which for a path spans its courses). With no start either way it is
+  // self-paced: no date line, and its journey says so.
+  const derivedSchedule = { startsAt: path.schedule_starts_at, endsAt: path.schedule_ends_at }
+  const scheduleLine = pathScheduleLine(path.start_date, path.end_date, i18n.language, derivedSchedule)
+  const scheduleStatus = resolveProgramSchedule(path, nowMs).status
   const journeySteps = buildJourneySteps(
     {
       kind: 'path',
-      startLabel: formatCalendarDate(path.start_date, i18n.language),
+      startLabel: formatCalendarDate(pathCalendarDates(path.start_date, path.end_date, derivedSchedule).start, i18n.language),
+      // a path under way or over says «بدأ المسار …», never «يبدأ …»
+      started: scheduleStatus === 'live' || scheduleStatus === 'ended',
       registrationOpen: Boolean(path.enrollment_open),
       coursesCount: path.courses_count,
       certificate: { available: Boolean(path.certificate_name), line: path.certificate_name },
