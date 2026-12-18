@@ -64,7 +64,8 @@ export function PieceAssigneesRow({ piece, onEdit, editing = false }: { piece: P
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap" data-testid="piece-assignees-row">
-      <p className="min-w-0 flex-1 truncate text-[12px] text-ink-500" title={title}>
+      {/* On a phone the names wrap (a touch screen never shows `title`); from `sm` up they share one line. */}
+      <p className="min-w-0 flex-1 break-words text-[12px] text-ink-500 sm:truncate" title={title}>
         {lines.map((l, i) => (
           <span key={l.role}>
             {i > 0 && <span aria-hidden="true" className="mx-1 text-ink-300">·</span>}
