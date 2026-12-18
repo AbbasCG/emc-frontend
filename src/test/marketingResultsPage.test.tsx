@@ -176,6 +176,27 @@ describe('period results API', () => {
 })
 
 describe('«نتائج الحملات» page', () => {
+  it('an all-zero attendance names no «الأعلى»; no registrations at all says so', async () => {
+    const zeroBest = { source: 'instagram', label: 'إنستغرام', ...tally(12, 0), attendance_rate: 0 }
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, ...tally(12, 0), best_platform: zeroBest }, campaigns: [{ ...RESULTS.campaigns[0], best_platform: zeroBest }] }, { can: CAN }))
+    const first = renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    const rate = await screen.findByTestId('kpi-attendance-rate')
+    expect(rate).not.toHaveTextContent('الأعلى')
+    expect(within(screen.getByTestId('results-campaign-3')).queryByText('إنستغرام')).toBeNull()
+    first.unmount()
+
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, ...tally(0, 0), best_platform: null } }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    expect(await screen.findByTestId('kpi-attendance-rate')).toHaveTextContent('لا توجد تسجيلات في الفترة المحددة')
+  })
+
+  it('a best platform with an unknown rate names no «الأعلى» either', async () => {
+    const unknownBest = { source: 'instagram', label: 'إنستغرام', ...tally(12, 0), attendance_rate: null }
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, best_platform: unknownBest } }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    expect(await screen.findByTestId('kpi-attendance-rate')).not.toHaveTextContent('الأعلى')
+  })
+
   it('KPIs, by-platform rows (badge names), the campaign comparison and the cross-check link; tz sent', async () => {
     access.allowed = (p) => (p === '/dashboard/programs/insights' ? true : null)
     const { container } = renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')

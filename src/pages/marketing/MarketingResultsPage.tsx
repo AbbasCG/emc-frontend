@@ -17,7 +17,7 @@ import { countLabel, formatProgramDay, NOUNS, viewerTimezone } from '@/component
 import { useMarketingModuleCan } from '@/components/marketingContent/useMarketingModuleCan'
 import { formatRate } from '@/components/marketing/materialFormat'
 import { fetchCampaigns, PLATFORMS, PLATFORM_LABELS, toContentError, type Campaign, type ModuleCan, type Platform } from '@/api/marketingContentApi'
-import { exportPeriodResults, fetchPeriodResults, NOT_COUNTED_LABELS, type OnTime, type PeriodResults, type PeriodResultsAvailable } from '@/api/marketingPeriodResultsApi'
+import { exportPeriodResults, fetchPeriodResults, NOT_COUNTED_LABELS, type BestPlatform, type OnTime, type PeriodResults, type PeriodResultsAvailable } from '@/api/marketingPeriodResultsApi'
 import { useOptionalPageAccess } from '@/contexts/PageAccessContext'
 import { errorToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -38,6 +38,13 @@ const inputClass =
 const num = (n: number) => formatEnglishCount(n)
 /** The comparison shows its first 10 campaigns, then «عرض المزيد» reveals 10 more at a time. */
 const CAMPAIGNS_FIRST = 10
+
+/** «الأعلى» names a platform only when some attendance exists: an all-zero (or unknown) rate has no winner. */
+const realBest = (best: BestPlatform | null): BestPlatform | null => (best && (best.attendanceRate ?? 0) > 0 ? best : null)
+
+function BestCell({ best }: { best: BestPlatform | null }) {
+  return best ? <PlatformName platform={best.source} label={best.label} /> : <span className="text-ink-300">—</span>
+}
 
 function Kpi({ label, value, sub, icon, testId }: { label: string; value: ReactNode; sub?: ReactNode; icon: ReactNode; testId: string }) {
   return (
@@ -143,7 +150,7 @@ function CampaignsTable({ data, onQuick }: { data: PeriodResultsAvailable; onQui
                     <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.registrations)}</td>
                     <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.attendees)}</td>
                     <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{formatRate(c.attendanceRate)}</td>
-                    <td className="px-2 py-2.5">{c.bestPlatform ? <PlatformName platform={c.bestPlatform.source} label={c.bestPlatform.label} /> : <span className="text-ink-300">—</span>}</td>
+                    <td className="px-2 py-2.5"><BestCell best={realBest(c.bestPlatform)} /></td>
                     <td className="px-2 py-2.5">
                       <button
                         type="button"
@@ -183,6 +190,7 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
   const crossHref = programsCrossCheckHref(data)
   const showCross = crossHref && access?.canAccessPath(crossHref.split('?')[0]) === true
   const k = data.kpis
+  const best = realBest(k.bestPlatform)
 
   return (
     <div className="min-w-0 space-y-6">
@@ -200,7 +208,17 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
           label="نسبة الحضور"
           icon={<BarChart3 size={15} />}
           value={formatRate(k.attendanceRate)}
-          sub={k.bestPlatform ? <>الأعلى: <PlatformName platform={k.bestPlatform.source} label={k.bestPlatform.label} className="align-middle" /> {formatRate(k.bestPlatform.attendanceRate)}</> : undefined}
+          sub={
+            k.registrations === 0 ?
+              data.filters.platform || data.filters.campaignId || data.filters.item ?
+                'لا توجد تسجيلات تطابق التصفية في الفترة المحددة'
+              : 'لا توجد تسجيلات في الفترة المحددة'
+            : best ?
+              <>
+                الأعلى: <PlatformName platform={best.source} label={best.label} className="align-middle" /> {formatRate(best.attendanceRate)}
+              </>
+            : undefined
+          }
         />
         <Kpi testId="kpi-on-time" label="النشر في موعده" icon={<CalendarClock size={15} />} value={formatRate(k.onTime.rate)} sub={onTimeSub(k.onTime)} />
       </div>
