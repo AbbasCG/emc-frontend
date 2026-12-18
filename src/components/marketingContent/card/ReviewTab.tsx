@@ -22,6 +22,8 @@ import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
 import { ACTIVITY_LABELS, ALL_OWN_WORK_NOTE, approveSummaryText, OWN_WORK_NOTE, revisionIsOwnWork, versionIsOwnWork } from './cardModel'
 import type { PieceDetail } from './usePieceDetail'
 import AutoGrowTextarea from '../AutoGrowTextarea'
+import ReadableText, { Linkified, READING_TEXT } from '../ReadableText'
+import { cn } from '@/lib/utils'
 
 /**
  * «المراجعة»: the status of every platform text, «اعتماد النسخ الجاهزة» (approves ONLY texts waiting for review that this reviewer
@@ -60,7 +62,7 @@ function ChangesForm({ label, busy, onSubmit, onCancel }: { label: string; busy:
           value={note}
           maxLength={2000}
           onChange={(e) => setNote(e.target.value)}
-          className="min-h-[80px] w-full rounded-xl border border-ink-200 px-3 py-2 text-sm text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          className="min-h-[80px] w-full rounded-xl border border-ink-200 px-3 py-2.5 text-[15px] font-medium leading-[1.8] text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200"
         />
       </label>
       {error && <p id={`${uid}-e`} className="text-[12px] font-bold text-danger">{error}</p>}
@@ -73,7 +75,7 @@ function ChangesForm({ label, busy, onSubmit, onCancel }: { label: string; busy:
 }
 
 function OwnWorkNote({ text, testId }: { text: string; testId: string }) {
-  return <p className="mt-1 text-[12px] font-bold text-ink-500" data-testid={testId}>{text}</p>
+  return <p className="mt-1 text-[13px] font-bold text-ink-500" data-testid={testId}>{text}</p>
 }
 
 function VersionRow({ piece, version, detail, canReview }: { piece: Piece; version: Version; detail: PieceDetail; canReview?: boolean }) {
@@ -100,7 +102,7 @@ function VersionRow({ piece, version, detail, canReview }: { piece: Piece; versi
         )}
       </div>
       {versionIsOwnWork(piece, version, canReview) && <OwnWorkNote text={OWN_WORK_NOTE} testId={`own-work-${version.platform}`} />}
-      {version.status === 'changes' && version.changes_note && <p className="mt-1 text-[12px] font-bold text-danger">ملاحظة التعديل: {version.changes_note}</p>}
+      {version.status === 'changes' && version.changes_note && <p className="mt-2 max-w-[70ch] whitespace-pre-wrap text-[14px] font-bold leading-relaxed text-danger">ملاحظة التعديل: {version.changes_note}</p>}
       {asking === 'version' && (
         <ChangesForm label={`ما المطلوب تعديله في نص ${version.platform_label}؟`} busy={detail.busy === `changes-${version.id}`} onSubmit={askVersion} onCancel={() => setAsking(null)} />
       )}
@@ -119,7 +121,7 @@ function VersionRow({ piece, version, detail, canReview }: { piece: Piece; versi
             </div>
           </div>
           {revisionIsOwnWork(piece, r, canReview) && <OwnWorkNote text={OWN_WORK_NOTE} testId={`own-work-revision-${r.id}`} />}
-          <p className="mt-1 whitespace-pre-wrap text-[13px] text-navy">{r.text}</p>
+          <ReadableText text={r.text} className="mt-2" />
           {asking === r.id && (
             <ChangesForm label="ما المطلوب تعديله في هذه المراجعة؟" busy={detail.busy === `rev-changes-${r.id}`} onSubmit={(note) => askRevision(r, note)} onCancel={() => setAsking(null)} />
           )}
@@ -192,7 +194,7 @@ function Comments({ piece }: { piece: Piece }) {
 
   return (
     <section aria-labelledby={`${uid}-h`} className="space-y-3">
-      <h3 id={`${uid}-h`} className="text-sm font-black text-navy">التعليقات</h3>
+      <h3 id={`${uid}-h`} className="text-base font-black text-navy">التعليقات</h3>
       {status === 'loading' && <p role="status" className="text-[13px] font-bold text-ink-400">جارٍ تحميل التعليقات…</p>}
       {status === 'error' && <p role="alert" className="text-[13px] font-bold text-danger">تعذّر تحميل التعليقات.</p>}
       {status === 'ready' && list.length === 0 && <p className="text-[13px] font-bold text-ink-400">لا تعليقات بعد{canComment ? '؛ اكتب أول تعليق.' : '.'}</p>}
@@ -205,15 +207,15 @@ function Comments({ piece }: { piece: Piece }) {
       <ul className="space-y-2">
         {list.map((c) => (
           <li key={c.id} className={c.mine ? 'rounded-xl bg-brand-50 p-3' : 'rounded-xl bg-ink-50 p-3'}>
-            <p className="text-[12px] font-black text-ink-500">{c.user?.name ?? 'مستخدم'} · <span className="font-bold text-ink-400">{formatAt(c.created_at)}</span></p>
-            <p className="mt-1 whitespace-pre-wrap text-[13px] text-navy">{c.body}</p>
+            <p className="text-[13px] font-black text-ink-500">{c.user?.name ?? 'مستخدم'} · <span className="font-bold text-ink-500">{formatAt(c.created_at)}</span></p>
+            <p className={cn(READING_TEXT, 'mt-1 whitespace-pre-wrap break-words')}><Linkified text={c.body} /></p>
           </li>
         ))}
       </ul>
       {canComment && (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void send() }}>
           <label htmlFor={`${uid}-c`} className="sr-only">تعليق جديد</label>
-          <AutoGrowTextarea id={`${uid}-c`} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} placeholder="اكتب تعليقك" className="min-h-[72px] w-full rounded-xl border border-ink-200 px-3 py-2 text-sm text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" />
+          <AutoGrowTextarea id={`${uid}-c`} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} placeholder="اكتب تعليقك" className="min-h-[72px] w-full rounded-xl border border-ink-200 px-3 py-2.5 text-[15px] font-medium leading-[1.8] text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200" />
           <div className="flex justify-end">
             <EmcButton size="sm" type="submit" variant="dark" loading={busy} disabled={!body.trim()}>إضافة التعليق</EmcButton>
           </div>
@@ -245,7 +247,7 @@ function Activity({ piece }: { piece: Piece }) {
 
   return (
     <section aria-labelledby={`${uid}-h`} className="space-y-3">
-      <h3 id={`${uid}-h`} className="text-sm font-black text-navy">سجل النشاط</h3>
+      <h3 id={`${uid}-h`} className="text-base font-black text-navy">سجل النشاط</h3>
       {status === 'loading' && <p role="status" className="text-[13px] font-bold text-ink-400">جارٍ تحميل السجل…</p>}
       {status === 'error' && <p role="alert" className="text-[13px] font-bold text-danger">تعذّر تحميل سجل النشاط.</p>}
       {status === 'ready' && list.length === 0 && <p className="text-[13px] font-bold text-ink-400">لا نشاط مسجّل بعد.</p>}
@@ -253,7 +255,7 @@ function Activity({ piece }: { piece: Piece }) {
         {list.map((a) => (
           <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-100 pb-1.5 text-[13px]">
             <span className="font-bold text-navy">{ACTIVITY_LABELS[a.action] ?? a.action}{a.user ? ` · ${a.user.name}` : ''}</span>
-            <span className="text-[12px] text-ink-400">{formatAt(a.created_at)}</span>
+            <span className="text-[12px] text-ink-500">{formatAt(a.created_at)}</span>
           </li>
         ))}
       </ol>
@@ -287,12 +289,12 @@ export default function ReviewTab({ piece, detail, canReview }: { piece: Piece; 
     <div className="space-y-6">
       <section aria-label="حالة نصوص المنصات" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-black text-navy">نصوص المنصات</h3>
+          <h3 className="text-base font-black text-navy">نصوص المنصات</h3>
           {piece.can.approve && (
             <EmcButton variant="dark" loading={approving} onClick={approve}>اعتماد النسخ الجاهزة</EmcButton>
           )}
         </div>
-        {piece.can.approve && <p className="text-[12px] font-bold text-ink-400">يعتمد النصوص المرسلة للمراجعة فقط؛ المسودات لا تُعتمد، وما شاركتَ في كتابته يبقى لمراجع آخر.</p>}
+        {piece.can.approve && <p className="max-w-[70ch] text-[13px] font-bold text-ink-500">يعتمد النصوص المرسلة للمراجعة فقط؛ المسودات لا تُعتمد، وما شاركتَ في كتابته يبقى لمراجع آخر.</p>}
         {allOwn && <p className="rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-500" data-testid="own-work-all">{ALL_OWN_WORK_NOTE}</p>}
         <div role="status" aria-live="polite">
           {summary && <p className="rounded-xl bg-success/10 px-3 py-2 text-[13px] font-bold text-success">{approveSummaryText(summary)}</p>}

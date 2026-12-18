@@ -127,7 +127,8 @@ export default function MarketingOverviewPage() {
   return (
     <DashboardPageShell
       title="نظرة عامة"
-      description={`${todayLongLabel(data?.timezone ?? tz)} · ما يحتاج تدخلك، وما سيُنشر هذا الأسبوع`}
+      // Only today's date: the panels below carry their own titles (no line that repeats them).
+      description={todayLongLabel(data?.timezone ?? tz)}
       density="compact"
       tabs={<MarketingTabs can={load.state === 'error' ? undefined : (data?.can ?? null)} />}
       actions={
@@ -147,23 +148,23 @@ export default function MarketingOverviewPage() {
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-6">
         <form role="search" aria-label="نطاق النظرة العامة" onSubmit={(e) => e.preventDefault()} className="grid gap-2.5 rounded-2xl bg-white p-3 ring-1 ring-ink-100 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div className="grid gap-1 text-[12px] font-black text-ink-500">
             <span id={`${uid}-w`}>الأسبوع</span>
-            <div role="group" aria-labelledby={`${uid}-w`} className="flex min-h-[40px] items-center gap-1 rounded-xl bg-ink-50 px-1 ring-1 ring-ink-100">
-              <button type="button" onClick={() => goWeek(-1)} disabled={!weekFrom} aria-label="الأسبوع السابق" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-navy hover:bg-white disabled:opacity-40 emc-focus-ring">
+            <div role="group" aria-labelledby={`${uid}-w`} className="flex min-h-[44px] items-center gap-1 rounded-xl bg-ink-50 px-1 ring-1 ring-ink-100">
+              <button type="button" onClick={() => goWeek(-1)} disabled={!weekFrom} aria-label="الأسبوع السابق" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-navy hover:bg-white disabled:opacity-40 emc-focus-ring">
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
               <span className="min-w-0 flex-1 truncate text-center text-[13px] font-black text-navy" aria-live="polite">
                 {data ? weekRangeLabel(data.week.from, data.week.to) : '…'}
                 {data && thisWeek && <span className="ms-1 text-[11px] font-bold text-ink-500">(هذا الأسبوع)</span>}
               </span>
-              <button type="button" onClick={() => goWeek(1)} disabled={!weekFrom} aria-label="الأسبوع التالي" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-navy hover:bg-white disabled:opacity-40 emc-focus-ring">
+              <button type="button" onClick={() => goWeek(1)} disabled={!weekFrom} aria-label="الأسبوع التالي" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-navy hover:bg-white disabled:opacity-40 emc-focus-ring">
                 <ChevronLeft size={16} aria-hidden="true" />
               </button>
               {weekOf && !thisWeek && (
-                <button type="button" onClick={() => setParam('week', null)} className="rounded-lg px-2 py-1 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring">اليوم</button>
+                <button type="button" onClick={() => setParam('week', null)} className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg px-2 text-[12px] font-black text-brand-700 hover:bg-white emc-focus-ring">اليوم</button>
               )}
             </div>
           </div>
@@ -200,12 +201,19 @@ export default function MarketingOverviewPage() {
         )}
         {data && (
           <>
+            {filtersOn && (
+              // Right under the scope, before the numbers it narrows (not at the bottom of the page).
+              <p role="note" data-testid="overview-scope-note" className="-mt-3 text-[13px] font-bold text-ink-600">
+                {/* With a platform, the server counts only that platform's versions (review, publishing, unassigned owners, workload). */}
+                الأرقام مقصورة على {[campaign ? 'الحملة المختارة' : null, platform ? `نسخ ${PLATFORM_LABELS[platform]}` : null].filter(Boolean).join(' و')}.
+              </p>
+            )}
             <OverviewIndicators
               indicators={team ? data.indicators : { ...data.indicators, unassigned: null }}
               base={base}
               resultsHref={data.can.resultsPage ? periodResultsHref({ campaign: base.campaign, platform: base.platform, tz: data.timezone }) : null}
             />
-            <div className="grid items-start gap-3 lg:grid-cols-2">
+            <div className="grid items-start gap-4 lg:grid-cols-2">
               <Panel
                 id={`${uid}-att`}
                 title="يحتاج تدخلك"
@@ -223,7 +231,7 @@ export default function MarketingOverviewPage() {
               </Panel>
               <Panel
                 id={`${uid}-camp`}
-                title="تقدم الحملات"
+                title="تقدّم الحملات"
                 count={data.campaigns.length}
                 action={
                   data.campaigns.length > 0 && (
@@ -236,7 +244,7 @@ export default function MarketingOverviewPage() {
                 <CampaignProgressList rows={data.campaigns} base={base} resultsHref={can?.viewResults ? (id) => campaignResultsHref(id, '', { ...resultsScope, platform }) : undefined} />
               </Panel>
             </div>
-            <div className={cn('grid items-start gap-3', team && data.workload !== null && 'lg:grid-cols-2')}>
+            <div className={cn('grid items-start gap-4', team && data.workload !== null && 'lg:grid-cols-2')}>
               <Panel
                 id={`${uid}-week`}
                 title={thisWeek ? 'جدول النشر هذا الأسبوع' : 'جدول النشر في الأسبوع المختار'}
@@ -251,7 +259,7 @@ export default function MarketingOverviewPage() {
                   </Link>
                 }
               >
-                <p className="mb-2 text-[12px] font-bold text-ink-400">الأوقات بتوقيت مكة | هولندا.</p>
+                <p className="mb-2 text-[12px] font-bold text-ink-500">الأوقات بتوقيت مكة | هولندا.</p>
                 <WeekSchedule days={data.schedule} base={base} />
               </Panel>
               {team && data.workload !== null && (
@@ -260,12 +268,6 @@ export default function MarketingOverviewPage() {
                 </Panel>
               )}
             </div>
-            {filtersOn && (
-              <p className="text-center text-[12px] font-bold text-ink-400">
-                {/* With a platform, the server counts only that platform's versions (review, publishing, unassigned owners, workload). */}
-                الأرقام مقصورة على {[campaign ? 'الحملة المختارة' : null, platform ? `نسخ ${PLATFORM_LABELS[platform]}` : null].filter(Boolean).join(' و')}.
-              </p>
-            )}
           </>
         )}
       </div>

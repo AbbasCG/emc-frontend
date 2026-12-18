@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  ArrowUpDown,
   KanbanSquare,
   ClipboardCheck,
   CalendarRange,
@@ -35,10 +36,12 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { subscribeToUserNotifications } from '@/lib/echo'
 import type { PlatformNotification } from '../types/platform'
-import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup } from './dashboardSidebar'
+import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup, type SidebarNavItem } from './dashboardSidebar'
 import { normalizeRole } from '@/utils/dashboardAccess'
 import { usePageAccess } from '@/contexts/PageAccessContext'
-import { resolveSidebarNavigation } from '@/utils/sidebarAccessFilter'
+import { applySidebarOrder, resolveSidebarNavigation } from '@/utils/sidebarAccessFilter'
+import { useSidebarOrder } from '@/hooks/useSidebarOrder'
+import SidebarOrderEditor from '@/components/dashboard/SidebarOrderEditor'
 import { filterSidebarGroups, isAdminSidebarSearchRole } from '@/utils/dashboardRouteSearch'
 import ImpactSparkWidget from '@/components/operations/ImpactSparkWidget'
 
@@ -231,6 +234,11 @@ const pageTitles: Record<string, string> = {
 // Sidebar component
 // ---------------------------------------------------------------------------
 
+/** A menu entry is the current page on its own href or on any alias (the href of a merged duplicate of the same page). */
+function isNavItemActive(pathname: string, item: SidebarNavItem): boolean {
+  return isSidebarItemActive(pathname, item.href) || (item.aliases ?? []).some((alias) => isSidebarItemActive(pathname, alias))
+}
+
 function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { user, logout } = useAuth()
   const location = useLocation()
@@ -266,6 +274,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
       if (OPS_HIDDEN_ROLES.has(role) || !role) return list
       const opsGroup: SidebarNavGroup = {
         title: 'التشغيل والتقارير',
+        // Shared: a page the role's own sections already list (the board in «المهام والعمليات») shows there, not here.
+        shared: true,
         items: [
           { label: 'لوحة التشغيل', href: '/dashboard/operations/board', icon: KanbanSquare },
           { label: 'تقارير الاجتماعات', href: '/dashboard/operations/meeting-reports', icon: ClipboardCheck },
@@ -287,6 +297,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     if (canCreate && !hasDeptFinanceLink) {
       const leaderGroup: SidebarNavGroup = {
         title: 'الإدارة المالية',
+        shared: true,
         items: [{ label: 'الطلبات المالية', href: '/dashboard/department/financial-requests', icon: Wallet }],
       }
       return withOps([
@@ -307,7 +318,36 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     () => resolveSidebarNavigation({ groups, pages: accessPages, status: accessStatus, permissions: user?.permissions }),
     [groups, accessPages, accessStatus, user?.permissions],
   )
-  const accessibleGroups = resolvedNav.groups
+  // The account's own saved order (server decides eligibility), applied inside each group after access and dedupe.
+  const sidebarOrder = useSidebarOrder(user?.id, accessPages)
+  const accessibleGroups = useMemo(
+    () => applySidebarOrder(resolvedNav.groups, sidebarOrder.order),
+    [resolvedNav.groups, sidebarOrder.order],
+  )
+  // Something to move: at least one section with two or more pages that have a stable id.
+  const hasMovableSidebarItems = accessibleGroups.some((g) => g.items.filter((i) => i.id).length >= 2)
+  const canOrderSidebar = sidebarOrder.eligible && resolvedNav.state === 'ready' && hasMovableSidebarItems
+  // Order mode belongs to the account that opened it. It ends as soon as ordering stops being possible (eligibility or
+  // access changed) or another account signs in, and does not come back by itself. Adjusted during render, like the
+  // expanded-groups state below, so a stale editor never paints.
+  const orderUserKey = user?.id == null ? null : String(user.id)
+  const [orderModeFor, setOrderModeFor] = useState<string | null>(null)
+  if (orderModeFor !== null && (!canOrderSidebar || orderModeFor !== orderUserKey)) setOrderModeFor(null)
+  const orderMode = orderModeFor !== null && orderModeFor === orderUserKey && canOrderSidebar
+  const setOrderMode = (on: boolean) => setOrderModeFor(on ? orderUserKey : null)
+  // Leaving order mode («إلغاء», or «حفظ الترتيب» which closes it) gives keyboard focus back to the «ترتيب القائمة» button,
+  // which only exists again after the nav re-renders: the close sets a pending flag, a layout effect consumes it.
+  const orderButtonRef = useRef<HTMLButtonElement>(null)
+  const focusOrderButtonPending = useRef(false)
+  const closeOrderMode = () => {
+    focusOrderButtonPending.current = true
+    setOrderMode(false)
+  }
+  useLayoutEffect(() => {
+    if (orderMode || !focusOrderButtonPending.current) return
+    focusOrderButtonPending.current = false
+    orderButtonRef.current?.focus()
+  }, [orderMode])
 
   const showSidebarSearch = isAdminSidebarSearchRole(user?.role)
 
@@ -334,21 +374,25 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   // active route. Adjusted during render (react.dev "adjusting state when a prop
   // changes") so the sidebar never paints with the previous route's search text or a
   // collapsed group; `null` seeds it so the mount pass expands the landing route too.
-  const [seenNav, setSeenNav] = useState<{
-    pathname: string
-    groups: SidebarNavGroup[]
-  } | null>(null)
-  if (seenNav === null || seenNav.pathname !== location.pathname || seenNav.groups !== groups) {
+  //
+  // Keyed on the pathname and a STRING signature of the resolved menu (hrefs + aliases), not on object identity: the
+  // resolved groups are rebuilt whenever the manifest or the saved order changes, and a fresh array every render must
+  // never retrigger this adjustment.
+  const navSignature = accessibleGroups
+    .map((g) => `${g.title ?? ''}:${g.items.map((i) => [i.href, ...(i.aliases ?? [])].join(',')).join(';')}`)
+    .join('|')
+  const [seenNav, setSeenNav] = useState<{ pathname: string; signature: string } | null>(null)
+  if (seenNav === null || seenNav.pathname !== location.pathname || seenNav.signature !== navSignature) {
     if (seenNav !== null && seenNav.pathname !== location.pathname) setSidebarQuery('')
 
     const updates: Record<string, boolean> = {}
-    for (const group of groups) {
+    for (const group of accessibleGroups) {
       if (!group.collapsible || !group.title) continue
-      const hasActiveChild = group.items.some((item) => isSidebarItemActive(location.pathname, item.href))
-      if (hasActiveChild) updates[group.title] = true
+      const hasActiveChild = group.items.some((item) => isNavItemActive(location.pathname, item))
+      if (hasActiveChild && collapsibleExpanded[group.title] !== true) updates[group.title] = true
     }
 
-    setSeenNav({ pathname: location.pathname, groups })
+    setSeenNav({ pathname: location.pathname, signature: navSignature })
     if (Object.keys(updates).length > 0) {
       setCollapsibleExpanded((prev) => ({ ...prev, ...updates }))
     }
@@ -368,8 +412,8 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     })
   }
 
-  function isActive(href: string) {
-    return isSidebarItemActive(location.pathname, href)
+  function isActive(item: SidebarNavItem) {
+    return isNavItemActive(location.pathname, item)
   }
 
   // Nudge the active link into view on route change — e.g. navigating via the
@@ -438,7 +482,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </button>
         </div>
 
-        {showSidebarSearch ?
+        {showSidebarSearch && !orderMode ?
           <div className="relative shrink-0 border-b border-white/[0.08] px-3 py-2.5 font-[Cairo,Tajawal,sans-serif]">
             <Search
               className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40"
@@ -465,8 +509,15 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </div>
         : null}
 
-        {/* ── Navigation ── */}
-        <nav className="relative flex-1 overflow-y-auto emc-scroll px-3 py-4" aria-label="قائمة لوحة التحكم" aria-busy={resolvedNav.state === 'loading'}>
+        {/* ── Navigation (or «ترتيب القائمة» in its place) ── */}
+        {orderMode ?
+          <SidebarOrderEditor
+            groups={accessibleGroups}
+            onSave={sidebarOrder.save}
+            onRestore={sidebarOrder.reset}
+            onClose={closeOrderMode}
+          />
+        : <nav className="relative flex-1 overflow-y-auto emc-scroll px-3 py-4" aria-label="قائمة لوحة التحكم" aria-busy={resolvedNav.state === 'loading'}>
           {resolvedNav.state === 'loading' ?
             <div className="space-y-2.5 px-1" role="status" aria-label="جارٍ تحميل القائمة">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -511,7 +562,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
               {open ?
                 <ul className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = isActive(item.href)
+                    const active = isActive(item)
                     return (
                       <li key={item.href}>
                         <Link
@@ -545,7 +596,21 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
             </div>
             )
           })}
-        </nav>
+        </nav>}
+
+        {canOrderSidebar && !orderMode ?
+          <div className="relative shrink-0 border-t border-white/[0.08] px-2.5 pt-2">
+            <button
+              ref={orderButtonRef}
+              type="button"
+              onClick={() => { setSidebarQuery(''); setOrderMode(true) }}
+              className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-bold text-white/60 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customOrange/70"
+            >
+              <ArrowUpDown size={14} aria-hidden />
+              ترتيب القائمة
+            </button>
+          </div>
+        : null}
 
         {/* ── User card at bottom ── */}
         <div className="relative shrink-0 border-t border-white/[0.08] p-2.5">

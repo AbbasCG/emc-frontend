@@ -129,19 +129,26 @@ export function useWorkshopLinksHref(campaign: { id: number; linked_to_program: 
   return id !== null && found?.id === id ? found.links : null
 }
 
+/** The program block of a campaign and the program's kind (workshop / course / path, from the campaign's `item`). */
+export interface CampaignProgram {
+  program: ProgramBlock
+  kind: string | null
+}
+
 /**
- * The program block of the card's campaign (one shared read per campaign), or null: no program, not read yet, or the read failed.
+ * The program block of the card's campaign with its kind (one shared read per campaign), or null: no program, not read yet, or the
+ * read failed.
  */
-export function useCampaignProgram(campaign: { id: number; linked_to_program: boolean } | null | undefined): ProgramBlock | null {
+export function useCampaignProgramInfo(campaign: { id: number; linked_to_program: boolean } | null | undefined): CampaignProgram | null {
   const id = campaign && campaign.linked_to_program ? campaign.id : null
-  const [found, setFound] = useState<{ id: number; program: ProgramBlock | null } | null>(null)
+  const [found, setFound] = useState<{ id: number; info: CampaignProgram | null } | null>(null)
   const gen = useReadGeneration()
 
   useEffect(() => {
     if (id === null) return
     let live = true
     void campaignRead(id).then((c) => {
-      if (live) setFound({ id, program: c?.program ?? null })
+      if (live) setFound({ id, info: c?.program ? { program: c.program, kind: c.item?.kind ?? null } : null })
     })
 
     return () => {
@@ -149,7 +156,17 @@ export function useCampaignProgram(campaign: { id: number; linked_to_program: bo
     }
   }, [id, gen])
 
-  return id !== null && found?.id === id ? found.program : null
+  return id !== null && found?.id === id ? found.info : null
+}
+
+/** The program block of the card's campaign (one shared read per campaign), or null. */
+export function useCampaignProgram(campaign: { id: number; linked_to_program: boolean } | null | undefined): ProgramBlock | null {
+  return useCampaignProgramInfo(campaign)?.program ?? null
+}
+
+/** How the program's own start is named, by its kind: never to be confused with a piece's publish date. */
+export function programDateLabel(kind: string | null | undefined): string {
+  return kind === 'workshop' ? 'موعد الورشة' : kind === 'course' ? 'موعد بدء الدورة' : kind === 'path' ? 'موعد بدء المسار' : 'موعد البرنامج'
 }
 
 /** A platform's registration link for the program, as «مواد النشر والروابط» keeps it. */

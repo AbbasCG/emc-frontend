@@ -88,7 +88,7 @@ function ScheduleSourceStrip({ source, type }: { source: PreviewScheduleSource; 
             <Link
               to={`${WORKSHOP_REQUESTS_PATH}/${source.request_id}`}
               data-testid="schedule-source-request"
-              className="rounded text-[12px] font-black text-deepBlue underline underline-offset-2 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
+              className="inline-flex min-h-9 items-center rounded text-[12px] font-black text-deepBlue underline underline-offset-2 hover:text-customBlue focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue"
             >
               طلب الورشة <bdi>#{source.request_id}</bdi>
             </Link>
@@ -287,7 +287,7 @@ export default function MarketingMaterialPreviewPage() {
         <div className="mx-auto flex max-w-xl flex-col items-center gap-3 px-4 py-16 text-center" role="alert" data-testid="preview-error">
           <AlertCircle className={load.code === 403 ? 'h-10 w-10 text-amber-500' : 'h-10 w-10 text-red-500'} aria-hidden="true" />
           <p className="text-[15px] font-bold text-slate-700">{load.message}</p>
-          <Link to={MATERIALS_PATH} className="rounded-2xl bg-customBlue px-6 py-2.5 text-[13px] font-black text-white">
+          <Link to={MATERIALS_PATH} className="inline-flex min-h-10 items-center rounded-2xl bg-customBlue px-6 py-2.5 text-[13px] font-black text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-customBlue">
             العودة إلى مواد النشر والروابط
           </Link>
         </div>

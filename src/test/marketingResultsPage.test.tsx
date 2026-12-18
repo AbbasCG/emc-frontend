@@ -176,6 +176,27 @@ describe('period results API', () => {
 })
 
 describe('«نتائج الحملات» page', () => {
+  it('an all-zero attendance names no «الأعلى»; no registrations at all says so', async () => {
+    const zeroBest = { source: 'instagram', label: 'إنستغرام', ...tally(12, 0), attendance_rate: 0 }
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, ...tally(12, 0), best_platform: zeroBest }, campaigns: [{ ...RESULTS.campaigns[0], best_platform: zeroBest }] }, { can: CAN }))
+    const first = renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    const rate = await screen.findByTestId('kpi-attendance-rate')
+    expect(rate).not.toHaveTextContent('الأعلى')
+    expect(within(screen.getByTestId('results-campaign-3')).queryByText('إنستغرام')).toBeNull()
+    first.unmount()
+
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, ...tally(0, 0), best_platform: null } }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    expect(await screen.findByTestId('kpi-attendance-rate')).toHaveTextContent('لا توجد تسجيلات في الفترة المحددة')
+  })
+
+  it('a best platform with an unknown rate names no «الأعلى» either', async () => {
+    const unknownBest = { source: 'instagram', label: 'إنستغرام', ...tally(12, 0), attendance_rate: null }
+    serve(() => ok({ ...RESULTS, kpis: { ...RESULTS.kpis, best_platform: unknownBest } }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
+    expect(await screen.findByTestId('kpi-attendance-rate')).not.toHaveTextContent('الأعلى')
+  })
+
   it('KPIs, by-platform rows (badge names), the campaign comparison and the cross-check link; tz sent', async () => {
     access.allowed = (p) => (p === '/dashboard/programs/insights' ? true : null)
     const { container } = renderAt('/dashboard/marketing/planner/results?from=2026-12-01&to=2026-12-31&tz=Asia%2FRiyadh')
@@ -361,6 +382,29 @@ describe('review fixes — results page and the tabs', () => {
     expect(section).toHaveTextContent('حملتان · برنامجان')
     // One column (no half-width cell): the platforms card comes after the comparison.
     expect(section.parentElement).toHaveClass('grid-cols-1')
+  })
+
+  it('a long comparison shows 10 campaigns first; «عرض المزيد» reveals the rest in place, «عرض أقل» folds back', async () => {
+    const base = RESULTS.campaigns[0]
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...base, id: 100 + i, title: `حملة ${i + 1}` }))
+    serve(() => ok({ ...RESULTS, campaigns: many, campaigns_counted: 13 }, { can: CAN }))
+    renderAt('/dashboard/marketing/planner/results')
+    const table = await screen.findByTestId('results-campaigns')
+    const rows = () => table.querySelectorAll('tbody > tr')
+    expect(rows()).toHaveLength(10)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من مقارنة الحملات: 3 متبقية' }))
+    expect(rows()).toHaveLength(13)
+    // the first newly shown row's «عرض سريع» takes the focus the removed button had
+    await waitFor(() => expect(screen.getByRole('button', { name: 'عرض سريع: نتائج الحملة حملة 11' })).toHaveFocus())
+    expect(resultsCalls()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من مقارنة الحملات' }))
+    expect(rows()).toHaveLength(10)
+  })
+
+  it('two campaigns: no «عرض المزيد»', async () => {
+    renderAt('/dashboard/marketing/planner/results')
+    await screen.findByTestId('results-campaigns')
+    expect(screen.queryByRole('button', { name: /عرض المزيد/ })).toBeNull()
   })
 
   it('period presets count the days of the chosen zone, not the browser\'s', () => {

@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { CalendarDays, Copy, RefreshCw } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
@@ -20,7 +20,8 @@ import CloseRequest from '../CloseRequest'
 import { PieceFlags, PlatformMark, ProgressLabel, StageChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER } from '../contentDisplay'
 import { cardDate } from '../planner/plannerHelpers'
-import { CARD_TABS, isTab, type CardTab } from './cardModel'
+import { CARD_TABS, groupedReasons, hasContentSaveBar, headerDateLabel, isTab, type CardTab } from './cardModel'
+import { PieceAssigneesRow, PieceAssignPanel } from './PieceAssignees'
 import ContentTab from './ContentTab'
 import DesignTab from './DesignTab'
 import PieceStepper from './PieceStepper'
@@ -126,6 +127,19 @@ function Footer({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
 }
 
 function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) => void; uid: string; counts: Partial<Record<CardTab, number>> }) {
+  const stripRef = useRef<HTMLDivElement>(null)
+  // On a phone the strip scrolls sideways inside itself: on open and on every tab change, bring the selected tab fully into the strip
+  // (only the strip moves — never the page or the window's body).
+  useLayoutEffect(() => {
+    const strip = stripRef.current
+    const button = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!strip || !button || strip.scrollWidth <= strip.clientWidth) return
+    const s = strip.getBoundingClientRect()
+    const b = button.getBoundingClientRect()
+    const pad = 12
+    if (b.left < s.left + pad) strip.scrollLeft += b.left - s.left - pad
+    else if (b.right > s.right - pad) strip.scrollLeft += b.right - s.right + pad
+  }, [tab])
   const keys = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     // RTL: ArrowLeft moves to the next tab.
     const n = CARD_TABS.length
@@ -133,12 +147,13 @@ function Tabs({ tab, onTab, uid, counts }: { tab: CardTab; onTab: (t: CardTab) =
     if (target < 0) return
     e.preventDefault()
     onTab(CARD_TABS[target].id)
-    document.getElementById(`${uid}-tab-${CARD_TABS[target].id}`)?.focus()
+    // No browser scroll-into-view: the strip brings the new tab into view itself, so the page and the body never move.
+    document.getElementById(`${uid}-tab-${CARD_TABS[target].id}`)?.focus({ preventScroll: true })
   }
 
   return (
     // One row: on a phone it scrolls sideways if needed (never a second line eating the body's height); wraps from 640px.
-    <div role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+    <div ref={stripRef} role="tablist" aria-label="أقسام القطعة" className="relative -mb-px flex gap-x-1 overflow-x-auto overscroll-x-contain sm:flex-wrap sm:overflow-visible">
       {CARD_TABS.map((t, i) => {
         const on = t.id === tab
 
@@ -228,6 +243,23 @@ export default function PieceDialog({
   // A tab, once opened, stays mounted (hidden) so switching tabs never drops unsaved input; its guard still asks on close.
   const [visited, setVisited] = useState<ReadonlySet<CardTab>>(() => new Set([tab]))
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]))
+  // «إسناد» / «تغيير الإسناد» from the header opens the panel at the top of the body (per piece). Like the tabs, it stays mounted
+  // (hidden on «التصميم والتسليم», which shows the same form inline) so a tab switch never drops a pending choice; it takes focus
+  // only when the button asks (`assignFocus`), never on a tab switch.
+  const [assignFor, setAssignFor] = useState<number | null>(null)
+  const [assignFocus, setAssignFocus] = useState(0)
+  const assignOpen = assignFor === id
+  const openAssign = () => {
+    if (tab === 'design') {
+      // The form is already on this tab: take the user to it.
+      const inline = document.getElementById(`${uid}-panel-design`)?.querySelector<HTMLElement>('[data-testid="piece-assign-panel"]')
+      inline?.focus()
+      inline?.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
+    setAssignFor(id)
+    setAssignFocus((n) => n + 1)
+  }
   const date = piece ? cardDate(piece) : null
   const versions = piece ? [...piece.versions].sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform)) : []
   const eyebrow = piece ? [piece.type ? PIECE_TYPE_LABELS[piece.type] : null, piece.campaign ? `الحملة: ${piece.campaign.title}` : null].filter(Boolean).join(' · ') : ''
@@ -242,12 +274,13 @@ export default function PieceDialog({
       fixedHeight
       compactMobileHeader
       centerInContent
-      // A tab switch shows the new tab from its top (the body is one scroller for every tab).
-      scrollResetKey={tab}
+      // A tab switch (and another piece) shows the new tab from its top (the body is one scroller for every tab).
+      scrollResetKey={`${id}:${tab}`}
       // The content tab ends with a sticky «حفظ المحتوى» bar (~61px): every control the keyboard focuses (fields, «تحسين النص»
       // buttons, date pickers) scrolls clear of it. On the scroller itself, so it covers controls of any kind. On that tab the body has
-      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it.
-      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && 'pb-0 sm:pb-0')}
+      // no bottom padding, so the bar meets the window's footer with no strip of the scrolled fields under it. A read-only viewer has no
+      // bar: the body keeps its bottom padding so the last field never touches the footer.
+      bodyClassName={cn('scroll-pb-[5.5rem]', tab === 'content' && piece && hasContentSaveBar(piece) && 'pb-0 sm:pb-0')}
       testId="piece-dialog"
       eyebrow={eyebrow || 'مخطط المحتوى'}
       title={piece ? piece.title || 'قطعة بلا عنوان' : detail.status === 'error' ? 'تعذّر فتح القطعة' : 'جارٍ تحميل القطعة…'}
@@ -267,7 +300,7 @@ export default function PieceDialog({
               {date && (
                 <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-ink-500">
                   <CalendarDays size={14} aria-hidden="true" className="text-ink-400" />
-                  {date.label}: {formatAt(date.iso)}
+                  {headerDateLabel(date.label)}: {formatAt(date.iso)}
                 </span>
               )}
               {versions.length > 0 && (
@@ -279,11 +312,11 @@ export default function PieceDialog({
               {piece.public_ref && <PublicRef value={piece.public_ref} />}
             </div>
             {((piece.on_hold && piece.on_hold_reasons.length > 0) || (piece.late && piece.late_reasons.length > 0)) && (
-              // The reasons in words (the flags beside the stage chip carry them for screen readers and as a tooltip).
-              // Hidden on a phone: the flags' tooltip and screen-reader text still carry them.
-              <ul aria-hidden="true" className="hidden flex-wrap gap-x-3 text-[12px] font-bold text-ink-500 sm:flex" data-testid="piece-flag-reasons">
-                {piece.on_hold && piece.on_hold_reasons.map((r) => <li key={`h-${r.code}`}>معلّقة: {r.label}</li>)}
-                {piece.late && piece.late_reasons.map((r) => <li key={`l-${r.code}`}>متأخر: {r.label}</li>)}
+              // The reasons in words, one line per kind («متأخر: تجاوز موعد تسليم المحتوى، وموعد تسليم التصميم»). The flags beside the
+              // stage chip carry them for screen readers and as a tooltip, so this line is hidden from them (and on a phone).
+              <ul aria-hidden="true" className="hidden flex-wrap gap-x-4 gap-y-0.5 text-[13px] font-bold text-ink-600 sm:flex" data-testid="piece-flag-reasons">
+                {piece.on_hold && piece.on_hold_reasons.length > 0 && <li>معلّقة: {groupedReasons(piece.on_hold_reasons.map((r) => r.label))}</li>}
+                {piece.late && piece.late_reasons.length > 0 && <li className="text-danger">متأخر: {groupedReasons(piece.late_reasons.map((r) => r.label))}</li>}
               </ul>
             )}
             {piece.stage === 'cancelled' && piece.cancel_reason && (
@@ -291,6 +324,8 @@ export default function PieceDialog({
                 أُلغيت{piece.cancelled_by ? ` بواسطة ${piece.cancelled_by.name}` : ''}: {piece.cancel_reason}
               </p>
             )}
+            {/* «المسؤولون»: who writes and who designs, and the way to change it (inside the capped block, under the alerts). */}
+            <PieceAssigneesRow piece={piece} editing={assignOpen && tab !== 'design'} onEdit={openAssign} />
             </div>
             {/* The stage strip on its own row, apart from the status line (logos, date, reference) and the alerts above it. */}
             <div className="border-t border-ink-100 pt-2.5 sm:pt-3" data-testid="piece-stage-row">
@@ -334,6 +369,11 @@ export default function PieceDialog({
         <div role="alert" className="space-y-3 py-6 text-center">
           <p className="text-sm font-bold text-danger">{detail.loadError}</p>
           <EmcButton variant="secondary" onClick={detail.reload}>إعادة المحاولة</EmcButton>
+        </div>
+      )}
+      {piece && assignOpen && (
+        <div hidden={tab === 'design'}>
+          <PieceAssignPanel key={piece.id} piece={piece} detail={detail} onClose={() => setAssignFor(null)} focusRequest={assignFocus} />
         </div>
       )}
       {piece &&

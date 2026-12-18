@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, LayoutGrid, List, Megaphone, RotateCcw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LayoutGrid, List, RotateCcw, Search } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
 import MarketingTabs from '@/components/marketingContent/MarketingTabs'
 import {
@@ -172,17 +172,12 @@ export default function MarketingMaterialsPage() {
   return (
     <DashboardPageShell
       title="مواد النشر والروابط"
-      description="الورش والدورات والمسارات بموعدها المعتمد وحالة التسجيل، مع صورة المقدم وصورة البرنامج ورابط تسجيل ثابت لكل منصة."
-      eyebrow={
-        <span className="inline-flex items-center gap-1.5">
-          <Megaphone className="size-3.5" aria-hidden />
-          الإعلام والتسويق
-        </span>
-      }
+      // No eyebrow: the module tabs already name «الإعلام والتسويق» (one heading, nothing repeated).
+      description="رابط تسجيل ثابت لكل منصة، مع موعد كل ورشة أو دورة أو مسار وصورها."
       density="compact"
       tabs={<MarketingTabs />}
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <label htmlFor={searchId} className="sr-only">بحث بالعنوان</label>
@@ -225,7 +220,7 @@ export default function MarketingMaterialsPage() {
                   aria-pressed={view === v.id}
                   onClick={() => chooseView(v.id)}
                   className={cn(
-                    'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-black transition-colors emc-focus-ring',
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-black transition-colors emc-focus-ring',
                     view === v.id ? 'bg-white text-navy shadow-emc-xs ring-1 ring-ink-200' : 'text-ink-500 hover:text-navy',
                   )}
                 >
@@ -237,7 +232,7 @@ export default function MarketingMaterialsPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500" aria-live="polite">
+        <div className="-mt-1 flex items-center justify-between gap-2 text-[13px] font-bold text-ink-600" aria-live="polite">
           {list.status === 'ready' && meta ?
             <span data-testid="materials-total">{formatEnglishCount(meta.total)} عنصر</span>
           : <span />}
@@ -249,7 +244,7 @@ export default function MarketingMaterialsPage() {
             <button
               type="button"
               onClick={() => setAttempt((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
             >
               <RotateCcw className="size-3.5" aria-hidden />
               إعادة المحاولة
@@ -272,8 +267,8 @@ export default function MarketingMaterialsPage() {
           </ul>
         : list.status === 'ready' && list.rows.length === 0 ?
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center" data-testid="materials-empty">
-            <p className="text-sm font-black text-deepBlue">{filtered ? 'لا توجد نتائج مطابقة' : 'لا توجد مواد بعد'}</p>
-            <p className="mt-1 text-xs font-semibold text-slate-500">
+            <p className="text-[15px] font-black text-deepBlue">{filtered ? 'لا توجد نتائج مطابقة' : 'لا توجد مواد بعد'}</p>
+            <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink-600">
               {filtered ? 'جرّب كلمة بحث أخرى أو نوعًا آخر.' : 'تظهر هنا كل ورشة أو دورة أو مسار فور إنشائه.'}
             </p>
           </div>
@@ -296,7 +291,7 @@ export default function MarketingMaterialsPage() {
               <ChevronRight className="size-4" aria-hidden />
               السابق
             </button>
-            <span className="text-xs font-bold text-slate-600">
+            <span className="text-[13px] font-bold text-ink-600">
               صفحة <span dir="ltr">{formatEnglishCount(Math.min(page, lastPage))}</span> من <span dir="ltr">{formatEnglishCount(lastPage)}</span>
             </span>
             <button

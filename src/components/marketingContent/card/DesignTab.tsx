@@ -1,16 +1,13 @@
-import { useId, useState } from 'react'
-import EmcButton from '@/components/ui/EmcButton'
-import { useModalGuard } from '@/components/ui/modalGuard'
-import { assignPiece, type Member, type Person, type Piece } from '@/api/marketingContentApi'
-import { PersonName } from '../ContentBits'
+import { useId } from 'react'
+import type { Piece } from '@/api/marketingContentApi'
 import { dualClock } from '../contentDisplay'
-import { useMarketingMembers } from '../useMarketingMembers'
+import { PieceAssignPanel } from './PieceAssignees'
 import type { PieceDetail } from './usePieceDetail'
 
 /**
- * «التصميم والتسليم»: who writes the content (content owner) and who designs it, and the two due dates. Assigning is offered only
- * when the server's `can.assign` is true; the server still refuses an assignee who is not an active member, or yourself, with its
- * own Arabic reason (shown as is). File delivery is not part of this phase.
+ * «التصميم والتسليم»: who writes the content (content owner) and who designs it, and the two due dates. The assignment is the
+ * shared PieceAssignPanel (the same form the window header opens): searchable pickers when the server's `can.assign` is true,
+ * otherwise the names and the reason. File delivery is not part of this phase.
  */
 
 function Due({ label, iso }: { label: string; iso: string | null }) {
@@ -29,68 +26,12 @@ function Due({ label, iso }: { label: string; iso: string | null }) {
   )
 }
 
-function PersonSelect({ id, label, value, current, members, onChange, disabled }: { id: string; label: string; value: number | ''; current: Person | null; members: Member[]; onChange: (v: number | '') => void; disabled: boolean }) {
-  const list = current && !members.some((m) => m.id === current.id) ? [...members, { ...current, is_manager: false }] : members
-
-  return (
-    <label className="grid gap-1.5 text-[13px] font-black text-navy" htmlFor={id}>
-      {label}
-      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')} className="min-h-[44px] w-full rounded-xl border border-ink-200 bg-white px-3 text-sm font-bold text-navy disabled:bg-ink-50">
-        <option value="">غير مُسنَد</option>
-        {list.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-      </select>
-    </label>
-  )
-}
-
 export default function DesignTab({ piece, detail }: { piece: Piece; detail: PieceDetail }) {
   const uid = useId()
-  const canAssign = piece.can.assign
-  const { members, loading, error } = useMarketingMembers(canAssign)
-  const [owner, setOwner] = useState<number | ''>(piece.content_owner?.id ?? '')
-  const [designer, setDesigner] = useState<number | ''>(piece.designer?.id ?? '')
-  const [seen, setSeen] = useState(piece)
-  // A fresh piece re-seeds a picker only when the user has not touched it; a pending choice is kept.
-  if (seen !== piece) {
-    setSeen(piece)
-    if (owner === (seen.content_owner?.id ?? '')) setOwner(piece.content_owner?.id ?? '')
-    if (designer === (seen.designer?.id ?? '')) setDesigner(piece.designer?.id ?? '')
-  }
-  const ownerChanged = owner !== (piece.content_owner?.id ?? '')
-  const designerChanged = designer !== (piece.designer?.id ?? '')
-  const busy = detail.busy === 'assign'
-  useModalGuard('mkt-assign', { dirty: ownerChanged || designerChanged, busy })
-
-  const save = () => {
-    const people: { content_owner_id?: number | null; designer_id?: number | null } = {}
-    if (ownerChanged) people.content_owner_id = owner === '' ? null : owner
-    if (designerChanged) people.designer_id = designer === '' ? null : designer
-    void detail.run('assign', () => assignPiece(piece.id, people, piece.lock_version), 'حُفظ الإسناد.')
-  }
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby={`${uid}-who`} className="space-y-3">
-        <h3 id={`${uid}-who`} className="text-sm font-black text-navy">الإسناد</h3>
-        {canAssign ?
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save() }}>
-            {error && <p role="alert" className="rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold text-accent-900">تعذّر تحميل أعضاء الإدارة: {error}</p>}
-            <div className="grid gap-3 md:grid-cols-2">
-              <PersonSelect id={`${uid}-o`} label="مسؤول المحتوى" value={owner} current={piece.content_owner} members={members} onChange={setOwner} disabled={loading || busy} />
-              {piece.requires_design && (
-                <PersonSelect id={`${uid}-d`} label="المصمم" value={designer} current={piece.designer} members={members} onChange={setDesigner} disabled={loading || busy} />
-              )}
-            </div>
-            <div className="flex justify-end">
-              <EmcButton type="submit" variant="dark" disabled={!ownerChanged && !designerChanged} loading={busy}>حفظ الإسناد</EmcButton>
-            </div>
-          </form>
-        : <dl className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl bg-ink-50 p-3"><dt className="text-[12px] font-black text-ink-400">مسؤول المحتوى</dt><dd className="mt-1 text-sm"><PersonName person={piece.content_owner} /></dd></div>
-            {piece.requires_design && <div className="rounded-xl bg-ink-50 p-3"><dt className="text-[12px] font-black text-ink-400">المصمم</dt><dd className="mt-1 text-sm"><PersonName person={piece.designer} /></dd></div>}
-          </dl>
-        }
-      </section>
+      <PieceAssignPanel piece={piece} detail={detail} />
 
       <section aria-labelledby={`${uid}-due`} className="space-y-3">
         <h3 id={`${uid}-due`} className="text-sm font-black text-navy">مواعيد التسليم</h3>

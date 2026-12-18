@@ -164,3 +164,35 @@ export function approveSummaryText(s: ApproveReadySummary): string {
 
   return parts.join(' · ')
 }
+
+/**
+ * Similar alerts in one line: «تجاوز موعد تسليم المحتوى، وموعد تسليم التصميم». The first reason is kept whole; a later one that
+ * opens with the same word drops it («تجاوز …»), and each later one is joined with «، و».
+ */
+export function groupedReasons(labels: readonly string[]): string {
+  const list = labels.map((l) => l.trim()).filter(Boolean)
+  if (list.length === 0) return ''
+  const first = list[0].split(/\s+/)[0]
+
+  return list
+    .map((l, i) => {
+      if (i === 0) return l
+      const words = l.split(/\s+/)
+      const shorter = words.length > 1 && words[0] === first ? words.slice(1).join(' ') : l
+
+      return `و${shorter}`
+    })
+    .join('، ')
+}
+
+/** The content tab ends with the sticky «حفظ المحتوى» bar only for a viewer who may change something there. */
+export function hasContentSaveBar(piece: Piece): boolean {
+  const c = piece.can
+
+  return Boolean(c.editBase || c.editDesignText || c.editPlanning || c.changeRequiresDesign || c.addPlatforms)
+}
+
+/** The header's date label in words that cannot be taken for the program's own date. */
+export function headerDateLabel(label: string): string {
+  return label === 'مقترح' ? 'النشر المقترح' : label === 'تسليم' ? 'موعد التسليم' : label
+}

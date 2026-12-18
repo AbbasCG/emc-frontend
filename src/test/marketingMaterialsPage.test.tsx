@@ -165,6 +165,19 @@ describe('the item detail', () => {
     for (const p of PLATFORMS) expect(within(dialog).getByTestId(`platform-row-${p.key}`)).toHaveTextContent(p.label)
   })
 
+  it('the detail reads in order: the platform links first, then the cover and the presenter; one page heading, no eyebrow', async () => {
+    api.fetchMaterials.mockResolvedValue({ data: [], meta: meta({ total: 0 }) })
+    api.fetchMaterial.mockResolvedValue({ data: item(), meta: { platforms: PLATFORMS, abilities: NONE } })
+
+    renderAt('/dashboard/marketing/materials?item=workshop:12')
+
+    const dialog = await screen.findByRole('dialog', { name: 'ورشة الإكسل' })
+    const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings.slice(0, 3)).toEqual(['روابط التسجيل حسب المنصة', 'صورة ورشة', 'مقدم البرنامج'])
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.queryByText('الإعلام والتسويق', { selector: 'span' })).toBeNull()
+  })
+
   it('a malformed ?item= opens nothing', async () => {
     api.fetchMaterials.mockResolvedValue({ data: [item()], meta: meta() })
 
