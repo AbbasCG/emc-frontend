@@ -5,6 +5,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import type { EffectivePageAccessRow } from '@/api/accessControlApi'
 import DashboardLayout from '@/layouts/DashboardLayout'
 import { useSidebarOrder } from '@/hooks/useSidebarOrder'
+import { SIDEBAR_ORDER_MESSAGES, sidebarOrderErrorMessage } from '@/api/sidebarOrderApi'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
 import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
 
@@ -50,6 +51,13 @@ function row(key: string): EffectivePageAccessRow {
     labelAr: f.label_ar, category: f.category as never, categoryLabelAr: 'العمليات', riskLevel: 'SAFE_DELEGATABLE' as never,
     primaryRoute: f.primary_route, routePatterns: f.route_patterns,
   }
+}
+
+/** An axios error with a response (status + body), or without one (a network failure) when `status` is null. */
+function httpError(status: number | null, data: unknown = {}) {
+  if (status === null) return new AxiosError('Network Error', 'ERR_NETWORK')
+  const response = { status, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data }
+  return new AxiosError(String(status), 'ERR_BAD_REQUEST', undefined, undefined, response)
 }
 
 const state = (eligible: boolean, order: string[] = []) => ({ eligible, order, customized: order.length > 0, updatedAt: null })
@@ -158,6 +166,33 @@ describe('«ترتيب القائمة»', () => {
 
     expect(navLabels()).toEqual(DEFAULT)
     expect(api.saveSidebarOrder).not.toHaveBeenCalled()
+    // keyboard focus goes back to the button that opened order mode
+    expect(screen.getByRole('button', { name: 'ترتيب القائمة' })).toHaveFocus()
+  })
+
+  it('a successful save closes order mode and returns focus to «ترتيب القائمة»', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    api.saveSidebarOrder.mockImplementation(async (order: string[]) => state(true, order))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ الترتيب' }))
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'ترتيب القائمة' })).toBeNull())
+    expect(screen.getByRole('button', { name: 'ترتيب القائمة' })).toHaveFocus()
+  })
+
+  it('a restore refused with 419 says to refresh or sign in again, not a connection failure', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true, ['operations.tasks', 'operations.board', 'operations.my_tasks']))
+    api.resetSidebarOrder.mockRejectedValue(httpError(419, { message: 'CSRF token mismatch.' }))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'استعادة الترتيب الافتراضي' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SIDEBAR_ORDER_MESSAGES.sessionChanged)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('تعذّر الاتصال بالخادم')
+    expect(screen.getByRole('region', { name: 'ترتيب القائمة' })).toBeInTheDocument()
   })
 
   it('restore asks the server for the default and shows it', async () => {
@@ -220,5 +255,28 @@ describe('useSidebarOrder', () => {
       await saving
     })
     expect(result.current.order).toEqual(['operations.tasks'])
+  })
+})
+
+describe('sidebarOrderErrorMessage', () => {
+  it.each([
+    ['419 session / CSRF token changed', httpError(419, { message: 'CSRF token mismatch.' }), 'انتهت الجلسة أو تغيّرت. حدّث الصفحة، وإن تكرر ذلك فسجّل الدخول من جديد ثم أعد المحاولة.'],
+    ['401 signed out', httpError(401, { message: 'Unauthenticated.' }), 'انتهت جلستك. سجّل الدخول من جديد ثم أعد المحاولة.'],
+    ['403 not eligible', httpError(403, { code: 'sidebar_order_not_eligible' }), 'لا يمكن حفظ الترتيب لهذا الحساب.'],
+    ['403 impersonating', httpError(403, { code: 'impersonation_forbidden' }), 'لا يمكن تغيير ترتيب القائمة أثناء الدخول بحساب مستخدم آخر.'],
+    ['429 throttled', httpError(429), 'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.'],
+    ['422 first field message', httpError(422, { errors: { order: ['ترتيب غير صالح.'], 'order.0': ['آخر'] } }), 'ترتيب غير صالح.'],
+    ['422 without field messages', httpError(422, { message: 'invalid' }), 'تعذّر حفظ الترتيب: القائمة المرسلة غير صالحة.'],
+    ['500 server error', httpError(500), 'حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.'],
+    ['no response (network)', httpError(null), 'تعذّر الاتصال بالخادم. حاول مرة أخرى.'],
+  ])('%s', (_label, error, message) => {
+    expect(sidebarOrderErrorMessage(error)).toBe(message)
+  })
+
+  it('only a request with no response is a connection failure', () => {
+    for (const status of [401, 403, 419, 422, 429, 500]) {
+      expect(sidebarOrderErrorMessage(httpError(status))).not.toBe(SIDEBAR_ORDER_MESSAGES.network)
+    }
+    expect(sidebarOrderErrorMessage(new Error('boom'))).not.toBe(SIDEBAR_ORDER_MESSAGES.network)
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -335,6 +335,19 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   if (orderModeFor !== null && (!canOrderSidebar || orderModeFor !== orderUserKey)) setOrderModeFor(null)
   const orderMode = orderModeFor !== null && orderModeFor === orderUserKey && canOrderSidebar
   const setOrderMode = (on: boolean) => setOrderModeFor(on ? orderUserKey : null)
+  // Leaving order mode («إلغاء», or «حفظ الترتيب» which closes it) gives keyboard focus back to the «ترتيب القائمة» button,
+  // which only exists again after the nav re-renders: the close sets a pending flag, a layout effect consumes it.
+  const orderButtonRef = useRef<HTMLButtonElement>(null)
+  const focusOrderButtonPending = useRef(false)
+  const closeOrderMode = () => {
+    focusOrderButtonPending.current = true
+    setOrderMode(false)
+  }
+  useLayoutEffect(() => {
+    if (orderMode || !focusOrderButtonPending.current) return
+    focusOrderButtonPending.current = false
+    orderButtonRef.current?.focus()
+  }, [orderMode])
 
   const showSidebarSearch = isAdminSidebarSearchRole(user?.role)
 
@@ -502,7 +515,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
             groups={accessibleGroups}
             onSave={sidebarOrder.save}
             onRestore={sidebarOrder.reset}
-            onClose={() => setOrderMode(false)}
+            onClose={closeOrderMode}
           />
         : <nav className="relative flex-1 overflow-y-auto emc-scroll px-3 py-4" aria-label="قائمة لوحة التحكم" aria-busy={resolvedNav.state === 'loading'}>
           {resolvedNav.state === 'loading' ?
@@ -588,6 +601,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
         {canOrderSidebar && !orderMode ?
           <div className="relative shrink-0 border-t border-white/[0.08] px-2.5 pt-2">
             <button
+              ref={orderButtonRef}
               type="button"
               onClick={() => { setSidebarQuery(''); setOrderMode(true) }}
               className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-bold text-white/60 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customOrange/70"
