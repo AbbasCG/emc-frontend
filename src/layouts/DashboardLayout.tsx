@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  ArrowUpDown,
   KanbanSquare,
   ClipboardCheck,
   CalendarRange,
@@ -38,7 +39,9 @@ import type { PlatformNotification } from '../types/platform'
 import { getSidebarByRole, isSidebarItemActive, type SidebarNavGroup, type SidebarNavItem } from './dashboardSidebar'
 import { normalizeRole } from '@/utils/dashboardAccess'
 import { usePageAccess } from '@/contexts/PageAccessContext'
-import { resolveSidebarNavigation } from '@/utils/sidebarAccessFilter'
+import { applySidebarOrder, resolveSidebarNavigation } from '@/utils/sidebarAccessFilter'
+import { useSidebarOrder } from '@/hooks/useSidebarOrder'
+import SidebarOrderEditor from '@/components/dashboard/SidebarOrderEditor'
 import { filterSidebarGroups, isAdminSidebarSearchRole } from '@/utils/dashboardRouteSearch'
 import ImpactSparkWidget from '@/components/operations/ImpactSparkWidget'
 
@@ -315,7 +318,14 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
     () => resolveSidebarNavigation({ groups, pages: accessPages, status: accessStatus, permissions: user?.permissions }),
     [groups, accessPages, accessStatus, user?.permissions],
   )
-  const accessibleGroups = resolvedNav.groups
+  // The account's own saved order (server decides eligibility), applied inside each group after access and dedupe.
+  const sidebarOrder = useSidebarOrder(user?.id)
+  const accessibleGroups = useMemo(
+    () => applySidebarOrder(resolvedNav.groups, sidebarOrder.order),
+    [resolvedNav.groups, sidebarOrder.order],
+  )
+  const [orderMode, setOrderMode] = useState(false)
+  const canOrderSidebar = sidebarOrder.eligible && resolvedNav.state === 'ready' && accessibleGroups.length > 0
 
   const showSidebarSearch = isAdminSidebarSearchRole(user?.role)
 
@@ -450,7 +460,7 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </button>
         </div>
 
-        {showSidebarSearch ?
+        {showSidebarSearch && !orderMode ?
           <div className="relative shrink-0 border-b border-white/[0.08] px-3 py-2.5 font-[Cairo,Tajawal,sans-serif]">
             <Search
               className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40"
@@ -477,8 +487,15 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
           </div>
         : null}
 
-        {/* ── Navigation ── */}
-        <nav className="relative flex-1 overflow-y-auto emc-scroll px-3 py-4" aria-label="قائمة لوحة التحكم" aria-busy={resolvedNav.state === 'loading'}>
+        {/* ── Navigation (or «ترتيب القائمة» in its place) ── */}
+        {orderMode && canOrderSidebar ?
+          <SidebarOrderEditor
+            groups={accessibleGroups}
+            onSave={sidebarOrder.save}
+            onRestore={sidebarOrder.reset}
+            onClose={() => setOrderMode(false)}
+          />
+        : <nav className="relative flex-1 overflow-y-auto emc-scroll px-3 py-4" aria-label="قائمة لوحة التحكم" aria-busy={resolvedNav.state === 'loading'}>
           {resolvedNav.state === 'loading' ?
             <div className="space-y-2.5 px-1" role="status" aria-label="جارٍ تحميل القائمة">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -557,7 +574,20 @@ function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
             </div>
             )
           })}
-        </nav>
+        </nav>}
+
+        {canOrderSidebar && !orderMode ?
+          <div className="relative shrink-0 border-t border-white/[0.08] px-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => { setSidebarQuery(''); setOrderMode(true) }}
+              className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-bold text-white/60 transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customOrange/70"
+            >
+              <ArrowUpDown size={14} aria-hidden />
+              ترتيب القائمة
+            </button>
+          </div>
+        : null}
 
         {/* ── User card at bottom ── */}
         <div className="relative shrink-0 border-t border-white/[0.08] p-2.5">

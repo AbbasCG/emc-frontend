@@ -1,0 +1,169 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { AxiosError, AxiosHeaders } from 'axios'
+import type { EffectivePageAccessRow } from '@/api/accessControlApi'
+import DashboardLayout from '@/layouts/DashboardLayout'
+import { LanguageProvider } from '@/i18n/LanguageProvider'
+import baseline from '@/test/fixtures/accessEffectiveBaseline.json'
+
+/**
+ * «ترتيب القائمة»: shown only when the server says the account is eligible; moves stay inside a section; save sends the
+ * ids in displayed order; cancel discards; restore asks the server for the default.
+ */
+
+type Fixture = { key: string; primary_route: string; route_patterns: string[]; label_ar: string; category: string }
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 7, name: 'مدير', email: 'a@emc.test', role: 'admin', permissions: [] }, isAuthenticated: true, isLoading: false, isImpersonating: false, logout: vi.fn() }),
+}))
+const access = vi.hoisted(() => ({ pages: [] as unknown[] }))
+vi.mock('@/contexts/PageAccessContext', () => ({
+  usePageAccess: () => ({ status: 'ready', pages: access.pages, refresh: async () => {}, canAccessPath: () => true, canAccessKey: () => true, isReady: true, allowedKeys: new Set(), pageForPath: () => null }),
+}))
+vi.mock('@/contexts/FinancialRequestContext', () => ({
+  useFinancialRequestContext: () => ({ canCreate: false }),
+  FinancialRequestProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+
+const api = vi.hoisted(() => ({
+  getSidebarOrder: vi.fn(),
+  saveSidebarOrder: vi.fn(),
+  resetSidebarOrder: vi.fn(),
+}))
+vi.mock('@/api/sidebarOrderApi', async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= () => {}
+  window.matchMedia ??= ((query: string) => ({
+    matches: false, media: query, onchange: null, addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+
+function row(key: string): EffectivePageAccessRow {
+  const f = (baseline.catalog as Fixture[]).find((c) => c.key === key)
+  if (!f) throw new Error(`unknown fixture key ${key}`)
+  return {
+    key, allowed: true, primarySource: 'role', primarySourceLabelAr: '', sources: ['role'], overrideState: null, protected: false, reason: '',
+    labelAr: f.label_ar, category: f.category as never, categoryLabelAr: 'العمليات', riskLevel: 'SAFE_DELEGATABLE' as never,
+    primaryRoute: f.primary_route, routePatterns: f.route_patterns,
+  }
+}
+
+const state = (eligible: boolean, order: string[] = []) => ({ eligible, order, customized: order.length > 0, updatedAt: null })
+
+const DEFAULT = ['مهامي ومسؤولياتي', 'لوحة التشغيل', 'إدارة المهام']
+
+function renderSidebar() {
+  access.pages = [row('operations.my_tasks'), row('operations.board'), row('operations.tasks')]
+  return render(
+    <LanguageProvider>
+      <MemoryRouter initialEntries={['/dashboard/admin/tasks/my']}>
+        <Routes>
+          <Route element={<DashboardLayout />}>
+            <Route path="*" element={<p>الصفحة</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </LanguageProvider>,
+  )
+}
+
+/** Labels of the sidebar links, in order (the nav only). */
+function navLabels(): string[] {
+  const nav = screen.getByRole('navigation', { name: 'قائمة لوحة التحكم' })
+  return within(nav).getAllByRole('link').map((a) => a.textContent?.trim() ?? '')
+}
+
+/** Labels of the «المهام والعمليات» section in order mode (every section is expanded there). */
+function editorLabels(): string[] {
+  const region = screen.getByRole('region', { name: 'ترتيب القائمة' })
+  const section = within(region).getByRole('region', { name: 'المهام والعمليات' })
+  return within(section).getAllByRole('listitem').map((li) => li.textContent?.trim() ?? '')
+}
+
+beforeEach(() => {
+  api.getSidebarOrder.mockReset()
+  api.saveSidebarOrder.mockReset()
+  api.resetSidebarOrder.mockReset()
+})
+
+describe('«ترتيب القائمة»', () => {
+  it('is hidden when the server says the account is not eligible', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(false))
+    renderSidebar()
+    await waitFor(() => expect(api.getSidebarOrder).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(navLabels()).toEqual(DEFAULT))
+    expect(screen.queryByRole('button', { name: 'ترتيب القائمة' })).toBeNull()
+  })
+
+  it('applies the saved order inside the section', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true, ['operations.tasks', 'operations.my_tasks', 'operations.board']))
+    renderSidebar()
+    await waitFor(() => expect(navLabels()).toEqual(['إدارة المهام', 'مهامي ومسؤولياتي', 'لوحة التشغيل']))
+  })
+
+  it('moves with the buttons and saves the ids in displayed order', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    api.saveSidebarOrder.mockImplementation(async (order: string[]) => state(true, order))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    expect(screen.queryByRole('navigation', { name: 'قائمة لوحة التحكم' })).toBeNull()
+    expect(editorLabels()).toEqual(DEFAULT)
+    expect(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأعلى' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'نقل «إدارة المهام» لأسفل' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'اسحب لنقل «لوحة التشغيل»' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'نقل «لوحة التشغيل» لأعلى' }))
+    expect(editorLabels()).toEqual(['لوحة التشغيل', 'مهامي ومسؤولياتي', 'إدارة المهام'])
+    expect(screen.getByText(/نُقل «لوحة التشغيل» إلى الموضع 1 من 3/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ الترتيب' }))
+    // the flat list of every section's ids, group by group (the structural links of «النظام والإعدادات» follow)
+    await waitFor(() =>
+      expect(api.saveSidebarOrder).toHaveBeenCalledWith(['operations.board', 'operations.my_tasks', 'operations.tasks', 'nav.settings', 'nav.documents', 'nav.ai']),
+    )
+    await waitFor(() => expect(navLabels()).toEqual(['لوحة التشغيل', 'مهامي ومسؤولياتي', 'إدارة المهام']))
+    expect(screen.queryByRole('region', { name: 'ترتيب القائمة' })).toBeNull()
+  })
+
+  it('cancel discards the moves', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'نقل «مهامي ومسؤولياتي» لأسفل' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
+
+    expect(navLabels()).toEqual(DEFAULT)
+    expect(api.saveSidebarOrder).not.toHaveBeenCalled()
+  })
+
+  it('restore asks the server for the default and shows it', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true, ['operations.tasks', 'operations.board', 'operations.my_tasks']))
+    api.resetSidebarOrder.mockResolvedValue(state(true))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    expect(editorLabels()).toEqual(['إدارة المهام', 'لوحة التشغيل', 'مهامي ومسؤولياتي'])
+    fireEvent.click(screen.getByRole('button', { name: 'استعادة الترتيب الافتراضي' }))
+
+    await waitFor(() => expect(api.resetSidebarOrder).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(editorLabels()).toEqual(DEFAULT))
+  })
+
+  it('a refused save shows the server message inline and stays in order mode', async () => {
+    api.getSidebarOrder.mockResolvedValue(state(true))
+    const response = { status: 422, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: { errors: { order: ['ترتيب غير صالح.'] } } }
+    api.saveSidebarOrder.mockRejectedValue(new AxiosError('422', 'ERR_BAD_REQUEST', undefined, undefined, response))
+    renderSidebar()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ترتيب القائمة' }))
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ الترتيب' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ترتيب غير صالح.')
+    expect(screen.getByRole('region', { name: 'ترتيب القائمة' })).toBeInTheDocument()
+  })
+})
