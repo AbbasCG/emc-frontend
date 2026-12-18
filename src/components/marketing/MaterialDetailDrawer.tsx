@@ -126,11 +126,11 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
       title={item?.title ?? 'تفاصيل المادة'}
       headerExtra={
         item ?
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-ink-600">
             <span className="inline-flex items-center gap-1">
               <CalendarDays className="size-3.5 text-customBlue" aria-hidden />
               {materialDateLabel(item.date)}
-              {scheduleLabel ? <span className="text-slate-400">· {scheduleLabel}</span> : null}
+              {scheduleLabel ? <span className="text-ink-500">· {scheduleLabel}</span> : null}
             </span>
             <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-black ${registrationTone(item.registration?.state ?? 'none')}`}>
               {item.registration?.label || 'لا يوجد تسجيل عام'}
@@ -146,7 +146,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
               <button
                 type="button"
                 onClick={retry}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
               >
                 <RotateCcw className="size-3.5" aria-hidden />
                 إعادة المحاولة
@@ -163,7 +163,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
             : null
           : <div key={item.key} className="space-y-6">
               {load.status === 'loading' ?
-                <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500" role="status">
+                <p className="flex items-center gap-1.5 text-[12px] font-bold text-ink-600" role="status">
                   <Loader2 className="size-3.5 animate-spin" aria-hidden />
                   جارٍ تحديث التفاصيل…
                 </p>
@@ -192,8 +192,7 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
                 : null}
               </nav>
 
-              <MaterialPresenterSection item={item} />
-              <MaterialImageSection item={item} canManageImages={can.manage_images && load.status === 'ready'} onUploaded={change} />
+              {/* What the team comes for first (the platform links to copy), then the cover and the presenter, then the report. */}
               <MaterialLinksSection
                 item={item}
                 platforms={shownPlatforms}
@@ -203,6 +202,8 @@ export default function MaterialDetailDrawer({ target, initial, fallbackPlatform
                 onLinkSaved={saveLink}
                 onNoPublicRegistration={markNoPublicRegistration}
               />
+              <MaterialImageSection item={item} canManageImages={can.manage_images && load.status === 'ready'} onUploaded={change} />
+              <MaterialPresenterSection item={item} />
               {can.view_registration_sources && load.status === 'ready' ?
                 <RegistrationSourceReport type={item.type} id={item.id} />
               : null}

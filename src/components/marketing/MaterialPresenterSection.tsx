@@ -33,7 +33,7 @@ export default function MaterialPresenterSection({ item }: Props) {
 
   return (
     <section aria-labelledby="material-presenter-heading" className="space-y-3">
-      <h3 id="material-presenter-heading" className="text-sm font-black text-deepBlue">مقدم البرنامج</h3>
+      <h3 id="material-presenter-heading" className="text-[15px] font-black text-deepBlue">مقدم البرنامج</h3>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
         {presenter?.photo_url && !missing ?
           <img src={presenter.photo_url} alt={name ? `صورة ${name}` : 'صورة المقدم'} className="size-14 shrink-0 rounded-2xl object-cover" />
@@ -41,9 +41,9 @@ export default function MaterialPresenterSection({ item }: Props) {
             <UserRound className="size-6" />
           </span>}
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-black text-deepBlue">{name ?? 'لم يُحدَّد المقدم'}</p>
+          <p className="break-words text-[15px] font-black text-deepBlue">{name ?? 'لم يُحدَّد المقدم'}</p>
           {canDownload ? null : (
-            <p className="text-[11px] font-bold text-slate-500" data-testid="presenter-photo-missing">{PRESENTER_PHOTO_UNAVAILABLE}</p>
+            <p className="mt-0.5 text-[13px] font-bold text-ink-600" data-testid="presenter-photo-missing">{PRESENTER_PHOTO_UNAVAILABLE}</p>
           )}
         </div>
         {canDownload ?

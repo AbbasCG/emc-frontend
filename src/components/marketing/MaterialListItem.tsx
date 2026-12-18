@@ -51,7 +51,7 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
           aria-disabled="true"
           onClick={(e) => e.preventDefault()}
           aria-label={`رابط التسجيل موقوف — ${link.platform_label}`}
-          className="inline-flex min-h-8 cursor-not-allowed items-center gap-1.5 rounded-lg bg-ink-50 px-2 text-[12px] font-black text-ink-400 ring-1 ring-ink-100 emc-focus-ring"
+          className="inline-flex min-h-9 cursor-not-allowed items-center gap-1.5 rounded-lg bg-ink-50 px-2.5 text-[12px] font-black text-ink-500 ring-1 ring-ink-100 emc-focus-ring"
         >
           <PlatformMark platform={link.platform} muted decorative className="size-4 rounded-[4px]" />
           {link.platform_label}
@@ -70,7 +70,7 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
         onClick={() => void copy()}
         aria-label={`نسخ رابط التسجيل — ${link.platform_label}`}
         aria-describedby={describedBy}
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-white px-2 text-[12px] font-black text-deepBlue ring-1 ring-ink-200 transition-colors hover:bg-brand-50 hover:ring-brand-200 emc-focus-ring"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-white px-2.5 text-[12px] font-black text-deepBlue ring-1 ring-ink-200 transition-colors hover:bg-brand-50 hover:ring-brand-200 emc-focus-ring"
       >
         <PlatformMark platform={link.platform} decorative className="size-4 rounded-[4px]" />
         {link.platform_label}
@@ -98,8 +98,8 @@ function LinkChip({ link, describedBy }: { link: MaterialLink; describedBy: stri
 function Links({ item }: { item: MaterialItem }) {
   const uid = useId()
   const links = createdLinks(item)
-  if (!item.can_have_links && links.length === 0) return <p className="text-[11px] font-bold text-ink-400">{LINK_UNAVAILABLE_LABEL}</p>
-  if (links.length === 0) return <p className="text-[11px] font-bold text-ink-400">لا توجد روابط بعد</p>
+  if (!item.can_have_links && links.length === 0) return <p className="text-[12px] font-bold text-ink-500">{LINK_UNAVAILABLE_LABEL}</p>
+  if (links.length === 0) return <p className="text-[12px] font-bold text-ink-500">لا توجد روابط بعد</p>
 
   return (
     <ul aria-label={`روابط التسجيل: ${item.title}`} className="flex flex-wrap gap-1.5">
@@ -145,14 +145,14 @@ export default function MaterialListItem({ item, onOpen, view = 'grid', nowMs: p
             onClick={() => onOpen(item)}
             aria-label={`${typeLabel}: ${item.title}، فتح التفاصيل`}
             data-testid={`material-row-${item.key}`}
-            className="mt-1 block w-full text-right text-sm font-black leading-snug text-deepBlue outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
+            className="mt-1.5 block w-full text-right text-[15px] font-black leading-snug text-deepBlue outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
           >
             <span className="line-clamp-2 break-words">{item.title}</span>
           </button>
-          <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-slate-500">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px] font-bold text-ink-600">
             <CalendarDays className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0">{materialDateLabel(item.date)}</span>
-            {scheduleLabel ? <span data-testid="material-schedule-status" className="shrink-0 text-slate-400">· {scheduleLabel}</span> : null}
+            {scheduleLabel ? <span data-testid="material-schedule-status" className="shrink-0 text-ink-500">· {scheduleLabel}</span> : null}
           </p>
         </div>
         {!grid && <ChevronLeft className="mt-1 size-5 shrink-0 text-slate-300 transition-colors group-hover:text-customBlue md:hidden" aria-hidden />}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { BarChart3, CalendarClock, Download, Info, RotateCcw, UserCheck, Users } from 'lucide-react'
 import DashboardPageShell from '@/components/ui/DashboardPageShell'
@@ -9,6 +9,8 @@ import FilterSelect, { type FilterOption } from '@/components/marketingContent/p
 import { CampaignFilter } from '@/components/marketingContent/planner/PlannerFilters'
 import { saveBlob } from '@/components/marketingContent/planner/downloadFile'
 import CampaignResultsDialog from '@/components/marketingContent/results/CampaignResultsDialog'
+import ShowMore from '@/components/marketingContent/overview/ShowMoreButtons'
+import { useShowMore } from '@/components/marketingContent/overview/useShowMore'
 import { rangeError, ZONE_LABELS } from '@/components/marketingContent/results/resultsModel'
 import { periodPreset, periodQuery, programsCrossCheckHref, PROGRAM_TYPE_LABELS, readPeriodState, type PeriodState } from '@/components/marketingContent/results/periodResultsModel'
 import { countLabel, formatProgramDay, NOUNS, viewerTimezone } from '@/components/marketingContent/contentDisplay'
@@ -34,6 +36,8 @@ type Load = { status: 'loading' } | { status: 'error'; message: string; forbidde
 const inputClass =
   'min-h-[40px] w-full rounded-xl border border-ink-200 bg-white px-3 font-latin text-[13px] font-bold text-navy focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
 const num = (n: number) => formatEnglishCount(n)
+/** The comparison shows its first 10 campaigns, then «عرض المزيد» reveals 10 more at a time. */
+const CAMPAIGNS_FIRST = 10
 
 function Kpi({ label, value, sub, icon, testId }: { label: string; value: ReactNode; sub?: ReactNode; icon: ReactNode; testId: string }) {
   return (
@@ -43,7 +47,7 @@ function Kpi({ label, value, sub, icon, testId }: { label: string; value: ReactN
         {label}
       </p>
       <p className="mt-1.5 font-latin text-2xl font-black tabular-nums text-navy" dir="ltr">{value}</p>
-      {sub && <p className="mt-1 text-[12px] font-bold text-ink-500">{sub}</p>}
+      {sub && <p className="mt-1 text-[12px] font-bold leading-relaxed text-ink-600">{sub}</p>}
     </div>
   )
 }
@@ -59,11 +63,11 @@ function SourcesTable({ data, platform }: { data: PeriodResultsAvailable; platfo
 
   return (
     <section aria-labelledby="results-sources-title" className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
-      <h2 id="results-sources-title" className="text-sm font-black text-navy">حسب المنصة</h2>
+      <h2 id="results-sources-title" className="text-base font-black text-navy">حسب المنصة</h2>
       <div className="relative mt-3 overflow-x-auto">
         <table className="w-full min-w-[28rem] text-right text-[13px]" data-testid="results-sources">
           <caption className="sr-only">التسجيلات والحضور حسب منصة رابط التسجيل</caption>
-          <thead className="text-ink-500">
+          <thead className="text-ink-600">
             <tr>
               <th scope="col" className="px-2 py-2 font-black">المصدر</th>
               <th scope="col" className="px-2 py-2 font-black">المسجلون</th>
@@ -93,69 +97,74 @@ function SourcesTable({ data, platform }: { data: PeriodResultsAvailable; platfo
 }
 
 function CampaignsTable({ data, onQuick }: { data: PeriodResultsAvailable; onQuick: (id: number) => void }) {
+  const { shown, left, more, less, canLess, listRef, moreRef } = useShowMore(data.campaigns, { first: CAMPAIGNS_FIRST, step: CAMPAIGNS_FIRST })
+
   return (
     <section aria-labelledby="results-campaigns-title" className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="results-campaigns-title" className="text-sm font-black text-navy">مقارنة الحملات</h2>
-        <p className="text-[12px] font-bold text-ink-500">
+        <h2 id="results-campaigns-title" className="text-base font-black text-navy">مقارنة الحملات</h2>
+        <p className="text-[13px] font-bold text-ink-600">
           {countLabel(data.campaignsCounted, NOUNS.campaign)} · {countLabel(data.programsCounted, NOUNS.program)} (كل برنامج مرة واحدة في الإجمالي)
         </p>
       </div>
       {data.campaigns.length === 0 ?
-        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-6 text-center text-[13px] font-bold text-ink-500">لا حملة يُحسب برنامجها في هذه الفترة.</p>
-      : <div className="relative mt-3 overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-right text-[13px]" data-testid="results-campaigns">
-            <caption className="sr-only">مقارنة الحملات في الفترة</caption>
-            <thead className="text-ink-500">
-              <tr>
-                <th scope="col" className="px-2 py-2 font-black">الحملة</th>
-                <th scope="col" className="px-2 py-2 font-black">البرنامج</th>
-                <th scope="col" className="px-2 py-2 font-black">القطع المنشورة</th>
-                <th scope="col" className="px-2 py-2 font-black">المسجلون</th>
-                <th scope="col" className="px-2 py-2 font-black">الحاضرون</th>
-                <th scope="col" className="px-2 py-2 font-black">نسبة الحضور</th>
-                <th scope="col" className="px-2 py-2 font-black">أفضل منصة</th>
-                <th scope="col" className="px-2 py-2"><span className="sr-only">عرض سريع</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100 text-navy">
-              {data.campaigns.map((c) => (
-                <tr key={c.id} data-testid={`results-campaign-${c.id}`} className="align-top">
-                  <th scope="row" className="px-2 py-2.5 font-black">{c.title || 'حملة بلا عنوان'}</th>
-                  <td className="px-2 py-2.5">
-                    {c.program ?
-                      <>
-                        <span className="font-bold">{c.program.title || '—'}</span>
-                        <span className="mt-0.5 block text-[11px] font-bold text-ink-400">
-                          {[PROGRAM_TYPE_LABELS[c.program.type] ?? '', formatProgramDay(c.program.startsAt)].filter(Boolean).join(' · ')}
-                        </span>
-                      </>
-                    : '—'}
-                  </td>
-                  <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.pieces.published)} / {num(c.pieces.total)}</td>
-                  <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.registrations)}</td>
-                  <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.attendees)}</td>
-                  <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{formatRate(c.attendanceRate)}</td>
-                  <td className="px-2 py-2.5">{c.bestPlatform ? <PlatformName platform={c.bestPlatform.source} label={c.bestPlatform.label} /> : <span className="text-ink-300">—</span>}</td>
-                  <td className="px-2 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => onQuick(c.id)}
-                      aria-label={`عرض سريع: نتائج الحملة ${c.title}`}
-                      className="inline-flex min-h-[32px] items-center whitespace-nowrap rounded-xl px-2.5 text-[12px] font-black text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50 emc-focus-ring"
-                    >
-                      عرض سريع
-                    </button>
-                  </td>
+        <p className="mt-3 rounded-xl bg-ink-50 px-3 py-6 text-center text-[14px] font-bold text-ink-600">لا حملة يُحسب برنامجها في هذه الفترة.</p>
+      : <>
+          <div className="relative mt-3 overflow-x-auto">
+            <table className="w-full min-w-[46rem] text-right text-[13px]" data-testid="results-campaigns">
+              <caption className="sr-only">مقارنة الحملات في الفترة</caption>
+              <thead className="text-ink-600">
+                <tr>
+                  <th scope="col" className="px-2 py-2 font-black">الحملة</th>
+                  <th scope="col" className="px-2 py-2 font-black">البرنامج</th>
+                  <th scope="col" className="px-2 py-2 font-black">القطع المنشورة</th>
+                  <th scope="col" className="px-2 py-2 font-black">المسجلون</th>
+                  <th scope="col" className="px-2 py-2 font-black">الحاضرون</th>
+                  <th scope="col" className="px-2 py-2 font-black">نسبة الحضور</th>
+                  <th scope="col" className="px-2 py-2 font-black">أفضل منصة</th>
+                  <th scope="col" className="px-2 py-2"><span className="sr-only">عرض سريع</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody ref={listRef as RefObject<HTMLTableSectionElement>} className="divide-y divide-ink-100 text-navy">
+                {shown.map((c, i) => (
+                  <tr key={c.id} data-testid={`results-campaign-${c.id}`} data-more-row={i} className="align-top">
+                    <th scope="row" className="px-2 py-2.5 font-black">{c.title || 'حملة بلا عنوان'}</th>
+                    <td className="px-2 py-2.5">
+                      {c.program ?
+                        <>
+                          <span className="font-bold">{c.program.title || '—'}</span>
+                          <span className="mt-0.5 block text-[12px] font-bold text-ink-600">
+                            {[PROGRAM_TYPE_LABELS[c.program.type] ?? '', formatProgramDay(c.program.startsAt)].filter(Boolean).join(' · ')}
+                          </span>
+                        </>
+                      : '—'}
+                    </td>
+                    <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.pieces.published)} / {num(c.pieces.total)}</td>
+                    <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.registrations)}</td>
+                    <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{num(c.attendees)}</td>
+                    <td className="px-2 py-2.5 font-latin tabular-nums" dir="ltr">{formatRate(c.attendanceRate)}</td>
+                    <td className="px-2 py-2.5">{c.bestPlatform ? <PlatformName platform={c.bestPlatform.source} label={c.bestPlatform.label} /> : <span className="text-ink-300">—</span>}</td>
+                    <td className="px-2 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => onQuick(c.id)}
+                        aria-label={`عرض سريع: نتائج الحملة ${c.title}`}
+                        className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-xl px-3 text-[13px] font-black text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50 emc-focus-ring"
+                      >
+                        عرض سريع
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ShowMore left={left} onMore={more} onLess={less} canLess={canLess} moreRef={moreRef} label="مقارنة الحملات" />
+        </>
       }
       {data.notCounted.length > 0 && (
-        <details className="mt-3 min-w-0 rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-500" data-testid="results-not-counted">
-          <summary className="cursor-pointer font-black text-navy">حملات لم تُحسب ({num(data.notCounted.length)})</summary>
+        <details className="mt-3 min-w-0 rounded-xl bg-ink-50 px-3 py-2 text-[13px] font-bold text-ink-600" data-testid="results-not-counted">
+          <summary className="cursor-pointer py-1.5 leading-6 font-black text-navy">حملات لم تُحسب ({num(data.notCounted.length)})</summary>
           <ul className="mt-2 space-y-1">
             {data.notCounted.map((n) => (
               <li key={n.id} className="break-words">
@@ -176,7 +185,7 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
   const k = data.kpis
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="results-kpis">
         <Kpi
           testId="kpi-registrations"
@@ -202,13 +211,13 @@ function Body({ data, platform, onQuick }: { data: PeriodResultsAvailable; platf
         <SourcesTable data={data} platform={platform} />
       </div>
 
-      <div role="note" className="flex gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-ink-600 ring-1 ring-brand-100">
+      <div role="note" className="flex gap-2 rounded-xl bg-brand-50 px-3 py-3 text-[13px] font-bold leading-relaxed text-ink-700 ring-1 ring-brand-100">
         <Info size={15} className="mt-1 shrink-0 text-brand-600" aria-hidden="true" />
-        <div className="space-y-1">
+        <div className="max-w-[70ch] space-y-1.5">
           <p>يُحسب البرنامج في الفترة إذا بدأ أحد لقاءاته فيها، ثم تُعرض أرقامه كاملة؛ الأرقام من المصدر نفسه الذي تقرأ منه «البرامج» و«الجودة».</p>
           {data.definitions.attendance_rate && <p>نسبة الحضور: {data.definitions.attendance_rate}</p>}
           {showCross && (
-            <Link to={crossHref} className="inline-block rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">
+            <Link to={crossHref} className="inline-flex min-h-[36px] items-center rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">
               مقارنة الإجمالي في «مؤشرات البرامج والمسارات»
             </Link>
           )}
@@ -297,7 +306,7 @@ export default function MarketingResultsPage() {
   return (
     <DashboardPageShell
       title="نتائج الحملات"
-      description="التسجيلات والحضور والنشر في موعده لكل الحملات المرتبطة ببرامج، في الفترة التي تختارها."
+      description="التسجيلات والحضور والنشر في موعده للحملات المرتبطة ببرامج."
       density="compact"
       tabs={<MarketingTabs can={can} />}
       actions={
@@ -313,7 +322,7 @@ export default function MarketingResultsPage() {
           {load.status === 'error' ? load.message : ''}
         </p>
       ) : (
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-6">
         <form role="search" aria-label="تصفية النتائج" onSubmit={(e) => e.preventDefault()} className="rounded-2xl bg-white p-3 ring-1 ring-ink-100">
           <div className="grid grid-cols-2 items-end gap-2.5 lg:grid-cols-4">
             <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-from`}>
@@ -329,14 +338,14 @@ export default function MarketingResultsPage() {
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="فترات جاهزة">
             {([['month', 'هذا الشهر'], ['30', 'آخر 30 يومًا'], ['90', 'آخر 90 يومًا']] as const).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => update(periodPreset(k, state.tz))} className="min-h-[32px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring">
+              <button key={k} type="button" onClick={() => update(periodPreset(k, state.tz))} className="min-h-[36px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 emc-focus-ring">
                 {label}
               </button>
             ))}
-            <button type="button" onClick={() => update({ from: null, to: null })} disabled={!state.from && !state.to} className="min-h-[32px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 disabled:opacity-50 emc-focus-ring">
+            <button type="button" onClick={() => update({ from: null, to: null })} disabled={!state.from && !state.to} className="min-h-[36px] rounded-full bg-ink-50 px-3 text-[12px] font-black text-navy ring-1 ring-ink-100 hover:bg-brand-50 disabled:opacity-50 emc-focus-ring">
               كل الفترات
             </button>
-            <span className="text-[12px] font-bold text-ink-500">الأيام بتوقيت {ZONE_LABELS[state.tz] ?? state.tz}.</span>
+            <span className="text-[12px] font-bold text-ink-600">الأيام بتوقيت {ZONE_LABELS[state.tz] ?? state.tz}.</span>
           </div>
           {invalid && <p role="alert" className="mt-2 text-[12px] font-black text-danger">{invalid}</p>}
         </form>
@@ -357,7 +366,7 @@ export default function MarketingResultsPage() {
         )}
         {!invalid && data && !data.available && (
           <div className="space-y-3">
-            <p role="note" data-testid="results-unavailable" className="rounded-2xl bg-ink-50 px-4 py-6 text-center text-[13px] font-bold text-ink-500 ring-1 ring-ink-100">
+            <p role="note" data-testid="results-unavailable" className="rounded-2xl bg-ink-50 px-4 py-6 text-center text-[14px] font-bold leading-relaxed text-ink-600 ring-1 ring-ink-100">
               {data.message}
             </p>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

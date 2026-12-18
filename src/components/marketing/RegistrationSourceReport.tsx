@@ -69,23 +69,23 @@ export default function RegistrationSourceReport({ type, id, className = '' }: P
         <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-customBlue/10 text-customBlue" aria-hidden>
           <BarChart3 className="size-4" />
         </span>
-        <h3 id={`registration-sources-${type}-${id}`} className="text-sm font-black text-deepBlue">
+        <h3 id={`registration-sources-${type}-${id}`} className="text-[15px] font-black text-deepBlue">
           مصدر رابط التسجيل
         </h3>
       </header>
 
       {state.kind === 'loading' ?
-        <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold text-slate-500" role="status">
+        <div className="flex items-center justify-center gap-2 py-8 text-[13px] font-bold text-ink-600" role="status">
           <Loader2 className="size-4 animate-spin text-customBlue" aria-hidden />
           جارٍ تحميل التقرير…
         </div>
       : state.kind === 'error' ?
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent-50 px-4 py-3" role="alert">
-          <p className="text-xs font-bold text-accent-800">تعذّر تحميل تقرير مصدر رابط التسجيل.</p>
+          <p className="text-[13px] font-bold text-accent-800">تعذّر تحميل تقرير مصدر رابط التسجيل.</p>
           <button
             type="button"
             onClick={retry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-accent-200 bg-white px-3 py-1.5 text-xs font-black text-deepBlue hover:bg-accent-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-customBlue"
           >
             <RotateCcw className="size-3.5" aria-hidden />
             إعادة المحاولة
@@ -102,9 +102,9 @@ function ReportTable({ report }: { report: Report }) {
   return (
     <>
       <div className="relative overflow-x-auto rounded-xl border border-slate-100">
-        <table className="w-full min-w-[18rem] text-right text-xs">
+        <table className="w-full min-w-[18rem] text-right text-[13px]">
           <caption className="sr-only">التسجيلات والحضور حسب مصدر رابط التسجيل</caption>
-          <thead className="bg-slate-50 text-slate-600">
+          <thead className="bg-slate-50 text-ink-600">
             <tr>
               <th scope="col" className="px-3 py-2.5 font-black">المصدر</th>
               <th scope="col" className="px-3 py-2.5 font-black">المسجلون</th>
@@ -134,9 +134,9 @@ function ReportTable({ report }: { report: Report }) {
       </div>
 
       {definitions.length > 0 ?
-        <div className="mt-3 flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-6 text-slate-600">
+        <div className="mt-3 flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] leading-relaxed text-ink-700">
           <Info className="mt-1 size-3.5 shrink-0 text-customBlue" aria-hidden />
-          <dl className="space-y-0.5">
+          <dl className="max-w-[70ch] space-y-1">
             {definitions.map(([key, label]) => (
               <div key={key}>
                 <dt className="inline font-black text-deepBlue">{label}: </dt>

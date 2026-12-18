@@ -87,7 +87,7 @@ export default function CampaignResultsDialog({ campaignId, onClose }: { campaig
       size="lg"
       testId="campaign-results-dialog"
       closeLabel="إغلاق"
-      bodyClassName="space-y-4"
+      bodyClassName="space-y-5"
     >
       <form aria-label="فترة النتائج" onSubmit={(e) => e.preventDefault()} className="grid gap-2.5 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-100 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-from`}>
@@ -106,7 +106,7 @@ export default function CampaignResultsDialog({ campaignId, onClose }: { campaig
         >
           كل الفترات
         </button>
-        <p className="text-[12px] font-bold text-ink-500 sm:col-span-3">
+        <p className="text-[12px] font-bold leading-relaxed text-ink-600 sm:col-span-3">
           {range.from || range.to ? 'يُحسب البرنامج في الفترة إذا بدأ أحد لقاءاته فيها، ثم تُعرض أرقامه كاملة' : 'منذ بداية البرنامج'}
           {' · '}الأيام بتوقيت {ZONE_LABELS[range.tz] ?? range.tz}.
         </p>
@@ -130,7 +130,7 @@ export default function CampaignResultsDialog({ campaignId, onClose }: { campaig
         </div>
       )}
       {!invalid && data && !data.available && (
-        <p role="note" data-testid="results-unavailable" className="rounded-2xl bg-ink-50 px-4 py-6 text-center text-[13px] font-bold text-ink-500 ring-1 ring-ink-100">
+        <p role="note" data-testid="results-unavailable" className="rounded-2xl bg-ink-50 px-4 py-6 text-center text-[14px] font-bold leading-relaxed text-ink-600 ring-1 ring-ink-100">
           {data.message}
         </p>
       )}
@@ -140,12 +140,12 @@ export default function CampaignResultsDialog({ campaignId, onClose }: { campaig
 }
 
 function LinkState({ row }: { row: ResultsRow }) {
-  if (row.kind !== 'platform') return <span className="text-ink-400">—</span>
-  if (!row.link) return <span className="text-[11px] font-bold text-ink-400">بلا رابط</span>
+  if (row.kind !== 'platform') return <span className="text-ink-500">—</span>
+  if (!row.link) return <span className="text-[12px] font-bold text-ink-600">بلا رابط</span>
 
   return row.link.active ?
-      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-black text-brand-700 ring-1 ring-brand-200">مفعّل</span>
-    : <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[11px] font-black text-accent-900 ring-1 ring-accent-200" title={row.link.deactivatedAt ? `أُوقف ${meccaNlAt(row.link.deactivatedAt)}` : undefined}>
+      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-black text-brand-700 ring-1 ring-brand-200">مفعّل</span>
+    : <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[12px] font-black text-accent-900 ring-1 ring-accent-200" title={row.link.deactivatedAt ? `أُوقف ${meccaNlAt(row.link.deactivatedAt)}` : undefined}>
         موقوف
       </span>
 }
@@ -172,11 +172,11 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
   return (
     <div className="space-y-4">
       {block.program && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-bold text-ink-500">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-bold text-ink-600">
           <BarChart3 size={15} className="text-brand-600" aria-hidden="true" />
           البرنامج: <span className="font-black text-navy">{block.program.title || '—'}</span>
           {block.program.publicUrl && (
-            <a href={block.program.publicUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md text-brand-700 hover:underline emc-focus-ring">
+            <a href={block.program.publicUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[36px] items-center gap-1 rounded-md text-brand-700 hover:underline emc-focus-ring">
               <ExternalLink size={13} aria-hidden="true" />
               الصفحة العامة
             </a>
@@ -184,22 +184,27 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
         </p>
       )}
 
-      {!block.inPeriod && (
-        <p role="note" className="rounded-xl bg-accent-50 px-3 py-2 text-[12px] font-bold text-accent-900 ring-1 ring-accent-200">
-          لا لقاء لهذا البرنامج يبدأ في هذه الفترة، فكل الأرقام صفر (القاعدة نفسها في لوحتي البرامج والجودة).
-        </p>
-      )}
+      {/* The notices about this read sit together, right above the table they qualify. */}
+      {(!block.inPeriod || platformLabel) && (
+        <div className="space-y-2">
+          {!block.inPeriod && (
+            <p role="note" className="rounded-xl bg-accent-50 px-3 py-2.5 text-[13px] font-bold leading-relaxed text-accent-900 ring-1 ring-accent-200">
+              لا لقاء لهذا البرنامج يبدأ في هذه الفترة، فكل الأرقام صفر (القاعدة نفسها في لوحتي البرامج والجودة).
+            </p>
+          )}
 
-      {platformLabel && (
-        <p role="note" data-testid="results-platform-note" className="rounded-xl bg-brand-50 px-3 py-2 text-[12px] font-bold text-ink-600 ring-1 ring-brand-100">
-          فُتحت النتائج مضيّقةً على {platformLabel}: صفّها مميَّز، والجدول يعرض كل المصادر.
-        </p>
+          {platformLabel && (
+            <p role="note" data-testid="results-platform-note" className="rounded-xl bg-brand-50 px-3 py-2.5 text-[13px] font-bold leading-relaxed text-ink-700 ring-1 ring-brand-100">
+              فُتحت النتائج مضيّقةً على {platformLabel}: صفّها مميَّز، والجدول يعرض كل المصادر.
+            </p>
+          )}
+        </div>
       )}
 
       <div className="relative overflow-x-auto rounded-2xl ring-1 ring-ink-100">
         <table className="w-full min-w-[30rem] text-right text-[13px]">
           <caption className="sr-only">التسجيلات والحضور حسب منصة رابط التسجيل</caption>
-          <thead className="bg-ink-50 text-ink-500">
+          <thead className="bg-ink-50 text-ink-600">
             <tr>
               <th scope="col" className="px-3 py-2.5 font-black">المصدر</th>
               <th scope="col" className="px-3 py-2.5 font-black">الرابط</th>
@@ -237,7 +242,7 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
       </div>
 
       {definitions.length > 0 && (
-        <dl className="space-y-0.5 rounded-xl bg-ink-50 px-3 py-2.5 text-[12px] leading-6 text-ink-500">
+        <dl className="space-y-1 rounded-xl bg-ink-50 px-3 py-3 text-[13px] leading-relaxed text-ink-700">
           {definitions.map(([k, label]) => (
             <div key={k}>
               <dt className="inline font-black text-navy">{label}: </dt>
@@ -247,17 +252,17 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
         </dl>
       )}
 
-      <div role="note" data-testid="results-cross-check" className="flex gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-[12px] font-bold leading-6 text-ink-600 ring-1 ring-brand-100">
+      <div role="note" data-testid="results-cross-check" className="flex gap-2 rounded-xl bg-brand-50 px-3 py-3 text-[13px] font-bold leading-relaxed text-ink-700 ring-1 ring-brand-100">
         <Info size={15} className="mt-1 shrink-0 text-brand-600" aria-hidden="true" />
-        <div className="space-y-1">
+        <div className="max-w-[70ch] space-y-1.5">
           <p>
             الأرقام من المصدر نفسه الذي تقرأ منه «البرامج» و«الجودة» (التسجيلات الفعّالة، شخص واحد لكل تسجيل، والحضور المثبت في لقاء واحد على الأقل)، فتطابقها.
             {!block.inDashboardsScope && ' لكن لوحتي البرامج والجودة لا تعرضان هذا البرنامج الآن (لا لقاءات له أو غير منشور).'}
           </p>
           {(programHref || qualityHref) ?
             <p className="flex flex-wrap gap-x-3 gap-y-1">
-              {programHref && <Link to={programHref} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات البرامج»</Link>}
-              {qualityHref && <Link to={qualityHref} className="rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات الجودة»</Link>}
+              {programHref && <Link to={programHref} className="inline-flex min-h-[36px] items-center rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات البرامج»</Link>}
+              {qualityHref && <Link to={qualityHref} className="inline-flex min-h-[36px] items-center rounded-md text-brand-700 underline-offset-2 hover:underline emc-focus-ring">فتح البرنامج في «مؤشرات الجودة»</Link>}
             </p>
           : <p data-testid="results-cross-check-filter">
               للمطابقة في «البرامج» و«الجودة»: البرنامج «{block.program?.title || '—'}»
@@ -268,7 +273,7 @@ function ResultsBody({ block, platform }: { block: ResultsBlock; platform: strin
         </div>
       </div>
 
-      {block.generatedAt && <p className="text-[11px] font-bold text-ink-400">حُدّثت {meccaNlAt(block.generatedAt)}</p>}
+      {block.generatedAt && <p className="text-[12px] font-bold text-ink-500">حُدّثت {meccaNlAt(block.generatedAt)}</p>}
     </div>
   )
 }
