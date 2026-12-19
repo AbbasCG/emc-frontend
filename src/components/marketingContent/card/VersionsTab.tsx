@@ -131,7 +131,7 @@ function VersionLinkBlock({ version, links }: { version: Version; links: Program
           {platform ? <PlatformName platform={version.platform} label={version.platform_label} /> : 'الصفحة العامة'}
         </span>
       </div>
-      <p className="min-w-0 break-all font-latin text-[12px] font-bold text-navy" dir="ltr" data-testid="version-link-url">{link.url}</p>
+      <p className="min-w-0 break-all font-latin text-[12px] font-bold text-navy" data-testid="version-link-url">{link.url}</p>
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
