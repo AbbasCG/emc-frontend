@@ -11,10 +11,14 @@ function isShown(el: HTMLElement): boolean {
  */
 export function focusField(name: string): boolean {
   if (typeof document === 'undefined' || !/^[\w-]+$/.test(name)) return false
-  const root = document.querySelector<HTMLElement>(`[data-field="${name}"]`)
+  const field = document.querySelector<HTMLElement>(`[data-field="${name}"]`)
+  // A key with no control of its own (the whole upload on a 413, an unknown server key) is focused through the error
+  // summary that lists it, at once instead of after the retries run out.
+  const summary = field ? null : document.querySelector<HTMLElement>(`[data-summary-keys~="${name}"]`)
+  const root = field ?? summary
   if (!root) return false
 
-  const target = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].find(isShown) ?? root
+  const target = summary ?? [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].find(isShown) ?? root
   const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   if (target === root && !root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1')
