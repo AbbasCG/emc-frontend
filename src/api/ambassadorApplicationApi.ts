@@ -1,4 +1,6 @@
+import axios from 'axios'
 import apiClient from './axios'
+import { getSessionGate } from './sessionGate'
 import { parseOwnStatus, type AmbassadorOwnStatus } from '@/api/ambassadorProfileApi'
 import { unwrapData } from './unwrap'
 import { normalizeAmbassadorForm } from '@/lib/ambassadorApply/normalize'
@@ -353,14 +355,44 @@ export async function submitAmbassadorApplication(
   form.certificate_files.forEach((f, i) => fd.append(`certificate_files[${i}]`, f))
   fd.append('agree_terms', '1')
 
-  const res = await apiClient.post<{ success: boolean; data: AmbassadorSubmitResult }>(
-    '/ambassador-applications',
-    fd,
-    // The page explains every failure itself and must never leave the form: no redirect on 401, on the forced
-    // password-change 403 or on the suspended-account 403 (stayOnPage).
-    { skipErrorToast: true, stayOnPage: true, timeout: AMBASSADOR_SUBMIT_TIMEOUT_MS },
-  )
+  // The page explains every failure itself and must never leave the form: no redirect on 401, on the forced
+  // password-change 403 or on the suspended-account 403 (stayOnPage).
+  const config = { skipErrorToast: true, stayOnPage: true, timeout: AMBASSADOR_SUBMIT_TIMEOUT_MS }
+  const post = (extra: { _csrfRetried?: boolean } = {}) =>
+    apiClient.post<{ success: boolean; data: AmbassadorSubmitResult }>('/ambassador-applications', fd, { ...config, ...extra })
+
+  const tokenAtSend = readToken()
+  let res
+  try {
+    res = await post()
+  } catch (error) {
+    if (!shouldResendAfterCsrfMismatch(error, tokenAtSend)) throw error
+    // 419 (CSRF / session cookie out of date): the shared interceptor resends only anonymous requests, so a signed-in
+    // applicant would be told to «resend» into the same 419 forever. Fetch a fresh CSRF cookie and resend ONCE.
+    await getSessionGate().reprime()
+    if (readToken() !== tokenAtSend) throw error // someone signed in or out meanwhile: never resend as another account
+    res = await post({ _csrfRetried: true })
+  }
   return (res.data as { data: AmbassadorSubmitResult }).data
+}
+
+function readToken(): string | null {
+  try {
+    return localStorage.getItem('emc_token')
+  } catch {
+    return null
+  }
+}
+
+/** A 419 not yet resent (by the interceptor or by us), outside an impersonation, with the same sign-in as when it was sent. */
+function shouldResendAfterCsrfMismatch(error: unknown, tokenAtSend: string | null): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 419) return false
+  if (error.config?._csrfRetried) return false
+  try {
+    if (sessionStorage.getItem('emc_sa_impersonation_active') === '1') return false
+  } catch { /* no sessionStorage: nothing to guard */ }
+
+  return readToken() === tokenAtSend
 }
 
 export async function saveAmbassadorDraft(
