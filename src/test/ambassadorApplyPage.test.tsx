@@ -121,6 +121,10 @@ describe('AmbassadorApply: a failed send leads to the step and field', () => {
     await waitFor(() => expect(document.activeElement).toBe(phone), { timeout: 3000 })
 
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining('«البيانات الشخصية»'), expect.anything())
+    // the summary also lists the other step's error, as a button that opens that step
+    const otherStep = within(summary).getByText(/الخطوة 10 «المستندات»/).closest('button')
+    expect(otherStep).toHaveTextContent('السيرة الذاتية:')
+
     // the other step with an error is listed (the phone has no stepper)
     const pending = screen.getByRole('navigation', { name: 'خطوات تحتاج إلى تصحيح' })
     expect(within(pending).getByRole('button', { name: /المستندات/ })).toBeInTheDocument()
@@ -147,14 +151,17 @@ describe('AmbassadorApply: a failed send leads to the step and field', () => {
     expect(screen.getByRole('button', { name: /أعد المحاولة بعد/ })).toBeDisabled()
   }, 30_000)
 
-  it('413 opens the documents step with a message about the attachments', async () => {
+  it('413 opens the documents step and focuses the summary at once (no wait for a missing field)', async () => {
     const user = await walkToReview()
     submit.mockRejectedValueOnce(laravel(413, '<html>Request Entity Too Large</html>'))
 
     await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
 
     await stepHeading(10)
-    expect(screen.getByRole('alert', { name: /يرجى تصحيح/ })).toHaveTextContent('المرفقات:')
+    const summary = screen.getByRole('alert', { name: /يرجى تصحيح/ })
+    expect(summary).toHaveTextContent('المرفقات:')
+    // the fallback after the retries would take ~1.5 s; the summary is the anchor for «files_total»
+    await waitFor(() => expect(document.activeElement).toBe(summary), { timeout: 700 })
   }, 30_000)
 
   it('409 (already received) is a neutral notice, not «لم يُرسل الطلب»', async () => {

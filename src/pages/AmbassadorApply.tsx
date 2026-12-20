@@ -551,31 +551,50 @@ function ErrorSummary({
   onPick: (key: string) => void
 }) {
   const keys = errorKeysOnStep(errors, step)
-  if (keys.length === 0) return null
+  // The errors of the other steps are listed too (after the ones here), each a button that opens its step.
+  const otherKeys = Object.keys(errors)
+    .filter((key) => errors[key] && stepOfField(key) !== step)
+    .sort((a, b) => stepOfField(a) - stepOfField(b))
+  if (keys.length === 0 && otherKeys.length === 0) return null
+
+  const title = keys.length === 0
+    ? 'يرجى تصحيح أخطاء في خطوات أخرى قبل الإرسال:'
+    : keys.length === 1 ? 'يرجى تصحيح الخطأ التالي:' : `يرجى تصحيح الأخطاء التالية (${keys.length}):`
+  const entry = (key: string, withStep: boolean) => (
+    <li key={key}>
+      <button
+        type="button"
+        onClick={() => onPick(key)}
+        className="flex min-h-[32px] w-full items-start gap-2 rounded-md py-1 text-right text-[13px] font-semibold leading-relaxed text-red-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+      >
+        <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-red-400" aria-hidden />
+        <span>
+          {withStep && <span className="font-bold text-red-600">الخطوة {stepOfField(key)} «{STEP_LABEL[stepOfField(key)]}» — </span>}
+          <span className="font-black">{fieldLabel(key)}:</span> {errors[key]}
+        </span>
+      </button>
+    </li>
+  )
+
   return (
-    <div role="alert" aria-labelledby="ambassador-error-summary-title" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">
+    <div
+      role="alert"
+      aria-labelledby="ambassador-error-summary-title"
+      tabIndex={-1}
+      data-summary-keys={[...keys, ...otherKeys].join(' ')}
+      className="mb-4 scroll-mt-28 rounded-xl border border-red-200 bg-red-50 p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+    >
       <div className="mb-2 flex items-center gap-2">
         <AlertCircle size={16} className="shrink-0 text-red-500" aria-hidden />
-        <span id="ambassador-error-summary-title" className="text-sm font-black text-red-700">
-          {keys.length === 1 ? 'يرجى تصحيح الخطأ التالي:' : `يرجى تصحيح الأخطاء التالية (${keys.length}):`}
-        </span>
+        <span id="ambassador-error-summary-title" className="text-sm font-black text-red-700">{title}</span>
       </div>
-      <ul className="space-y-1.5 text-right">
-        {keys.map((key) => (
-          <li key={key}>
-            <button
-              type="button"
-              onClick={() => onPick(key)}
-              className="flex w-full items-start gap-2 rounded-md py-1 text-right text-[13px] font-semibold leading-relaxed text-red-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-            >
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-red-400" aria-hidden />
-              <span>
-                <span className="font-black">{fieldLabel(key)}:</span> {errors[key]}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {keys.length > 0 && <ul className="space-y-1.5 text-right">{keys.map((key) => entry(key, false))}</ul>}
+      {otherKeys.length > 0 && (
+        <>
+          {keys.length > 0 && <p className="mb-1 mt-3 text-xs font-black text-red-700">وفي خطوات أخرى:</p>}
+          <ul className="space-y-1.5 text-right">{otherKeys.map((key) => entry(key, true))}</ul>
+        </>
+      )}
     </div>
   )
 }
@@ -975,7 +994,14 @@ export default function AmbassadorApply() {
 
               {/* Error summary of this step: appears when Next fails or the server refused a field shown here */}
               <div ref={errorSummaryRef} tabIndex={-1} className="scroll-mt-28 focus:outline-none">
-                <ErrorSummary errors={errors} step={currentStep} onPick={(key) => focusAfterRender(key)} />
+                <ErrorSummary
+                  errors={errors}
+                  step={currentStep}
+                  onPick={(key) => {
+                    if (stepOfField(key) !== currentStep) setCurrentStep(stepOfField(key))
+                    focusAfterRender(key)
+                  }}
+                />
               </div>
 
               {/* ── STEP CONTENT ── */}
