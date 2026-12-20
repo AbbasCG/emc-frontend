@@ -210,6 +210,7 @@ describe('submitAmbassadorApplication', () => {
   })
 
   it('a second 419 is not resent again (no loop)', async () => {
+    localStorage.setItem('emc_token', 'tok')
     const csrf = () => new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
       status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
     })
@@ -217,6 +218,56 @@ describe('submitAmbassadorApplication', () => {
 
     await expect(submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' })).rejects.toBeInstanceOf(AxiosError)
     expect(mockedApi.post).toHaveBeenCalledTimes(2)
+    localStorage.removeItem('emc_token')
+  })
+
+  it('cookie auth mode (no bearer token sent): a 419 is never resent automatically; the page says to refresh', async () => {
+    localStorage.removeItem('emc_token')
+    localStorage.setItem('emc_session_hint', '1')
+    localStorage.setItem('emc_user', JSON.stringify({ id: 7 }))
+    const csrf = new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
+      status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
+    })
+    mockedApi.post.mockRejectedValueOnce(csrf)
+
+    const error = await submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' }).catch((e: unknown) => e)
+    expect(error).toBe(csrf)
+    expect(mockedApi.post).toHaveBeenCalledTimes(1)
+    const { classifyAmbassadorSubmitError } = await import('@/lib/ambassadorApply/submitErrors')
+    expect(classifyAmbassadorSubmitError(error, { online: true }).message).toContain('حدّث الصفحة')
+    localStorage.removeItem('emc_session_hint')
+    localStorage.removeItem('emc_user')
+  })
+
+  it('a 419 is not resent when the signed-in user changed meanwhile (e.g. another tab)', async () => {
+    localStorage.setItem('emc_token', 'tok')
+    localStorage.setItem('emc_user', JSON.stringify({ id: 7 }))
+    const csrf = new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
+      status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
+    })
+    mockedApi.post.mockImplementationOnce(async () => {
+      localStorage.setItem('emc_user', JSON.stringify({ id: 99 })) // another account signed in while this was in flight
+      throw csrf
+    })
+
+    await expect(submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' })).rejects.toBe(csrf)
+    expect(mockedApi.post).toHaveBeenCalledTimes(1)
+    localStorage.removeItem('emc_token')
+    localStorage.removeItem('emc_user')
+  })
+
+  it('a 419 is not resent while an impersonation is active', async () => {
+    localStorage.setItem('emc_token', 'tok')
+    sessionStorage.setItem('emc_sa_impersonation_active', '1')
+    const csrf = new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
+      status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
+    })
+    mockedApi.post.mockRejectedValueOnce(csrf)
+
+    await expect(submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' })).rejects.toBe(csrf)
+    expect(mockedApi.post).toHaveBeenCalledTimes(1)
+    localStorage.removeItem('emc_token')
+    sessionStorage.removeItem('emc_sa_impersonation_active')
   })
 
   it('propagates a rejection from the API', async () => {

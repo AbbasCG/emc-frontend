@@ -181,9 +181,16 @@ describe('other answers', () => {
     expect(gate.message).toContain('تبويب')
     expect(gate.message).toContain('محفوظة')
 
+    const other = classifyAmbassadorSubmitError(response(403, { message: 'Forbidden.' }), { online: true })
+    expect(other.message).toContain('تبويب آخر')
+  })
+
+  it('403 suspended: says the account is suspended, points to support, never invites a resend', () => {
     const suspended = classifyAmbassadorSubmitError(response(403, { message: 'Account is suspended.' }), { online: true })
     expect(suspended.message).not.toContain('suspended')
-    expect(suspended.message).toContain('تبويب آخر')
+    expect(suspended.message).toContain('موقوف')
+    expect(suspended.message).toContain('الدعم')
+    expect(suspended.message).not.toContain('أعد الإرسال')
   })
 
   it('419 after the automatic resend: refresh the page, with a note that refreshing clears the form', () => {
