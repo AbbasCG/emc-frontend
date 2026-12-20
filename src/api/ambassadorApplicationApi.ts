@@ -1,6 +1,7 @@
 import apiClient from './axios'
 import { parseOwnStatus, type AmbassadorOwnStatus } from '@/api/ambassadorProfileApi'
 import { unwrapData } from './unwrap'
+import { normalizeAmbassadorForm } from '@/lib/ambassadorApply/normalize'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -283,10 +284,15 @@ export type AmbassadorSubmitResult = {
   email_confirmation_queued: boolean
 }
 
+/** An upload of a CV, an ID card, a photo and up to 10 certificates over a phone network needs longer than the usual 20 s. */
+export const AMBASSADOR_SUBMIT_TIMEOUT_MS = 120_000
+
 export async function submitAmbassadorApplication(
-  form: AmbassadorApplicationFormData,
+  rawForm: AmbassadorApplicationFormData,
   draftToken?: string | null,
 ): Promise<AmbassadorSubmitResult> {
+  // The values the server accepts: a phone without spaces or dashes, social accounts as full addresses, trimmed text.
+  const form = normalizeAmbassadorForm(rawForm)
   const fd = new FormData()
   // Finalizing a saved draft needs ITS token (or the sign-in that saved it): an email in the form is never a key to a record.
   if (draftToken) fd.append('draft_token', draftToken)
@@ -350,7 +356,8 @@ export async function submitAmbassadorApplication(
   const res = await apiClient.post<{ success: boolean; data: AmbassadorSubmitResult }>(
     '/ambassador-applications',
     fd,
-    { skipErrorToast: true },
+    // The page explains every failure itself, and must never leave the form (a 401 would otherwise redirect to sign-in).
+    { skipErrorToast: true, skipAuthRedirect: true, timeout: AMBASSADOR_SUBMIT_TIMEOUT_MS },
   )
   return (res.data as { data: AmbassadorSubmitResult }).data
 }

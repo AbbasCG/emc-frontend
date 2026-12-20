@@ -128,7 +128,8 @@ describe('submitAmbassadorApplication', () => {
     expect(mockedApi.post).toHaveBeenCalledWith(
       '/ambassador-applications',
       expect.any(FormData),
-      { skipErrorToast: true },
+      // no global toast and no sign-in redirect (the page explains failures), and time for a slow upload
+      { skipErrorToast: true, skipAuthRedirect: true, timeout: 120_000 },
     )
     const fd = mockedApi.post.mock.calls[0][1] as FormData
     const entries = fdEntries(fd)
@@ -167,6 +168,24 @@ describe('submitAmbassadorApplication', () => {
     expect(entries.agree_terms).toBe('1')
 
     expect(result).toEqual(submitResult)
+  })
+
+  it('sends the normalised values: phone without spaces, social handles as full addresses', async () => {
+    mockedApi.post.mockResolvedValueOnce({ data: { success: true, data: submitResult } })
+    await submitAmbassadorApplication({
+      ...defaultAmbassadorForm,
+      full_name: 'x',
+      mobile_phone: '+967 781-681 290',
+      social_instagram: '@sara',
+      social_linkedin: 'linkedin.com/in/sara',
+      certifications: ['AWS', '', '  '],
+    })
+    const entries = fdEntries(mockedApi.post.mock.calls[0][1] as FormData)
+    expect(entries.mobile_phone).toBe('+967781681290')
+    expect(entries.social_instagram).toBe('https://instagram.com/sara')
+    expect(entries.social_linkedin).toBe('https://linkedin.com/in/sara')
+    expect(entries['certifications[0]']).toBe('AWS')
+    expect(entries['certifications[1]']).toBeUndefined()
   })
 
   it('omits blank numeric strings (followers_count of whitespace)', async () => {
