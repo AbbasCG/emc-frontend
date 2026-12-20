@@ -10,6 +10,12 @@ declare module 'axios' {
      * Applies to 401 ONLY: the suspended-account (403) and forced password-change gates in `src/api/axios.ts` still redirect.
      */
     skipAuthRedirect?: boolean
+    /**
+     * A form that must never be left while it holds unsent data (the ambassador application): no redirect on 401, on the forced
+     * password-change 403 or on the suspended-account 403 (the session is still cleared for a suspended account). The caller
+     * explains the failure itself. Used by that one submit only; every other request keeps the redirects.
+     */
+    stayOnPage?: boolean
     /** Set by the 419 handler in `src/api/axios.ts`: this request was already re-primed and resent once. */
     _csrfRetried?: boolean
     /** Set by the request interceptor in `src/api/axios.ts`: no stored token and no stored user when this request was sent. */

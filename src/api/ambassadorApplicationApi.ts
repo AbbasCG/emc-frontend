@@ -356,8 +356,9 @@ export async function submitAmbassadorApplication(
   const res = await apiClient.post<{ success: boolean; data: AmbassadorSubmitResult }>(
     '/ambassador-applications',
     fd,
-    // The page explains every failure itself, and must never leave the form (a 401 would otherwise redirect to sign-in).
-    { skipErrorToast: true, skipAuthRedirect: true, timeout: AMBASSADOR_SUBMIT_TIMEOUT_MS },
+    // The page explains every failure itself and must never leave the form: no redirect on 401, on the forced
+    // password-change 403 or on the suspended-account 403 (stayOnPage).
+    { skipErrorToast: true, stayOnPage: true, timeout: AMBASSADOR_SUBMIT_TIMEOUT_MS },
   )
   return (res.data as { data: AmbassadorSubmitResult }).data
 }

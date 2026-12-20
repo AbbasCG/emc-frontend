@@ -128,8 +128,8 @@ describe('submitAmbassadorApplication', () => {
     expect(mockedApi.post).toHaveBeenCalledWith(
       '/ambassador-applications',
       expect.any(FormData),
-      // no global toast and no sign-in redirect (the page explains failures), and time for a slow upload
-      { skipErrorToast: true, skipAuthRedirect: true, timeout: 120_000 },
+      // no global toast and never a redirect away from the form (the page explains failures), and time for a slow upload
+      { skipErrorToast: true, stayOnPage: true, timeout: 120_000 },
     )
     const fd = mockedApi.post.mock.calls[0][1] as FormData
     const entries = fdEntries(fd)
