@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { AxiosError } from 'axios'
 import apiClient from '@/api/axios'
 import {
   AMBASSADOR_STATUS_LABELS,
@@ -193,6 +194,29 @@ describe('submitAmbassadorApplication', () => {
     await submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x', followers_count: '   ' })
     const fd = mockedApi.post.mock.calls[0][1] as FormData
     expect(fdEntries(fd).followers_count).toBeUndefined()
+  })
+
+  it('a 419 for a signed-in applicant is resent once after a fresh CSRF cookie, then succeeds', async () => {
+    localStorage.setItem('emc_token', 'tok')
+    const csrf = new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
+      status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
+    })
+    mockedApi.post.mockRejectedValueOnce(csrf).mockResolvedValueOnce({ data: { success: true, data: submitResult } })
+
+    await expect(submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' })).resolves.toEqual(submitResult)
+    expect(mockedApi.post).toHaveBeenCalledTimes(2)
+    expect(mockedApi.post.mock.calls[1][2]).toEqual(expect.objectContaining({ _csrfRetried: true, stayOnPage: true }))
+    localStorage.removeItem('emc_token')
+  })
+
+  it('a second 419 is not resent again (no loop)', async () => {
+    const csrf = () => new AxiosError('CSRF token mismatch.', 'ERR_BAD_REQUEST', {} as never, undefined, {
+      status: 419, statusText: '', data: {}, headers: {}, config: {} as never,
+    })
+    mockedApi.post.mockRejectedValueOnce(csrf()).mockRejectedValueOnce(csrf())
+
+    await expect(submitAmbassadorApplication({ ...defaultAmbassadorForm, full_name: 'x' })).rejects.toBeInstanceOf(AxiosError)
+    expect(mockedApi.post).toHaveBeenCalledTimes(2)
   })
 
   it('propagates a rejection from the API', async () => {

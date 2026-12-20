@@ -298,8 +298,16 @@ export function classifyAmbassadorSubmitError(
     })
   }
 
-  if (status === 401 || status === 419) {
-    return failure('session', status, `تعذّر التحقق من الجلسة. أعد الإرسال بعد لحظات؛ ${KEPT}`)
+  if (status === 419) {
+    // Already re-primed and resent once (submitAmbassadorApplication / the interceptor): a further «resend» would loop.
+    return failure(
+      'session',
+      status,
+      'انتهت صلاحية جلسة المتصفح ولم يُرسل الطلب. حدّث الصفحة ثم أعد الإرسال. تنبيه: التحديث يمسح ما كتبته في هذه الصفحة، فانسخ النصوص الطويلة قبله.',
+    )
+  }
+  if (status === 401) {
+    return failure('session', status, `انتهت جلسة حسابك. سجّل الدخول في تبويب آخر ثم أعد الإرسال من هنا؛ ${KEPT}`)
   }
   if (status === 403) {
     // The page no longer leaves for the password-change or sign-in page (stayOnPage): it says what to do, and the

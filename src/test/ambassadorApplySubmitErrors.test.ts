@@ -163,6 +163,13 @@ describe('other answers', () => {
     expect(suspended.message).toContain('تبويب آخر')
   })
 
+  it('419 after the automatic resend: refresh the page, with a note that refreshing clears the form', () => {
+    const failure = classifyAmbassadorSubmitError(response(419, { message: 'CSRF token mismatch.' }), { online: true })
+    expect(failure.kind).toBe('session')
+    expect(failure.message).toContain('حدّث الصفحة')
+    expect(failure.message).toContain('انسخ')
+  })
+
   it('a non-HTTP error is still explained', () => {
     expect(classifyAmbassadorSubmitError(new Error('boom')).message).toContain('محفوظة')
   })
