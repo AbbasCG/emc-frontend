@@ -1,6 +1,6 @@
 import ImageUploadField from '@/components/ui/ImageUploadField'
 import { CvFileField } from '@/components/ui/CvFileField'
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useNavigate } from 'react-router'
 import {
@@ -32,8 +32,33 @@ import {
   defaultAmbassadorForm,
   type AmbassadorApplicationFormData,
 } from '@/api/ambassadorApplicationApi'
-import { getLaravelFieldErrors } from '@/api/apiErrors'
 import toast from '@/lib/toast'
+import {
+  FILES_TOTAL_KEY,
+  REVIEW_STEP,
+  STEP_LABEL,
+  errorKeysOnStep,
+  fieldLabel,
+  stepOfField,
+  stepsWithErrors,
+} from '@/lib/ambassadorApply/formModel'
+import { normalizePhone, normalizeSocial, normalizeAmbassadorForm, type SocialField } from '@/lib/ambassadorApply/normalize'
+import {
+  DOCUMENT_ACCEPT,
+  PHOTO_EXTENSIONS,
+  attachedBytes,
+  serverTextLength,
+  validateAmbassadorForm,
+  validateAmbassadorStep,
+  type AmbassadorFieldErrors,
+} from '@/lib/ambassadorApply/validation'
+import {
+  classifyAmbassadorSubmitError,
+  describeFieldErrors,
+  formatWait,
+  type AmbassadorSubmitFailure,
+} from '@/lib/ambassadorApply/submitErrors'
+import { focusFieldWhenReady } from '@/lib/ambassadorApply/focusField'
 
 /** StoreAmbassadorApplicationRequest: photo_file jpg/jpeg/png/webp, at most 2 MB. */
 const AMBASSADOR_PHOTO_MAX_KB = 2048
@@ -106,19 +131,38 @@ const VOLUNTEER_TYPES = [
   'تطوع في جمعيات وأندية طلابية',
 ]
 
+// Labels come from the shared form model, so a server error names the same step the stepper shows.
 const STEPS = [
-  { id: 1,  label: 'البيانات الشخصية',     icon: User          },
-  { id: 2,  label: 'الجامعة والدراسة',      icon: GraduationCap },
-  { id: 3,  label: 'دوافع الانضمام',        icon: Star          },
-  { id: 4,  label: 'الاهتمامات',            icon: Heart         },
-  { id: 5,  label: 'المهارات',              icon: Wrench        },
-  { id: 6,  label: 'القيادة والمبادرة',     icon: Crown         },
-  { id: 7,  label: 'التوفر والإمكانات',     icon: Clock         },
-  { id: 8,  label: 'الخبرة التطوعية',       icon: Handshake     },
-  { id: 9,  label: 'الشهادات',              icon: Award         },
-  { id: 10, label: 'المستندات',             icon: FolderUp      },
-  { id: 11, label: 'المراجعة والإرسال',     icon: ClipboardCheck },
+  { id: 1,  label: STEP_LABEL[1],  icon: User           },
+  { id: 2,  label: STEP_LABEL[2],  icon: GraduationCap  },
+  { id: 3,  label: STEP_LABEL[3],  icon: Star           },
+  { id: 4,  label: STEP_LABEL[4],  icon: Heart          },
+  { id: 5,  label: STEP_LABEL[5],  icon: Wrench         },
+  { id: 6,  label: STEP_LABEL[6],  icon: Crown          },
+  { id: 7,  label: STEP_LABEL[7],  icon: Clock          },
+  { id: 8,  label: STEP_LABEL[8],  icon: Handshake      },
+  { id: 9,  label: STEP_LABEL[9],  icon: Award          },
+  { id: 10, label: STEP_LABEL[10], icon: FolderUp       },
+  { id: 11, label: STEP_LABEL[11], icon: ClipboardCheck },
 ]
+
+const SOCIAL_INPUTS: { key: SocialField; label: string; placeholder: string }[] = [
+  { key: 'social_instagram', label: 'إنستغرام', placeholder: '@username' },
+  { key: 'social_linkedin',  label: 'لينكد إن', placeholder: 'linkedin.com/in/username' },
+  { key: 'social_facebook',  label: 'فيسبوك',   placeholder: 'facebook.com/username' },
+  { key: 'social_tiktok',    label: 'تيك توك',  placeholder: '@username' },
+  { key: 'social_github',    label: 'غيت هاب',  placeholder: 'username' },
+]
+
+function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function shiftDays(d: Date, days: number): Date {
+  const next = new Date(d)
+  next.setDate(next.getDate() + days)
+  return next
+}
 
 /* ── Sub-components ─────────────────────────────────────────────────────── */
 
@@ -130,9 +174,15 @@ function OptionalBadge() {
   )
 }
 
+/**
+ * One field: label, hint, control and its error. `name` is the form key: the wrapper carries `data-field={name}` (so an
+ * error from the server can scroll to and focus it), the label points at the control `id={name}`, and the error is
+ * `{name}-error`, which the control lists in `aria-describedby`.
+ */
 function Field({
-  label, error, required, optional, hint, children,
+  name, label, error, required, optional, hint, children,
 }: {
+  name: string
   label: string
   error?: string
   required?: boolean
@@ -141,54 +191,70 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className="block text-right">
+    <div className="block scroll-mt-28 text-right" data-field={name}>
       <div className="mb-1.5 flex flex-row-reverse items-center justify-end gap-1.5">
-        <span className="text-sm font-black text-deepBlue">
+        <label htmlFor={name} className="text-sm font-black text-deepBlue">
           {label}
           {required && (
             <span className="mr-1 text-red-500" aria-hidden="true">*</span>
           )}
-        </span>
+        </label>
         {optional && <OptionalBadge />}
       </div>
-      {hint && <span className="mb-1.5 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span id={`${name}-hint`} className="mb-1.5 block text-xs text-slate-500">{hint}</span>}
       {children}
       {error && (
-        <p className="mt-1.5 text-right text-[12px] font-bold text-red-600" role="alert">
-          {error}
+        <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1 text-right text-[12px] font-bold text-red-600">
+          <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden />
+          <span>{error}</span>
         </p>
       )}
     </div>
   )
 }
 
+function describedBy(id: string | undefined, hasError: boolean | undefined, hasHint?: boolean): string | undefined {
+  if (!id) return undefined
+  const ids = [hasHint ? `${id}-hint` : '', hasError ? `${id}-error` : ''].filter(Boolean)
+  return ids.length > 0 ? ids.join(' ') : undefined
+}
+
 function Input({
-  id, value, onChange, placeholder, type = 'text', hasError, dir, required, min, max,
+  id, value, onChange, onBlur, placeholder, type = 'text', hasError, hasHint, dir, required, min, max, inputMode, autoComplete,
 }: {
   id?: string
   value: string
   onChange: (v: string) => void
+  onBlur?: () => void
   placeholder?: string
   type?: string
   hasError?: boolean
+  hasHint?: boolean
   dir?: string
   required?: boolean
   min?: number
   max?: number
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']
+  autoComplete?: string
 }) {
   return (
     <input
       id={id}
+      name={id}
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       dir={dir}
       required={required}
       min={min}
       max={max}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
       aria-required={required ? 'true' : undefined}
       aria-invalid={hasError ? 'true' : undefined}
+      aria-describedby={describedBy(id, hasError, hasHint)}
       className={`h-14 w-full rounded-xl border bg-slate-50 px-4 text-right font-semibold text-deepBlue outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-sky-100 ${
         hasError ? 'border-red-400 focus:border-red-400' : 'border-slate-200 focus:border-customBlue'
       }`}
@@ -208,7 +274,9 @@ function TextareaWithCounter({
   minLength?: number
   maxLength?: number
 }) {
-  const len = value.length
+  // Counted the way the server counts (tags removed, runs of spaces and new lines as one), so the counter never says
+  // «enough» for a text the server then refuses.
+  const len = serverTextLength(value)
   const tooShort = minLength !== undefined && len > 0 && len < minLength
   const atMax    = maxLength !== undefined && len >= maxLength
 
@@ -223,6 +291,7 @@ function TextareaWithCounter({
         dir="rtl"
         maxLength={maxLength}
         aria-invalid={hasError ? 'true' : undefined}
+        aria-describedby={describedBy(id, hasError)}
         className={`w-full rounded-xl border bg-slate-50 px-4 py-3 text-right font-semibold text-deepBlue outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-sky-100 ${
           hasError ? 'border-red-400 focus:border-red-400' : 'border-slate-200 focus:border-customBlue'
         }`}
@@ -260,6 +329,7 @@ function Select({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={hasError ? 'true' : undefined}
+        aria-describedby={describedBy(id, hasError)}
         className={`h-14 w-full cursor-pointer appearance-none rounded-xl border bg-slate-50 px-4 text-right font-semibold text-deepBlue outline-none transition focus:bg-white focus:ring-4 focus:ring-sky-100 ${
           hasError ? 'border-red-400 focus:border-red-400' : 'border-slate-200 focus:border-customBlue'
         } ${!value ? 'text-slate-400' : ''}`}
@@ -291,6 +361,7 @@ function LabeledSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={hasError ? 'true' : undefined}
+        aria-describedby={describedBy(id, hasError)}
         className={`h-14 w-full cursor-pointer appearance-none rounded-xl border bg-slate-50 px-4 text-right font-semibold text-deepBlue outline-none transition focus:bg-white focus:ring-4 focus:ring-sky-100 ${
           hasError ? 'border-red-400 focus:border-red-400' : 'border-slate-200 focus:border-customBlue'
         } ${!value ? 'text-slate-400' : ''}`}
@@ -336,8 +407,9 @@ function Toggle({
 }
 
 function TagPicker({
-  options, selected, onChange, hasError,
+  id, options, selected, onChange, hasError,
 }: {
+  id?: string
   options: string[]
   selected: string[]
   onChange: (v: string[]) => void
@@ -347,7 +419,13 @@ function TagPicker({
     onChange(selected.includes(opt) ? selected.filter((s) => s !== opt) : [...selected, opt])
   }
   return (
-    <div className={`rounded-xl border p-4 ${hasError ? 'border-red-400' : 'border-slate-200'} bg-slate-50`}>
+    <div
+      id={id}
+      role="group"
+      aria-invalid={hasError ? 'true' : undefined}
+      aria-describedby={describedBy(id, hasError)}
+      className={`rounded-xl border p-4 ${hasError ? 'border-red-400' : 'border-slate-200'} bg-slate-50`}
+    >
       <div className="flex flex-wrap gap-2">
         {options.map((opt) => {
           const active = selected.includes(opt)
@@ -374,23 +452,36 @@ function TagPicker({
 }
 
 function FileUploadZone({
-  label, file, onFile, accept, hasError, hint,
+  name, label, file, onFile, accept, error, hint,
 }: {
+  name: string
   label: string
   file: File | null
   onFile: (f: File | null) => void
   accept?: string
-  hasError?: boolean
+  error?: string
   hint?: string
 }) {
   const ref = useRef<HTMLInputElement>(null)
+  const hasError = !!error
   return (
-    <div>
-      <span className="mb-1.5 block text-sm font-black text-deepBlue">{label}</span>
-      {hint && <span className="mb-2 block text-xs text-slate-500">{hint}</span>}
+    <div data-field={name} className="scroll-mt-28">
+      <span id={`${name}-label`} className="mb-1.5 block text-sm font-black text-deepBlue">{label}</span>
+      {hint && <span id={`${name}-hint`} className="mb-2 block text-xs text-slate-500">{hint}</span>}
       <div
+        role="button"
+        tabIndex={0}
+        aria-labelledby={`${name}-label`}
+        aria-describedby={[hint ? `${name}-hint` : '', hasError ? `${name}-error` : ''].filter(Boolean).join(' ') || undefined}
+        aria-invalid={hasError ? 'true' : undefined}
         onClick={() => ref.current?.click()}
-        className={`cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition hover:border-customBlue/50 hover:bg-customBlue/[0.03] ${
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            ref.current?.click()
+          }
+        }}
+        className={`cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition hover:border-customBlue/50 hover:bg-customBlue/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/40 ${
           hasError
             ? 'border-red-400 bg-red-50/30'
             : file
@@ -403,42 +494,85 @@ function FileUploadZone({
           type="file"
           accept={accept}
           className="hidden"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          tabIndex={-1}
+          onChange={(e) => {
+            onFile(e.target.files?.[0] ?? null)
+            e.target.value = ''
+          }}
         />
         {file ? (
           <div className="flex flex-col items-center gap-2">
             <CheckCircle2 className="text-customBlue" size={28} />
-            <p className="text-sm font-bold text-customBlue">{file.name}</p>
-            <p className="text-xs text-slate-500">{(file.size / 1024).toFixed(0)} KB</p>
+            <p className="max-w-full truncate text-sm font-bold text-customBlue" dir="ltr">{file.name}</p>
+            <p className="text-xs text-slate-500">{formatBytes(file.size)}</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <Upload className="text-slate-400" size={28} />
             <p className="text-sm font-semibold text-slate-500">اضغط لرفع الملف</p>
-            <p className="text-xs text-slate-400">{accept}</p>
           </div>
         )}
       </div>
+      {file && (
+        <button
+          type="button"
+          onClick={() => onFile(null)}
+          className="mt-2 min-h-[44px] text-xs font-bold text-slate-500 underline underline-offset-2 hover:text-red-600"
+        >
+          إزالة الملف
+        </button>
+      )}
+      {error && (
+        <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1 text-right text-[12px] font-bold text-red-600">
+          <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   )
 }
 
+function formatBytes(bytes: number): string {
+  const mb = bytes / 1024 / 1024
+  return mb >= 1 ? `${mb.toFixed(1)} ميغابايت` : `${Math.max(1, Math.round(bytes / 1024))} كيلوبايت`
+}
+
 /* ── Error Summary ───────────────────────────────────────────────────────── */
 
-function ErrorSummary({ errors }: { errors: FieldErrors }) {
-  const entries = Object.values(errors).filter(Boolean) as string[]
-  if (entries.length === 0) return null
+/**
+ * The errors of the step on screen, each as «الحقل: الرسالة» and a button that moves to the field. Errors the form has
+ * no field for (an unknown server key) are listed on the review step, never dropped.
+ */
+function ErrorSummary({
+  errors, step, onPick,
+}: {
+  errors: AmbassadorFieldErrors
+  step: number
+  onPick: (key: string) => void
+}) {
+  const keys = errorKeysOnStep(errors, step)
+  if (keys.length === 0) return null
   return (
-    <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">
+    <div role="alert" aria-labelledby="ambassador-error-summary-title" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">
       <div className="mb-2 flex items-center gap-2">
-        <AlertCircle size={16} className="shrink-0 text-red-500" />
-        <span className="text-sm font-black text-red-700">يرجى تصحيح الأخطاء التالية:</span>
+        <AlertCircle size={16} className="shrink-0 text-red-500" aria-hidden />
+        <span id="ambassador-error-summary-title" className="text-sm font-black text-red-700">
+          {keys.length === 1 ? 'يرجى تصحيح الخطأ التالي:' : `يرجى تصحيح الأخطاء التالية (${keys.length}):`}
+        </span>
       </div>
-      <ul className="space-y-1 text-right">
-        {entries.map((msg, i) => (
-          <li key={i} className="flex items-center gap-2 text-[12px] font-semibold text-red-600">
-            <span className="h-1 w-1 shrink-0 rounded-full bg-red-400" />
-            {msg}
+      <ul className="space-y-1.5 text-right">
+        {keys.map((key) => (
+          <li key={key}>
+            <button
+              type="button"
+              onClick={() => onPick(key)}
+              className="flex w-full items-start gap-2 rounded-md py-1 text-right text-[13px] font-semibold leading-relaxed text-red-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+            >
+              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-red-400" aria-hidden />
+              <span>
+                <span className="font-black">{fieldLabel(key)}:</span> {errors[key]}
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -446,98 +580,9 @@ function ErrorSummary({ errors }: { errors: FieldErrors }) {
   )
 }
 
-/* ── Step Validation ─────────────────────────────────────────────────────── */
-
-type FieldErrors = Partial<Record<string, string>>
-
-function validateStep(step: number, form: AmbassadorApplicationFormData): FieldErrors {
-  const err: FieldErrors = {}
-
-  if (step === 1) {
-    if (!form.full_name.trim())
-      err.full_name = 'الاسم الكامل مطلوب'
-    if (!form.email.trim())
-      err.email = 'البريد الإلكتروني مطلوب'
-    else if (!/^\S+@\S+\.\S+$/.test(form.email))
-      err.email = 'البريد الإلكتروني غير صحيح'
-    if (!form.mobile_phone.trim())
-      err.mobile_phone = 'رقم الهاتف مطلوب'
-    if (!form.nationality.trim())
-      err.nationality = 'الجنسية مطلوبة'
-    if (!form.gender)
-      err.gender = 'الجنس مطلوب'
-    if (!form.country)
-      err.country = 'الدولة مطلوبة'
-    if (!form.city.trim())
-      err.city = 'المدينة مطلوبة'
-  }
-
-  if (step === 2) {
-    if (!form.university_name.trim())
-      err.university_name = 'اسم الجامعة مطلوب'
-    if (!form.faculty.trim())
-      err.faculty = 'الكلية مطلوبة'
-    if (!form.major.trim())
-      err.major = 'التخصص مطلوب'
-    if (!form.study_year)
-      err.study_year = 'السنة الدراسية مطلوبة'
-  }
-
-  if (step === 3) {
-    if (!form.motivation_why.trim())
-      err.motivation_why = 'هذا الحقل مطلوب'
-    else if (form.motivation_why.trim().length < 50)
-      err.motivation_why = 'الرجاء الكتابة بتفصيل أكثر (50 حرف على الأقل)'
-
-    if (!form.contribution_what.trim())
-      err.contribution_what = 'هذا الحقل مطلوب'
-    else if (form.contribution_what.trim().length < 50)
-      err.contribution_what = 'الرجاء الكتابة بتفصيل أكثر (50 حرف على الأقل)'
-
-    if (!form.expected_gain.trim())
-      err.expected_gain = 'هذا الحقل مطلوب'
-    else if (form.expected_gain.trim().length < 20)
-      err.expected_gain = 'الرجاء الكتابة بتفصيل أكثر (20 حرف على الأقل)'
-  }
-
-  if (step === 4) {
-    if (form.interests.length === 0)
-      err.interests = 'اختر اهتماماً واحداً على الأقل'
-  }
-
-  if (step === 5) {
-    if (form.skills.length === 0)
-      err.skills = 'اختر مهارة واحدة على الأقل'
-  }
-
-  if (step === 6) {
-    if (form.has_organized_events && !form.events_attendees_count.trim())
-      err.events_attendees_count = 'عدد الحضور مطلوب عند تنظيم فعاليات'
-  }
-
-  if (step === 7) {
-    if (!form.weekly_hours_available.trim()) {
-      err.weekly_hours_available = 'الساعات الأسبوعية المتاحة مطلوبة'
-    } else {
-      const n = Number(form.weekly_hours_available)
-      if (!Number.isInteger(n) || n < 1)
-        err.weekly_hours_available = 'أدخل رقماً صحيحاً (1 على الأقل)'
-      else if (n > 168)
-        err.weekly_hours_available = 'الحد الأقصى 168 ساعة أسبوعياً'
-    }
-  }
-
-  if (step === 10) {
-    if (!form.cv_file)
-      err.cv_file = 'السيرة الذاتية مطلوبة (PDF)'
-  }
-
-  if (step === 11) {
-    if (!form.agree_terms)
-      err.agree_terms = 'يجب الموافقة على الشروط للمتابعة'
-  }
-
-  return err
+/** Errors without the ones shown on `step`. */
+function withoutStep(errors: AmbassadorFieldErrors, step: number): AmbassadorFieldErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([key, msg]) => msg && stepOfField(key) !== step))
 }
 
 /* ── Main Component ──────────────────────────────────────────────────────── */
@@ -547,12 +592,38 @@ export default function AmbassadorApply() {
 
   const [currentStep, setCurrentStep]       = useState(1)
   const [form, setForm]                     = useState<AmbassadorApplicationFormData>(defaultAmbassadorForm)
-  const [errors, setErrors]                 = useState<FieldErrors>({})
+  // Every error, of every step: the step on screen shows its own; the others mark their step in the stepper.
+  const [errors, setErrors]                 = useState<AmbassadorFieldErrors>({})
   const [submitting, setSubmitting]         = useState(false)
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
+  // After a failed send took the person back to fix a step, «التالي» leads to the next step with an error, then to review.
+  const [returnToReview, setReturnToReview] = useState(false)
+  // A failure with no field to show (server down, network, duplicate): stays on the review step, not only in a toast.
+  const [submitFailure, setSubmitFailure]   = useState<AmbassadorSubmitFailure | null>(null)
+  const [cooldownUntil, setCooldownUntil]   = useState<number | null>(null)
+  const [now, setNow]                       = useState(() => Date.now())
 
   const topRef          = useRef<HTMLDivElement>(null)
   const errorSummaryRef = useRef<HTMLDivElement>(null)
+  const cancelFocus     = useRef<(() => void) | null>(null)
+
+  useEffect(() => () => cancelFocus.current?.(), [])
+
+  // 429: the send button waits out the server's Retry-After (the form is kept as it is).
+  useEffect(() => {
+    if (cooldownUntil === null) return
+    const tick = setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= cooldownUntil) {
+        setCooldownUntil(null)
+        clearInterval(tick)
+      }
+    }, 1000)
+    return () => clearInterval(tick)
+  }, [cooldownUntil])
+
+  const cooldownSeconds = cooldownUntil !== null ? Math.max(0, Math.ceil((cooldownUntil - now) / 1000)) : 0
 
   const set = useCallback(<K extends keyof AmbassadorApplicationFormData>(
     key: K,
@@ -565,7 +636,16 @@ export default function AmbassadorApply() {
       }
       return next
     })
-    setErrors((prev) => ({ ...prev, [key]: undefined }))
+    setErrors((prev) => {
+      const next: AmbassadorFieldErrors = {}
+      for (const [k, msg] of Object.entries(prev)) {
+        const sameField = k === key || k.startsWith(`${String(key)}.`)
+        const dependent = key === 'has_organized_events' && k === 'events_attendees_count'
+        const upload = k === FILES_TOTAL_KEY && (key === 'cv_file' || key === 'student_id_file' || key === 'photo_file' || key === 'certificate_files')
+        if (!sameField && !dependent && !upload) next[k] = msg
+      }
+      return next
+    })
   }, [])
 
   const setCountry = useCallback((c: Country) => {
@@ -573,85 +653,140 @@ export default function AmbassadorApply() {
     setErrors((prev) => ({ ...prev, country: undefined }))
   }, [])
 
-  const surfaceErrors = useCallback((errs: FieldErrors) => {
-    requestAnimationFrame(() => {
-      errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      const firstKey = Object.keys(errs).find((k) => errs[k])
-      if (firstKey) {
-        document.getElementById(firstKey)?.focus()
-      }
+  /** Normalises a field when the person leaves it (phone, social accounts), without clearing its error unless it changed. */
+  const normalizeOnBlur = useCallback((key: 'mobile_phone' | SocialField) => {
+    setForm((prev) => {
+      const value = key === 'mobile_phone' ? normalizePhone(prev[key]) : normalizeSocial(key, prev[key])
+      return value === prev[key] ? prev : { ...prev, [key]: value }
     })
   }, [])
 
-  const goNext = () => {
-    const errs = validateStep(currentStep, form)
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs)
-      setCompletedSteps((prev) => {
-        const s = new Set(prev)
-        s.delete(currentStep)
-        return s
-      })
-      surfaceErrors(errs)
+  /** Focus the field once its step is on screen; without one (or if it never shows), bring the error summary into view. */
+  const focusAfterRender = useCallback((key: string | undefined) => {
+    cancelFocus.current?.()
+    const showSummary = () => {
+      const box = errorSummaryRef.current
+      if (!box) return
+      box.focus({ preventScroll: true })
+      box.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    }
+    if (key) {
+      cancelFocus.current = focusFieldWhenReady(key, showSummary)
       return
     }
-    setErrors({})
+    const timer = setTimeout(showSummary, 300)
+    cancelFocus.current = () => clearTimeout(timer)
+  }, [])
+
+  /** Shows `allErrors`, opens `step` (the earliest with an error) and marks every step with an error as not done. */
+  const openStepWithErrors = useCallback((allErrors: AmbassadorFieldErrors, step: number) => {
+    setErrors(allErrors)
+    const errorSteps = stepsWithErrors(allErrors)
+    setCompletedSteps((prev) => {
+      const next = new Set(prev)
+      errorSteps.forEach((s) => next.delete(s))
+      return next
+    })
+    setCurrentStep(step)
+    focusAfterRender(errorKeysOnStep(allErrors, step)[0])
+  }, [focusAfterRender])
+
+  const goToStep = (step: number) => {
+    setCurrentStep(step)
+    const firstKey = errorKeysOnStep(errors, step)[0]
+    if (firstKey) focusAfterRender(firstKey)
+    else topRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const goNext = () => {
+    const normalized = normalizeAmbassadorForm(form)
+    setForm(normalized)
+    const stepErrors = validateAmbassadorStep(currentStep, normalized)
+    const merged = { ...withoutStep(errors, currentStep), ...stepErrors }
+    if (Object.keys(stepErrors).length > 0) {
+      openStepWithErrors(merged, currentStep)
+      return
+    }
+    setErrors(merged)
     setCompletedSteps((prev) => new Set([...prev, currentStep]))
-    setCurrentStep((s) => Math.min(s + 1, STEPS.length))
-    topRef.current?.scrollIntoView({ behavior: 'smooth' })
+
+    let next = Math.min(currentStep + 1, STEPS.length)
+    if (returnToReview) {
+      const pending = stepsWithErrors(merged).filter((s) => s !== REVIEW_STEP && s !== currentStep)
+      next = pending.find((s) => s > currentStep) ?? pending[0] ?? REVIEW_STEP
+    }
+    setCurrentStep(next)
+    const firstKey = errorKeysOnStep(merged, next)[0]
+    if (firstKey) focusAfterRender(firstKey)
+    else topRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
   const goPrev = () => {
-    setErrors({})
     setCurrentStep((s) => Math.max(s - 1, 1))
     topRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
   const handleSubmit = async () => {
-    // Revalidate the final step (consent)
-    const errs = validateStep(11, form)
-    if (Object.keys(errs).length > 0) {
-      setErrors(errs)
-      surfaceErrors(errs)
+    if (submitting || cooldownSeconds > 0) return
+
+    // Last check of every step, on the values that will be sent.
+    const normalized = normalizeAmbassadorForm(form)
+    setForm(normalized)
+    setSubmitFailure(null)
+    const clientErrors = validateAmbassadorForm(normalized)
+    if (Object.keys(clientErrors).length > 0) {
+      const first = stepsWithErrors(clientErrors)[0] ?? REVIEW_STEP
+      if (first !== REVIEW_STEP) setReturnToReview(true)
+      openStepWithErrors(clientErrors, first)
+      toast.error(describeFieldErrors(clientErrors), { duration: 8000 })
       return
     }
 
-    if (submitting) return
+    setErrors({})
     setSubmitting(true)
 
     try {
-      const result = await submitAmbassadorApplication(form)
+      const result = await submitAmbassadorApplication(normalized)
       toast.success('تم إرسال طلبك بنجاح.')
       navigate('/ambassador/application-success', { state: result, replace: true })
     } catch (err: unknown) {
-      // 409 → duplicate already-submitted application
-      const status = (err as { response?: { status?: number } })?.response?.status
-      if (status === 409) {
-        const data = (err as { response?: { data?: { message?: string; data?: { reference_number?: string } } } })
-          ?.response?.data
-        const refNum = data?.data?.reference_number
-        toast.error(
-          refNum
-            ? `لقد تم إرسال طلب سابق بهذا البريد الإلكتروني. رقم الطلب: ${refNum}`
-            : 'لقد تم إرسال طلب سابق بهذا البريد الإلكتروني.',
-        )
-        return
+      // The form is never cleared and the page never changes on a failure: the person fixes and sends again.
+      const failure = classifyAmbassadorSubmitError(err, { attachedBytes: attachedBytes(normalized) })
+      if (import.meta.env.DEV) console.error('[ambassador-apply] submit failed', failure.kind, failure.status)
+
+      if (failure.kind === 'rate_limit' && failure.retryAfterSeconds) {
+        const until = Date.now() + failure.retryAfterSeconds * 1000
+        setNow(Date.now())
+        setCooldownUntil(until)
       }
 
-      // 422 → field validation errors from backend
-      const fieldErrors = getLaravelFieldErrors(err)
-      if (fieldErrors && Object.keys(fieldErrors).length > 0) {
-        setErrors(fieldErrors)
-        surfaceErrors(fieldErrors)
-        toast.error('يرجى مراجعة الحقول المطلوبة قبل إرسال الطلب.')
-        return
+      if (failure.goToStep !== null) {
+        if (failure.goToStep !== REVIEW_STEP) setReturnToReview(true)
+        openStepWithErrors(failure.fieldErrors, failure.goToStep)
+      } else {
+        setSubmitFailure(failure)
+        focusAfterRender('submit_failure')
       }
-
-      toast.error('حدث خطأ غير متوقع أثناء إرسال الطلب. يرجى المحاولة مرة أخرى.')
+      toast.error(failure.message, { duration: 8000 })
     } finally {
       setSubmitting(false)
     }
   }
+
+  const pickCertificateFiles = () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = true
+    input.accept = DOCUMENT_ACCEPT
+    input.onchange = (e) => {
+      const files = Array.from((e.target as HTMLInputElement).files ?? [])
+      set('certificate_files', files)
+    }
+    input.click()
+  }
+
+  const errorStepSet = new Set(stepsWithErrors(errors))
+  const otherErrorSteps = [...errorStepSet].filter((s) => s !== currentStep)
 
   /* ── Derived values ──────────────────────────────────────────────────── */
   const progress = (completedSteps.size / STEPS.length) * 100
@@ -660,6 +795,11 @@ export default function AmbassadorApply() {
   const countryValue: Country | null = form.country
     ? (COUNTRIES.find((c) => c.name === form.country) ?? null)
     : null
+
+  // The server accepts a birth date after 1950-01-01 and before today, and a graduation date within ten years.
+  const today = new Date()
+  const birthMax = isoDate(shiftDays(today, -1))
+  const graduationMax = isoDate(shiftDays(new Date(today.getFullYear() + 10, today.getMonth(), today.getDate()), -1))
 
   /* ── Main render ─────────────────────────────────────────────────────── */
   return (
@@ -708,36 +848,65 @@ export default function AmbassadorApply() {
             </div>
           </div>
 
+          {/* ── Steps that still need a fix (all screen sizes: the phone has no stepper) ── */}
+          {otherErrorSteps.length > 0 && (
+            <nav aria-label="خطوات تحتاج إلى تصحيح" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-3 text-right">
+              <p className="flex items-center gap-1.5 text-xs font-black text-red-700">
+                <AlertCircle size={14} className="shrink-0" aria-hidden />
+                خطوات تحتاج إلى تصحيح قبل الإرسال:
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {otherErrorSteps.map((s) => {
+                  const count = errorKeysOnStep(errors, s).length
+                  return (
+                    <li key={s}>
+                      <button
+                        type="button"
+                        onClick={() => goToStep(s)}
+                        className="min-h-[44px] rounded-lg bg-white px-3 py-2 text-right text-xs font-bold text-red-700 ring-1 ring-red-200 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                      >
+                        الخطوة {s}: {STEP_LABEL[s]} ({count === 1 ? 'خطأ واحد' : `${count} أخطاء`})
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </nav>
+          )}
+
           {/* ── Step navigation desktop flex-wrap (no scroll) ──────── */}
           <div className="mb-8 hidden sm:flex sm:flex-wrap sm:gap-2">
             {STEPS.map((s) => {
               const Icon   = s.icon
-              const done   = completedSteps.has(s.id)
-              const active = s.id === currentStep
+              const done     = completedSteps.has(s.id)
+              const active   = s.id === currentStep
+              const hasError = errorStepSet.has(s.id)
               // A future step is accessible only if all preceding steps are completed
-              const locked = s.id > currentStep && !completedSteps.has(s.id)
+              const locked = s.id > currentStep && !completedSteps.has(s.id) && !hasError
 
               const handleStepClick = () => {
                 if (active) return
 
                 if (locked) {
-                  // Validate and navigate to the first incomplete step before this one
+                  // Check every unfinished step before this one; stop at the first that still has a problem.
+                  const normalized = normalizeAmbassadorForm(form)
+                  setForm(normalized)
+                  const passed: number[] = []
                   for (let i = 1; i < s.id; i++) {
-                    if (!completedSteps.has(i)) {
-                      const stepErrs = validateStep(i, form)
-                      setCurrentStep(i)
-                      setErrors(stepErrs)
-                      surfaceErrors(stepErrs)
-                      toast.error('يرجى إكمال الخطوات السابقة بشكل صحيح قبل الانتقال إلى هذه الخطوة.')
-                      topRef.current?.scrollIntoView({ behavior: 'smooth' })
+                    if (completedSteps.has(i)) continue
+                    const stepErrs = validateAmbassadorStep(i, normalized)
+                    if (Object.keys(stepErrs).length > 0) {
+                      setCompletedSteps((prev) => new Set([...prev, ...passed]))
+                      openStepWithErrors({ ...withoutStep(errors, i), ...stepErrs }, i)
+                      toast.error(`يرجى إكمال خطوة «${STEP_LABEL[i]}» بشكل صحيح قبل الانتقال إلى هذه الخطوة.`)
                       return
                     }
+                    passed.push(i)
                   }
+                  setCompletedSteps((prev) => new Set([...prev, ...passed]))
                 }
 
-                setErrors({})
-                setCurrentStep(s.id)
-                topRef.current?.scrollIntoView({ behavior: 'smooth' })
+                goToStep(s.id)
               }
 
               return (
@@ -747,10 +916,12 @@ export default function AmbassadorApply() {
                   onClick={handleStepClick}
                   aria-current={active ? 'step' : undefined}
                   aria-disabled={locked ? 'true' : undefined}
-                  aria-label={`${s.label}${done ? ' (مكتمل)' : locked ? ' (مقفل)' : ''}`}
+                  aria-label={`${s.label}${hasError ? ' (يحتاج إلى تصحيح)' : done ? ' (مكتمل)' : locked ? ' (مقفل)' : ''}`}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue focus-visible:ring-offset-2 ${
                     active
-                      ? 'bg-deepBlue text-white shadow-md'
+                      ? `bg-deepBlue text-white shadow-md ${hasError ? 'ring-2 ring-red-400' : ''}`
+                      : hasError
+                      ? 'cursor-pointer bg-red-50 text-red-700 ring-1 ring-red-200 hover:bg-red-100'
                       : done
                       ? 'cursor-pointer bg-customBlue/[0.08] text-customBlue hover:bg-customBlue/[0.14]'
                       : locked
@@ -758,7 +929,7 @@ export default function AmbassadorApply() {
                       : 'cursor-pointer bg-white text-slate-400 ring-1 ring-slate-100 hover:bg-slate-50 hover:text-slate-600'
                   }`}
                 >
-                  {done && !active ? <Check size={12} /> : <Icon size={12} />}
+                  {hasError ? <AlertCircle size={12} aria-hidden /> : done && !active ? <Check size={12} /> : <Icon size={12} />}
                   {s.label}
                 </button>
               )
@@ -800,9 +971,9 @@ export default function AmbassadorApply() {
                 })()}
               </div>
 
-              {/* Error summary appears at top of card when Next fails */}
-              <div ref={errorSummaryRef}>
-                <ErrorSummary errors={errors} />
+              {/* Error summary of this step: appears when Next fails or the server refused a field shown here */}
+              <div ref={errorSummaryRef} tabIndex={-1} className="scroll-mt-28 focus:outline-none">
+                <ErrorSummary errors={errors} step={currentStep} onPick={(key) => focusAfterRender(key)} />
               </div>
 
               {/* ── STEP CONTENT ── */}
@@ -812,17 +983,18 @@ export default function AmbassadorApply() {
                 {currentStep === 1 && (
                   <>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="الاسم الكامل" error={errors.full_name} required>
+                      <Field name="full_name" label="الاسم الكامل" error={errors.full_name} required>
                         <Input
                           id="full_name"
                           value={form.full_name}
                           onChange={(v) => set('full_name', v)}
                           placeholder="الاسم بالكامل"
+                          autoComplete="name"
                           hasError={!!errors.full_name}
                           required
                         />
                       </Field>
-                      <Field label="البريد الإلكتروني" error={errors.email} required>
+                      <Field name="email" label="البريد الإلكتروني" error={errors.email} required>
                         <Input
                           id="email"
                           value={form.email}
@@ -830,6 +1002,8 @@ export default function AmbassadorApply() {
                           type="email"
                           placeholder="example@email.com"
                           dir="ltr"
+                          inputMode="email"
+                          autoComplete="email"
                           hasError={!!errors.email}
                           required
                         />
@@ -837,18 +1011,29 @@ export default function AmbassadorApply() {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="رقم الهاتف" error={errors.mobile_phone} required>
+                      <Field
+                        name="mobile_phone"
+                        label="رقم الهاتف"
+                        error={errors.mobile_phone}
+                        required
+                        hint="مع مفتاح الدولة، أرقام فقط. تُحذف المسافات والشرطات تلقائياً."
+                      >
                         <Input
                           id="mobile_phone"
                           value={form.mobile_phone}
                           onChange={(v) => set('mobile_phone', v)}
-                          placeholder="+966 5X XXX XXXX"
+                          onBlur={() => normalizeOnBlur('mobile_phone')}
+                          placeholder="+967781681290"
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
                           dir="ltr"
+                          hasHint
                           hasError={!!errors.mobile_phone}
                           required
                         />
                       </Field>
-                      <Field label="الجنسية" error={errors.nationality} required>
+                      <Field name="nationality" label="الجنسية" error={errors.nationality} required>
                         <Input
                           id="nationality"
                           value={form.nationality}
@@ -861,8 +1046,8 @@ export default function AmbassadorApply() {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="الجنس" error={errors.gender} required>
-                        <div role="radiogroup" aria-required="true" aria-label="الجنس" className="flex gap-3">
+                      <Field name="gender" label="الجنس" error={errors.gender} required>
+                        <div id="gender" role="radiogroup" aria-required="true" aria-label="الجنس" aria-invalid={errors.gender ? 'true' : undefined} aria-describedby={errors.gender ? 'gender-error' : undefined} className="flex gap-3">
                           {GENDER_OPTIONS.map((g) => (
                             <button
                               key={g.value}
@@ -882,27 +1067,27 @@ export default function AmbassadorApply() {
                         </div>
                       </Field>
 
-                      <div>
+                      <div data-field="date_of_birth" className="scroll-mt-28">
                         <EmcDatePicker
                           label="تاريخ الميلاد"
                           value={form.date_of_birth}
                           onChange={(v) => set('date_of_birth', v)}
                           error={errors.date_of_birth}
                           layout="stacked"
-                          minDate={`${new Date().getFullYear() - 100}-01-01`}
-                          maxDate={new Date().toISOString().slice(0, 10)}
+                          minDate="1950-01-02"
+                          maxDate={birthMax}
                           showPresets={false}
                         />
                       </div>
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="الدولة" error={errors.country} required>
+                      <Field name="country" label="الدولة" error={errors.country} required>
                         <div className={errors.country ? 'rounded-xl ring-2 ring-red-300' : undefined}>
                           <CountrySelector value={countryValue} onChange={setCountry} />
                         </div>
                       </Field>
-                      <Field label="المدينة" error={errors.city} required>
+                      <Field name="city" label="المدينة" error={errors.city} required>
                         <Input
                           id="city"
                           value={form.city}
@@ -920,7 +1105,7 @@ export default function AmbassadorApply() {
                 {currentStep === 2 && (
                   <>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="اسم الجامعة" error={errors.university_name} required>
+                      <Field name="university_name" label="اسم الجامعة" error={errors.university_name} required>
                         <Input
                           id="university_name"
                           value={form.university_name}
@@ -930,7 +1115,7 @@ export default function AmbassadorApply() {
                           required
                         />
                       </Field>
-                      <Field label="نوع الجامعة" error={errors.university_type} optional>
+                      <Field name="university_type" label="نوع الجامعة" error={errors.university_type} optional>
                         <LabeledSelect
                           id="university_type"
                           value={form.university_type}
@@ -943,7 +1128,7 @@ export default function AmbassadorApply() {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="الكلية" error={errors.faculty} required>
+                      <Field name="faculty" label="الكلية" error={errors.faculty} required>
                         <Input
                           id="faculty"
                           value={form.faculty}
@@ -953,7 +1138,7 @@ export default function AmbassadorApply() {
                           required
                         />
                       </Field>
-                      <Field label="التخصص" error={errors.major} required>
+                      <Field name="major" label="التخصص" error={errors.major} required>
                         <Input
                           id="major"
                           value={form.major}
@@ -966,7 +1151,7 @@ export default function AmbassadorApply() {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="السنة الدراسية" error={errors.study_year} required>
+                      <Field name="study_year" label="السنة الدراسية" error={errors.study_year} required>
                         <Select
                           id="study_year"
                           value={form.study_year}
@@ -976,7 +1161,7 @@ export default function AmbassadorApply() {
                           hasError={!!errors.study_year}
                         />
                       </Field>
-                      <Field label="حالة الطالب" error={errors.student_status} optional>
+                      <Field name="student_status" label="حالة الطالب" error={errors.student_status} optional>
                         <LabeledSelect
                           id="student_status"
                           value={form.student_status}
@@ -989,7 +1174,7 @@ export default function AmbassadorApply() {
                     </div>
 
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <Field label="الرقم الجامعي" error={errors.student_number} optional>
+                      <Field name="student_number" label="الرقم الجامعي" error={errors.student_number} optional>
                         <Input
                           id="student_number"
                           value={form.student_number}
@@ -999,15 +1184,15 @@ export default function AmbassadorApply() {
                           hasError={!!errors.student_number}
                         />
                       </Field>
-                      <div>
+                      <div data-field="expected_graduation_date" className="scroll-mt-28">
                         <EmcDatePicker
                           label="التخرج المتوقع"
                           value={form.expected_graduation_date}
                           onChange={(v) => set('expected_graduation_date', v)}
                           error={errors.expected_graduation_date}
                           layout="stacked"
-                          minDate={new Date().toISOString().slice(0, 10)}
-                          maxDate={`${new Date().getFullYear() + 10}-12-31`}
+                          minDate={isoDate(today)}
+                          maxDate={graduationMax}
                           showPresets={false}
                         />
                       </div>
@@ -1019,6 +1204,7 @@ export default function AmbassadorApply() {
                 {currentStep === 3 && (
                   <>
                     <Field
+                      name="motivation_why"
                       label="لماذا تريد أن تكون سفيراً للتحول الرقمي؟"
                       error={errors.motivation_why}
                       required
@@ -1037,6 +1223,7 @@ export default function AmbassadorApply() {
                     </Field>
 
                     <Field
+                      name="contribution_what"
                       label="ما الذي ستضيفه لمجتمعك الجامعي كسفير؟"
                       error={errors.contribution_what}
                       required
@@ -1055,6 +1242,7 @@ export default function AmbassadorApply() {
                     </Field>
 
                     <Field
+                      name="expected_gain"
                       label="ما الذي تتوقع اكتسابه من البرنامج؟"
                       error={errors.expected_gain}
                       required
@@ -1072,24 +1260,26 @@ export default function AmbassadorApply() {
                       />
                     </Field>
 
-                    <Field label="أكبر إنجاز حققته" error={errors.biggest_achievement} optional>
+                    <Field name="biggest_achievement" label="أكبر إنجاز حققته" error={errors.biggest_achievement} optional>
                       <TextareaWithCounter
                         id="biggest_achievement"
                         value={form.biggest_achievement}
                         onChange={(v) => set('biggest_achievement', v)}
                         placeholder="إنجاز تفخر به..."
                         rows={3}
+                        hasError={!!errors.biggest_achievement}
                         maxLength={2000}
                       />
                     </Field>
 
-                    <Field label="أكبر تحدٍّ واجهته وكيف تغلبت عليه" error={errors.biggest_challenge} optional>
+                    <Field name="biggest_challenge" label="أكبر تحدٍّ واجهته وكيف تغلبت عليه" error={errors.biggest_challenge} optional>
                       <TextareaWithCounter
                         id="biggest_challenge"
                         value={form.biggest_challenge}
                         onChange={(v) => set('biggest_challenge', v)}
                         placeholder="قصة تحدٍّ حقيقية..."
                         rows={3}
+                        hasError={!!errors.biggest_challenge}
                         maxLength={2000}
                       />
                     </Field>
@@ -1102,24 +1292,30 @@ export default function AmbassadorApply() {
                       <Toggle checked={form.has_student_club_involvement}      onChange={(v) => set('has_student_club_involvement', v)}      label="أنا عضو أو قيادي في نادٍ طلابي" />
                     </div>
 
-                    <div className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
-                      <Field label="إنستغرام"           error={errors.social_instagram} optional>
-                        <Input id="social_instagram" value={form.social_instagram} onChange={(v) => set('social_instagram', v)} placeholder="@username"          dir="ltr" hasError={!!errors.social_instagram} />
-                      </Field>
-                      <Field label="لينكد إن"           error={errors.social_linkedin} optional>
-                        <Input id="social_linkedin"  value={form.social_linkedin}  onChange={(v) => set('social_linkedin', v)}  placeholder="linkedin.com/in/..." dir="ltr" hasError={!!errors.social_linkedin}  />
-                      </Field>
-                      <Field label="فيسبوك"             error={errors.social_facebook} optional>
-                        <Input id="social_facebook"  value={form.social_facebook}  onChange={(v) => set('social_facebook', v)}  placeholder="facebook.com/..."   dir="ltr" hasError={!!errors.social_facebook}  />
-                      </Field>
-                      <Field label="تيك توك"            error={errors.social_tiktok} optional>
-                        <Input id="social_tiktok"    value={form.social_tiktok}    onChange={(v) => set('social_tiktok', v)}    placeholder="@username"          dir="ltr" hasError={!!errors.social_tiktok}    />
-                      </Field>
-                      <Field label="غيت هاب"            error={errors.social_github} optional>
-                        <Input id="social_github"    value={form.social_github}    onChange={(v) => set('social_github', v)}    placeholder="github.com/..."     dir="ltr" hasError={!!errors.social_github}    />
-                      </Field>
-                      <Field label="عدد المتابعين (تقريباً)" error={errors.followers_count} optional>
-                        <Input id="followers_count"  value={form.followers_count}  onChange={(v) => set('followers_count', v)}  placeholder="1000" type="number" dir="ltr" hasError={!!errors.followers_count}  min={0} />
+                    <div className="border-t border-slate-100 pt-4">
+                      <p className="text-sm font-black text-deepBlue">حساباتك على مواقع التواصل <OptionalBadge /></p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        اكتب اسم المستخدم (مثل <span dir="ltr">@username</span>) أو رابط الحساب، وسنحوّله تلقائياً إلى رابط كامل.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {SOCIAL_INPUTS.map(({ key, label, placeholder }) => (
+                        <Field key={key} name={key} label={label} error={errors[key]} optional>
+                          <Input
+                            id={key}
+                            value={form[key]}
+                            onChange={(v) => set(key, v)}
+                            onBlur={() => normalizeOnBlur(key)}
+                            placeholder={placeholder}
+                            dir="ltr"
+                            inputMode="url"
+                            autoComplete="off"
+                            hasError={!!errors[key]}
+                          />
+                        </Field>
+                      ))}
+                      <Field name="followers_count" label="عدد المتابعين (تقريباً)" error={errors.followers_count} optional>
+                        <Input id="followers_count"  value={form.followers_count}  onChange={(v) => set('followers_count', v)}  placeholder="1000" type="number" inputMode="numeric" dir="ltr" hasError={!!errors.followers_count}  min={0} />
                       </Field>
                     </div>
                   </>
@@ -1127,15 +1323,15 @@ export default function AmbassadorApply() {
 
                 {/* ── Step 4: Interests ─────────────────────────────── */}
                 {currentStep === 4 && (
-                  <Field label="اختر مجالات اهتمامك (واحد على الأقل)" error={errors.interests} required>
-                    <TagPicker options={ALL_INTERESTS} selected={form.interests} onChange={(v) => set('interests', v)} hasError={!!errors.interests} />
+                  <Field name="interests" label="اختر مجالات اهتمامك (واحد على الأقل)" error={errors.interests} required>
+                    <TagPicker id="interests" options={ALL_INTERESTS} selected={form.interests} onChange={(v) => set('interests', v)} hasError={!!errors.interests} />
                   </Field>
                 )}
 
                 {/* ── Step 5: Skills ────────────────────────────────── */}
                 {currentStep === 5 && (
-                  <Field label="اختر مهاراتك الرئيسية (واحدة على الأقل)" error={errors.skills} required>
-                    <TagPicker options={ALL_SKILLS} selected={form.skills} onChange={(v) => set('skills', v)} hasError={!!errors.skills} />
+                  <Field name="skills" label="اختر مهاراتك الرئيسية (واحدة على الأقل)" error={errors.skills} required>
+                    <TagPicker id="skills" options={ALL_SKILLS} selected={form.skills} onChange={(v) => set('skills', v)} hasError={!!errors.skills} />
                   </Field>
                 )}
 
@@ -1151,6 +1347,7 @@ export default function AmbassadorApply() {
 
                     {form.has_organized_events && (
                       <Field
+                        name="events_attendees_count"
                         label="تقريباً كم عدد الحضور في أكبر فعالية نظمتها؟"
                         error={errors.events_attendees_count}
                         required
@@ -1161,6 +1358,7 @@ export default function AmbassadorApply() {
                           onChange={(v) => set('events_attendees_count', v)}
                           placeholder="مثال: 100"
                           type="number"
+                          inputMode="numeric"
                           dir="ltr"
                           hasError={!!errors.events_attendees_count}
                           min={0}
@@ -1175,16 +1373,19 @@ export default function AmbassadorApply() {
                 {currentStep === 7 && (
                   <>
                     <Field
+                      name="weekly_hours_available"
                       label="كم ساعة أسبوعياً يمكنك تخصيصها للبرنامج؟"
                       error={errors.weekly_hours_available}
                       required
                       hint="رقم صحيح بين 1 و 168"
                     >
                       <Input
+                        hasHint
                         id="weekly_hours_available"
                         value={form.weekly_hours_available}
                         onChange={(v) => set('weekly_hours_available', v)}
                         type="number"
+                        inputMode="numeric"
                         placeholder="مثال: 5"
                         dir="ltr"
                         hasError={!!errors.weekly_hours_available}
@@ -1208,49 +1409,87 @@ export default function AmbassadorApply() {
 
                 {/* ── Step 8: Volunteer experience ──────────────────── */}
                 {currentStep === 8 && (
-                  <Field label="أنواع الخبرة التطوعية التي لديك" error={errors.volunteer_experience_types} optional>
-                    <TagPicker options={VOLUNTEER_TYPES} selected={form.volunteer_experience_types} onChange={(v) => set('volunteer_experience_types', v)} />
+                  <Field name="volunteer_experience_types" label="أنواع الخبرة التطوعية التي لديك" error={errors.volunteer_experience_types} optional>
+                    <TagPicker id="volunteer_experience_types" options={VOLUNTEER_TYPES} selected={form.volunteer_experience_types} onChange={(v) => set('volunteer_experience_types', v)} hasError={!!errors.volunteer_experience_types} />
                   </Field>
                 )}
 
                 {/* ── Step 9: Certifications ────────────────────────── */}
                 {currentStep === 9 && (
                   <>
-                    <Field label="الشهادات والدورات (اكتب كل شهادة في سطر)" error={errors.certifications} optional>
+                    <Field
+                      name="certifications"
+                      label="الشهادات والدورات (اكتب كل شهادة في سطر)"
+                      error={errors.certifications}
+                      optional
+                      hint="حتى 20 شهادة، وكل سطر 80 حرفاً كحد أقصى."
+                    >
                       <TextareaWithCounter
                         id="certifications"
                         value={form.certifications.join('\n')}
-                        onChange={(v) => set('certifications', v.split('\n').filter(Boolean))}
+                        onChange={(v) => set('certifications', v.split('\n'))}
                         placeholder={'Google Data Analytics Certificate\nAWS Cloud Practitioner\nScrum Fundamentals'}
                         rows={5}
+                        hasError={!!errors.certifications}
                         maxLength={2000}
                       />
                     </Field>
 
-                    <div>
-                      <p className="mb-2 flex items-center gap-2 text-sm font-black text-deepBlue">
+                    <div data-field="certificate_files" className="scroll-mt-28">
+                      <p id="certificate_files-label" className="mb-1 flex items-center gap-2 text-sm font-black text-deepBlue">
                         ملفات الشهادات <OptionalBadge />
                       </p>
+                      <p id="certificate_files-hint" className="mb-2 text-xs text-slate-500">
+                        PDF أو JPG أو PNG، حتى 10 ملفات، وكل ملف 5 ميغابايت كحد أقصى.
+                      </p>
                       <div
-                        onClick={() => {
-                          const input = document.createElement('input')
-                          input.type = 'file'
-                          input.multiple = true
-                          input.accept = 'image/*,.pdf'
-                          input.onchange = (e) => {
-                            const files = Array.from((e.target as HTMLInputElement).files ?? [])
-                            set('certificate_files', files)
+                        role="button"
+                        tabIndex={0}
+                        aria-labelledby="certificate_files-label"
+                        aria-describedby={errors.certificate_files ? 'certificate_files-hint certificate_files-error' : 'certificate_files-hint'}
+                        aria-invalid={errors.certificate_files ? 'true' : undefined}
+                        onClick={pickCertificateFiles}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            pickCertificateFiles()
                           }
-                          input.click()
                         }}
-                        className="cursor-pointer rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center transition hover:border-customBlue/50 hover:bg-customBlue/[0.03]"
+                        className={`cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition hover:border-customBlue/50 hover:bg-customBlue/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/40 ${
+                          errors.certificate_files ? 'border-red-400 bg-red-50/30' : 'border-slate-200 bg-slate-50'
+                        }`}
                       >
-                        <Upload className="mx-auto mb-2 text-slate-400" size={28} />
+                        <Upload className="mx-auto mb-2 text-slate-400" size={28} aria-hidden />
                         <p className="text-sm font-semibold text-slate-500">رفع ملفات الشهادات (يمكن اختيار أكثر من ملف)</p>
                         {form.certificate_files.length > 0 && (
                           <p className="mt-2 text-xs font-bold text-customBlue">{form.certificate_files.length} ملفات مختارة</p>
                         )}
                       </div>
+                      {form.certificate_files.length > 0 && (
+                        <div className="mt-2">
+                          <ul className="space-y-1 text-right text-xs text-slate-600">
+                            {form.certificate_files.map((f, i) => (
+                              <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2">
+                                <span className="min-w-0 truncate" dir="ltr">{f.name}</span>
+                                <span className="shrink-0 text-slate-400">{formatBytes(f.size)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <button
+                            type="button"
+                            onClick={() => set('certificate_files', [])}
+                            className="mt-1 min-h-[44px] text-xs font-bold text-slate-500 underline underline-offset-2 hover:text-red-600"
+                          >
+                            إزالة الملفات
+                          </button>
+                        </div>
+                      )}
+                      {errors.certificate_files && (
+                        <p id="certificate_files-error" className="mt-1.5 flex items-start gap-1 text-right text-[12px] font-bold text-red-600">
+                          <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden />
+                          <span>{errors.certificate_files}</span>
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
@@ -1258,24 +1497,31 @@ export default function AmbassadorApply() {
                 {/* ── Step 10: Documents ────────────────────────────── */}
                 {currentStep === 10 && (
                   <>
-                    <CvFileField required file={form.cv_file} onChange={(f) => set('cv_file', f)} error={errors.cv_file} />
+                    <div data-field="cv_file" className="scroll-mt-28">
+                      <CvFileField required file={form.cv_file} onChange={(f) => set('cv_file', f)} error={errors.cv_file} />
+                    </div>
                     <FileUploadZone
-                      label="بطاقة الطالب الجامعي"
+                      name="student_id_file"
+                      label="بطاقة الطالب الجامعي (اختياري)"
                       file={form.student_id_file}
                       onFile={(f) => set('student_id_file', f)}
-                      accept="image/*,.pdf"
-                      hint="صورة واضحة أو PDF اختياري"
+                      accept={DOCUMENT_ACCEPT}
+                      error={errors.student_id_file}
+                      hint="صورة واضحة (JPG أو PNG) أو ملف PDF، 5 ميغابايت كحد أقصى."
                     />
-                    <ImageUploadField
-                      kind="avatar"
-                      label="صورة شخصية رسمية (اختياري)"
-                      name="photo_file"
-                      file={form.photo_file}
-                      onFileChange={(f) => set('photo_file', f)}
-                      maxKb={AMBASSADOR_PHOTO_MAX_KB}
-                      error={errors.photo_file}
-                      previewClassName="max-w-[12rem]"
-                    />
+                    <div data-field="photo_file" className="scroll-mt-28">
+                      <ImageUploadField
+                        kind="avatar"
+                        label="صورة شخصية رسمية (اختياري)"
+                        name="photo_file"
+                        file={form.photo_file}
+                        onFileChange={(f) => set('photo_file', f)}
+                        maxKb={AMBASSADOR_PHOTO_MAX_KB}
+                        extensions={[...PHOTO_EXTENSIONS]}
+                        error={errors.photo_file}
+                        previewClassName="max-w-[12rem]"
+                      />
+                    </div>
                   </>
                 )}
 
@@ -1294,9 +1540,12 @@ export default function AmbassadorApply() {
                       <SummaryRow label="السيرة الذاتية"    value={form.cv_file?.name ?? '—'} />
                     </div>
 
+                    <div data-field="agree_terms" className="scroll-mt-28">
                     <div
                       role="checkbox"
                       aria-checked={form.agree_terms}
+                      aria-invalid={errors.agree_terms ? 'true' : undefined}
+                      aria-describedby={errors.agree_terms ? 'agree_terms-error' : undefined}
                       tabIndex={0}
                       onClick={() => set('agree_terms', !form.agree_terms)}
                       onKeyDown={(e) => {
@@ -1305,7 +1554,9 @@ export default function AmbassadorApply() {
                           set('agree_terms', !form.agree_terms)
                         }
                       }}
-                      className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 focus:outline-none focus:ring-2 focus:ring-customBlue/30"
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border bg-slate-50 px-4 py-4 focus:outline-none focus:ring-2 focus:ring-customBlue/30 ${
+                        errors.agree_terms ? 'border-red-400' : 'border-slate-200'
+                      }`}
                     >
                       <div
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition ${
@@ -1319,7 +1570,28 @@ export default function AmbassadorApply() {
                       </p>
                     </div>
                     {errors.agree_terms && (
-                      <p className="text-[12px] font-bold text-red-600" role="alert">{errors.agree_terms}</p>
+                      <p id="agree_terms-error" className="mt-1.5 text-[12px] font-bold text-red-600">{errors.agree_terms}</p>
+                    )}
+                    </div>
+
+                    {submitFailure && (
+                      <div
+                        data-field="submit_failure"
+                        role="alert"
+                        tabIndex={-1}
+                        className="scroll-mt-28 rounded-xl border border-red-200 bg-red-50 p-4 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                      >
+                        <p className="flex items-center gap-1.5 text-sm font-black text-red-700">
+                          <AlertCircle size={16} className="shrink-0" aria-hidden />
+                          لم يُرسل الطلب
+                        </p>
+                        <p className="mt-1 text-[13px] font-semibold leading-relaxed text-red-700">{submitFailure.message}</p>
+                        {cooldownSeconds > 0 && (
+                          <p className="mt-1 text-xs font-bold text-red-600" aria-live="polite">
+                            يمكنك الإرسال مجدداً بعد {formatWait(cooldownSeconds)}.
+                          </p>
+                        )}
+                      </div>
                     )}
                   </>
                 )}
@@ -1327,6 +1599,12 @@ export default function AmbassadorApply() {
               </div>
             </motion.div>
           </AnimatePresence>
+
+          {returnToReview && currentStep !== REVIEW_STEP && (
+            <p className="mt-4 rounded-xl bg-slate-100 px-3.5 py-2.5 text-right text-xs font-bold text-slate-600">
+              بعد التصحيح اضغط «التالي»: ننتقل بك إلى الخطأ التالي إن وُجد، ثم إلى «المراجعة والإرسال».
+            </p>
+          )}
 
           {/* ── Navigation buttons ──────────────────────────────────── */}
           <div className="mt-6 flex items-center justify-between gap-3">
@@ -1363,11 +1641,12 @@ export default function AmbassadorApply() {
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={submitting || cooldownSeconds > 0}
+                aria-busy={submitting || undefined}
                 className="inline-flex items-center gap-2 rounded-2xl bg-customOrange px-8 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:brightness-110 disabled:opacity-60"
               >
-                {submitting ? 'جارٍ الإرسال...' : 'إرسال الطلب'}
-                {!submitting && <ArrowLeft size={16} />}
+                {submitting ? 'جارٍ الإرسال...' : cooldownSeconds > 0 ? `أعد المحاولة بعد ${cooldownSeconds} ث` : 'إرسال الطلب'}
+                {!submitting && cooldownSeconds === 0 && <ArrowLeft size={16} />}
               </button>
             )}
           </div>
