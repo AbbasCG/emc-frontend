@@ -149,6 +149,34 @@ describe('AmbassadorApply: a failed send leads to the step and field', () => {
     expect(banner.closest('[role="alert"]')).toHaveTextContent('30 ثانية')
     expect(screen.getByRole('heading', { level: 3, name: STEP_LABEL[11] })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /أعد المحاولة بعد/ })).toBeDisabled()
+    // the banner carries the details: the toast is short-lived
+    expect(toastError).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ duration: 4000 }))
+  }, 30_000)
+
+  it('on a phone the toast goes to the bottom so it does not cover the summary', async () => {
+    const realMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as typeof window.matchMedia
+    try {
+      const user = await walkToReview()
+      submit.mockRejectedValueOnce(laravel(422, { errors: { city: ['The city field is required.'] } }))
+      await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+      await stepHeading(1)
+      expect(toastError).toHaveBeenLastCalledWith(
+        expect.stringContaining('«البيانات الشخصية»'),
+        { duration: 4000, position: 'bottom-center' },
+      )
+    } finally {
+      window.matchMedia = realMatchMedia
+    }
   }, 30_000)
 
   it('413 opens the documents step and focuses the summary at once (no wait for a missing field)', async () => {
