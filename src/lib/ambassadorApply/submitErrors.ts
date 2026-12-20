@@ -29,8 +29,16 @@ export type AmbassadorSubmitFailureKind =
   | 'forbidden'
   | 'unknown'
 
+/**
+ * What is known about the application itself: refused before it was saved (`not_sent`), maybe saved (`unknown`: a
+ * timeout, a dropped connection or a gateway error; resending is safe because the server detects a duplicate), or
+ * already received (`received`: the 409 that usually follows such a resend).
+ */
+export type AmbassadorDelivery = 'not_sent' | 'unknown' | 'received'
+
 export interface AmbassadorSubmitFailure {
   kind: AmbassadorSubmitFailureKind
+  delivery: AmbassadorDelivery
   /** HTTP status, or null when no answer came back. */
   status: number | null
   /** One sentence for the person: what happened and what to do next. */
@@ -190,6 +198,7 @@ function failure(
 ): AmbassadorSubmitFailure {
   return {
     kind,
+    delivery: 'not_sent',
     status,
     message,
     fieldErrors: {},
@@ -202,6 +211,7 @@ function failure(
 }
 
 const KEPT = 'بياناتك ما زالت محفوظة في الصفحة.'
+const SAFE_RESEND = 'إعادة الإرسال آمنة: إن كان طلبك قد وصل فسنخبرك بذلك ولن يُكرَّر.'
 
 /** The server's own Arabic sentence (newer backends send one for 429/413/5xx), or null for English, HTML or nothing. */
 function serverArabic(data: unknown): string | null {
@@ -236,11 +246,18 @@ export function classifyAmbassadorSubmitError(
     }
     if (isTimeout(error)) {
       const hint = heavyUpload ? ' إن كانت المرفقات كبيرة فصغّر حجمها.' : ''
-      return failure('timeout', null, `استغرق الإرسال وقتاً أطول من المعتاد، وقد يكون الاتصال بطيئاً. ${KEPT} تحقّق من الاتصال وأعد الإرسال.${hint}`)
+      return failure(
+        'timeout',
+        null,
+        `استغرق الإرسال وقتاً أطول من المعتاد، وربما لم يصل طلبك. تحقّق من الاتصال ثم أعد الإرسال؛ ${SAFE_RESEND} ${KEPT}${hint}`,
+        { delivery: 'unknown' },
+      )
     }
     const hint = heavyUpload ? ' إن تكرر ذلك فصغّر حجم الملفات المرفقة (قد يرفض الخادم الطلبات الكبيرة جداً).' : ''
 
-    return failure('network', null, `تعذّر الوصول إلى الخادم. تحقّق من اتصالك بالإنترنت ثم أعد الإرسال؛ ${KEPT}${hint}`)
+    return failure('network', null, `تعذّر الوصول إلى الخادم. تحقّق من اتصالك بالإنترنت ثم أعد الإرسال؛ ${SAFE_RESEND} ${KEPT}${hint}`, {
+      delivery: 'unknown',
+    })
   }
 
   const status = response.status
@@ -261,13 +278,14 @@ export function classifyAmbassadorSubmitError(
     const ref = data?.data?.reference_number
     const referenceNumber = typeof ref === 'string' && ref.trim() ? ref.trim() : null
 
+    // Usually the answer to a resend after a timeout or a gateway error: the application WAS received. Not an error.
     return failure(
       'conflict',
       status,
       referenceNumber
-        ? `لقد تم إرسال طلب سابق بهذا البريد الإلكتروني. رقم الطلب: ${referenceNumber}`
-        : 'لقد تم إرسال طلب سابق بهذا البريد الإلكتروني.',
-      { referenceNumber },
+        ? `طلبك وصلنا سابقًا بهذا البريد؛ تحقّق من بريدك. رقم الطلب: ${referenceNumber}`
+        : 'طلبك وصلنا سابقًا بهذا البريد؛ تحقّق من بريدك.',
+      { referenceNumber, delivery: 'received' },
     )
   }
 
@@ -330,6 +348,15 @@ export function classifyAmbassadorSubmitError(
   }
   if (status >= 500) {
     const own = serverArabic(data)
+    const code = (data as { code?: unknown } | undefined)?.code
+    // Only the application server itself (a JSON body with a `code`) can say the request was not saved. A 502/504 or a
+    // bare 5xx comes from a proxy in front of it: the application may well have been saved.
+    const uncertain = status === 502 || status === 504 || typeof code !== 'string'
+    if (uncertain) {
+      return failure('server', status, `حدث خلل مؤقت في الاتصال بالخادم، وربما لم يصل طلبك. أعد الإرسال بعد قليل؛ ${SAFE_RESEND} ${KEPT}`, {
+        delivery: 'unknown',
+      })
+    }
 
     return failure('server', status, own ? withKept(own) : `حدث خلل مؤقت في الخادم ولم يُحفظ طلبك. ${KEPT} أعد الإرسال بعد قليل.`)
   }

@@ -767,7 +767,9 @@ export default function AmbassadorApply() {
         setSubmitFailure(failure)
         focusAfterRender('submit_failure')
       }
-      toast.error(failure.message, { duration: 8000 })
+      // Already received (409) is not an error: a neutral notice.
+      if (failure.delivery === 'received') toast.message(failure.message, { duration: 8000 })
+      else toast.error(failure.message, { duration: 8000 })
     } finally {
       setSubmitting(false)
     }
@@ -1577,15 +1579,25 @@ export default function AmbassadorApply() {
                     {submitFailure && (
                       <div
                         data-field="submit_failure"
-                        role="alert"
+                        role={submitFailure.delivery === 'received' ? 'status' : 'alert'}
                         tabIndex={-1}
-                        className="scroll-mt-28 rounded-xl border border-red-200 bg-red-50 p-4 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                        className={`scroll-mt-28 rounded-xl border p-4 text-right focus:outline-none focus-visible:ring-2 ${
+                          submitFailure.delivery === 'received'
+                            ? 'border-sky-200 bg-sky-50 text-sky-900 focus-visible:ring-sky-300'
+                            : submitFailure.delivery === 'unknown'
+                            ? 'border-amber-200 bg-amber-50 text-amber-900 focus-visible:ring-amber-300'
+                            : 'border-red-200 bg-red-50 text-red-700 focus-visible:ring-red-300'
+                        }`}
                       >
-                        <p className="flex items-center gap-1.5 text-sm font-black text-red-700">
-                          <AlertCircle size={16} className="shrink-0" aria-hidden />
-                          لم يُرسل الطلب
+                        <p className="flex items-center gap-1.5 text-sm font-black">
+                          {submitFailure.delivery === 'received'
+                            ? <CheckCircle2 size={16} className="shrink-0" aria-hidden />
+                            : <AlertCircle size={16} className="shrink-0" aria-hidden />}
+                          {submitFailure.delivery === 'received'
+                            ? 'طلبك وصلنا سابقًا'
+                            : submitFailure.delivery === 'unknown' ? 'لم يكتمل الإرسال' : 'لم يُرسل الطلب'}
                         </p>
-                        <p className="mt-1 text-[13px] font-semibold leading-relaxed text-red-700">{submitFailure.message}</p>
+                        <p className="mt-1 text-[13px] font-semibold leading-relaxed">{submitFailure.message}</p>
                         {cooldownSeconds > 0 && (
                           <p className="mt-1 text-xs font-bold text-red-600" aria-live="polite">
                             يمكنك الإرسال مجدداً بعد {formatWait(cooldownSeconds)}.
