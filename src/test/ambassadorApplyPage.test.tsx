@@ -6,9 +6,10 @@ import { AxiosError, type AxiosResponseHeaders } from 'axios'
 import AmbassadorApply from '@/pages/AmbassadorApply'
 import { STEP_LABEL } from '@/lib/ambassadorApply/formModel'
 
-const { submit, toastError, LONG } = vi.hoisted(() => ({
+const { submit, toastError, toastMessage, LONG } = vi.hoisted(() => ({
   submit: vi.fn(),
   toastError: vi.fn(),
+  toastMessage: vi.fn(),
   LONG: 'أرغب في الانضمام إلى برنامج السفراء لأنني أؤمن بأهمية التحول الرقمي في جامعتي ومجتمعي.',
 }))
 
@@ -50,7 +51,7 @@ vi.mock('@/api/imageUploadSpecsApi', async () => {
 })
 
 vi.mock('@/lib/toast', () => ({
-  default: { error: (...a: unknown[]) => toastError(...a), success: vi.fn(), warning: vi.fn(), message: vi.fn() },
+  default: { error: (...a: unknown[]) => toastError(...a), success: vi.fn(), warning: vi.fn(), message: (...a: unknown[]) => toastMessage(...a) },
   errorToast: vi.fn(),
 }))
 vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
@@ -90,6 +91,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   submit.mockReset()
   toastError.mockReset()
+  toastMessage.mockReset()
 })
 
 describe('AmbassadorApply: a failed send leads to the step and field', () => {
@@ -155,13 +157,28 @@ describe('AmbassadorApply: a failed send leads to the step and field', () => {
     expect(screen.getByRole('alert', { name: /يرجى تصحيح/ })).toHaveTextContent('المرفقات:')
   }, 30_000)
 
+  it('409 (already received) is a neutral notice, not «لم يُرسل الطلب»', async () => {
+    const user = await walkToReview()
+    submit.mockRejectedValueOnce(laravel(409, { data: { reference_number: 'AMB-2026-0042' } }))
+
+    await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('طلبك وصلنا سابقًا')
+    expect(notice).toHaveTextContent('AMB-2026-0042')
+    expect(screen.queryByText('لم يُرسل الطلب')).not.toBeInTheDocument()
+    expect(toastMessage).toHaveBeenCalledWith(expect.stringContaining('تحقّق من بريدك'), expect.anything())
+    expect(toastError).not.toHaveBeenCalled()
+  }, 30_000)
+
   it('a network error keeps everything and says to check the connection', async () => {
     const user = await walkToReview()
     submit.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
 
     await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
 
-    const banner = await screen.findByText('لم يُرسل الطلب')
+    // it may have arrived: not «لم يُرسل», and resending is safe
+    const banner = await screen.findByText('لم يكتمل الإرسال')
     expect(banner.closest('[role="alert"]')).toHaveTextContent('اتصالك بالإنترنت')
     expect(screen.getByRole('button', { name: 'إرسال الطلب' })).toBeEnabled()
   }, 30_000)

@@ -120,10 +120,33 @@ describe('other answers', () => {
     expect(classifyAmbassadorSubmitError(new AxiosError('Network Error', 'ERR_NETWORK'), { online: false }).kind).toBe('offline')
   })
 
-  it('409 keeps the duplicate message with the reference number', () => {
+  it('409 means the application was received: a neutral notice with the reference number', () => {
     const failure = classifyAmbassadorSubmitError(response(409, { data: { reference_number: 'AMB-2026-0001' } }), { online: true })
     expect(failure.kind).toBe('conflict')
-    expect(failure.message).toBe('لقد تم إرسال طلب سابق بهذا البريد الإلكتروني. رقم الطلب: AMB-2026-0001')
+    expect(failure.delivery).toBe('received')
+    expect(failure.message).toBe('طلبك وصلنا سابقًا بهذا البريد؛ تحقّق من بريدك. رقم الطلب: AMB-2026-0001')
+    expect(classifyAmbassadorSubmitError(response(409, {}), { online: true }).message).toBe('طلبك وصلنا سابقًا بهذا البريد؛ تحقّق من بريدك.')
+  })
+
+  it('502/504, a bare 5xx and a timeout never claim the application was not saved; resending is safe', () => {
+    for (const error of [
+      response(502, '<html>Bad Gateway</html>'),
+      response(504, { code: 'server_error', message: 'خطأ' }),
+      response(500, { message: 'Server Error' }),
+      new AxiosError('timeout of 120000ms exceeded', 'ECONNABORTED'),
+    ]) {
+      const failure = classifyAmbassadorSubmitError(error, { online: true })
+      expect(failure.delivery).toBe('unknown')
+      expect(failure.message).not.toContain('لم يُحفظ')
+      expect(failure.message).toContain('ربما لم يصل')
+      expect(failure.message).toContain('آمنة')
+    }
+  })
+
+  it('a 5xx from the application itself (with a code) may say it was not saved', () => {
+    const failure = classifyAmbassadorSubmitError(response(500, { code: 'server_error' }), { online: true })
+    expect(failure.delivery).toBe('not_sent')
+    expect(failure.message).toContain('لم يُحفظ')
   })
 
   it('prefers the server\'s own Arabic message (new backend) and reads retry_after from the body', () => {
