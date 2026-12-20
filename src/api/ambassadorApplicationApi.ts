@@ -361,38 +361,64 @@ export async function submitAmbassadorApplication(
   const post = (extra: { _csrfRetried?: boolean } = {}) =>
     apiClient.post<{ success: boolean; data: AmbassadorSubmitResult }>('/ambassador-applications', fd, { ...config, ...extra })
 
-  const tokenAtSend = readToken()
+  const identityAtSend = readIdentity()
   let res
   try {
     res = await post()
   } catch (error) {
-    if (!shouldResendAfterCsrfMismatch(error, tokenAtSend)) throw error
-    // 419 (CSRF / session cookie out of date): the shared interceptor resends only anonymous requests, so a signed-in
+    if (!shouldResendAfterCsrfMismatch(error, identityAtSend)) throw error
+    // 419 (CSRF / session cookie out of date): the shared interceptor resends only anonymous requests, so a bearer-token
     // applicant would be told to «resend» into the same 419 forever. Fetch a fresh CSRF cookie and resend ONCE.
     await getSessionGate().reprime()
-    if (readToken() !== tokenAtSend) throw error // someone signed in or out meanwhile: never resend as another account
+    // someone signed in, out or as another account meanwhile (in this tab or another): never resend under another identity
+    if (!sameIdentity(readIdentity(), identityAtSend)) throw error
     res = await post({ _csrfRetried: true })
   }
   return (res.data as { data: AmbassadorSubmitResult }).data
 }
 
-function readToken(): string | null {
+/** Who a request goes out as, as far as this tab can tell: the bearer token, the cookie-session hint and the cached user id. */
+type SendIdentity = { token: string | null; sessionHint: string | null; userId: string | null }
+
+function readIdentity(): SendIdentity {
   try {
-    return localStorage.getItem('emc_token')
+    let userId: string | null = null
+    const rawUser = localStorage.getItem('emc_user')
+    if (rawUser) {
+      try {
+        const id = (JSON.parse(rawUser) as { id?: unknown } | null)?.id
+        userId = id === undefined || id === null ? null : String(id)
+      } catch {
+        userId = 'unparseable'
+      }
+    }
+
+    return { token: localStorage.getItem('emc_token'), sessionHint: localStorage.getItem('emc_session_hint'), userId }
   } catch {
-    return null
+    return { token: null, sessionHint: null, userId: null }
   }
 }
 
-/** A 419 not yet resent (by the interceptor or by us), outside an impersonation, with the same sign-in as when it was sent. */
-function shouldResendAfterCsrfMismatch(error: unknown, tokenAtSend: string | null): boolean {
+function sameIdentity(a: SendIdentity, b: SendIdentity): boolean {
+  return a.token === b.token && a.sessionHint === b.sessionHint && a.userId === b.userId
+}
+
+/**
+ * Resend a 419 once only when the request carried a bearer token (the identity is the token, not a cookie another tab may
+ * have changed), it was not resent yet (by the interceptor or by us), no impersonation is active, and token, session hint
+ * and user id are all unchanged since it was sent. With no bearer token (a guest, or cookie auth mode) the identity lives
+ * in the session cookie, which a sign-in/out in another tab changes unseen: no automatic resend (anonymous requests are
+ * already resent once by the interceptor); the page tells the person to refresh.
+ */
+function shouldResendAfterCsrfMismatch(error: unknown, atSend: SendIdentity): boolean {
   if (!axios.isAxiosError(error) || error.response?.status !== 419) return false
   if (error.config?._csrfRetried) return false
+  if (atSend.token === null) return false
   try {
     if (sessionStorage.getItem('emc_sa_impersonation_active') === '1') return false
   } catch { /* no sessionStorage: nothing to guard */ }
 
-  return readToken() === tokenAtSend
+  return sameIdentity(readIdentity(), atSend)
 }
 
 export async function saveAmbassadorDraft(

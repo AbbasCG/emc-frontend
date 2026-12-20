@@ -332,6 +332,18 @@ export function classifyAmbassadorSubmitError(
     // person finishes that step in another tab, then sends again from here with nothing lost.
     const code = (data as { code?: unknown } | undefined)?.code
     const own = serverArabic(data)
+    const rawMessage = (data as { message?: unknown } | undefined)?.message
+    const suspended = (typeof code === 'string' && /suspend/i.test(code))
+      || (typeof rawMessage === 'string' && rawMessage.toLowerCase().includes('suspended'))
+    if (suspended) {
+      // The session was cleared (but the page still shows the account): a resend from here would go out as an unlinked
+      // guest. No invitation to resend; support decides.
+      return failure(
+        'forbidden',
+        status,
+        `${own ?? 'حسابك موقوف، لذلك لا يمكن إرسال الطلب منه.'} تواصل مع فريق الدعم لمراجعة حالة الحساب؛ بياناتك ما زالت ظاهرة في هذه الصفحة إن احتجت نسخها.`,
+      )
+    }
     if (code === PASSWORD_CHANGE_REQUIRED_CODE) {
       return failure(
         'forbidden',
