@@ -149,7 +149,9 @@ apiClient.interceptors.response.use(
 
     // 401: restore impersonation backup if active, otherwise clear session.
     // `skipAuthRedirect`: a background call (source claims) whose 401 must not clear the session or leave the page.
-    if (status === 401 && !isAuthAttempt && !error.config?.skipAuthRedirect) {
+    // `stayOnPage`: a form that must never be left with unsent data (the ambassador application) handles 401/403 itself.
+    const stayOnPage = Boolean(error.config?.stayOnPage)
+    if (status === 401 && !isAuthAttempt && !error.config?.skipAuthRedirect && !stayOnPage) {
       const impersonating = sessionStorage.getItem(IMPERSONATION_ACTIVE_KEY) === '1'
       const originalToken = sessionStorage.getItem(IMPERSONATION_ORIGINAL_TOKEN_KEY)?.trim()
       const originalUser = sessionStorage.getItem(IMPERSONATION_ORIGINAL_USER_KEY)
@@ -185,7 +187,9 @@ apiClient.interceptors.response.use(
       // Only a signed-in session can be gated; an anonymous visitor sent to a protected page would bounce back to
       // /login and, if something kept answering 403, reload forever.
       const signedIn = Boolean(localStorage.getItem(TOKEN_KEY)) || localStorage.getItem(SESSION_HINT_KEY) === '1'
-      if (window.location.pathname === PASSWORD_CHANGE_PATH) {
+      if (stayOnPage) {
+        // the form explains it and stays: leaving now would lose everything the person typed
+      } else if (window.location.pathname === PASSWORD_CHANGE_PATH) {
         passwordGateRedirecting = false // already where the user belongs
       } else if (signedIn && !passwordGateRedirecting && gateRedirectAllowed()) {
         passwordGateRedirecting = true
@@ -201,7 +205,7 @@ apiClient.interceptors.response.use(
         (error.response?.data as { message?: string } | undefined)?.message ?? ''
       if (responseMsg === 'Account is suspended.' || responseMsg.toLowerCase().includes('suspended')) {
         clearAuthStorage()
-        if (!window.location.pathname.startsWith('/login')) {
+        if (!stayOnPage && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login?reason=suspended'
         }
         return Promise.reject(error)

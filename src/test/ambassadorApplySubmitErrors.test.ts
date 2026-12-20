@@ -147,6 +147,22 @@ describe('other answers', () => {
     expect(classifyAmbassadorSubmitError(response(500, { message: 'Server Error' }), { online: true }).message).toContain('خلل مؤقت')
   })
 
+  it('403: the server\'s Arabic reason, finish the account step in another tab, data kept', () => {
+    const gate = classifyAmbassadorSubmitError(
+      response(403, { code: 'PASSWORD_CHANGE_REQUIRED', message: 'يجب تغيير كلمة المرور قبل المتابعة.' }),
+      { online: true },
+    )
+    expect(gate.kind).toBe('forbidden')
+    expect(gate.goToStep).toBeNull()
+    expect(gate.message).toContain('يجب تغيير كلمة المرور قبل المتابعة.')
+    expect(gate.message).toContain('تبويب')
+    expect(gate.message).toContain('محفوظة')
+
+    const suspended = classifyAmbassadorSubmitError(response(403, { message: 'Account is suspended.' }), { online: true })
+    expect(suspended.message).not.toContain('suspended')
+    expect(suspended.message).toContain('تبويب آخر')
+  })
+
   it('a non-HTTP error is still explained', () => {
     expect(classifyAmbassadorSubmitError(new Error('boom')).message).toContain('محفوظة')
   })

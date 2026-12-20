@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { PASSWORD_CHANGE_REQUIRED_CODE } from '@/lib/passwordChangeGate'
 import {
   FILES_TOTAL_KEY,
   STEP_LABEL,
@@ -301,7 +302,23 @@ export function classifyAmbassadorSubmitError(
     return failure('session', status, `تعذّر التحقق من الجلسة. أعد الإرسال بعد لحظات؛ ${KEPT}`)
   }
   if (status === 403) {
-    return failure('forbidden', status, 'لا يمكن إرسال هذا الطلب من هذا الحساب. إن كان ذلك غير متوقع فتواصل معنا.')
+    // The page no longer leaves for the password-change or sign-in page (stayOnPage): it says what to do, and the
+    // person finishes that step in another tab, then sends again from here with nothing lost.
+    const code = (data as { code?: unknown } | undefined)?.code
+    const own = serverArabic(data)
+    if (code === PASSWORD_CHANGE_REQUIRED_CODE) {
+      return failure(
+        'forbidden',
+        status,
+        `${own ?? 'يجب تغيير كلمة المرور المؤقتة لحسابك أولاً.'} غيّرها في تبويب آخر (افتح المنصة في تبويب جديد)، ثم عد إلى هذه الصفحة وأعد الإرسال؛ ${KEPT}`,
+      )
+    }
+
+    return failure(
+      'forbidden',
+      status,
+      `${own ?? 'لا يمكن إرسال هذا الطلب من هذا الحساب الآن.'} إن كان المطلوب خطوة في حسابك فأكملها في تبويب آخر ثم أعد الإرسال من هنا؛ ${KEPT}`,
+    )
   }
   if (status >= 500) {
     const own = serverArabic(data)
