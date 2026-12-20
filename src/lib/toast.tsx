@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react'
-import _toast from 'react-hot-toast'
+import _toast, { type ToastPosition } from 'react-hot-toast'
 
 /* ── Internal helpers ──────────────────────────────────────────────── */
 
@@ -7,6 +7,8 @@ type Opts = {
   id?: string
   duration?: number
   description?: string
+  /** Where this one toast appears (default: the Toaster's position), e.g. away from an inline error summary on a phone. */
+  position?: ToastPosition
 }
 
 function render(message: string, description?: string): string | ReactElement {
@@ -28,18 +30,21 @@ const toast = {
     _toast.success(render(message, opts?.description), {
       id: opts?.id,
       duration: opts?.duration,
+      position: opts?.position,
     }),
 
   error: (message: string, opts?: Opts) =>
     _toast.error(render(message, opts?.description), {
       id: opts?.id,
       duration: opts?.duration,
+      position: opts?.position,
     }),
 
   warning: (message: string, opts?: Opts) =>
     _toast(render(message, opts?.description), {
       id: opts?.id,
       duration: opts?.duration,
+      position: opts?.position,
       icon: '⚠️',
       style: { borderRight: '4px solid #F28C00' },
     }),
@@ -48,6 +53,7 @@ const toast = {
     _toast(render(message, opts?.description), {
       id: opts?.id,
       duration: opts?.duration,
+      position: opts?.position,
       icon: 'ℹ️',
       style: { borderRight: '4px solid #0077B6' },
     }),

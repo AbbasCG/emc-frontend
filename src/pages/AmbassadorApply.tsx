@@ -599,6 +599,12 @@ function ErrorSummary({
   )
 }
 
+/** Toasts that come with an inline summary or banner: shorter, and at the bottom on a phone so they do not cover it. */
+function inlineToastOptions(): { duration: number; position?: 'bottom-center' } {
+  const narrow = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches
+  return narrow ? { duration: 4000, position: 'bottom-center' } : { duration: 4000 }
+}
+
 /** Errors without the ones shown on `step`. */
 function withoutStep(errors: AmbassadorFieldErrors, step: number): AmbassadorFieldErrors {
   return Object.fromEntries(Object.entries(errors).filter(([key, msg]) => msg && stepOfField(key) !== step))
@@ -757,7 +763,7 @@ export default function AmbassadorApply() {
       const first = stepsWithErrors(clientErrors)[0] ?? REVIEW_STEP
       if (first !== REVIEW_STEP) setReturnToReview(true)
       openStepWithErrors(clientErrors, first)
-      toast.error(describeFieldErrors(clientErrors), { duration: 8000 })
+      toast.error(describeFieldErrors(clientErrors), inlineToastOptions())
       return
     }
 
@@ -786,9 +792,9 @@ export default function AmbassadorApply() {
         setSubmitFailure(failure)
         focusAfterRender('submit_failure')
       }
-      // Already received (409) is not an error: a neutral notice.
-      if (failure.delivery === 'received') toast.message(failure.message, { duration: 8000 })
-      else toast.error(failure.message, { duration: 8000 })
+      // The banner or the summary carries the details; the toast only points at them.
+      if (failure.delivery === 'received') toast.message(failure.message, inlineToastOptions())
+      else toast.error(failure.message, inlineToastOptions())
     } finally {
       setSubmitting(false)
     }
@@ -919,7 +925,7 @@ export default function AmbassadorApply() {
                     if (Object.keys(stepErrs).length > 0) {
                       setCompletedSteps((prev) => new Set([...prev, ...passed]))
                       openStepWithErrors({ ...withoutStep(errors, i), ...stepErrs }, i)
-                      toast.error(`يرجى إكمال خطوة «${STEP_LABEL[i]}» بشكل صحيح قبل الانتقال إلى هذه الخطوة.`)
+                      toast.error(`يرجى إكمال خطوة «${STEP_LABEL[i]}» بشكل صحيح قبل الانتقال إلى هذه الخطوة.`, inlineToastOptions())
                       return
                     }
                     passed.push(i)
