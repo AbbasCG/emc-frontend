@@ -83,10 +83,13 @@ describe('validateAmbassadorStep mirrors the server rules', () => {
     expect(validateAmbassadorStep(1, validForm({ mobile_phone: '+12345' }), NOW).mobile_phone).toBe(MESSAGES.phone_invalid)
   })
 
-  it('step 1: name letters only (any alphabet), at least 2', () => {
+  it('step 1: name letters and marks only (any alphabet), at least 2', () => {
     expect(validateAmbassadorStep(1, validForm({ full_name: "O'Neil-Smith Jr." }), NOW).full_name).toBeUndefined()
     expect(validateAmbassadorStep(1, validForm({ full_name: 'سارة 2' }), NOW).full_name).toBe(MESSAGES.full_name_format)
-    expect(validateAmbassadorStep(1, validForm({ full_name: 'مُحَمَّد' }), NOW).full_name).toBe(MESSAGES.full_name_format)
+    // Arabic marks (shadda, harakat) are accepted, as on the server
+    expect(validateAmbassadorStep(1, validForm({ full_name: 'محمّد عليّ' }), NOW).full_name).toBeUndefined()
+    expect(validateAmbassadorStep(1, validForm({ full_name: 'مُحَمَّد' }), NOW).full_name).toBeUndefined()
+    expect(validateAmbassadorStep(1, validForm({ full_name: 'سارة@' }), NOW).full_name).toBe(MESSAGES.full_name_format)
     expect(validateAmbassadorStep(1, validForm({ full_name: 'س' }), NOW).full_name).toBe(MESSAGES.full_name_short)
   })
 
