@@ -39,9 +39,9 @@ describe('normalizeSocial', () => {
   it('turns a handle (with or without @) into the platform profile address', () => {
     expect(normalizeSocial('social_instagram', '@john.doe')).toBe('https://instagram.com/john.doe')
     expect(normalizeSocial('social_instagram', 'john_doe')).toBe('https://instagram.com/john_doe')
-    expect(normalizeSocial('social_tiktok', '@dancer')).toBe('https://www.tiktok.com/@dancer')
-    expect(normalizeSocial('social_linkedin', 'jane-doe')).toBe('https://www.linkedin.com/in/jane-doe')
-    expect(normalizeSocial('social_facebook', '@page.name')).toBe('https://www.facebook.com/page.name')
+    expect(normalizeSocial('social_tiktok', '@dancer')).toBe('https://tiktok.com/@dancer')
+    expect(normalizeSocial('social_linkedin', 'jane-doe')).toBe('https://linkedin.com/in/jane-doe')
+    expect(normalizeSocial('social_facebook', '@page.name')).toBe('https://facebook.com/page.name')
     expect(normalizeSocial('social_github', 'octocat')).toBe('https://github.com/octocat')
   })
 
@@ -60,6 +60,25 @@ describe('normalizeSocial', () => {
 
   it('leaves something that is neither a handle nor an address for the check to report', () => {
     expect(normalizeSocial('social_instagram', 'أحمد علي')).toBe('أحمد علي')
+    expect(normalizeSocial('social_instagram', '-')).toBe('-')
+    expect(normalizeSocial('social_instagram', '._')).toBe('._')
+  })
+
+  it('never turns a «none» placeholder into a profile link', () => {
+    for (const word of ['none', 'No', 'NOPE', 'nil', 'null', 'na', 'NaN', 'nothing', 'empty', 'non', 'x', 'xx', 'XXX', '@none']) {
+      expect(normalizeSocial('social_github', word)).toBe(word)
+    }
+  })
+
+  it('adds https:// only when the host part has a dot', () => {
+    expect(normalizeSocial('social_linkedin', 'linkedin/in/jane')).toBe('linkedin/in/jane')
+    expect(normalizeSocial('social_instagram', 'm.instagram.com')).toBe('https://m.instagram.com')
+  })
+
+  it('strips the invisible marks a paste leaves (U+061C, U+200B-U+200D, U+2060)', () => {
+    expect(normalizeSocial('social_instagram', '\u200B@sara\u2060')).toBe('https://instagram.com/sara')
+    expect(normalizePhone('\u061C+967\u200C781681290\u200D')).toBe('+967781681290')
+    expect(normalizeWebsite('\u200Bexample.com')).toBe('https://example.com')
   })
 })
 
@@ -77,7 +96,7 @@ describe('normalizeAmbassadorForm', () => {
     const out = normalizeAmbassadorForm({
       ...defaultAmbassadorForm,
       full_name: '  سارة   محمد ',
-      email: ' sara@example.com ',
+      email: ' \u200Bsara@example.com\u2060 ',
       mobile_phone: '+967 781 681 290',
       social_instagram: '@sara',
       weekly_hours_available: ' ١٠ ',
