@@ -45,8 +45,9 @@ export const DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,
 
 const PHONE_PATTERN = /^\+?[0-9]{7,15}$/
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
-// The server's `regex:/^[\p{L}\s\-\.\']+$/u`: letters (any alphabet), spaces, hyphen, dot, apostrophe.
-const NAME_PATTERN = /^[\p{L}\s\-.']+$/u
+// The server's `regex:/^[\p{L}\p{M}\s\-\.\']+$/u`: letters (any alphabet), marks (Arabic shadda and harakat, as in
+// «محمّد»), spaces, hyphen, dot, apostrophe.
+const NAME_PATTERN = /^[\p{L}\p{M}\s\-.']+$/u
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DIGITS_ONLY = /^\d+$/
 
@@ -55,7 +56,7 @@ export const MESSAGES = {
   full_name_required: 'الاسم الكامل مطلوب.',
   full_name_short: 'الاسم قصير جداً (حرفان على الأقل).',
   full_name_long: `الاسم أطول من المسموح (${LIMITS.fullNameMax} حرف كحد أقصى).`,
-  full_name_format: 'الاسم يقبل الحروف والمسافات فقط، بدون أرقام أو رموز أو تشكيل.',
+  full_name_format: 'الاسم يقبل الحروف والمسافات فقط، بدون أرقام أو رموز.',
   email_required: 'البريد الإلكتروني مطلوب.',
   email_invalid: 'البريد الإلكتروني غير صحيح. اكتبه بالشكل name@example.com.',
   phone_required: 'رقم الهاتف مطلوب.',
