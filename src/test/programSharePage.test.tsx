@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -94,6 +94,22 @@ function renderAt(path: string) {
   )
 }
 
+/**
+ * The fixtures are dated 2026-12-20 (the first meeting 20:00Z, the join opening 19:50Z) and the page reads the real clock (an «ended»
+ * program, a «wait» that turns into «join»): «now» is pinned before them so each test means the same on any day. Only `Date` is faked;
+ * timers stay real. «the share page after review» is left on the real clock: its fixtures are relative to `Date.now()`.
+ */
+const FIXTURE_NOW = new Date('2026-12-20T19:00:00Z')
+function pinFixtureClock() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(FIXTURE_NOW)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+}
+
 const failed = (status: number, data: unknown) => Object.assign(new Error('failed'), { response: { status, data } })
 
 beforeEach(() => {
@@ -105,6 +121,8 @@ beforeEach(() => {
 })
 
 describe('/programs/:slug — the program and its time', () => {
+  pinFixtureClock()
+
   it('shows the program, the kind badge, the cover and the meeting in the viewer zone first, Amsterdam as a reference', async () => {
     get.mockResolvedValueOnce(payload({ occurrences: [occ('AB12CD', 1, '2026-12-20T22:30:00Z', '2026-12-21T00:30:00Z')] }))
     renderAt('/programs/ws-1')
@@ -192,6 +210,8 @@ describe('/programs/:slug — the program and its time', () => {
 })
 
 describe('the one primary action', () => {
+  pinFixtureClock()
+
   it('login → «سجّل الدخول للتسجيل», returning to this exact path (query kept)', async () => {
     get.mockResolvedValueOnce(payload({ viewer: { authenticated: false, timezone: null, registration_status: null }, action: { type: 'login' } }))
     renderAt('/programs/ws-1?ref=mail')
@@ -268,6 +288,8 @@ describe('the one primary action', () => {
 })
 
 describe('an ended or cancelled program keeps its page', () => {
+  pinFixtureClock()
+
   const PAST = occ('OLD111', 1, '2020-03-01T17:00:00Z', '2020-03-01T18:30:00Z')
 
   it('ended: the details (title, price, meeting time) stay, the join is closed and the notice says «انتهى»; never the 404 text', async () => {
@@ -307,6 +329,8 @@ describe('an ended or cancelled program keeps its page', () => {
 })
 
 describe('join', () => {
+  pinFixtureClock()
+
   function fakeTab() {
     return { closed: false, opener: {} as unknown, location: { href: 'about:blank' }, close: vi.fn() }
   }
@@ -435,6 +459,8 @@ describe('join', () => {
 })
 
 describe('a course', () => {
+  pinFixtureClock()
+
   const COURSE_OCCS = [
     occ('AAA111', 1, '2026-12-20T20:00:00Z', '2026-12-20T21:00:00Z'),
     occ('BBB222', 2, '2026-12-27T20:00:00Z', '2026-12-27T21:00:00Z', { status: 'cancelled' }),
@@ -551,6 +577,8 @@ describe('the share page after review', () => {
 })
 
 describe('the program-level button follows the meeting the SERVER named', () => {
+  pinFixtureClock()
+
   const OCCS = [
     occ('AAA111', 1, '2026-12-20T20:00:00Z', '2026-12-20T21:00:00Z'),
     occ('CCC333', 3, '2027-01-03T20:00:00Z', '2027-01-03T21:00:00Z'),

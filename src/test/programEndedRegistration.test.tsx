@@ -356,11 +356,15 @@ describe('per-kind ended wording for an enrolled learner (the visitor keeps the 
 
 describe('/checkout of an ended program: no way to pay', () => {
   beforeEach(() => {
+    // the coming program runs 01/02 → 01/03/2027 and «ended» is read against the real clock: «now» is pinned (Date only, timers stay real)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T21:00:00Z'))
     auth.value = { isAuthenticated: true, user: { id: 5, name: 'سارة', role: 'student' }, isLoading: false }
   })
   afterEach(() => {
     auth.value = { isAuthenticated: false, user: null, isLoading: false }
     mockFetchCourseBySlug.mockReset()
+    vi.useRealTimers()
   })
 
   const renderCheckout = () =>
