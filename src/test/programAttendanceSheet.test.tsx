@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -110,6 +110,20 @@ const radioOf = (id: number, name: 'حاضر' | 'غائب') => within(card(id)).
 const failure = (status: number, data: Raw) => Object.assign(new Error('refused'), { response: { status, data } })
 
 beforeEach(() => vi.clearAllMocks())
+
+/**
+ * The fixtures are dated 2026-12-20 (the meeting 17:30Z → 19:00Z) and the sheet reads the real clock (`meetingClock`): «now» is pinned
+ * half an hour before the start, so «upcoming» / «live» mean what each test says on any day. Only `Date` is faked; timers stay real
+ * (waitFor, the debounced search), and the tests that move the clock themselves fake their own timers on top.
+ */
+const FIXTURE_NOW = new Date('2026-12-20T17:00:00Z')
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(FIXTURE_NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('normalizeAttendanceSheet: round-4 fields', () => {
   it('reads mode, kind, permissions, meeting state, sheet confirmation, row state / join / source and the new summary', () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EvaluationControlCard from '@/components/programs/details/EvaluationControlCard'
@@ -221,6 +221,16 @@ describe('evaluation control: actions', () => {
 })
 
 describe('evaluation control: validity editor', () => {
+  // «in the future» is checked against the real clock: «now» is pinned inside the fixture week (first opened 01/12, ends 08/12), so the
+  // custom ends of 2027 stay in the future on any day. Only `Date` is faked; timers stay real.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-06T00:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('offers the four choices with the note, and sends a preset as {mode} only', async () => {
     await mount(control())
     await userEvent.click(screen.getByTestId('action-validity'))
