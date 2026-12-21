@@ -238,13 +238,15 @@ describe('the one primary action', () => {
     post.mockResolvedValueOnce({ data: { message: 'أرسلنا رابطًا جديدًا.' } })
     renderAt('/programs/ws-1?ref=mail')
 
-    const box = await screen.findByTestId('action-verify-email')
+    // under a loaded CI run (the coverage pass) the page and the resend answer can take longer than the 1 s default
+    const box = await screen.findByTestId('action-verify-email', {}, { timeout: 5000 })
     expect(box).toHaveTextContent('وثّق بريدك الإلكتروني')
-    expect(JSON.parse(sessionStorage.getItem(AFTER_VERIFY_KEY) ?? '{}').path).toBe('/programs/ws-1?ref=mail')
+    // remembered by an effect after the render: wait for it instead of reading it in the same tick
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(AFTER_VERIFY_KEY) ?? '{}').path).toBe('/programs/ws-1?ref=mail'), { timeout: 5000 })
 
     await userEvent.click(screen.getByTestId('action-resend-verification'))
     expect(post).toHaveBeenCalledWith('/auth/email/resend', {}, expect.anything())
-    expect(await screen.findByTestId('resend-message')).toHaveTextContent('أرسلنا رابطًا جديدًا.')
+    expect(await screen.findByTestId('resend-message', {}, { timeout: 5000 })).toHaveTextContent('أرسلنا رابطًا جديدًا.')
   })
 
   it('pay → «أكمل الدفع» with the payload href when it is internal; an off-site href is ignored', async () => {
