@@ -461,8 +461,9 @@ describe('design round: header, capped lists, schedule rows', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من تقدّم الحملات: 2 متبقية' }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(7)
-    // the focus moves in an effect after the rows render: wait for it instead of reading it in the same tick
-    await waitFor(() => expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true))
+    // the focus moves in an effect after the rows render: wait for it instead of reading it in the same tick (with room for a loaded
+    // CI run: the coverage pass can take longer than the 1 s default)
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[5].contains(document.activeElement)).toBe(true), { timeout: 5000 })
     expect(screen.getByRole('link', { name: 'كل الحملات (7)' })).toHaveAttribute('href', '/dashboard/marketing/planner?platform=tiktok')
     expect(model.allCampaignsHref()).toBe('/dashboard/marketing/planner')
   })

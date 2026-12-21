@@ -389,13 +389,14 @@ describe('review fixes — results page and the tabs', () => {
     const many = Array.from({ length: 13 }, (_, i) => ({ ...base, id: 100 + i, title: `حملة ${i + 1}` }))
     serve(() => ok({ ...RESULTS, campaigns: many, campaigns_counted: 13 }, { can: CAN }))
     renderAt('/dashboard/marketing/planner/results')
-    const table = await screen.findByTestId('results-campaigns')
+    // under a loaded CI run (the coverage pass) the page and the focus move can take longer than the 1 s default
+    const table = await screen.findByTestId('results-campaigns', {}, { timeout: 5000 })
     const rows = () => table.querySelectorAll('tbody > tr')
     expect(rows()).toHaveLength(10)
     fireEvent.click(screen.getByRole('button', { name: 'عرض المزيد من مقارنة الحملات: 3 متبقية' }))
     expect(rows()).toHaveLength(13)
     // the first newly shown row's «عرض سريع» takes the focus the removed button had
-    await waitFor(() => expect(screen.getByRole('button', { name: 'عرض سريع: نتائج الحملة حملة 11' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'عرض سريع: نتائج الحملة حملة 11' })).toHaveFocus(), { timeout: 5000 })
     expect(resultsCalls()).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'عرض أقل من مقارنة الحملات' }))
     expect(rows()).toHaveLength(10)

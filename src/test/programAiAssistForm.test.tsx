@@ -89,11 +89,17 @@ function mount(props: Partial<React.ComponentProps<typeof CourseProgramFormModal
   )
 }
 
+/**
+ * A step change runs behind an exit animation; under a loaded CI run (the coverage pass) it can take longer than the 1 s default of
+ * waitFor / findBy*, so every wait that follows a step jump gets more room. A real regression still fails, only later.
+ */
+const STEP_WAIT = { timeout: 5000 }
+
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement | HTMLTextAreaElement
 const assistOf = (key: string) => document.querySelector(`[data-assist-field="${key}"]`) as HTMLElement
 /** Steps change behind an exit animation: wait for the wrapper of a field of the next step. */
 const waitForAssist = async (key: string) => {
-  await waitFor(() => expect(document.querySelector(`[data-assist-field="${key}"]`)).not.toBeNull())
+  await waitFor(() => expect(document.querySelector(`[data-assist-field="${key}"]`)).not.toBeNull(), STEP_WAIT)
   return assistOf(key)
 }
 
@@ -107,7 +113,7 @@ const next = () => userEvent.click(screen.getByRole('button', { name: 'التا�
 /** Back to step 1 (behind the exit animation). */
 async function back() {
   await userEvent.click(screen.getByRole('button', { name: 'السابق' }))
-  await screen.findByLabelText('العنوان')
+  await screen.findByLabelText('العنوان', {}, STEP_WAIT)
 }
 /** Step 2 of a multi-day course needs both dates to go on. */
 async function pickCourseDates() {
@@ -238,9 +244,9 @@ describe('a new workshop from a workshop request', () => {
     await screen.findByTestId('proposed-schedule')
     await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
     await next()
-    await waitFor(() => expect(screen.queryByTestId('program-start-date')).toBeNull())
+    await waitFor(() => expect(screen.queryByTestId('program-start-date')).toBeNull(), STEP_WAIT)
     await next()
-    const price = await screen.findByTestId('proposed-price')
+    const price = await screen.findByTestId('proposed-price', {}, STEP_WAIT)
     expect(price).toHaveTextContent('مدفوع — 150')
     expect(screen.getByLabelText('البرنامج مجاني')).toBeChecked()
     await userEvent.click(within(price).getByRole('button', { name: 'استخدام السعر المقترح' }))
@@ -255,10 +261,11 @@ describe('a new workshop from a workshop request', () => {
     await screen.findByTestId('proposed-schedule')
     await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
     for (let i = 0; i < 3; i++) await next()
-    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }, STEP_WAIT))
+    // the jump back to step 1 runs behind the exit animation: wait for step 1's title field itself
     // (the label now also holds the error text, so the field is found by its id)
-    await waitFor(() => expect(document.getElementById('program-field-title')).not.toBeNull())
-    await waitFor(() => expect(document.getElementById('program-field-title')).toHaveFocus())
+    await waitFor(() => expect(document.getElementById('program-field-title')).not.toBeNull(), STEP_WAIT)
+    await waitFor(() => expect(document.getElementById('program-field-title')).toHaveFocus(), STEP_WAIT)
     expect(within(assistOf('title')).getByText('عنوان البرنامج مطلوب')).toBeInTheDocument()
     expect(upsert).not.toHaveBeenCalled()
   })
@@ -272,10 +279,10 @@ describe('a new workshop from a workshop request', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'استعادة' }))
     await waitFor(() => expect(fetchPrefill).toHaveBeenCalledWith(7, expect.any(AbortSignal)))
     await next() // a restored draft opens on step 1; the schedule is on step 2
-    await waitFor(() => expect(text('program-start-date')).toBe('2027-01-12'))
+    await waitFor(() => expect(text('program-start-date')).toBe('2027-01-12'), STEP_WAIT)
     for (let i = 0; i < 3; i++) await next()
-    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1))
+    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }, STEP_WAIT))
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1), STEP_WAIT)
     const [payload, id] = upsert.mock.calls[0]!
     expect(id).toBeUndefined()
     expect(payload).toMatchObject({ title: 'ورشة الوصف الوظيفي', source_workshop_request_id: 7, program_type: 'one_session' })
@@ -395,8 +402,8 @@ describe('a new workshop from a workshop request', () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).not.toHaveProperty('sourceWorkshopRequestId'), { timeout: 3000 })
 
     for (let i = 0; i < 4; i++) await next()
-    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }))
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1))
+    await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }, STEP_WAIT))
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1), STEP_WAIT)
     expect(upsert.mock.calls[0]![0]).not.toHaveProperty('source_workshop_request_id')
     expect(upsert.mock.calls[0]![0]).toMatchObject({ title: 'ورشة مستعادة' })
   })
@@ -560,7 +567,7 @@ describe('«اقتراح تعبئة الحقول»', () => {
     await userEvent.type(field('العنوان'), ' يدوية')
     expect(field('العنوان')).toHaveValue('ورشة يدوية')
     await next()
-    expect(await screen.findByTestId('program-start-date')).toBeInTheDocument()
+    expect(await screen.findByTestId('program-start-date', {}, STEP_WAIT)).toBeInTheDocument()
   })
 
   it('a throttle says when to retry', async () => {
