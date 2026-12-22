@@ -39,13 +39,33 @@ export function specializationChip(row: { title?: string | null; specialization?
   return text
 }
 
-type Counted = { courses_count?: number | null; workshops_count?: number | null; learning_paths_count?: number | null }
+type Counted = {
+  courses_count?: number | null
+  workshops_count?: number | null
+  learning_paths_count?: number | null
+  is_english_instructor?: boolean | null
+  courses?: { kind?: string | null; public_section?: string | null }[] | null
+}
 
 const n = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
 
-/** Courses (/courses), workshops (/workshops) and learning paths of a public row; missing fields count as 0. */
-export function deliveredCounts(row: Counted): { courses: number; workshops: number; paths: number } {
-  return { courses: n(row.courses_count), workshops: n(row.workshops_count), paths: n(row.learning_paths_count) }
+/**
+ * Whether a public row has the CURRENT shape, where `courses_count` excludes the workshops and `workshops_count` / `kind` follow the
+ * /workshops rule: it carries `is_english_instructor`, or its programs carry `kind` / `public_section`. An older server counted the
+ * workshops inside `courses_count`, so its numbers are read as one programs total.
+ */
+export function hasSplitCounts(row: Counted): boolean {
+  return 'is_english_instructor' in row || (row.courses ?? []).some((c) => c.kind != null || c.public_section != null)
+}
+
+/**
+ * Courses (/courses), workshops (/workshops) and learning paths of a public row; missing fields count as 0. On an older server
+ * (`split: false`) `courses` is the programs total and `workshops` is 0, so nothing is counted twice.
+ */
+export function deliveredCounts(row: Counted): { split: boolean; courses: number; workshops: number; paths: number } {
+  const split = hasSplitCounts(row)
+
+  return { split, courses: n(row.courses_count), workshops: split ? n(row.workshops_count) : 0, paths: n(row.learning_paths_count) }
 }
 
 /** A program of the detail page: 'workshop' by its `kind`, else by its `public_section`, else a course. */

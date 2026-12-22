@@ -87,12 +87,33 @@ describe('instructor detail', () => {
   it('sends the CTA to /courses and counts from the lists when the server sends no counts', async () => {
     fetchOne.mockResolvedValue({
       ...base,
-      courses: [{ id: 10, slug: 'ielts-prep', title: 'IELTS Prep' }],
+      is_english_instructor: false,
+      courses: [{ id: 10, slug: 'ielts-prep', title: 'IELTS Prep', kind: 'course' }],
     })
     mount()
     await screen.findByRole('heading', { level: 1, name: 'John English' })
     expect(screen.getByTestId('tile-courses')).toHaveTextContent('1')
     expect(within(screen.getByTestId('programs-workshop')).getByText('لا توجد ورش منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
     expect(screen.getByTestId('instructor-cta')).toHaveAttribute('href', '/courses')
+  })
+
+  it('an older server (no kind, no flag): one «البرامج» list and no separate workshops count', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      // the old courses_count included the workshops
+      courses_count: 3,
+      workshops_count: 2,
+      courses: [
+        { id: 10, slug: 'ielts-prep', title: 'IELTS Prep' },
+        { id: 11, slug: 'speaking-night', title: 'Speaking Night' },
+      ],
+    })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('3')
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('برنامج')
+    expect(screen.queryByTestId('tile-workshops')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('programs-program')).getByRole('link', { name: /Speaking Night/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('programs-workshop')).not.toBeInTheDocument()
   })
 })
