@@ -20,6 +20,7 @@ vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
 
 const fetchAll = vi.mocked(api.fetchAllInstructors)
 
+const dir = (rows: InstructorPublic[], partial = false) => ({ rows, partial })
 const ins = (over: Partial<InstructorPublic>): InstructorPublic => ({ id: 1, name: 'مدرب', slug: 'trainer', ...over })
 
 const ROWS: InstructorPublic[] = [
@@ -49,7 +50,7 @@ const card = (name: string) => screen.getByText(name).closest('[data-testid="ins
 
 beforeEach(() => {
   fetchAll.mockReset()
-  fetchAll.mockResolvedValue(ROWS)
+  fetchAll.mockResolvedValue(dir(ROWS))
 })
 
 describe('/instructors tracks', () => {
@@ -88,7 +89,7 @@ describe('/instructors tracks', () => {
   })
 
   it('opens on ?track=english and shows a per-track empty state', async () => {
-    fetchAll.mockResolvedValue(ROWS.filter((r) => !r.is_english_instructor))
+    fetchAll.mockResolvedValue(dir(ROWS.filter((r) => !r.is_english_instructor)))
     mount('/instructors?track=english')
     expect(await screen.findByTestId('instructors-empty')).toHaveTextContent('لا يوجد مدربون في المعهد الإنجليزي حالياً')
     expect(screen.getByRole('button', { name: 'عرض باقي المدربين' })).toBeInTheDocument()
@@ -139,12 +140,22 @@ describe('/instructors cards', () => {
   })
 
   it('builds the facts row from loaded data and hides zero tiles', async () => {
-    fetchAll.mockResolvedValue([ROWS[2], ROWS[3]]) // no courses, no English instructors
+    fetchAll.mockResolvedValue(dir([ROWS[2], ROWS[3]])) // no courses, no English instructors
     mount()
     expect(await screen.findByTestId('fact-instructors')).toHaveTextContent('2')
     expect(screen.getByTestId('fact-workshops')).toHaveTextContent('4')
     expect(screen.queryByTestId('fact-courses')).not.toBeInTheDocument()
     expect(screen.queryByTestId('fact-english')).not.toBeInTheDocument()
+  })
+})
+
+describe('/instructors partial directory', () => {
+  it('shows the rows read, a soft notice and no totals', async () => {
+    fetchAll.mockResolvedValue(dir(ROWS.slice(0, 2), true))
+    mount()
+    expect(await screen.findByText('John English')).toBeInTheDocument()
+    expect(screen.getByTestId('instructors-partial')).toHaveTextContent('فقد لا تكون القائمة كاملة')
+    expect(screen.queryByTestId('fact-instructors')).not.toBeInTheDocument()
   })
 })
 
