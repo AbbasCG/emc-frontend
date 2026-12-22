@@ -51,11 +51,12 @@ const n = (v: number | null | undefined): number => (typeof v === 'number' && Nu
 
 /**
  * Whether a public row has the CURRENT shape, where `courses_count` excludes the workshops and `workshops_count` / `kind` follow the
- * /workshops rule: it carries `is_english_instructor`, or its programs carry `kind` / `public_section`. An older server counted the
- * workshops inside `courses_count`, so its numbers are read as one programs total.
+ * /workshops rule: it carries `is_english_instructor`, or its programs carry `kind`. `public_section` alone proves nothing: the
+ * current dev backend already sends it on detail programs while its `courses_count` still includes the workshops. Such a server's
+ * numbers are read as one programs total.
  */
 export function hasSplitCounts(row: Counted): boolean {
-  return 'is_english_instructor' in row || (row.courses ?? []).some((c) => c.kind != null || c.public_section != null)
+  return 'is_english_instructor' in row || (row.courses ?? []).some((c) => c.kind != null)
 }
 
 /**
