@@ -2,7 +2,7 @@ import { imageFileProblem } from '@/utils/imageUploadSpecs'
 import ImageUploadField from '@/components/ui/ImageUploadField'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   BookOpen,
   Calendar,
@@ -125,7 +125,7 @@ const ASSIST_FIELD_STEP: Record<AssistField, number> = {
   requirements: 3,
 }
 
-/** Focus targets by id (the step renders behind an exit animation, so the element may appear a moment later). */
+/** Focus targets by id (the element may appear a moment after the step change, so focusing retries briefly). */
 const FIELD_ID = {
   title: 'program-field-title',
   short_description: 'program-field-short-description',
@@ -2834,19 +2834,18 @@ export function CourseProgramFormModal({
       </div>
     : null
 
+  // The step on screen is always the current one: it does not wait for the exit animation of the previous step. A step left while it was
+  // still entering could lose that animation, and its fields stayed on screen under the buttons of another step.
   const stepFields = (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={currentStep}
-        initial={emcWizardStepAnimation.initial}
-        animate={emcWizardStepAnimation.animate}
-        exit={emcWizardStepAnimation.exit}
-        transition={emcWizardStepAnimation.transition}
-        className="min-h-[240px]"
-      >
-        {mainFields}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={currentStep}
+      initial={emcWizardStepAnimation.initial}
+      animate={emcWizardStepAnimation.animate}
+      transition={emcWizardStepAnimation.transition}
+      className="min-h-[240px]"
+    >
+      {mainFields}
+    </motion.div>
   )
 
   const saveDraftControl = (
@@ -2999,18 +2998,15 @@ export function CourseProgramFormModal({
               </div>
             : null}
             {draftBanner}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentStep}
-                initial={emcWizardStepAnimation.initial}
-                animate={emcWizardStepAnimation.animate}
-                exit={emcWizardStepAnimation.exit}
-                transition={emcWizardStepAnimation.transition}
-                className="min-h-[240px]"
-              >
-                {mainFields}
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={currentStep}
+              initial={emcWizardStepAnimation.initial}
+              animate={emcWizardStepAnimation.animate}
+              transition={emcWizardStepAnimation.transition}
+              className="min-h-[240px]"
+            >
+              {mainFields}
+            </motion.div>
             <FormActions
               showBack={currentStep > 1}
               onBack={goBack}

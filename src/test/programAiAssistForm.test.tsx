@@ -255,6 +255,25 @@ describe('a new workshop from a workshop request', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
+  it('two quick step changes never leave the previous step on screen (it used to stay for good when the second came ~0.27 s after the first)', async () => {
+    fetchPrefill.mockResolvedValue({ ok: true, prefill: PREFILL_ONLINE })
+    mount({ sourceWorkshopRequestId: 7 })
+    await screen.findByTestId('proposed-schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
+    const shown = () => ({ step2: assistOf('location_type') !== null, step3: assistOf('target_audience') !== null })
+    // the gaps cover the window around the end of the 0.26 s step animation, where the second change used to be lost
+    for (const gap of [0, 150, 270, 290, 310]) {
+      await next()
+      expect(shown()).toEqual({ step2: false, step3: true })
+      await new Promise((r) => setTimeout(r, gap))
+      await userEvent.click(screen.getByRole('button', { name: 'السابق' }))
+      expect(shown()).toEqual({ step2: true, step3: false })
+      // and it stays that way once every animation is over
+      await new Promise((r) => setTimeout(r, 600))
+      expect(shown()).toEqual({ step2: true, step3: false })
+    }
+  }, 30_000)
+
   it('saving from a later step still checks step 1: a missing title takes the manager to the title field', async () => {
     fetchPrefill.mockResolvedValue({ ok: true, prefill: { ...PREFILL_ONLINE, fromRequest: { ...PREFILL_ONLINE.fromRequest, title: '' } } })
     mount({ sourceWorkshopRequestId: 7 })
@@ -262,9 +281,9 @@ describe('a new workshop from a workshop request', () => {
     await userEvent.click(screen.getByRole('button', { name: 'استخدام الموعد المقترح: الخيار الأول' }))
     for (let i = 0; i < 3; i++) await next()
     await userEvent.click(await screen.findByRole('button', { name: 'حفظ ونشر في النظام' }, STEP_WAIT))
-    // the jump back to step 1 runs behind the exit animation: wait for step 1's title field itself
-    // (the label now also holds the error text, so the field is found by its id)
-    await waitFor(() => expect(document.getElementById('program-field-title')).not.toBeNull(), STEP_WAIT)
+    // step 1 is on screen at once, also when step 4 was still entering; the label now holds the error text, so the field is found by its id
+    expect(document.getElementById('program-field-title')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'السابق' })).toBeNull()
     await waitFor(() => expect(document.getElementById('program-field-title')).toHaveFocus(), STEP_WAIT)
     expect(within(assistOf('title')).getByText('عنوان البرنامج مطلوب')).toBeInTheDocument()
     expect(upsert).not.toHaveBeenCalled()
