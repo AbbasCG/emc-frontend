@@ -68,11 +68,19 @@ export function deliveredCounts(row: Counted): { split: boolean; courses: number
   return { split, courses: n(row.courses_count), workshops: split ? n(row.workshops_count) : 0, paths: n(row.learning_paths_count) }
 }
 
-/** A program of the detail page: 'workshop' by its `kind`, else by its `public_section`, else a course. */
+/**
+ * A program of the detail page: 'workshop' by its `kind`, else by its `public_section`, else a course. THE rule for both the
+ * «الدورات» / «الورش» grouping and the link section (programSection), so a program is never grouped one way and linked another.
+ */
 export function programKind(p: { kind?: string | null; public_section?: string | null }): 'course' | 'workshop' {
   const kind = (p.kind ?? '').trim().toLowerCase()
   if (kind === 'workshop' || kind === 'course') return kind
   const section = (p.public_section ?? '').trim().toLowerCase()
 
   return section === 'workshops' ? 'workshop' : 'course'
+}
+
+/** The public section a program links to (`/courses/{slug}` or `/workshops/{slug}`), from the same rule as its group. */
+export function programSection(p: { kind?: string | null; public_section?: string | null }): 'courses' | 'workshops' {
+  return programKind(p) === 'workshop' ? 'workshops' : 'courses'
 }
