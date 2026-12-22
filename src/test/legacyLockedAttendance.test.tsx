@@ -250,7 +250,9 @@ describe('review fixes: what is shown is what is confirmed', () => {
     const card = await screen.findByTestId('att-card-1')
     expect(card).toHaveAttribute('data-state', 'absent')
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
-    expect(onDraftChange).toHaveBeenCalledWith({})
+    // the stale draft is dropped by a passive effect (useEffect) that runs AFTER the commit that shows the card: under load React can
+    // flush it after findByTestId has already resolved, so wait for it instead of reading it in the same tick
+    await waitFor(() => expect(onDraftChange).toHaveBeenCalledWith({}))
   })
 
   it('an editable card (a manager) still shows the unsaved choice', async () => {
