@@ -1,4 +1,4 @@
-import { useMemo, useState, type ElementType, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type ElementType, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -43,6 +43,8 @@ import { useOptionalAuth } from '@/contexts/AuthContext'
 import { canManageInstructorInvitations } from '@/api/instructorInvitationApi'
 import NewInstructorInvitationDialog, { type FoundInstructor } from '@/components/programs/NewInstructorInvitationDialog'
 import SentInstructorInvitations from '@/components/programs/SentInstructorInvitations'
+import { newCompletionTracker, noteInvitationPage } from '@/components/programs/instructorInvitationShared'
+import type { InvitationPage } from '@/api/instructorInvitationApi'
 
 function displayLastActivity(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -120,6 +122,8 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
   // a new key per opening: every opening of the dialog starts clean
   const [inviteKey, setInviteKey] = useState(0)
   const [invitesRefresh, setInvitesRefresh] = useState(0)
+  // kept here, not in the list: a tab switch (the list unmounts) or a filter keeps what was already seen open
+  const completion = useRef(newCompletionTracker())
 
   const instructors = useRetryableLoad(
     () => fetchInstructorsDirectoryOrThrow(undefined, isHrPage ? 'hr' : 'admin').then((d) => d.rows),
@@ -182,6 +186,11 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
     setInviteOpen(true)
   }
 
+  /** An invitation completed since the last look: a new instructor exists, so the instructors list reloads. */
+  function onInvitationsLoaded(page: InvitationPage) {
+    if (noteInvitationPage(completion.current, page)) load()
+  }
+
   /** The email already belongs to an instructor: open their card instead of inviting (by profile id, else by email). */
   function showInstructor(found: FoundInstructor) {
     setInviteOpen(false)
@@ -189,7 +198,8 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
     const email = found.email.trim().toLowerCase()
     const row = rows.find((r) => (found.id != null && r.instructor_id === found.id) || (email !== '' && r.email?.trim().toLowerCase() === email))
     if (row) {
-      setView(row)
+      // after the dialog has handed focus back (its close returns focus to the opener), so the drawer keeps it
+      window.setTimeout(() => setView(row), 0)
       return
     }
     setQ(found.email || found.name)
@@ -295,7 +305,8 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              aria-controls={`instructors-panel-${t.id}`}
+              // only the shown panel is rendered: the other tab points at nothing
+              aria-controls={tab === t.id ? `instructors-panel-${t.id}` : undefined}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               onKeyDown={onTabKey}
@@ -312,7 +323,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
 
       {canInvite && tab === 'invitations' ?
         <div role="tabpanel" id="instructors-panel-invitations" aria-labelledby="instructors-tab-invitations">
-          <SentInstructorInvitations refreshKey={invitesRefresh} onCompleted={load} />
+          <SentInstructorInvitations refreshKey={invitesRefresh} onLoaded={onInvitationsLoaded} />
         </div>
       : <div
           className="space-y-8"

@@ -22,16 +22,13 @@ const FILTERS: { value: InvitationListFilter; labelAr: string }[] = [
   ...(['pending', 'needs_review', 'completed', 'expired', 'cancelled'] as InvitationState[]).map((s) => ({ value: s, labelAr: INVITATION_STATE_LABEL_AR[s] })),
 ]
 
-/** States from which an invitation can still turn into a completed one. */
-const OPEN_STATES = new Set<InvitationState>(['pending', 'needs_review', 'expired'])
-
 type Confirm = { kind: 'resend' | 'cancel'; panel: InvitationPanel } | null
 
 type Props = {
   /** Bumped by the page (its «تحديث», or an action in the invitation dialog): the list reloads. */
   refreshKey: number
-  /** An invitation this list saw open has completed: the page reloads the instructors so the new one shows up. */
-  onCompleted: () => void
+  /** Every page that loads: the page tells from it whether an invitation completed (and reloads the instructors). */
+  onLoaded: (page: InvitationPage) => void
 }
 
 /**
@@ -39,7 +36,7 @@ type Props = {
  * Each row shows the invitation state and the message state apart, who sent it and when, when the link expires, and resend / cancel
  * (each confirmed first) only when the server says `can`. The list reloads after every action.
  */
-export default function SentInstructorInvitations({ refreshKey, onCompleted }: Props) {
+export default function SentInstructorInvitations({ refreshKey, onLoaded }: Props) {
   const [filter, setFilter] = useState<InvitationListFilter>('all')
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
@@ -49,11 +46,11 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
   const [acting, setActing] = useState<{ id: number; kind: 'resend' | 'cancel' } | null>(null)
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [rowError, setRowError] = useState<{ id: number; message: string } | null>(null)
-  // invitations seen while still open: when one of them comes back completed, a new instructor exists
-  const seenOpen = useRef(new Set<number>())
-  const onCompletedRef = useRef(onCompleted)
+  // the per-state counts stay on screen while another filter loads
+  const [counts, setCounts] = useState<InvitationPage['counts']>({})
+  const onLoadedRef = useRef(onLoaded)
   useEffect(() => {
-    onCompletedRef.current = onCompleted
+    onLoadedRef.current = onLoaded
   })
   const busy = useRef(false)
 
@@ -65,15 +62,16 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
       try {
         const data = await listStandaloneInstructorInvitations({ state: filter, page })
         if (!alive) return
-        let completed = false
-        for (const item of data.items) {
-          if (item.state === 'completed' && seenOpen.current.has(item.id)) completed = true
-          if (OPEN_STATES.has(item.state)) seenOpen.current.add(item.id)
-          else seenOpen.current.delete(item.id)
+        // the last row of the last page went away (cancelled elsewhere, filtered out): step back to the new last page
+        if (data.items.length === 0 && data.currentPage > data.lastPage) {
+          setPage(data.lastPage)
+          setVersion((v) => v + 1)
+          return
         }
         setShown(data)
+        setCounts(data.counts)
         setLoaded({ key, error: null })
-        if (completed) onCompletedRef.current()
+        onLoadedRef.current(data)
       } catch (e) {
         if (alive) setLoaded({ key, error: describeError(e, 'تعذّر تحميل الدعوات المرسلة.') })
       }
@@ -136,12 +134,12 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
             label="حالة الدعوة"
             value={filter}
             onChange={(v) => {
+              // the previous list stays (dimmed) until the new one arrives: the area keeps its height, the page does not jump
               setFilter(v as InvitationListFilter)
               setPage(1)
-              setShown(null)
             }}
             options={FILTERS.map((f) => {
-              const n = f.value === 'all' ? undefined : data?.counts[f.value]
+              const n = f.value === 'all' ? undefined : counts[f.value]
 
               return n == null ? f : { ...f, labelAr: `${f.labelAr} (${n})` }
             })}
@@ -167,7 +165,7 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
           </button>
         </div>
       : !data && loading ?
-        <div className="flex items-center justify-center gap-2 rounded-2xl bg-white p-10 text-sm font-bold text-slate-500 ring-1 ring-slate-200" role="status">
+        <div className="flex min-h-[60vh] items-start justify-center gap-2 rounded-2xl bg-white p-10 text-sm font-bold text-slate-500 ring-1 ring-slate-200" role="status">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
           جارٍ تحميل الدعوات…
         </div>
@@ -177,7 +175,7 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
           <p className="text-sm font-black text-deepBlue">{filter === 'all' ? 'لم تُرسل دعوات بعد' : 'لا دعوات بهذه الحالة'}</p>
           <p className="text-[12px] font-semibold text-slate-500">استخدم «دعوة مدرب جديد» لإرسال رابط يكمل منه المدرب بياناته.</p>
         </div>
-      : <ul className="grid gap-3 lg:grid-cols-2" aria-busy={loading || undefined}>
+      : <ul className={`grid gap-3 transition-opacity lg:grid-cols-2 ${loading ? 'opacity-60' : ''}`} aria-busy={loading || undefined}>
           {items.map((p) => {
             const busyRow = acting?.id === p.id
             const mail = MAIL_TEXT[p.mail.state]
@@ -202,9 +200,17 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
                 </p>
                 <dl className="grid gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500 sm:grid-cols-2">
                   {p.createdAt ?
-                    <div>
+                    <div className="min-w-0 sm:col-span-2">
                       <dt className="inline">أُرسلت: </dt>
-                      <dd className="inline">{formatDateTime(p.createdAt)}{p.createdBy ? ` · ${p.createdBy}` : ''}</dd>
+                      <dd className="inline">
+                        {formatDateTime(p.createdAt)}
+                        {p.createdBy ?
+                          <>
+                            {' · '}
+                            <span className="inline-block max-w-[14rem] truncate whitespace-nowrap align-bottom" title={p.createdBy}>{p.createdBy}</span>
+                          </>
+                        : null}
+                      </dd>
                     </div>
                   : null}
                   {p.state === 'pending' && p.expiresAt ?

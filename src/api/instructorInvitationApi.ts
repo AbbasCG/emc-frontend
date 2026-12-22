@@ -434,7 +434,8 @@ export async function listStandaloneInstructorInvitations(params: { state?: Invi
     return {
       items,
       currentPage,
-      lastPage: Math.max(currentPage, positiveInt(meta.last_page, currentPage)),
+      // may be below currentPage when the last row of the last page went away (the list then steps back)
+      lastPage: positiveInt(meta.last_page, currentPage),
       total: Number.isFinite(Number(meta.total)) ? Number(meta.total) : items.length,
       counts,
     }
