@@ -2214,6 +2214,8 @@
     "courseHoursBadge": "{{hours}} uur",
     "courseBadge": "Cursus",
     "themeBadge": "Domein #{{num}}",
+    "articleBadge": "Artikel",
+    "searchingArticles": "Artikelen zoeken…",
     "static": {
       "courses": {
         "title": "Alle beschikbare cursussen & workshops",

@@ -6,6 +6,8 @@ import {
   X,
   BookOpen,
   Compass,
+  FileText,
+  Loader2,
   Sparkles,
   Zap,
 } from 'lucide-react'
@@ -13,16 +15,20 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import { fetchCoursesFromApi } from '@/api/coursesApi.public'
+import { searchArticles, SEARCH_MIN_LENGTH } from '@/api/aiSearchApi'
 import type { Course } from '@/types'
+import type { AiSearchResult } from '@/types/ai'
 import { THEMES_BENTO_DATA } from '@/data/themesBentoData'
 import { useLanguage } from '@/i18n/useLanguage'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useAuth } from '@/contexts/AuthContext'
 import { programPublicPath } from '@/utils/programLinks'
 
 interface PaletteItem {
   id: string
   title: string
   subtitle: string
-  category: 'courses' | 'themes' | 'pages' | 'actions'
+  category: 'courses' | 'themes' | 'pages' | 'actions' | 'articles'
   href: string
   isExternal?: boolean
   badge?: string
@@ -69,12 +75,20 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
 
+  // Knowledge articles come from the server, which decides what this account may find. `for` names the search the rows answer.
+  const signedIn = Boolean(useAuth().user)
+  const [articles, setArticles] = useState<{ for: string; rows: AiSearchResult[] }>({ for: '', rows: [] })
+  const term = query.trim()
+  const settledTerm = useDebouncedValue(term, 500)
+  const searchingArticles = isOpen && term.length >= SEARCH_MIN_LENGTH && articles.for !== term
+
   const [wasOpen, setWasOpen] = useState(isOpen)
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
     if (isOpen) {
       setQuery('')
       setSelectedIndex(0)
+      setArticles({ for: '', rows: [] }) // the account may have changed since
     }
   }
 
@@ -93,6 +107,17 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!isOpen || settledTerm !== term || settledTerm.length < SEARCH_MIN_LENGTH) return
+    let active = true
+    void searchArticles(settledTerm, signedIn).then((rows) => {
+      if (active) setArticles({ for: settledTerm, rows })
+    })
+    return () => {
+      active = false
+    }
+  }, [isOpen, settledTerm, term, signedIn])
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -169,7 +194,16 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
       return allItems.slice(0, 10)
     }
 
-    return allItems
+    const articleItems: PaletteItem[] = (articles.for === query.trim() ? articles.rows : []).map((a) => ({
+      id: `article-${a.id}`,
+      title: a.title,
+      subtitle: a.subtitle ?? '',
+      category: 'articles',
+      href: a.href,
+      badge: t('commandPalette.articleBadge'),
+    }))
+
+    const localItems = allItems
       .filter((item) => {
         const titleMatch = item.title.toLowerCase().includes(q)
         const subMatch = item.subtitle.toLowerCase().includes(q)
@@ -177,7 +211,9 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
         return titleMatch || subMatch || badgeMatch
       })
       .slice(0, 16)
-  }, [allItems, query])
+
+    return [...localItems, ...articleItems]
+  }, [allItems, articles, query, t])
 
   const handleItemSelect = useCallback(
     (item: PaletteItem) => {
@@ -301,6 +337,7 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                           {item.category === 'themes' && <Sparkles size={18} />}
                           {item.category === 'pages' && <Compass size={18} />}
                           {item.category === 'actions' && <Zap size={18} />}
+                          {item.category === 'articles' && <FileText size={18} />}
                         </div>
 
                         <div className="min-w-0 flex-1 text-start">
@@ -347,12 +384,18 @@ export default function GlobalCommandPalette({ open: controlledOpen, onClose: co
                     </div>
                   )
                 })
-              ) : (
+              ) : searchingArticles ? null : (
                 <div className="py-12 text-center">
                   <Search size={32} className="mx-auto text-slate-300 mb-2" />
                   <p className="text-sm font-bold text-deepBlue">{t('commandPalette.emptyTitle')}</p>
                   <p className="text-xs text-slate-400 mt-1">{t('commandPalette.emptySubtitle')}</p>
                 </div>
+              )}
+              {searchingArticles && (
+                <p role="status" className="flex items-center justify-center gap-2 py-4 text-xs font-bold text-slate-500">
+                  <Loader2 size={14} className="animate-spin" aria-hidden />
+                  {t('commandPalette.searchingArticles')}
+                </p>
               )}
             </div>
 

@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import DOMPurify from 'dompurify'
 import { motion } from 'framer-motion'
 import { Link, useParams } from 'react-router'
@@ -12,6 +13,14 @@ export default function KnowledgeArticlePublicPage() {
   const [article, setArticle] = useState<KnowledgeArticle | null>(null)
   const [related, setRelated] = useState<KnowledgeArticle[]>([])
   const [error, setError] = useState<string | null>(null)
+  // The search window opens another article on this same page: start it clean, without the previous article or its error.
+  const [shownSlug, setShownSlug] = useState(slug)
+  if (shownSlug !== slug) {
+    setShownSlug(slug)
+    setArticle(null)
+    setRelated([])
+    setError(null)
+  }
 
   useEffect(() => {
     if (!slug) return
@@ -24,9 +33,9 @@ export default function KnowledgeArticlePublicPage() {
         const rel = (await fetchKnowledgeArticles({ category: a.category_id }))
           .filter((x) => x.slug !== slug)
           .slice(0, 3)
-        setRelated(rel)
+        if (!cancelled) setRelated(rel)
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'خطأ')
+        if (!cancelled) setError(isAxiosError(e) && e.response?.status === 404 ? 'المقال غير موجود أو غير متاح لحسابك' : 'تعذّر تحميل المقال')
       }
     })()
     return () => {

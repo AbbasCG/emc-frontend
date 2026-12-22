@@ -2213,6 +2213,8 @@
     "courseHoursBadge": "{{hours}} hrs",
     "courseBadge": "Course",
     "themeBadge": "Domain #{{num}}",
+    "articleBadge": "Article",
+    "searchingArticles": "Searching articles…",
     "static": {
       "courses": {
         "title": "All Available Courses & Workshops",
