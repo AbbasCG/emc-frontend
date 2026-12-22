@@ -139,7 +139,8 @@ describe('admin instructors: English track', () => {
     expect(patchTrack).toHaveBeenCalledWith(50, true)
     expect(await within(control).findByRole('status')).toHaveTextContent('مدربي المعهد الإنجليزي')
     expect(within(control).getByTestId('instructor-track-current')).toHaveTextContent('حدّده مسؤول يدوياً')
-    expect(toast.success).toHaveBeenCalled()
+    // announced once: the inline status, no toast on top
+    expect(toast.success).not.toHaveBeenCalled()
     // the list follows the saved row
     expect(screen.getByTestId('kpi-english')).toHaveTextContent('2')
   })
