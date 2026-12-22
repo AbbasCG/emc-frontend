@@ -95,6 +95,17 @@ describe('/instructors tracks', () => {
     expect(screen.getByRole('button', { name: 'عرض باقي المدربين' })).toBeInTheDocument()
   })
 
+  it('fits a 390 px phone: the tabs share the width with short labels below sm, never a scroller', async () => {
+    mount()
+    await screen.findByText('John English')
+    const list = screen.getByTestId('instructors-track-tablist')
+    expect(list.className).toContain('grid-cols-3')
+    expect(list.className).not.toContain('overflow-x-auto')
+    expect(screen.getByTestId('track-short-english')).toHaveTextContent('الإنجليزي')
+    expect(screen.getByTestId('track-short-general')).toHaveTextContent('الآخرون')
+    expect(screen.getByTestId('track-short-english')).toHaveClass('sm:hidden')
+  })
+
   it('treats an unknown ?track= as «الكل»', async () => {
     mount('/instructors?track=bogus')
     await screen.findByText('John English')
