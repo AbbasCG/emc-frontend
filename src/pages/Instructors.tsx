@@ -256,7 +256,23 @@ export default function Instructors() {
   const [search,  setSearch]  = useState('')
   const [partial, setPartial] = useState(false)
   const [params, setParams] = useSearchParams()
-  const track = parseInstructorTrack(params.get('track'))
+  const rawTrack = params.get('track')
+  const track = parseInstructorTrack(rawTrack)
+
+  // an unknown ?track= is rewritten to what is shown («الكل» drops it), replacing the history entry
+  useEffect(() => {
+    if (rawTrack !== null && rawTrack !== (track === 'all' ? null : track)) {
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev)
+          if (track === 'all') p.delete('track')
+          else p.set('track', track)
+          return p
+        },
+        { replace: true },
+      )
+    }
+  }, [rawTrack, track, setParams])
 
   useEffect(() => {
     let alive = true
@@ -330,7 +346,8 @@ export default function Instructors() {
     ]
   }, [rows])
 
-  const empty = EMPTY_TEXT[track]
+  // an empty directory is empty for every track: the general text, not «no English instructors»
+  const empty = EMPTY_TEXT[rows.length === 0 ? 'all' : track]
   const ready = !loading && rows.length > 0
 
   return (
