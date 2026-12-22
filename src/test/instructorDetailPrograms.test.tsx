@@ -123,6 +123,28 @@ describe('instructor detail', () => {
     expect(within(screen.getByTestId('programs-workshop')).getByRole('link', { name: /Mixed/ })).toHaveAttribute('href', '/workshops/mixed')
   })
 
+  it('the current dev backend (public_section only, no kind, no flag): one «البرامج» list and no split tiles', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      courses_count: 2,
+      workshops_count: 1,
+      courses: [
+        { id: 10, slug: 'ielts-prep', title: 'IELTS Prep', public_section: 'courses' },
+        { id: 11, slug: 'speaking-night', title: 'Speaking Night', public_section: 'workshops' },
+      ],
+    })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('2')
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('برنامج')
+    expect(screen.queryByTestId('tile-workshops')).not.toBeInTheDocument()
+    const list = screen.getByTestId('programs-program')
+    expect(within(list).getByText('IELTS Prep')).toBeInTheDocument()
+    expect(within(list).getByText('Speaking Night')).toBeInTheDocument()
+    expect(screen.queryByTestId('programs-course')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('programs-workshop')).not.toBeInTheDocument()
+  })
+
   it('an older server (no kind, no flag): one «البرامج» list and no separate workshops count', async () => {
     fetchOne.mockResolvedValue({
       ...base,
