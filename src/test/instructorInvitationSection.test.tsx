@@ -324,14 +324,40 @@ describe('lookup states', () => {
     expect(props.onSelectExisting).not.toHaveBeenCalled()
   })
 
-  it('open_invitation: shows the existing one and sends nothing', async () => {
+  it('open_invitation on THIS course: shows the existing one and sends nothing', async () => {
     lookup.mockResolvedValueOnce(lk('open_invitation', { invitation: panel() }))
-    mount()
+    mount({ courseId: 12 })
 
     await enterEmail('demo.instructor@emc.test')
     expect(await screen.findByTestId('instructor-invite-open-existing')).toHaveTextContent('بانتظار إكمال البيانات')
     expect(screen.queryByTestId('instructor-invite-send')).not.toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a saved course', 12],
+    ['a course not saved yet', null],
+  ])('a course-less open invitation (instructors page) on %s is «elsewhere»: the note and where to find it, never «إعادة إرسال الدعوة»', async (_label, courseId) => {
+    lookup.mockResolvedValueOnce(lk('open_invitation', { invitation: panel({ courseId: null }) }))
+    mount({ courseId })
+
+    await enterEmail('demo.instructor@emc.test')
+    const note = await screen.findByTestId('instructor-invite-open-other-course')
+    expect(note).toHaveTextContent('من صفحة المدربين')
+    expect(screen.getByTestId('instructor-invite-without-course-hint')).toHaveTextContent('«الدعوات المرسلة»')
+    expect(screen.queryByTestId('instructor-invite-open-existing')).not.toBeInTheDocument()
+    expect(note).not.toHaveTextContent('إعادة إرسال الدعوة')
+    expect(screen.queryByTestId('instructor-invite-send')).not.toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('an open invitation of ANOTHER course that came with a panel is «elsewhere» too', async () => {
+    lookup.mockResolvedValueOnce(lk('open_invitation', { invitation: panel({ courseId: 99 }) }))
+    mount({ courseId: 12 })
+
+    await enterEmail('demo.instructor@emc.test')
+    expect(await screen.findByTestId('instructor-invite-open-other-course')).toHaveTextContent('على دورة أخرى')
+    expect(screen.queryByTestId('instructor-invite-open-existing')).not.toBeInTheDocument()
   })
 })
 
