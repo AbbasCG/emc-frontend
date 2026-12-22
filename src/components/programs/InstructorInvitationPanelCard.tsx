@@ -45,7 +45,17 @@ export function InvitationPanelCard({ panel, title = 'دعوة المدرب', no
         البريد: <bdi dir="ltr" className="font-black text-deepBlue">{panel.email}</bdi>
       </p>
       <dl className="mt-2 grid gap-1 text-[11px] font-semibold text-slate-500 sm:grid-cols-2">
-        {panel.createdAt ? <div>أُنشئت: {formatDateTime(panel.createdAt)}{panel.createdBy ? ` · ${panel.createdBy}` : ''}</div> : null}
+        {panel.createdAt ?
+          <div className="min-w-0 sm:col-span-2">
+            أُنشئت: {formatDateTime(panel.createdAt)}
+            {panel.createdBy ?
+              <>
+                {' · '}
+                <span className="inline-block max-w-[14rem] truncate whitespace-nowrap align-bottom" title={panel.createdBy}>{panel.createdBy}</span>
+              </>
+            : null}
+          </div>
+        : null}
         {panel.state === 'pending' && panel.expiresAt ? <div>تنتهي: {formatDateTime(panel.expiresAt)}</div> : null}
         {panel.completedAt ? <div>اكتملت: {formatDateTime(panel.completedAt)}</div> : null}
         {panel.cancelledAt ? <div>أُلغيت: {formatDateTime(panel.cancelledAt)}</div> : null}
