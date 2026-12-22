@@ -151,6 +151,49 @@ describe('admin instructors: English track', () => {
   })
 })
 
+describe('admin instructors: unknown English flag (HR page, older server)', () => {
+  const unknown = (r: AdminInstructorDirectoryRow): AdminInstructorDirectoryRow => ({ ...r, is_english_instructor: null, english_override: null, english_source: null })
+
+  it.each([
+    ['the HR page', true],
+    ['an older server', false],
+  ])('on %s hides the track filter, the KPI and the badge and shows «—»', async (_label, isHrPage) => {
+    viewer.current = { role: isHrPage ? 'hr_manager' : 'programs_manager', permissions: [] }
+    fetchRows.mockResolvedValue({ rows: [unknown(JOHN), unknown(KHALED)], meta: { total: 2, current_page: 1, last_page: 1, per_page: 2 } })
+    render(
+      <MemoryRouter>
+        <InstructorsManagementPage isHrPage={isHrPage} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('John English')
+    expect(fetchRows).toHaveBeenCalledWith(undefined, isHrPage ? 'hr' : 'admin')
+
+    expect(screen.queryByRole('combobox', { name: 'المسار' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-english')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('english-institute-badge')).not.toBeInTheDocument()
+
+    await userEvent.click(within(card('John English')).getByRole('button', { name: 'عرض الملف' }))
+    expect(await screen.findByTestId('instructor-track-readonly')).toHaveTextContent('—')
+    expect(screen.getByTestId('instructor-track-readonly')).not.toHaveTextContent('مدرب عام')
+    expect(screen.queryByTestId('instructor-track-control')).not.toBeInTheDocument()
+  })
+
+  it('on the HR page with the flag sent shows the track UI read-only', async () => {
+    viewer.current = { role: 'hr_manager', permissions: [] }
+    render(
+      <MemoryRouter>
+        <InstructorsManagementPage isHrPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('John English')
+    expect(screen.getByRole('combobox', { name: 'المسار' })).toBeInTheDocument()
+    expect(screen.getByTestId('kpi-english')).toHaveTextContent('1')
+    await userEvent.click(within(card('John English')).getByRole('button', { name: 'عرض الملف' }))
+    expect(await screen.findByTestId('instructor-track-readonly')).toHaveTextContent('مدرب المعهد الإنجليزي')
+    expect(screen.queryByTestId('instructor-track-control')).not.toBeInTheDocument()
+  })
+})
+
 describe('admin row normalizer', () => {
   const get = vi.mocked(apiClient.get)
   const real = async () => (await vi.importActual<typeof import('@/api/adminInstructorsApi')>('@/api/adminInstructorsApi')).fetchInstructorsDirectoryOrThrow
@@ -170,7 +213,7 @@ describe('admin row normalizer', () => {
   it('reads an older server’s workshops_count as sessions and leaves the split unknown', async () => {
     get.mockResolvedValueOnce({ data: { data: [{ id: 7, name: 'J', assigned_courses_count: 4, workshops_count: 6, upcoming_workshops_count: 1 }] } })
     const { rows } = await (await real())()
-    expect(rows[0]).toMatchObject({ assigned_courses_count: 4, assigned_workshops_count: null, courses_count: null, workshops_count: null, workshop_sessions_count: 6, is_english_instructor: false, english_source: null })
+    expect(rows[0]).toMatchObject({ assigned_courses_count: 4, assigned_workshops_count: null, courses_count: null, workshops_count: null, workshop_sessions_count: 6, is_english_instructor: null, english_source: null })
     expect(directory.assignedNonWorkshopCount(rows[0])).toBeNull()
   })
 
