@@ -56,8 +56,13 @@ function row(over: Partial<AdminInstructorDirectoryRow> = {}): AdminInstructorDi
     is_active: true,
     expertise: [],
     assigned_courses_count: 0,
+    assigned_workshops_count: 0,
+    courses_count: 0,
     workshops_count: 0,
-    upcoming_workshops_count: 0,
+    workshop_sessions_count: 0,
+    is_english_instructor: false,
+    english_override: null,
+    english_source: 'courses',
     ...over,
   }
 }
