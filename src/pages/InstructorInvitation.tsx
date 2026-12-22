@@ -54,6 +54,13 @@ function forgetInvitationToken() {
   remembered = ''
 }
 
+/** The time zone hint; `what` is «الدورة» for a course invitation and «برامجك» for one with no course. */
+function timezoneHint(timezone: string | null | undefined, what: string): string {
+  return timezone && timezone === detectBrowserTimezone()
+    ? `اقترحنا منطقتك الزمنية من متصفحك، أكّدها أو غيّرها. نعرض لك مواعيد ${what} بها.`
+    : `نعرض لك مواعيد ${what} بهذه المنطقة الزمنية.`
+}
+
 type View =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
@@ -82,7 +89,7 @@ const UNUSABLE_COPY: Record<UnusableInvitationState, { title: string; body: stri
   },
   unavailable: {
     title: 'الدعوة غير متاحة',
-    body: 'الرابط غير صحيح أو لم تعد الدورة متاحة لهذه الدعوة. افتح الرابط الوارد في أحدث رسالة وصلتك، أو تواصل مع فريق البرامج.',
+    body: 'الرابط غير صحيح أو لم تعد هذه الدعوة متاحة. افتح الرابط الوارد في أحدث رسالة وصلتك، أو تواصل مع فريق البرامج.',
     tone: 'bg-red-50 text-red-500 ring-red-100',
     Icon: AlertCircle,
   },
@@ -327,7 +334,9 @@ export default function InstructorInvitation() {
             <h1 className="mt-6 text-balance text-lg font-black text-deepBlue">اكتمل ملفك التدريبي</h1>
             <p className="mt-2 text-pretty text-sm font-semibold leading-7 text-slate-500">
               حفظنا بياناتك ووثّقنا بريدك وأنشأنا حسابك مدربًا{view.courseTitle ? <> لدورة «<strong className="text-deepBlue">{view.courseTitle}</strong>»</> : null}.
-              تبقى الدورة مسودة حتى يعتمد فريق البرامج نشرها. سجّل الدخول الآن ببريدك وكلمة المرور التي اخترتها.
+              {/* an invitation with no course (sent from the instructors list) says nothing about a course */}
+              {view.courseTitle ? ' تبقى الدورة مسودة حتى يعتمد فريق البرامج نشرها.' : ' يستطيع فريق البرامج الآن إسنادك إلى البرامج.'}
+              {' '}سجّل الدخول الآن ببريدك وكلمة المرور التي اخترتها.
             </p>
             <Link
               to={view.loginTo}
@@ -480,7 +489,7 @@ export default function InstructorInvitation() {
                 name="timezone"
                 label={EXTRA_FIELD_LABEL.timezone.label}
                 error={fieldError('timezone')}
-                hint={timezone && timezone === detectBrowserTimezone() ? 'اقترحنا منطقتك الزمنية من متصفحك، أكّدها أو غيّرها. نعرض لك مواعيد الدورة بها.' : 'نعرض لك مواعيد الدورة بهذه المنطقة الزمنية.'}
+                hint={timezoneHint(timezone, view.info.courseTitle ? 'الدورة' : 'برامجك')}
               >
                 {(a) => (
                   <div data-testid="invitation-timezone">
