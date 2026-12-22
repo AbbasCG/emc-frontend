@@ -317,6 +317,14 @@ export function canSetInstructorTrack(viewer: { role?: string | null } | null | 
   return Boolean(viewer?.role && ENGLISH_OVERRIDE_ROLES.has(viewer.role))
 }
 
+/** One admin row again (GET /api/admin/instructors/{user_id}), e.g. after «تلقائي» when the PATCH answer could not be read. */
+export async function fetchAdminInstructorRow(userId: number): Promise<AdminInstructorDirectoryRow | null> {
+  const res = await apiClient.get<unknown>(`/admin/instructors/${userId}`, silent)
+  const body = asRecord(res.data)
+
+  return normalizeDirectoryRow(body && 'data' in body ? body.data : res.data)
+}
+
 /**
  * «مسار المدرب»: `true` = English-institute instructor, `false` = general, `null` = automatic from the courses.
  * PATCH /api/admin/instructors/{user_id} → the updated admin row. Rejects on failure (the caller shows the message).
