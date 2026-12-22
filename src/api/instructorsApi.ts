@@ -55,21 +55,38 @@ export async function fetchInstructors(): Promise<InstructorPublic[]> {
 /** Upper bound on pages read for the whole directory (100 per page). */
 const MAX_DIRECTORY_PAGES = 20
 
+export type InstructorDirectory = {
+  rows: InstructorPublic[]
+  /** Not every page was read: a page after the first failed, or the page cap was reached. The rows are what was read. */
+  partial: boolean
+}
+
 /**
  * The whole public directory (every page, 100 per page), so the /instructors page can split and count both tracks from one load.
- * An older server that ignores `per_page` and sends one unpaginated list stops after the first request.
+ * An older server that ignores `per_page` and sends one unpaginated list stops after the first request. A failed FIRST page rejects
+ * (nothing to show); a failed later page, or more pages than the cap, returns what was read with `partial: true`.
  */
-export async function fetchAllInstructors(): Promise<InstructorPublic[]> {
+export async function fetchAllInstructors(): Promise<InstructorDirectory> {
   const rows: InstructorPublic[] = []
+  let partial = false
   for (let page = 1; page <= MAX_DIRECTORY_PAGES; page++) {
-    const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: 100, page } })
+    let res
+    try {
+      res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: 100, page } })
+    } catch (e) {
+      if (page === 1) throw e
+      partial = true
+      break
+    }
     const list = unwrapData<InstructorPublic[]>(res.data)
     if (Array.isArray(list)) rows.push(...list)
-    if (page >= lastPageOf(res.data) || !Array.isArray(list) || list.length === 0) break
+    const last = lastPageOf(res.data)
+    if (page >= last || !Array.isArray(list) || list.length === 0) break
+    if (page === MAX_DIRECTORY_PAGES) partial = true
   }
   const seen = new Set<number>()
 
-  return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+  return { rows: rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))), partial }
 }
 
 export async function fetchInstructor(identifier: string): Promise<InstructorPublic | null> {
