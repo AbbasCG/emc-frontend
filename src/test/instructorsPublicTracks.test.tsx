@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import Instructors from '@/pages/Instructors'
@@ -104,6 +104,22 @@ describe('/instructors tracks', () => {
     expect(screen.getByTestId('track-short-english')).toHaveTextContent('الإنجليزي')
     expect(screen.getByTestId('track-short-general')).toHaveTextContent('الآخرون')
     expect(screen.getByTestId('track-short-english')).toHaveClass('sm:hidden')
+  })
+
+  it('two quick arrow presses move two tabs (RTL: left = forward)', async () => {
+    mount()
+    await screen.findByText('John English')
+    const all = screen.getByTestId('track-tab-all')
+    all.focus()
+    const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    // both presses before React re-renders
+    act(() => {
+      press()
+      press()
+    })
+    expect(screen.getByTestId('track-tab-general')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('track-tab-general')).toHaveFocus()
+    expect(screen.getByTestId('where')).toHaveTextContent('?track=general')
   })
 
   it('treats an unknown ?track= as «الكل»', async () => {

@@ -287,7 +287,8 @@ export default function Instructors() {
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
     e.preventDefault()
-    const i = INSTRUCTOR_TRACKS.indexOf(track)
+    // from the key's own tab, not the rendered `track`: two quick presses arrive before the re-render and would lose a step
+    const i = Math.max(0, INSTRUCTOR_TRACKS.indexOf(parseInstructorTrack(e.currentTarget.dataset.track)))
     const total = INSTRUCTOR_TRACKS.length
     // RTL: the left arrow moves forward
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? total - 1 : (i + (e.key === 'ArrowLeft' ? 1 : -1) + total) % total
@@ -385,6 +386,7 @@ export default function Instructors() {
                     onClick={() => selectTrack(t)}
                     onKeyDown={onTabKey}
                     data-testid={`track-tab-${t}`}
+                    data-track={t}
                     className={`inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[13px] font-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/50 sm:gap-1.5 sm:px-3 lg:px-4 ${
                       track === t ? 'bg-deepBlue text-white shadow' : 'text-deepBlue/70 hover:bg-deepBlue/[0.04]'
                     }`}
