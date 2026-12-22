@@ -1,9 +1,10 @@
 import apiClient from './axios'
 
 /**
- * «دعوة مدرب جديد» from inside course creation.
+ * «دعوة مدرب جديد»: from inside course creation (an invitation for a course), and from the instructors page (an invitation with no
+ * course: the instructor completes the profile and can then be chosen in any program).
  *
- * Staff side (auth): look an email up, create the invitation for a course, read / resend / cancel it.
+ * Staff side (auth): look an email up, create the invitation (for a course, or with none), list / resend / cancel it.
  * Public side (no auth): the page behind the link inspects the token and accepts it. The token travels in the request BODY only
  * (never a URL, so it is in no access log) and nothing in this module stores it.
  *
@@ -220,6 +221,15 @@ function retryAfterSeconds(response: { headers?: unknown }, body: Record<string,
   return Number.isFinite(n) && n > 0 ? Math.ceil(n) : null
 }
 
+/** The first message of a Laravel `errors` bag: the given field's first, otherwise any field's. */
+function firstFieldError(raw: unknown, prefer: string): string | null {
+  const errors = asRecord(raw)
+  if (!errors) return null
+  const first = (v: unknown): string | null => str(Array.isArray(v) ? v[0] : v)
+
+  return first(errors[prefer]) ?? Object.values(errors).map(first).find((m): m is string => m != null) ?? null
+}
+
 /** Turns a failed staff call into an InstructorInvitationError carrying the server's Arabic message and `code`. */
 function toInvitationError(e: unknown, fallback: string): unknown {
   const response = (e as { response?: { status?: number; data?: unknown; headers?: unknown } })?.response
@@ -228,7 +238,9 @@ function toInvitationError(e: unknown, fallback: string): unknown {
   const data = asRecord(body.data) ?? {}
   // Laravel's own throttle answers 429 without our code
   const code = str(body.code) ?? str(data.code) ?? (response.status === 429 ? 'throttled' : null)
-  const message = str(body.message) ?? str(data.message) ?? (code ? CODE_FALLBACK[code] : undefined) ?? fallback
+  // a plain validation refusal (422, no code of ours): the server's own message for the email field, not Laravel's summary line
+  const fieldMessage = !code && response.status === 422 ? firstFieldError(body.errors ?? data.errors, 'email') : null
+  const message = fieldMessage ?? str(body.message) ?? str(data.message) ?? (code ? CODE_FALLBACK[code] : undefined) ?? fallback
   // an open invitation of ANOTHER course is never shown: the refusal is generic on purpose
   const panel = code === 'email_has_open_invitation'
     ? null
@@ -306,10 +318,9 @@ export type CreatedInvitation = {
 
 export type ResentInvitation = { panel: InvitationPanel; mailQueued: boolean | null; mailState: MailOutcome | null }
 
-/** 201 for a new invitation; 200 with the SAME panel when an identical open one exists (no second message is sent). */
-export async function createInstructorInvitation(courseId: number, email: string): Promise<CreatedInvitation> {
+async function postCreate(path: string, email: string): Promise<CreatedInvitation> {
   try {
-    const res = await apiClient.post<unknown>(`/admin/courses/${courseId}/instructor-invitations`, { email }, QUIET)
+    const res = await apiClient.post<unknown>(path, { email }, QUIET)
     const root = asRecord(res.data)
     const panel = normalizeInvitationPanel(root && 'data' in root ? root.data : root)
     if (!panel) throw new InstructorInvitationError('تعذّر قراءة ردّ الخادم عن الدعوة.')
@@ -319,6 +330,19 @@ export async function createInstructorInvitation(courseId: number, email: string
     if (e instanceof InstructorInvitationError) throw e
     throw toInvitationError(e, 'تعذّر إنشاء الدعوة.')
   }
+}
+
+/** 201 for a new invitation; 200 with the SAME panel when an identical open one exists (no second message is sent). */
+export function createInstructorInvitation(courseId: number, email: string): Promise<CreatedInvitation> {
+  return postCreate(`/admin/courses/${courseId}/instructor-invitations`, email)
+}
+
+/**
+ * An invitation with NO course (from the instructors page): the same answers and refusals as the course route (201 / 200 + renewed,
+ * mail state, `instructor_exists`, `account_needs_review`, `email_has_open_invitation`, `throttled`, 422).
+ */
+export function createStandaloneInstructorInvitation(email: string): Promise<CreatedInvitation> {
+  return postCreate('/admin/instructor-invitations', email)
 }
 
 async function panelAction(path: string, fallback: string): Promise<ResentInvitation> {
@@ -335,13 +359,68 @@ async function panelAction(path: string, fallback: string): Promise<ResentInvita
   }
 }
 
-/** Rotates the token (the previous link stops working) and queues a new message. */
-export function resendInstructorInvitation(courseId: number, invitationId: number): Promise<ResentInvitation> {
-  return panelAction(`/admin/courses/${courseId}/instructor-invitations/${invitationId}/resend`, 'تعذّرت إعادة إرسال الدعوة.')
+/** The invitation's own routes: under its course, or the course-less ones (`courseId` null). */
+function invitationPath(courseId: number | null, invitationId: number, action: 'resend' | 'cancel'): string {
+  return courseId != null && courseId > 0
+    ? `/admin/courses/${courseId}/instructor-invitations/${invitationId}/${action}`
+    : `/admin/instructor-invitations/${invitationId}/${action}`
 }
 
-export async function cancelInstructorInvitation(courseId: number, invitationId: number): Promise<InvitationPanel> {
-  return (await panelAction(`/admin/courses/${courseId}/instructor-invitations/${invitationId}/cancel`, 'تعذّر إلغاء الدعوة.')).panel
+/** Rotates the token (the previous link stops working) and queues a new message. `courseId` null = a course-less invitation. */
+export function resendInstructorInvitation(courseId: number | null, invitationId: number): Promise<ResentInvitation> {
+  return panelAction(invitationPath(courseId, invitationId, 'resend'), 'تعذّرت إعادة إرسال الدعوة.')
+}
+
+/** `courseId` null = a course-less invitation. */
+export async function cancelInstructorInvitation(courseId: number | null, invitationId: number): Promise<InvitationPanel> {
+  return (await panelAction(invitationPath(courseId, invitationId, 'cancel'), 'تعذّر إلغاء الدعوة.')).panel
+}
+
+export type InvitationListFilter = 'all' | InvitationState
+
+export type InvitationPage = {
+  items: InvitationPanel[]
+  currentPage: number
+  lastPage: number
+  total: number
+}
+
+function positiveInt(v: unknown, fallback: number): number {
+  const n = Number(v)
+
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback
+}
+
+/**
+ * The course-less invitations, newest first, one page at a time. Reads a Laravel paginator in any of its usual envelopes:
+ * `{ data: [...], meta: {...} }`, `{ data: { data: [...], current_page, ... } }`, or a bare list.
+ */
+export async function listStandaloneInstructorInvitations(params: { state?: InvitationListFilter; page?: number } = {}): Promise<InvitationPage> {
+  const query: Record<string, string | number> = {}
+  if (params.state && params.state !== 'all') query.state = params.state
+  if (params.page && params.page > 1) query.page = params.page
+  try {
+    const res = await apiClient.get<unknown>('/admin/instructor-invitations', { ...QUIET, params: query })
+    const root = asRecord(res.data)
+    const inner = asRecord(root?.data)
+    const list: unknown[] = Array.isArray(res.data) ? res.data
+      : Array.isArray(root?.data) ? (root?.data as unknown[])
+      : Array.isArray(inner?.data) ? (inner?.data as unknown[])
+      : Array.isArray(root?.items) ? (root?.items as unknown[])
+      : []
+    const meta = asRecord(root?.meta) ?? asRecord(inner?.meta) ?? inner ?? root ?? {}
+    const items = list.map(normalizeInvitationPanel).filter((p): p is InvitationPanel => p != null)
+    const currentPage = positiveInt(meta.current_page, params.page ?? 1)
+
+    return {
+      items,
+      currentPage,
+      lastPage: Math.max(currentPage, positiveInt(meta.last_page, currentPage)),
+      total: Number.isFinite(Number(meta.total)) ? Number(meta.total) : items.length,
+    }
+  } catch (e) {
+    throw toInvitationError(e, 'تعذّر تحميل الدعوات المرسلة.')
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -398,7 +477,8 @@ export async function inspectInstructorInvitation(token: string): Promise<Public
 
     return {
       state: asPublicState(d.state ?? d.status),
-      courseTitle: str(d.course_title),
+      // a course-less invitation has no course at all: `course_title` / `course` missing or null
+      courseTitle: str(d.course_title) ?? str(asRecord(d.course)?.title),
       emailMasked: str(d.email_masked),
       expiresAt: str(d.expires_at),
       requiredFields: Array.isArray(d.required_fields) ? d.required_fields.filter((f): f is string => typeof f === 'string') : [],
