@@ -5,6 +5,9 @@ import { getApiErrorMessage } from '@/api/apiErrors'
 
 const silent = { skipErrorToast: true as const }
 
+/** Upper bound on directory pages read in one load (200 per page). */
+const MAX_DIRECTORY_PAGES = 20
+
 /** Normalized instructors table row (+ optional nested `user`) — GET /api/admin/instructors */
 export type AdminInstructorDirectoryRow = {
   /** instructors.id — use for course `instructor_id` */
@@ -23,9 +26,22 @@ export type AdminInstructorDirectoryRow = {
   expertise: string[]
   avatar_url?: string | null
   instructor_image_url?: string | null
+  /** Every program assigned to the instructor, any status (workshops included). */
   assigned_courses_count: number
-  workshops_count: number
-  upcoming_workshops_count: number
+  /** The assigned programs that are workshops (the /workshops rule), any status; null from an older server. */
+  assigned_workshops_count: number | null
+  /** Public non-workshop programs (/courses), as the public directory counts them; null from an older server. */
+  courses_count: number | null
+  /** Public workshops (/workshops), as the public directory counts them; null from an older server. */
+  workshops_count: number | null
+  /** Workshop sessions (what an older server sent as `workshops_count`). */
+  workshop_sessions_count: number
+  /** «مدرب المعهد الإنجليزي»: the override, else from the courses. False when the server does not send it. */
+  is_english_instructor: boolean
+  /** The admin's choice: true / false, or null = decided by the courses. */
+  english_override: boolean | null
+  /** What decided `is_english_instructor`; null from an older server. */
+  english_source: 'manual' | 'courses' | null
   last_login_at?: string | null
   last_activity_at?: string | null
 }
@@ -92,6 +108,12 @@ function coerceUserId(raw: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+function countOrNull(raw: unknown): number | null {
+  if (raw == null || raw === '') return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
 function coerceBool(raw: unknown, fallback: boolean): boolean {
   if (raw === true || raw === 1 || raw === '1') return true
   if (raw === false || raw === 0 || raw === '0') return false
@@ -153,12 +175,43 @@ function normalizeDirectoryRow(raw: unknown): AdminInstructorDirectoryRow | null
     expertise,
     avatar_url: img,
     instructor_image_url: img,
-    assigned_courses_count: Number(o.assigned_courses_count ?? o.courses_count ?? 0) || 0,
-    workshops_count: Number(o.workshops_count ?? 0) || 0,
-    upcoming_workshops_count: Number(o.upcoming_workshops_count ?? 0) || 0,
+    ...counts(o),
+    ...english(o),
     last_login_at: o.last_login_at != null ? String(o.last_login_at) : null,
     last_activity_at: o.last_activity_at != null ? String(o.last_activity_at) : null,
   }
+}
+
+/**
+ * The counts of an admin row. The current server sends the public split (`courses_count` / `workshops_count`), the assigned workshops and
+ * `workshop_sessions_count`; an older one sent only `assigned_courses_count` and `workshops_count` meaning workshop SESSIONS, so that old
+ * field is read as sessions and the public split stays unknown (null).
+ */
+function counts(o: Record<string, unknown>) {
+  const current = 'assigned_workshops_count' in o || 'workshop_sessions_count' in o
+  return {
+    assigned_courses_count: Number(o.assigned_courses_count ?? (current ? 0 : o.courses_count) ?? 0) || 0,
+    assigned_workshops_count: current ? countOrNull(o.assigned_workshops_count) : null,
+    courses_count: current ? countOrNull(o.courses_count) : null,
+    workshops_count: current ? countOrNull(o.workshops_count) : null,
+    workshop_sessions_count: Number((current ? o.workshop_sessions_count : o.workshops_count) ?? 0) || 0,
+  }
+}
+
+function english(o: Record<string, unknown>) {
+  const override = o.english_override
+  const source = o.english_source
+  return {
+    is_english_instructor: coerceBool(o.is_english_instructor, false),
+    english_override: override === true || override === 1 || override === '1' ? true : override === false || override === 0 || override === '0' ? false : null,
+    english_source: source === 'manual' || source === 'courses' ? source : null,
+  } as const
+}
+
+/** Assigned programs that are not workshops: all assigned minus the assigned workshops (null when the server does not split them). */
+export function assignedNonWorkshopCount(row: Pick<AdminInstructorDirectoryRow, 'assigned_courses_count' | 'assigned_workshops_count'>): number | null {
+  if (row.assigned_workshops_count == null) return null
+  return Math.max(0, row.assigned_courses_count - row.assigned_workshops_count)
 }
 
 function pickMeta(payload: unknown, lifted: unknown): Record<string, unknown> {
@@ -185,34 +238,44 @@ export type InstructorDirectory = {
  * Instructor directory — GET /api/admin/instructors. Supports: `data`, `data.data`, `data.instructors`, nested
  * Laravel pagination. A failed request REJECTS so the page can tell "no instructors" from "could not load".
  * `scope: 'hr'` reads GET /api/hr/instructors (the HR manager's own endpoint; same row shape minus role,
- * expertise, upcoming workshops and last login, which the normalizer defaults).
+ * expertise and last login, which the normalizer defaults).
  */
 export async function fetchInstructorsDirectoryOrThrow(
   params?: { search?: string; status?: string },
   scope: 'admin' | 'hr' = 'admin',
 ): Promise<InstructorDirectory> {
-  const res = await apiClient.get<unknown>(scope === 'hr' ? '/hr/instructors' : '/admin/instructors', {
-    ...silent,
-    params: {
-      per_page: 500,
-      ...(params?.search?.trim() ? { search: params.search.trim() } : {}),
-      ...(params?.status ? { status: params.status } : {}),
-    },
-  })
+  const rows: AdminInstructorDirectoryRow[] = []
+  let metaRaw: Record<string, unknown> = {}
+  // the server caps a page at 200: read every page (bounded) so the list, the filters and the KPIs cover all instructors
+  for (let page = 1; page <= MAX_DIRECTORY_PAGES; page++) {
+    const res = await apiClient.get<unknown>(scope === 'hr' ? '/hr/instructors' : '/admin/instructors', {
+      ...silent,
+      params: {
+        per_page: 200,
+        page,
+        ...(params?.search?.trim() ? { search: params.search.trim() } : {}),
+        ...(params?.status ? { status: params.status } : {}),
+      },
+    })
 
-  const rawList = extractInstructorsArray(res.data)
-  const rows = rawList.map(normalizeDirectoryRow).filter((x): x is AdminInstructorDirectoryRow => x != null)
+    const rawList = extractInstructorsArray(res.data)
+    rows.push(...rawList.map(normalizeDirectoryRow).filter((x): x is AdminInstructorDirectoryRow => x != null))
 
-  const lifted = unwrapData(res.data)
-  const metaRaw = pickMeta(res.data, lifted)
+    metaRaw = pickMeta(res.data, unwrapData(res.data))
+    const last = Number(metaRaw.last_page ?? 1) || 1
+    if (page >= last || rawList.length === 0) break
+  }
+
+  const seen = new Set<number>()
+  const unique = rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
 
   return {
-    rows,
+    rows: unique,
     meta: {
-      total: Number(metaRaw.total ?? rows.length) || rows.length,
-      current_page: Number(metaRaw.current_page ?? 1) || 1,
-      last_page: Number(metaRaw.last_page ?? 1) || 1,
-      per_page: Number(metaRaw.per_page ?? rows.length) || rows.length,
+      total: Number(metaRaw.total ?? unique.length) || unique.length,
+      current_page: 1,
+      last_page: 1,
+      per_page: unique.length,
     },
   }
 }
@@ -242,4 +305,22 @@ export async function fetchAdminInstructors(): Promise<AdminInstructorOption[]> 
     avatar_url: r.avatar_url ?? r.instructor_image_url ?? null,
     role: r.role,
   }))
+}
+
+/** Roles that may set «مسار المدرب» (PATCH /api/admin/instructors/{user}); the server re-checks. */
+const ENGLISH_OVERRIDE_ROLES = new Set(['admin', 'super_admin', 'tech_admin', 'department_manager', 'programs_manager'])
+
+export function canSetInstructorTrack(viewer: { role?: string | null } | null | undefined): boolean {
+  return Boolean(viewer?.role && ENGLISH_OVERRIDE_ROLES.has(viewer.role))
+}
+
+/**
+ * «مسار المدرب»: `true` = English-institute instructor, `false` = general, `null` = automatic from the courses.
+ * PATCH /api/admin/instructors/{user_id} → the updated admin row. Rejects on failure (the caller shows the message).
+ */
+export async function updateInstructorEnglishOverride(userId: number, englishOverride: boolean | null): Promise<AdminInstructorDirectoryRow | null> {
+  const res = await apiClient.patch<unknown>(`/admin/instructors/${userId}`, { english_override: englishOverride }, silent)
+  const body = asRecord(res.data)
+
+  return normalizeDirectoryRow(body && 'data' in body ? body.data : res.data)
 }
