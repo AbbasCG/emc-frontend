@@ -82,7 +82,7 @@ function CardBody({ ins, linked, heading: Heading }: { ins: InstructorPublic; li
   const chip = specializationChip(ins)
   const english = isEnglishInstructor(ins)
   // courses_count no longer includes workshops: «has programs» is courses + workshops + paths
-  const { courses, workshops, paths } = deliveredCounts(ins)
+  const { split, courses, workshops, paths } = deliveredCounts(ins)
   const nothingYet = courses === 0 && workshops === 0 && paths === 0
 
   return (
@@ -129,7 +129,7 @@ function CardBody({ ins, linked, heading: Heading }: { ins: InstructorPublic; li
           {courses > 0 && (
             <li className="flex items-center gap-1" data-testid="count-courses">
               <BookOpen className="h-3.5 w-3.5 text-customBlue" aria-hidden />
-              <span className="font-latin tabular-nums">{fmt(courses)}</span> دورة
+              <span className="font-latin tabular-nums">{fmt(courses)}</span> {split ? 'دورة' : 'برنامج'}
             </li>
           )}
           {workshops > 0 && (
@@ -316,13 +316,14 @@ export default function Instructors() {
     const sum = rows.reduce(
       (a, r) => {
         const c = deliveredCounts(r)
-        return { courses: a.courses + c.courses, workshops: a.workshops + c.workshops }
+        return { courses: a.courses + c.courses, workshops: a.workshops + c.workshops, split: a.split && c.split }
       },
-      { courses: 0, workshops: 0 },
+      { courses: 0, workshops: 0, split: true },
     )
     return [
       { key: 'instructors', icon: Users, value: rows.length, label: 'مدرب ومدربة' },
-      { key: 'courses', icon: BookOpen, value: sum.courses, label: 'دورة منشورة' },
+      // an older server's courses_count includes the workshops: then it is one «برنامج» total
+      { key: 'courses', icon: BookOpen, value: sum.courses, label: sum.split ? 'دورة منشورة' : 'برنامج منشور' },
       { key: 'workshops', icon: Presentation, value: sum.workshops, label: 'ورشة على المنصة' },
       { key: 'english', icon: Languages, value: rows.filter(isEnglishInstructor).length, label: 'مدرب في المعهد الإنجليزي' },
     ]

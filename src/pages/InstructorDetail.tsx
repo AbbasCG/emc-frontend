@@ -18,7 +18,7 @@ import { fetchInstructor, type InstructorProgram, type InstructorPublic } from '
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
 import { programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
-import { isEnglishInstructor, programKind, specializationChip } from '@/utils/instructorTrack'
+import { hasSplitCounts, isEnglishInstructor, programKind, specializationChip } from '@/utils/instructorTrack'
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -64,9 +64,10 @@ function CourseItem({ course }: { course: InstructorProgram }) {
 
 /* ── Programs section («الدورات» / «الورش») ─────────────────────────── */
 
-function ProgramsSection({ kind, items }: { kind: 'course' | 'workshop'; items: InstructorProgram[] }) {
+function ProgramsSection({ kind, items }: { kind: 'course' | 'workshop' | 'program'; items: InstructorProgram[] }) {
   const isWorkshop = kind === 'workshop'
-  const title = isWorkshop ? 'الورش' : 'الدورات'
+  // 'program': an older server that does not say which program is a workshop, so they stay in one list
+  const title = isWorkshop ? 'الورش' : kind === 'program' ? 'البرامج' : 'الدورات'
   const href = isWorkshop ? '/workshops' : '/courses'
   const Icon = isWorkshop ? Presentation : BookOpen
 
@@ -87,12 +88,12 @@ function ProgramsSection({ kind, items }: { kind: 'course' | 'workshop'; items: 
           className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-black text-customBlue hover:underline"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-          {isWorkshop ? 'جميع الورش' : 'جميع الدورات'}
+          {isWorkshop ? 'جميع الورش' : kind === 'program' ? 'تصفّح البرامج' : 'جميع الدورات'}
         </Link>
       </div>
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-[13px] font-semibold text-slate-500">
-          {isWorkshop ? 'لا توجد ورش منشورة حالياً لهذا المدرب.' : 'لا توجد دورات منشورة حالياً لهذا المدرب.'}
+          {isWorkshop ? 'لا توجد ورش منشورة حالياً لهذا المدرب.' : kind === 'program' ? 'لا توجد برامج منشورة حالياً لهذا المدرب.' : 'لا توجد دورات منشورة حالياً لهذا المدرب.'}
         </p>
       ) : (
         <ul className="space-y-2.5">
@@ -224,9 +225,11 @@ export default function InstructorDetail() {
   // the title or the department in free text: shown only when it is a real specialization
   const specialization = specializationChip(ins)
   const english = isEnglishInstructor(ins)
+  // the current shape splits courses and workshops; an older server counted the workshops inside courses_count and sent no kind
+  const split = hasSplitCounts(ins)
   // courses_count no longer includes workshops: every «has programs» check adds the three
-  const coursesN   = countOr(ins.courses_count, courseItems.length)
-  const workshopsN = countOr(ins.workshops_count, workshopItems.length)
+  const coursesN   = countOr(ins.courses_count, split ? courseItems.length : programs.length)
+  const workshopsN = split ? countOr(ins.workshops_count, workshopItems.length) : 0
   const pathsN     = countOr(ins.learning_paths_count, learningPaths.length)
   // the section the closing CTA sends to: the one this instructor delivers most in
   const ctaSection = workshopsN > coursesN ? 'workshops' : 'courses'
@@ -257,7 +260,7 @@ export default function InstructorDetail() {
             animate={{ opacity: 1, y: 0 }}
             className="mb-8 grid grid-cols-3 gap-3"
           >
-            {coursesN > 0 && <StatPill testId="tile-courses" icon={BookOpen} label="دورة" value={fmt(coursesN)} />}
+            {coursesN > 0 && <StatPill testId="tile-courses" icon={BookOpen} label={split ? 'دورة' : 'برنامج'} value={fmt(coursesN)} />}
             {workshopsN > 0 && <StatPill testId="tile-workshops" icon={Presentation} label="ورشة" value={fmt(workshopsN)} />}
             {pathsN > 0 && <StatPill testId="tile-paths" icon={Route} label="مسار" value={fmt(pathsN)} />}
           </motion.div>
@@ -342,8 +345,14 @@ export default function InstructorDetail() {
             </div>
 
             {/* Programs, grouped by kind (the same /courses vs /workshops rule as the counts) */}
-            <ProgramsSection kind="course" items={courseItems} />
-            <ProgramsSection kind="workshop" items={workshopItems} />
+            {split ? (
+              <>
+                <ProgramsSection kind="course" items={courseItems} />
+                <ProgramsSection kind="workshop" items={workshopItems} />
+              </>
+            ) : (
+              <ProgramsSection kind="program" items={programs} />
+            )}
 
             {/* Related learning paths */}
             {learningPaths.length > 0 && (
