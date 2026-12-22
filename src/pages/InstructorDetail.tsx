@@ -6,28 +6,32 @@ import {
   ArrowLeft,
   BookOpen,
   ExternalLink,
-  GraduationCap,
+  Languages,
   Mail,
   Phone,
+  Presentation,
   Route,
   Sparkles,
   UserCircle,
 } from 'lucide-react'
-import { fetchInstructor, type InstructorPublic } from '@/api/instructorsApi'
+import { fetchInstructor, type InstructorProgram, type InstructorPublic } from '@/api/instructorsApi'
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
 import { programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
+import { isEnglishInstructor, programKind, specializationChip } from '@/utils/instructorTrack'
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
-const fmt = (n: number | undefined) =>
-  n != null ? new Intl.NumberFormat('en-US').format(n) : '0'
+const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n)
+
+/** A count the server sent, else the length of the loaded list (an older server may send the list only). */
+const countOr = (sent: number | undefined, fallback: number) => (typeof sent === 'number' && Number.isFinite(sent) && sent >= 0 ? sent : fallback)
 
 /* ── Stat pill ─────────────────────────────────────────────────────── */
 
-function StatPill({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string | number }) {
+function StatPill({ icon: Icon, label, value, testId }: { icon: React.ElementType; label: string; value: string | number; testId?: string }) {
   return (
-    <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-deepBlue/[0.08] bg-white px-5 py-4 text-center shadow-emc ring-1 ring-line transition duration-300 ease-emc hover:-translate-y-0.5 hover:shadow-emc-md">
+    <div data-testid={testId} className="flex flex-col items-center gap-1.5 rounded-2xl border border-deepBlue/[0.08] bg-white px-5 py-4 text-center shadow-emc ring-1 ring-line transition duration-300 ease-emc hover:-translate-y-0.5 hover:shadow-emc-md">
       <Icon className="h-5 w-5 text-customBlue" />
       <p className="font-latin text-[20px] font-black tabular-nums text-deepBlue" dir="ltr">{value}</p>
       <p className="text-[11px] font-semibold text-slate-400">{label}</p>
@@ -37,10 +41,14 @@ function StatPill({ icon: Icon, label, value }: { icon: React.ElementType; label
 
 /* ── Course item ───────────────────────────────────────────────────── */
 
-function CourseItem({ course }: { course: { id: number; slug: string; title: string; image_url?: string | null } }) {
+function CourseItem({ course }: { course: InstructorProgram }) {
+  // the server's section first; a row without one follows its kind (a workshop opens /workshops/{slug})
+  const section = course.public_section === 'courses' || course.public_section === 'workshops'
+    ? course.public_section
+    : programKind(course) === 'workshop' ? 'workshops' : 'courses'
   return (
     <Link
-      to={programPublicPath(course)}
+      to={programPublicPath({ slug: course.slug, public_section: section })}
       className="group flex items-center justify-between gap-3 rounded-xl border border-deepBlue/[0.08] bg-deepBlue/[0.02] px-4 py-3 text-sm font-black text-deepBlue transition duration-300 ease-emc hover:border-customBlue/35 hover:bg-customBlue/[0.04]"
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -51,6 +59,51 @@ function CourseItem({ course }: { course: { id: number; slug: string; title: str
       </div>
       <ArrowLeft className="h-4 w-4 shrink-0 text-customOrange transition group-hover:text-customBlue" />
     </Link>
+  )
+}
+
+/* ── Programs section («الدورات» / «الورش») ─────────────────────────── */
+
+function ProgramsSection({ kind, items }: { kind: 'course' | 'workshop'; items: InstructorProgram[] }) {
+  const isWorkshop = kind === 'workshop'
+  const title = isWorkshop ? 'الورش' : 'الدورات'
+  const href = isWorkshop ? '/workshops' : '/courses'
+  const Icon = isWorkshop ? Presentation : BookOpen
+
+  return (
+    <section
+      aria-labelledby={`instructor-programs-${kind}`}
+      data-testid={`programs-${kind}`}
+      className="rounded-[1.35rem] border border-deepBlue/[0.08] bg-white p-6 text-right shadow-emc-lg ring-1 ring-line sm:p-8"
+    >
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <h3 id={`instructor-programs-${kind}`} className="flex items-center gap-2 font-display text-[16px] font-black tracking-tight text-deepBlue">
+          <Icon className={`h-5 w-5 ${isWorkshop ? 'text-accent-700' : 'text-customBlue'}`} aria-hidden />
+          {title}
+          {items.length > 0 && <span className="font-latin text-[13px] tabular-nums text-deepBlue/45">({fmt(items.length)})</span>}
+        </h3>
+        <Link
+          to={href}
+          className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-black text-customBlue hover:underline"
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          {isWorkshop ? 'جميع الورش' : 'جميع الدورات'}
+        </Link>
+      </div>
+      {items.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-[13px] font-semibold text-slate-500">
+          {isWorkshop ? 'لا توجد ورش منشورة حالياً لهذا المدرب.' : 'لا توجد دورات منشورة حالياً لهذا المدرب.'}
+        </p>
+      ) : (
+        <ul className="space-y-2.5">
+          {items.map((c) => (
+            <li key={c.id}>
+              <CourseItem course={c} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -114,8 +167,8 @@ export default function InstructorDetail() {
       title={ins?.name ?? 'ملف المدرب'}
       description={
         ins
-          ? `تعرّف على ${ins.name} ضمن الكادر التدريبي في EMC: نبذة تعريفية والتخصص والدورات والمسارات التعليمية المرتبطة به داخل المنصة.`
-          : 'ملف مدرب ضمن الكادر التدريبي في EMC: نبذة تعريفية والتخصص والدورات والمسارات التعليمية المرتبطة به داخل المنصة.'
+          ? `تعرّف على ${ins.name}${isEnglishInstructor(ins) ? '، مدرب في المعهد الإنجليزي لدى EMC' : ' ضمن مدربي EMC'}: نبذة تعريفية والدورات والورش والمسارات التي قدّمها.`
+          : 'ملف مدرب ضمن مدربي EMC: نبذة تعريفية والدورات والورش والمسارات التي قدّمها.'
       }
       path={pathname}
     />
@@ -164,9 +217,19 @@ export default function InstructorDetail() {
     )
   }
 
-  const courses      = ins.courses ?? []
+  const programs      = ins.courses ?? []
+  const courseItems   = programs.filter((p) => programKind(p) === 'course')
+  const workshopItems = programs.filter((p) => programKind(p) === 'workshop')
   const learningPaths = ins.learning_paths ?? []
-  const specialization = ins.specialization ?? ins.expertise
+  // the title or the department in free text: shown only when it is a real specialization
+  const specialization = specializationChip(ins)
+  const english = isEnglishInstructor(ins)
+  // courses_count no longer includes workshops: every «has programs» check adds the three
+  const coursesN   = countOr(ins.courses_count, courseItems.length)
+  const workshopsN = countOr(ins.workshops_count, workshopItems.length)
+  const pathsN     = countOr(ins.learning_paths_count, learningPaths.length)
+  // the section the closing CTA sends to: the one this instructor delivers most in
+  const ctaSection = workshopsN > coursesN ? 'workshops' : 'courses'
   const showContact  = ins.show_contact === true && (ins.email || ins.phone)
 
   return (
@@ -174,6 +237,8 @@ export default function InstructorDetail() {
       {seo}
       <PublicPageHero
         eyebrow="ملف المدرب"
+        badge={english ? 'مدرب المعهد الإنجليزي' : undefined}
+        badgeIcon={english ? <Languages className="h-3.5 w-3.5" aria-hidden /> : undefined}
         title={ins.name}
         subtitle={ins.title ?? 'مدرب ضمن منظومة EMC'}
         breadcrumbs={[
@@ -186,21 +251,15 @@ export default function InstructorDetail() {
       <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
 
         {/* ── Stats strip ──────────────────────────────────────────── */}
-        {((ins.courses_count ?? 0) > 0 || (ins.learning_paths_count ?? 0) > 0) && (
+        {coursesN + workshopsN + pathsN > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3"
+            className="mb-8 grid grid-cols-3 gap-3"
           >
-            {(ins.courses_count ?? 0) > 0 && (
-              <StatPill icon={BookOpen} label="دورة تدريبية" value={fmt(ins.courses_count)} />
-            )}
-            {(ins.learning_paths_count ?? 0) > 0 && (
-              <StatPill icon={Route} label="مسار تعليمي" value={fmt(ins.learning_paths_count)} />
-            )}
-            {(ins.workshops_count ?? 0) > 0 && (
-              <StatPill icon={GraduationCap} label="ورشة عمل" value={fmt(ins.workshops_count)} />
-            )}
+            {coursesN > 0 && <StatPill testId="tile-courses" icon={BookOpen} label="دورة" value={fmt(coursesN)} />}
+            {workshopsN > 0 && <StatPill testId="tile-workshops" icon={Presentation} label="ورشة" value={fmt(workshopsN)} />}
+            {pathsN > 0 && <StatPill testId="tile-paths" icon={Route} label="مسار" value={fmt(pathsN)} />}
           </motion.div>
         )}
 
@@ -282,37 +341,9 @@ export default function InstructorDetail() {
               )}
             </div>
 
-            {/* Related courses */}
-            <div className="rounded-[1.35rem] border border-deepBlue/[0.08] bg-white p-8 text-right shadow-emc-lg ring-1 ring-line">
-              <div className="mb-5 flex items-center justify-between">
-                <h3 className="flex items-center gap-2 font-display text-[16px] font-black tracking-tight text-deepBlue">
-                  <BookOpen className="h-5 w-5 text-customBlue" />
-                  دورات مرتبطة
-                </h3>
-                {courses.length > 0 && (
-                  <Link
-                    to="/courses"
-                    className="flex items-center gap-1 text-[11px] font-black text-customBlue hover:underline"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    جميع الدورات
-                  </Link>
-                )}
-              </div>
-              {courses.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-[13px] font-semibold text-slate-400">
-                  لا توجد دورات منشورة حالياً لهذا المدرب.
-                </p>
-              ) : (
-                <ul className="space-y-2.5">
-                  {courses.map((c) => (
-                    <li key={c.id}>
-                      <CourseItem course={c} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {/* Programs, grouped by kind (the same /courses vs /workshops rule as the counts) */}
+            <ProgramsSection kind="course" items={courseItems} />
+            <ProgramsSection kind="workshop" items={workshopItems} />
 
             {/* Related learning paths */}
             {learningPaths.length > 0 && (
@@ -334,8 +365,28 @@ export default function InstructorDetail() {
           </motion.div>
         </div>
 
+        {/* Closing CTA: the section this instructor delivers most in, then back to the list */}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-[1.35rem] bg-deepBlue p-6 text-right text-white shadow-emc-lg sm:p-8">
+          <div>
+            <p className="font-display text-[18px] font-black">
+              {ctaSection === 'workshops' ? 'احجز مقعدك في ورشة قادمة' : 'ابدأ دورة مع مدربي EMC'}
+            </p>
+            <p className="mt-1 text-[13px] font-medium text-white/75">
+              {ctaSection === 'workshops' ? 'ورش مباشرة قصيرة، ومنها ما هو مجاني.' : 'دورات مباشرة تبني المهارة خطوة بخطوة.'}
+            </p>
+          </div>
+          <Link
+            to={ctaSection === 'workshops' ? '/workshops' : '/courses'}
+            data-testid="instructor-cta"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-customOrange px-6 text-[13px] font-black text-white transition hover:brightness-105"
+          >
+            {ctaSection === 'workshops' ? 'تصفّح الورش' : 'تصفّح الدورات'}
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+
         {/* Back link */}
-        <div className="mt-10 text-right">
+        <div className="mt-6 text-right">
           <Link
             to="/instructors"
             className="inline-flex items-center gap-2 rounded-2xl border border-deepBlue/10 bg-white px-5 py-3 text-[13px] font-black text-deepBlue shadow-emc transition duration-300 ease-emc hover:border-customBlue/30 hover:shadow-emc-md hover:text-customBlue"
