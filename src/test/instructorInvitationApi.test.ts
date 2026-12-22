@@ -55,6 +55,17 @@ describe('permission', () => {
     expect(canManageInstructorInvitations({ role: 'tech_admin' })).toBe(true)
     expect(canManageInstructorInvitations({ role: 'student', permissions: undefined })).toBe(false)
   })
+
+  it('mirrors the server gate: a role outside the admitted list never sees it, even with the permission', () => {
+    for (const role of ['admin', 'department_manager', 'programs_manager']) {
+      expect(canManageInstructorInvitations({ role, permissions: ['instructor_invitations.manage'] })).toBe(true)
+      expect(canManageInstructorInvitations({ role, permissions: [] })).toBe(false)
+    }
+    for (const role of ['hr_manager', 'finance_manager', 'instructor', 'student']) {
+      expect(canManageInstructorInvitations({ role, permissions: ['instructor_invitations.manage'] })).toBe(false)
+    }
+    expect(canManageInstructorInvitations({ role: null, permissions: ['instructor_invitations.manage'] })).toBe(false)
+  })
 })
 
 describe('panel normaliser', () => {

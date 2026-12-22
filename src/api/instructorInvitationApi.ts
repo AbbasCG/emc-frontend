@@ -12,13 +12,18 @@ import apiClient from './axios'
  */
 export const INSTRUCTOR_INVITATIONS_PERMISSION = 'instructor_invitations.manage'
 
-/** Same rule the backend uses: the root roles bypass the permission check. */
+/** The roles the server's invitation routes admit (`role:` middleware); the permission is required on top of the role. */
+const INVITING_ROLES = new Set(['admin', 'super_admin', 'tech_admin', 'department_manager', 'programs_manager'])
+/** Same rule the backend uses: the root roles bypass the permission check (but still have to be in the role list). */
 const ROOT_ROLES = new Set(['super_admin', 'tech_admin'])
 
-/** Whether to SHOW the invitation entry point; the server enforces the permission on every call regardless. */
+/**
+ * Whether to SHOW the invitation entry points (course form, instructors page). Mirrors the server gate: one of the admitted roles AND
+ * the permission (root roles bypass the permission). The server enforces it on every call regardless.
+ */
 export function canManageInstructorInvitations(viewer: { role?: string | null; permissions?: readonly string[] | null } | null | undefined): boolean {
-  if (!viewer) return false
-  if (viewer.role && ROOT_ROLES.has(viewer.role)) return true
+  if (!viewer?.role || !INVITING_ROLES.has(viewer.role)) return false
+  if (ROOT_ROLES.has(viewer.role)) return true
 
   return viewer.permissions?.includes(INSTRUCTOR_INVITATIONS_PERMISSION) === true
 }
