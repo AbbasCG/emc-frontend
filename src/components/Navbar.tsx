@@ -132,7 +132,8 @@ function Navbar() {
     function handleKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault()
-        setSearchOpen((v) => !v)
+        // open only: the search window closes itself on a second Ctrl K
+        setSearchOpen(true)
       } else if (e.key === 'Escape') {
         setUserMenuOpen(false)
         setLangMenuOpen(false)
@@ -140,8 +141,9 @@ function Navbar() {
         setMobileOpen(false)
       }
     }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    // on window, like the search window's own listener: from document this press would reach that listener after it opened, and close it
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
   }, [])
 
   return (

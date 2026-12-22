@@ -2208,6 +2208,8 @@
     "courseHoursBadge": "{{hours}} ساعة",
     "courseBadge": "دورة",
     "themeBadge": "محور #{{num}}",
+    "articleBadge": "مقال معرفي",
+    "searchingArticles": "جارٍ البحث في المقالات…",
     "static": {
       "courses": {
         "title": "جميع الدورات والورش المتاحة",
