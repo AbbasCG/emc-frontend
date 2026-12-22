@@ -1,6 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Loader2, MailPlus, ShieldAlert, UserPlus, UserSearch } from 'lucide-react'
-import toast from '@/lib/toast'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import {
@@ -13,7 +12,7 @@ import {
   type InvitationPanel,
 } from '@/api/instructorInvitationApi'
 import { InvitationPanelCard } from '@/components/programs/InstructorInvitationPanelCard'
-import { EMAIL_PATTERN, REVIEW_TOAST, STANDALONE_STATE_NOTE, announceMail, describeError } from '@/components/programs/instructorInvitationShared'
+import { EMAIL_PATTERN, REVIEW_TOAST, STANDALONE_STATE_NOTE, announceMail, describeError, dialogToastPlacement, toastAt } from '@/components/programs/instructorInvitationShared'
 
 /** An instructor the lookup / a refusal pointed at: the page opens it (by profile id, else by email). */
 export type FoundInstructor = { id: number | null; name: string; email: string }
@@ -52,6 +51,12 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
   const [confirmCancel, setConfirmCancel] = useState(false)
   // two quick presses in the same tick still send ONE request
   const busy = useRef(false)
+  // when the form gives way to the invitation card, focus moves to «دعوة مدرب آخر» (the form field that had it is gone)
+  const anotherRef = useRef<HTMLButtonElement>(null)
+  const hasPanel = panel != null
+  useEffect(() => {
+    if (hasPanel) anotherRef.current?.focus()
+  }, [hasPanel])
 
   const checking = step === 'checking'
   const sending = step === 'sending'
@@ -109,27 +114,27 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
       setPanel(outcome.panel)
       setPanelNote(null)
       setStep('form')
-      if (outcome.panel.state === 'needs_review') toast.warning(REVIEW_TOAST)
-      else announceMail({ created: outcome.created, renewed: outcome.renewed, mailState: outcome.mailState, mailQueued: outcome.mailQueued, mailPanelState: outcome.panel.mail.state }, 'أُرسلت الدعوة إلى المدرب.')
+      if (outcome.panel.state === 'needs_review') toastAt('warning', REVIEW_TOAST, dialogToastPlacement())
+      else announceMail({ created: outcome.created, renewed: outcome.renewed, mailState: outcome.mailState, mailQueued: outcome.mailQueued, mailPanelState: outcome.panel.mail.state }, 'أُرسلت الدعوة إلى المدرب.', false, dialogToastPlacement())
       onChanged()
     } catch (e) {
       setStep('result')
       if (e instanceof InstructorInvitationError) {
+        // instructor_exists (or any refusal naming the instructor): offer to open them instead
+        if (e.instructor) setOffered(e.instructor)
         if (e.panel) {
+          // the refusal came with the invitation row: the card shows it, and the server's reason sits on the card
           setPanel(e.panel)
           setPanelNote(null)
           setStep('form')
           onChanged()
           if (e.code === 'account_needs_review') {
-            toast.warning(REVIEW_TOAST)
+            toastAt('warning', REVIEW_TOAST, dialogToastPlacement())
             return
           }
-          if (e.code === 'invitation_expired') {
-            setPanelError(describeError(e, 'تعذّر تجديد الدعوة المنتهية.'))
-            return
-          }
+          setPanelError(describeError(e, e.code === 'invitation_expired' ? 'تعذّر تجديد الدعوة المنتهية.' : 'تعذّر إنشاء الدعوة.'))
+          return
         }
-        if (e.code === 'instructor_exists' && e.instructor) setOffered(e.instructor)
       }
       setError(describeError(e, 'تعذّر إنشاء الدعوة.'))
     } finally {
@@ -148,14 +153,22 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
       if (kind === 'resend') {
         const resent = await resendInstructorInvitation(panel.courseId, panel.id)
         setPanel(resent.panel)
-        announceMail({ created: false, mailState: resent.mailState, mailQueued: resent.mailQueued, mailPanelState: resent.panel.mail.state }, '', true)
+        announceMail({ created: false, mailState: resent.mailState, mailQueued: resent.mailQueued, mailPanelState: resent.panel.mail.state }, '', true, dialogToastPlacement())
       } else {
         setPanel(await cancelInstructorInvitation(panel.courseId, panel.id))
-        toast.success('أُلغيت الدعوة.')
+        toastAt('success', 'أُلغيت الدعوة.', dialogToastPlacement())
       }
       setPanelNote(null)
       onChanged()
     } catch (e) {
+      if (e instanceof InstructorInvitationError) {
+        // a refusal may carry the row's new state (e.g. the address became an instructor meanwhile) and that instructor
+        if (e.panel) {
+          setPanel(e.panel)
+          onChanged()
+        }
+        if (e.instructor) setOffered(e.instructor)
+      }
       setPanelError(describeError(e, 'تعذّر تنفيذ الإجراء.'))
     } finally {
       busy.current = false
@@ -184,6 +197,7 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
         <div className="flex flex-wrap items-center justify-end gap-2">
           {panel ?
             <button
+              ref={anotherRef}
               type="button"
               onClick={startOver}
               disabled={acting !== null}
@@ -219,7 +233,19 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
             onResend={() => void act('resend')}
             onCancel={() => setConfirmCancel(true)}
             error={panelError}
-          />
+          >
+            {offered ?
+              <button
+                type="button"
+                onClick={() => onShowInstructor(offered)}
+                data-testid="new-instructor-invite-show-offered"
+                className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[11px] font-black text-deepBlue ring-1 ring-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/50"
+              >
+                <UserSearch className="h-3.5 w-3.5" aria-hidden />
+                عرض {offered.name || 'المدرب'}
+              </button>
+            : null}
+          </InvitationPanelCard>
         </div>
       : <div className="space-y-4 text-right" data-testid="new-instructor-invite-form">
           <p className="text-xs font-semibold leading-6 text-slate-600">

@@ -57,24 +57,38 @@ const MAIL_FAILED_TOAST = 'حُفظت الدعوة لكن فشل إرسال رس
  * either the same open invitation (nothing sent) or an expired one re-armed (the server says `queued`). `createdText` is what a
  * NEW invitation whose message is on its way says.
  */
+export type ToastPlacement = { position: 'bottom-center' } | undefined
+
+/** Shows a toast, passing a placement only when there is one (so the default call stays a one-argument call). */
+export function toastAt(kind: 'success' | 'error' | 'warning' | 'message', text: string, placement?: ToastPlacement) {
+  if (placement) toast[kind](text, placement)
+  else toast[kind](text)
+}
+
+/** Inside a window on a narrow screen a top toast covers the window's header: it goes to the bottom there. */
+export function dialogToastPlacement(): ToastPlacement {
+  return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches ? { position: 'bottom-center' } : undefined
+}
+
 export function announceMail(
   result: { created: boolean; renewed?: boolean; mailState: MailOutcome | null; mailQueued: boolean | null; mailPanelState: InvitationMailState },
   createdText: string,
   resend = false,
+  placement?: ToastPlacement,
 ) {
   const { created, renewed = false, mailState, mailQueued, mailPanelState } = result
   if (mailState === 'skipped' || (mailState == null && (mailPanelState === 'skipped' || (mailQueued === false && mailPanelState !== 'failed')))) {
-    toast.warning(MAIL_HELD_TOAST)
+    toastAt('warning', MAIL_HELD_TOAST, placement)
   } else if (mailState === 'failed' || (mailState == null && mailPanelState === 'failed')) {
-    toast.error(MAIL_FAILED_TOAST)
+    toastAt('error', MAIL_FAILED_TOAST, placement)
   } else if (resend) {
-    toast.success('أُعيد إرسال الدعوة برابط جديد؛ الرابط السابق لم يعد يعمل.')
+    toastAt('success', 'أُعيد إرسال الدعوة برابط جديد؛ الرابط السابق لم يعد يعمل.', placement)
   } else if (created) {
-    toast.success(createdText)
+    toastAt('success', createdText, placement)
   } else if (renewed || mailState === 'queued') {
-    toast.success('جُدِّد الرابط وأُعيد الإرسال.')
+    toastAt('success', 'جُدِّد الرابط وأُعيد الإرسال.', placement)
   } else {
-    toast.message('توجد دعوة مفتوحة لهذا البريد؛ لم تُرسل رسالة جديدة.')
+    toastAt('message', 'توجد دعوة مفتوحة لهذا البريد؛ لم تُرسل رسالة جديدة.', placement)
   }
 }
 
