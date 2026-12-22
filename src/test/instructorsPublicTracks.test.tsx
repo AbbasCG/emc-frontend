@@ -28,7 +28,7 @@ const ROWS: InstructorPublic[] = [
   ins({ id: 1, name: 'سارة العامة', slug: 'sara', title: null, specialization: 'المعهد الانجليزي', expertise: 'المعهد الانجليزي', is_english_instructor: false, courses_count: 2, workshops_count: 0 }),
   ins({ id: 2, name: 'John English', slug: 'john', title: 'IELTS coach', specialization: 'IELTS coach', is_english_instructor: true, courses_count: 1, workshops_count: 3, learning_paths_count: 1 }),
   ins({ id: 3, name: 'منى الورش', slug: 'mona', title: 'مدربة تصميم', specialization: 'مدربة تصميم', is_english_instructor: false, courses_count: 0, workshops_count: 4 }),
-  ins({ id: 4, name: 'خالد الجديد', slug: 'khaled', courses_count: 0, workshops_count: 0, learning_paths_count: 0 }),
+  ins({ id: 4, name: 'خالد الجديد', slug: 'khaled', is_english_instructor: false, courses_count: 0, workshops_count: 0, learning_paths_count: 0 }),
 ]
 
 function Where() {
@@ -167,6 +167,19 @@ describe('/instructors partial directory', () => {
     expect(await screen.findByText('John English')).toBeInTheDocument()
     expect(screen.getByTestId('instructors-partial')).toHaveTextContent('فقد لا تكون القائمة كاملة')
     expect(screen.queryByTestId('fact-instructors')).not.toBeInTheDocument()
+  })
+})
+
+describe('/instructors on an older server', () => {
+  it('reads courses_count as one programs total and shows no separate workshops count', async () => {
+    // no is_english_instructor: the old shape, whose courses_count included the workshops
+    fetchAll.mockResolvedValue(dir([ins({ id: 8, name: 'قديم', slug: 'old', courses_count: 5, workshops_count: 2 })]))
+    mount()
+    await screen.findByText('قديم')
+    expect(within(card('قديم')).getByTestId('count-courses')).toHaveTextContent('5 برنامج')
+    expect(within(card('قديم')).queryByTestId('count-workshops')).not.toBeInTheDocument()
+    expect(screen.getByTestId('fact-courses')).toHaveTextContent('برنامج منشور')
+    expect(screen.queryByTestId('fact-workshops')).not.toBeInTheDocument()
   })
 })
 
