@@ -1,19 +1,36 @@
 import apiClient from './axios'
 import { unwrapData } from './unwrap'
 
+/** One public program of an instructor (GET /api/instructors/{id|slug}): `kind` decides the «الدورات» / «الورش» group. */
+export type InstructorProgram = {
+  id: number
+  slug: string
+  title: string
+  image_url?: string | null
+  /** The server's section (ProgramLinks::sectionOf): `/courses` or `/workshops`. */
+  public_section?: 'courses' | 'workshops' | string | null
+  /** 'workshop' when listed on /workshops, else 'course' (the same rule as the counts). */
+  kind?: 'course' | 'workshop' | string | null
+}
+
 export type InstructorPublic = {
   id: number
   name: string
   slug: string
   title?: string | null
   bio?: string | null
+  /** The profile title, else the account's department: free text, never the English-institute flag. */
   expertise?: string | null
   specialization?: string | null
   image_url?: string | null
+  /** «مدرب المعهد الإنجليزي»: the admin's choice, else whether the instructor has a placement-test course. Missing on older servers. */
+  is_english_instructor?: boolean
+  /** Public non-workshop programs (listed on /courses). */
   courses_count?: number
+  /** Public workshops (listed on /workshops); never overlaps `courses_count`. */
   workshops_count?: number
   learning_paths_count?: number
-  courses?: { id: number; slug: string; title: string; image_url?: string | null }[]
+  courses?: InstructorProgram[]
   learning_paths?: { id: number; slug: string; title: string }[]
   /** Whether the instructor has public contact info exposed */
   show_contact?: boolean | null
@@ -21,10 +38,38 @@ export type InstructorPublic = {
   phone?: string | null
 }
 
+function lastPageOf(payload: unknown): number {
+  const meta = payload && typeof payload === 'object' ? (payload as { meta?: { last_page?: unknown } }).meta : undefined
+  const n = Number(meta?.last_page ?? 1)
+
+  return Number.isFinite(n) && n > 0 ? n : 1
+}
+
+/** The first page of the public directory (up to 100 instructors), e.g. for the home page's featured row. */
 export async function fetchInstructors(): Promise<InstructorPublic[]> {
-  const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors')
+  const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: 100 } })
   const list = unwrapData<InstructorPublic[]>(res.data)
   return Array.isArray(list) ? list : []
+}
+
+/** Upper bound on pages read for the whole directory (100 per page). */
+const MAX_DIRECTORY_PAGES = 20
+
+/**
+ * The whole public directory (every page, 100 per page), so the /instructors page can split and count both tracks from one load.
+ * An older server that ignores `per_page` and sends one unpaginated list stops after the first request.
+ */
+export async function fetchAllInstructors(): Promise<InstructorPublic[]> {
+  const rows: InstructorPublic[] = []
+  for (let page = 1; page <= MAX_DIRECTORY_PAGES; page++) {
+    const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: 100, page } })
+    const list = unwrapData<InstructorPublic[]>(res.data)
+    if (Array.isArray(list)) rows.push(...list)
+    if (page >= lastPageOf(res.data) || !Array.isArray(list) || list.length === 0) break
+  }
+  const seen = new Set<number>()
+
+  return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
 }
 
 export async function fetchInstructor(identifier: string): Promise<InstructorPublic | null> {
