@@ -17,7 +17,9 @@ import { COURSE_STATE_NOTE, EMAIL_PATTERN, REVIEW_TOAST, announceMail, describeE
 
 export type ExistingInstructor = { id: number; name: string; email: string }
 
-const OTHER_COURSE_NOTE = 'لهذا البريد دعوة مفتوحة على دورة أخرى. أكملها أو ألغها هناك أولًا.'
+// with a course asked about, an open invitation elsewhere comes back without a panel: on another course, or a course-less one from the instructors page
+const OTHER_COURSE_NOTE = 'لهذا البريد دعوة مفتوحة على دورة أخرى أو من صفحة المدربين (دون دورة). أكملها أو ألغها من مكانها أولًا.'
+const WITHOUT_COURSE_HINT = 'تجدها في «الدعوات المرسلة» بصفحة إدارة المدربين: بعد أن يكمل المدرب بياناته اخترْه هنا من القائمة، أو ألغِ تلك الدعوة ثم ادعُه لهذه الدورة.'
 const NOT_DRAFT_NOTE = 'الدعوة متاحة للدورات في حالة المسودة فقط. أعد الدورة إلى المسودة، أو اختر مدربًا من القائمة.'
 
 type Flow =
@@ -207,6 +209,10 @@ export default function InstructorInvitationSection({
           return
         }
         if (e.code === 'instructor_exists' && e.instructor) setOfferedInstructor(e.instructor)
+        if (e.code === 'email_has_open_invitation' && e.withoutCourse) {
+          setError(`${describeError(e, 'توجد دعوة مفتوحة لهذا البريد من صفحة المدربين.')} ${WITHOUT_COURSE_HINT}`)
+          return
+        }
       }
       setError(describeError(e, 'تعذّر إنشاء الدعوة.'))
     } finally {
