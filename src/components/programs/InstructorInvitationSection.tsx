@@ -249,6 +249,11 @@ export default function InstructorInvitationSection({
   const checking = flow.step === 'checking'
   const sending = flow.step === 'sending'
   const result = flow.step === 'result' ? flow.lookup : null
+  // an open invitation is «here» only when it is on THIS saved course; a course-less one (the instructors page's), or any for a course
+  // not saved yet, lives elsewhere: never point to «إعادة إرسال الدعوة» on a panel this form does not show
+  const openInvitation = result?.state === 'open_invitation' ? result.invitation : null
+  const openHere = openInvitation != null && courseId != null && openInvitation.courseId === courseId
+  const openElsewhere = result?.state === 'open_invitation' && !openHere
 
   return (
     <div className="space-y-3" data-testid="instructor-invitation-section">
@@ -418,15 +423,16 @@ export default function InstructorInvitationSection({
               </div>
             : null}
 
-            {result?.state === 'open_invitation' && result.invitation ?
+            {openHere && openInvitation ?
               <div className="rounded-xl bg-sky-50 p-3 text-xs font-bold leading-6 text-sky-900 ring-1 ring-sky-100" data-testid="instructor-invite-open-existing">
-                توجد دعوة مفتوحة لهذا البريد ({result.invitation.stateLabel}). لا تُرسل دعوة ثانية؛ استخدم «إعادة إرسال الدعوة» من لوحة الدعوة إن كانت لهذه الدورة.
+                توجد دعوة مفتوحة لهذا البريد ({openInvitation.stateLabel}). لا تُرسل دعوة ثانية؛ استخدم «إعادة إرسال الدعوة» من لوحة الدعوة إن كانت لهذه الدورة.
               </div>
             : null}
 
-            {result?.state === 'open_invitation' && !result.invitation ?
+            {openElsewhere ?
               <div className="rounded-xl bg-sky-50 p-3 text-xs font-bold leading-6 text-sky-900 ring-1 ring-sky-100" data-testid="instructor-invite-open-other-course">
                 {OTHER_COURSE_NOTE}
+                {openInvitation ? <span className="mt-1 block" data-testid="instructor-invite-without-course-hint">{WITHOUT_COURSE_HINT}</span> : null}
               </div>
             : null}
           </div>
