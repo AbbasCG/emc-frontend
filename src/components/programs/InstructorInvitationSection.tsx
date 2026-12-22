@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Info, Loader2, MailPlus, RefreshCw, Send, ShieldAlert, UserPlus, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, Loader2, MailPlus, ShieldAlert, UserPlus, X } from 'lucide-react'
 import toast from '@/lib/toast'
 import ConfirmDialog from '@/components/feedback/ConfirmDialog'
-import { formatDateTime } from '@/utils/dateTime'
 import {
   InstructorInvitationError,
   cancelInstructorInvitation,
@@ -11,76 +10,15 @@ import {
   lookupInstructorEmail,
   resendInstructorInvitation,
   type InvitationLookup,
-  type InvitationMailState,
   type InvitationPanel,
-  type InvitationState,
-  type MailOutcome,
 } from '@/api/instructorInvitationApi'
-
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { InvitationPanelCard } from '@/components/programs/InstructorInvitationPanelCard'
+import { COURSE_STATE_NOTE, EMAIL_PATTERN, REVIEW_TOAST, announceMail, describeError } from '@/components/programs/instructorInvitationShared'
 
 export type ExistingInstructor = { id: number; name: string; email: string }
 
-const STATE_TONE: Record<InvitationState, string> = {
-  pending: 'bg-amber-50 text-amber-800 ring-amber-200',
-  completed: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  expired: 'bg-rose-50 text-rose-800 ring-rose-200',
-  cancelled: 'bg-slate-100 text-slate-700 ring-slate-200',
-  needs_review: 'bg-orange-50 text-orange-800 ring-orange-200',
-}
-
-const MAIL_TEXT: Record<InvitationMailState, { text: string; tone: string }> = {
-  none: { text: 'لم تُرسل رسالة', tone: 'text-slate-600' },
-  queued: { text: 'في طابور الإرسال', tone: 'text-amber-700' },
-  sent: { text: 'أُرسلت الرسالة', tone: 'text-emerald-700' },
-  failed: { text: 'فشل إرسال الرسالة', tone: 'text-rose-700' },
-  skipped: { text: 'لم تُرسل (الإرسال موقوف من إعدادات البريد)', tone: 'text-slate-600' },
-}
-
-const STATE_NOTE: Partial<Record<InvitationState, string>> = {
-  pending: 'الرابط صالح لمدة 72 ساعة ويعمل مرة واحدة. الدورة تبقى مسودة حتى تنشرها أنت.',
-  completed: 'أكمل المدرب بياناته وعُيّن على الدورة. تبقى الدورة مسودة حتى يعتمد نشرها مسؤول مخوَّل.',
-  expired: 'انتهت صلاحية الرابط. أعد إرسال الدعوة ليصل المدرب رابط جديد.',
-  cancelled: 'أُلغيت الدعوة، ولا يغيّر رابطها القديم أي تعيين.',
-  needs_review: 'البريد يخص حسابًا قائمًا ويحتاج مراجعة مسؤول مخوَّل. لم تُرسل رسالة، ولم يتغيّر دور الحساب ولا صلاحياته ولا أي شيء فيه.',
-}
-
-const REVIEW_TOAST = 'أُحيل البريد للمراجعة: لم تُرسل رسالة ولم يتغيّر دور الحساب ولا صلاحياته.'
-const MAIL_HELD_TOAST = 'حُفظت الدعوة لكن الإرسال موقوف من إعدادات البريد'
-const MAIL_FAILED_TOAST = 'حُفظت الدعوة لكن فشل إرسال رسالتها. استخدم «إعادة إرسال الدعوة» من لوحة الدعوة.'
 const OTHER_COURSE_NOTE = 'لهذا البريد دعوة مفتوحة على دورة أخرى. أكملها أو ألغها هناك أولًا.'
-
-/**
- * One toast for what really happened to the message: paused (skipped), failed to queue, or on its way. A created:false answer is
- * either the same open invitation (nothing sent) or an expired one re-armed (the server says `queued`).
- */
-function announceMail(result: { created: boolean; renewed?: boolean; mailState: MailOutcome | null; mailQueued: boolean | null; mailPanelState: InvitationMailState }, firstSave: boolean, resend = false) {
-  const { created, renewed = false, mailState, mailQueued, mailPanelState } = result
-  if (mailState === 'skipped' || (mailState == null && (mailPanelState === 'skipped' || (mailQueued === false && mailPanelState !== 'failed')))) {
-    toast.warning(MAIL_HELD_TOAST)
-  } else if (mailState === 'failed' || (mailState == null && mailPanelState === 'failed')) {
-    toast.error(MAIL_FAILED_TOAST)
-  } else if (resend) {
-    toast.success('أُعيد إرسال الدعوة برابط جديد؛ الرابط السابق لم يعد يعمل.')
-  } else if (created) {
-    toast.success(firstSave ? 'حُفظت المسودة وأُرسلت الدعوة إلى المدرب.' : 'حُفظت البيانات وأُرسلت الدعوة إلى المدرب.')
-  } else if (renewed || mailState === 'queued') {
-    toast.success('جُدِّد الرابط وأُعيد الإرسال.')
-  } else {
-    toast.message('توجد دعوة مفتوحة لهذا البريد؛ لم تُرسل رسالة جديدة.')
-  }
-}
 const NOT_DRAFT_NOTE = 'الدعوة متاحة للدورات في حالة المسودة فقط. أعد الدورة إلى المسودة، أو اختر مدربًا من القائمة.'
-
-/** The server's Arabic message, plus a retry hint when it throttled the call (`throttled`). */
-function describeError(e: unknown, fallback: string): string {
-  // an expired link that could not be renewed because of the throttle is told the same way as a plain throttle
-  if (e instanceof InstructorInvitationError && (e.code === 'throttled' || (e.code === 'invitation_expired' && e.reason === 'throttled'))) {
-    return `${e.message} ${e.retryAfter ? `حاول مرة أخرى بعد ${e.retryAfter} ثانية.` : 'حاول مرة أخرى بعد قليل.'}`
-  }
-
-  return e instanceof Error && e.message ? e.message : fallback
-}
 
 type Flow =
   | { step: 'idle' }
@@ -249,7 +187,7 @@ export default function InstructorInvitationSection({
       setPanel(created)
       setFlow({ step: 'idle' })
       if (created.state === 'needs_review') toast.warning(REVIEW_TOAST)
-      else announceMail({ created: outcome.created, renewed: outcome.renewed, mailState: outcome.mailState, mailQueued: outcome.mailQueued, mailPanelState: created.mail.state }, courseId == null)
+      else announceMail({ created: outcome.created, renewed: outcome.renewed, mailState: outcome.mailState, mailQueued: outcome.mailQueued, mailPanelState: created.mail.state }, courseId == null ? 'حُفظت المسودة وأُرسلت الدعوة إلى المدرب.' : 'حُفظت البيانات وأُرسلت الدعوة إلى المدرب.')
     } catch (e) {
       setFlow(previous)
       if (e instanceof InstructorInvitationError) {
@@ -287,7 +225,7 @@ export default function InstructorInvitationSection({
         const resent = await resendInstructorInvitation(courseId, panel.id)
         seq.current += 1
         setPanel(resent.panel)
-        announceMail({ created: false, mailState: resent.mailState, mailQueued: resent.mailQueued, mailPanelState: resent.panel.mail.state }, false, true)
+        announceMail({ created: false, mailState: resent.mailState, mailQueued: resent.mailQueued, mailPanelState: resent.panel.mail.state }, '', true)
       } else {
         const next = await cancelInstructorInvitation(courseId, panel.id)
         seq.current += 1
@@ -309,79 +247,20 @@ export default function InstructorInvitationSection({
   return (
     <div className="space-y-3" data-testid="instructor-invitation-section">
       {panel ?
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 text-right shadow-sm" data-testid="instructor-invitation-panel" data-state={panel.state}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-black text-deepBlue">دعوة المدرب</p>
-            <span className={`rounded-full px-3 py-1 text-xs font-black ring-1 ${STATE_TONE[panel.state]}`} data-testid="instructor-invitation-state">
-              {panel.stateLabel}
-            </span>
-          </div>
-          <p className="mt-2 text-xs font-semibold text-slate-600">
-            البريد: <bdi dir="ltr" className="font-black text-deepBlue">{panel.email}</bdi>
-          </p>
-          <dl className="mt-2 grid gap-1 text-[11px] font-semibold text-slate-500 sm:grid-cols-2">
-            {panel.createdAt ? <div>أُنشئت: {formatDateTime(panel.createdAt)}{panel.createdBy ? ` · ${panel.createdBy}` : ''}</div> : null}
-            {panel.state === 'pending' && panel.expiresAt ? <div>تنتهي: {formatDateTime(panel.expiresAt)}</div> : null}
-            {panel.completedAt ? <div>اكتملت: {formatDateTime(panel.completedAt)}</div> : null}
-            {panel.cancelledAt ? <div>أُلغيت: {formatDateTime(panel.cancelledAt)}</div> : null}
-          </dl>
-
-          {/* the message delivery state is its own line: a pending invitation whose message failed is a different problem */}
-          <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600" data-testid="instructor-invitation-mail" data-mail-state={panel.mail.state}>
-            حالة الرسالة: <span className={`font-black ${MAIL_TEXT[panel.mail.state].tone}`}>{MAIL_TEXT[panel.mail.state].text}</span>
-            {panel.mail.state === 'failed' && panel.mail.error ? <span className="mt-1 block text-[11px] font-semibold text-rose-600">{panel.mail.error}</span> : null}
-          </div>
-
-          {STATE_NOTE[panel.state] ? <p className="mt-3 text-[11px] font-semibold leading-6 text-slate-600">{STATE_NOTE[panel.state]}</p> : null}
-          {panel.state === 'needs_review' && panel.review?.reasonAr ?
-            <p className="mt-1 text-[11px] font-black leading-6 text-orange-800" data-testid="instructor-invitation-review-reason">
-              سبب المراجعة: {panel.review.reasonAr}
-            </p>
-          : null}
+        <InvitationPanelCard
+          panel={panel}
+          notes={COURSE_STATE_NOTE}
+          acting={acting}
+          onResend={() => void act('resend')}
+          onCancel={() => setConfirmCancel(true)}
+          onRefresh={() => courseId != null && void loadPanel(courseId)}
+          refreshing={panelLoading}
+          error={panelError}
+        >
           {hasChosenInstructor && panel.state === 'pending' ?
             <p className="mt-2 text-[11px] font-bold leading-6 text-amber-700">اخترتَ مدربًا آخر: تُلغى هذه الدعوة تلقائيًا عند حفظ الدورة.</p>
           : null}
-          {panelError ?
-            <p role="alert" className="mt-2 text-[11px] font-bold text-rose-600">{panelError}</p>
-          : null}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {panel.can.resend ?
-              <button
-                type="button"
-                onClick={() => void act('resend')}
-                disabled={acting !== null}
-                data-testid="instructor-invitation-resend"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-deepBlue px-3 py-2 text-xs font-black text-white transition disabled:opacity-50"
-              >
-                {acting === 'resend' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Send className="h-3.5 w-3.5" aria-hidden />}
-                إعادة إرسال الدعوة
-              </button>
-            : null}
-            {panel.can.cancel ?
-              <button
-                type="button"
-                onClick={() => setConfirmCancel(true)}
-                disabled={acting !== null}
-                data-testid="instructor-invitation-cancel"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-              >
-                {acting === 'cancel' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
-                إلغاء الدعوة
-              </button>
-            : null}
-            <button
-              type="button"
-              onClick={() => courseId != null && void loadPanel(courseId)}
-              disabled={panelLoading}
-              data-testid="instructor-invitation-refresh"
-              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black text-customBlue transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${panelLoading ? 'animate-spin' : ''}`} aria-hidden />
-              تحديث الحالة
-            </button>
-          </div>
-        </div>
+        </InvitationPanelCard>
       : panelError ?
         <p role="alert" className="text-[11px] font-bold text-rose-600">{panelError}</p>
       : null}
