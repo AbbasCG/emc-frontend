@@ -154,7 +154,8 @@ describe('admin instructors: English track', () => {
     await userEvent.click(within(control).getByTestId('instructor-track-save'))
     expect(patchTrack).toHaveBeenCalledWith(50, null)
     expect(await within(control).findByRole('alert')).toBeInTheDocument()
-    expect(toast.error).toHaveBeenCalled()
+    // announced once: the inline alert, no toast on top
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   async function saveChoice(name: string) {
