@@ -284,11 +284,19 @@ function toInvitationError(e: unknown, fallback: string): unknown {
 /**
  * POST with the email in the body (never in a URL, so it is in no access log). With `courseId` the server answers about THIS course:
  * an open invitation on it comes back with its panel; one on another course comes back as `open_invitation` with no panel.
+ * `withoutCourse` (the instructors page's «دعوة مدرب جديد» only) sends `without_course: true`: the server then describes a course-less
+ * open invitation with its full panel (admin with the permission / super_admin). Without the flag, as from the course form, a course-less
+ * one is a bare `{state: open_invitation}` for everyone.
  */
-export async function lookupInstructorEmail(email: string, courseId?: number | null): Promise<InvitationLookup> {
+export async function lookupInstructorEmail(
+  email: string,
+  courseId?: number | null,
+  opts: { withoutCourse?: boolean } = {},
+): Promise<InvitationLookup> {
   try {
     const body: Record<string, unknown> = { email }
     if (courseId != null && courseId > 0) body.course_id = courseId
+    if (opts.withoutCourse === true) body.without_course = true
     const res = await apiClient.post<unknown>('/admin/instructor-invitations/lookup', body, QUIET)
     const d = readData(res.data)
 

@@ -84,7 +84,8 @@ export default function NewInstructorInvitationDialog({ open, onClose, onChanged
     setOffered(null)
     setStep('checking')
     try {
-      const found = await lookupInstructorEmail(value)
+      // the course-less lookup: with `without_course` the server describes an open course-less invitation with its panel
+      const found = await lookupInstructorEmail(value, null, { withoutCourse: true })
       if (found.state === 'open_invitation' && found.invitation) {
         // the open invitation itself is shown (with resend / cancel when allowed): no second one is sent
         setPanel(found.invitation)

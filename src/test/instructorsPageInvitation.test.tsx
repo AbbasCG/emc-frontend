@@ -175,7 +175,8 @@ describe('instructors page: invite dialog', () => {
     mount()
     const dialog = await openDialogAndCheck('new@emc.test')
 
-    expect(lookup).toHaveBeenCalledWith('new@emc.test')
+    // the course-less lookup always sends the flag, so an open course-less invitation comes back with its panel
+    expect(lookup).toHaveBeenCalledWith('new@emc.test', null, { withoutCourse: true })
     await userEvent.click(await within(dialog).findByTestId('new-instructor-invite-send'))
 
     expect(create).toHaveBeenCalledWith('new@emc.test')

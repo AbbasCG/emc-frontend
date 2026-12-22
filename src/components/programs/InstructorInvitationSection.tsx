@@ -20,6 +20,8 @@ export type ExistingInstructor = { id: number; name: string; email: string }
 // with a course asked about, an open invitation elsewhere comes back without a panel: on another course, or a course-less one from the instructors page
 const OTHER_COURSE_NOTE = 'لهذا البريد دعوة مفتوحة على دورة أخرى أو من صفحة المدربين (دون دورة). أكملها أو ألغها من مكانها أولًا.'
 const WITHOUT_COURSE_HINT = 'تجدها في «الدعوات المرسلة» بصفحة إدارة المدربين: بعد أن يكمل المدرب بياناته اخترْه هنا من القائمة، أو ألغِ تلك الدعوة ثم ادعُه لهذه الدورة.'
+// the course form never sends `without_course`, so a course-less invitation comes back bare (no panel), the same as one on another course
+const MAYBE_WITHOUT_COURSE_HINT = 'إن كانت من صفحة المدربين فتجدها في «الدعوات المرسلة» بصفحة إدارة المدربين: بعد أن يكمل المدرب بياناته اخترْه هنا من القائمة، أو ألغِ تلك الدعوة ثم ادعُه لهذه الدورة.'
 const NOT_DRAFT_NOTE = 'الدعوة متاحة للدورات في حالة المسودة فقط. أعد الدورة إلى المسودة، أو اختر مدربًا من القائمة.'
 
 type Flow =
@@ -432,7 +434,9 @@ export default function InstructorInvitationSection({
             {openElsewhere ?
               <div className="rounded-xl bg-sky-50 p-3 text-xs font-bold leading-6 text-sky-900 ring-1 ring-sky-100" data-testid="instructor-invite-open-other-course">
                 {OTHER_COURSE_NOTE}
-                {openInvitation ? <span className="mt-1 block" data-testid="instructor-invite-without-course-hint">{WITHOUT_COURSE_HINT}</span> : null}
+                <span className="mt-1 block" data-testid="instructor-invite-without-course-hint">
+                  {openInvitation ? WITHOUT_COURSE_HINT : MAYBE_WITHOUT_COURSE_HINT}
+                </span>
               </div>
             : null}
           </div>
