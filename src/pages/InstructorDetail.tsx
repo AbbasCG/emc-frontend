@@ -41,7 +41,7 @@ function StatPill({ icon: Icon, label, value, testId }: { icon: React.ElementTyp
     <div data-testid={testId} className="flex flex-col items-center gap-1.5 rounded-2xl border border-deepBlue/[0.08] bg-white px-5 py-4 text-center shadow-emc ring-1 ring-line transition duration-300 ease-emc hover:-translate-y-0.5 hover:shadow-emc-md">
       <Icon className="h-5 w-5 text-customBlue" />
       <p className="font-latin text-[20px] font-black tabular-nums text-deepBlue" dir="ltr">{value}</p>
-      {/* slate-600 on white: AA contrast at 11 px (slate-400 was 2.6:1) */}
+      {/* slate-600 on white at 12 px: AA contrast (the old slate-400 at 11 px was 2.6:1) */}
       <p className="text-[12px] font-bold text-slate-600">{label}</p>
     </div>
   )
