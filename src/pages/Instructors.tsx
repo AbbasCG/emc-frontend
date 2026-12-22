@@ -257,22 +257,26 @@ export default function Instructors() {
   const [partial, setPartial] = useState(false)
   const [params, setParams] = useSearchParams()
   const rawTrack = params.get('track')
-  const track = parseInstructorTrack(rawTrack)
+  const requestedTrack = parseInstructorTrack(rawTrack)
+  // an older server sends no is_english_instructor: the track is UNKNOWN (the admin page's rule), so there are no tabs, no English
+  // group and no English facts tile, only one plain list
+  const trackKnown = useMemo(() => rows.some((r) => r.is_english_instructor != null), [rows])
+  const track: InstructorTrack = trackKnown ? requestedTrack : 'all'
 
   // an unknown ?track= is rewritten to what is shown («الكل» drops it), replacing the history entry
   useEffect(() => {
-    if (rawTrack !== null && rawTrack !== (track === 'all' ? null : track)) {
+    if (rawTrack !== null && rawTrack !== (requestedTrack === 'all' ? null : requestedTrack)) {
       setParams(
         (prev) => {
           const p = new URLSearchParams(prev)
-          if (track === 'all') p.delete('track')
-          else p.set('track', track)
+          if (requestedTrack === 'all') p.delete('track')
+          else p.set('track', requestedTrack)
           return p
         },
         { replace: true },
       )
     }
-  }, [rawTrack, track, setParams])
+  }, [rawTrack, requestedTrack, setParams])
 
   useEffect(() => {
     let alive = true
@@ -342,13 +346,15 @@ export default function Instructors() {
       // an older server's courses_count includes the workshops: then it is one «برنامج» total
       { key: 'courses', icon: BookOpen, value: sum.courses, label: sum.split ? 'دورة منشورة' : 'برنامج منشور' },
       { key: 'workshops', icon: Presentation, value: sum.workshops, label: 'ورشة على المنصة' },
-      { key: 'english', icon: Languages, value: rows.filter(isEnglishInstructor).length, label: 'مدرب في المعهد الإنجليزي' },
+      // hidden (0) while the track is unknown
+      { key: 'english', icon: Languages, value: trackKnown ? rows.filter(isEnglishInstructor).length : 0, label: 'مدرب في المعهد الإنجليزي' },
     ]
-  }, [rows])
+  }, [rows, trackKnown])
 
   // an empty directory is empty for every track: the general text, not «no English instructors»
   const empty = EMPTY_TEXT[rows.length === 0 ? 'all' : track]
   const ready = !loading && rows.length > 0
+  const tabs = ready && trackKnown
 
   return (
     <main className="bg-emcBg pt-20">
@@ -385,6 +391,7 @@ export default function Instructors() {
 
           {ready && (
             <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              {tabs ? (
               <div
                 role="tablist"
                 aria-label="أقسام المدربين"
@@ -418,6 +425,7 @@ export default function Instructors() {
                   </button>
                 ))}
               </div>
+              ) : null}
 
               <div className="relative w-full lg:max-w-sm" dir="rtl">
                 <label htmlFor="instructors-search" className="sr-only">
@@ -450,7 +458,7 @@ export default function Instructors() {
 
           <div
             id="instructors-track-panel"
-            {...(ready ? { role: 'tabpanel', 'aria-labelledby': `instructors-track-${track}` } : {})}
+            {...(tabs ? { role: 'tabpanel', 'aria-labelledby': `instructors-track-${track}` } : {})}
             className="mt-8"
           >
             {loading ? (
