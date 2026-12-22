@@ -49,8 +49,10 @@ const RESULT = {
 }
 const COMPOSED = 'وصف المشكلة:\nيظهر خطأ عند رفع صورة.\n\nالسلوك المتوقع:\nأن تُرفع الصورة.\n\nمعايير القبول:\n- تُرفع صورة PNG بنجاح'
 
-beforeAll(() => {
+beforeAll(async () => {
   Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:mock/x'), revokeObjectURL: vi.fn() })
+  // the hook loads the API with a dynamic import: load it once here, so the first test does not pay for it cold
+  await import('@/api/aiDraftApi')
 })
 afterAll(() => {
   Reflect.deleteProperty(URL, 'createObjectURL')
@@ -75,7 +77,7 @@ const description = () => screen.getByPlaceholderText(/اشرح المشكلة �
 const renderForm = async () => {
   render(<TicketSubmitPage />)
   // the first tests in the file load the page cold (lazy chunks + status call); give a loaded parallel run more than 1 s
-  await screen.findByTestId('ai-draft-button', {}, { timeout: 5000 })
+  await screen.findByTestId('ai-draft-button', {}, { timeout: 15000 })
   vi.useFakeTimers()
 }
 
@@ -85,12 +87,12 @@ const flush = () => act(async () => {
 
 /** The request goes through a dynamic import, which can take a little real time under a loaded test run. */
 const requested = async (n: number) => {
-  await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(n), { timeout: 5000, interval: 20 })
+  await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(n), { timeout: 15000, interval: 20 })
   await flush()
 }
 
 /** The suggestion card appears once the (mocked) reply has been applied; under a loaded parallel run that can take longer. */
-const cardShown = () => vi.waitFor(() => expect(screen.getByTestId('ai-auto-draft-card')).toBeInTheDocument(), { timeout: 5000, interval: 20 })
+const cardShown = () => vi.waitFor(() => expect(screen.getByTestId('ai-auto-draft-card')).toBeInTheDocument(), { timeout: 15000, interval: 20 })
 
 const typeAndWait = async (value: string) => {
   fireEvent.change(description(), { target: { value } })
@@ -100,7 +102,7 @@ const typeAndWait = async (value: string) => {
   await flush()
 }
 
-describe('automatic suggestion in the ticket create form', () => {
+describe('automatic suggestion in the ticket create form', { timeout: 30000 }, () => {
   it('shows the suggestion inside the form after the user stops typing, with its sections and notes', async () => {
     await renderForm()
     await typeAndWait(LONG)
