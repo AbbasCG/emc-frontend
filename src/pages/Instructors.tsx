@@ -247,13 +247,18 @@ export default function Instructors() {
   const [loading, setLoading] = useState(true)
   const [err,     setErr]     = useState('')
   const [search,  setSearch]  = useState('')
+  const [partial, setPartial] = useState(false)
   const [params, setParams] = useSearchParams()
   const track = parseInstructorTrack(params.get('track'))
 
   useEffect(() => {
     let alive = true
     fetchAllInstructors()
-      .then((list) => { if (alive) setRows(list) })
+      .then((dir) => {
+        if (!alive) return
+        setRows(dir.rows)
+        setPartial(dir.partial)
+      })
       .catch(() => { if (alive) setErr('تعذر تحميل قائمة المدربين.') })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
@@ -337,7 +342,8 @@ export default function Instructors() {
         secondaryAction={{ label: 'الورش المجانية', href: '/workshops' }}
       />
 
-      {!loading && !err && <FactsRow facts={facts} />}
+      {/* totals of a partly loaded list would be too low: the facts show only for the whole directory */}
+      {!loading && !err && !partial && <FactsRow facts={facts} />}
 
       <section className="px-4 py-12 sm:px-6 sm:py-14 lg:px-8" aria-labelledby="instructors-catalog-title">
         <div className="mx-auto max-w-7xl">
@@ -397,6 +403,12 @@ export default function Instructors() {
                 />
               </div>
             </div>
+          )}
+
+          {partial && (
+            <p role="status" data-testid="instructors-partial" className="mt-6 rounded-xl bg-sky-50 px-4 py-3 text-right text-[13px] font-bold text-sky-900 ring-1 ring-sky-100">
+              تعذّر تحميل بعض المدربين، فقد لا تكون القائمة كاملة. حدّث الصفحة بعد قليل لرؤية الجميع.
+            </p>
           )}
 
           {err && (
