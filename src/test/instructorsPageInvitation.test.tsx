@@ -117,6 +117,14 @@ describe('instructors page: entry point', () => {
     expect(screen.queryByRole('tab', { name: 'الدعوات المرسلة' })).not.toBeInTheDocument()
     a.unmount()
 
+    // the server's invitation routes admit fixed roles: an HR manager holding the permission still gets nothing
+    viewer.current = { role: 'hr_manager', permissions: ['instructor_invitations.manage'] }
+    const b = mount()
+    expect(await screen.findByText('خالد المدرب')).toBeInTheDocument()
+    expect(screen.queryByTestId('instructors-invite-open')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'الدعوات المرسلة' })).not.toBeInTheDocument()
+    b.unmount()
+
     viewer.current = { role: 'super_admin', permissions: [] }
     mount()
     expect(await screen.findByTestId('instructors-invite-open')).toHaveTextContent('دعوة مدرب جديد')
