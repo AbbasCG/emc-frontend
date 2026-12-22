@@ -208,8 +208,9 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
       if (statusFilter === 'inactive' && r.is_active) return false
       if (photoFilter === 'has' && !hasPhoto(r)) return false
       if (photoFilter === 'none' && hasPhoto(r)) return false
-      if (assignFilter === 'assigned' && (r.assigned_courses_count ?? 0) <= 0) return false
-      if (assignFilter === 'unassigned' && (r.assigned_courses_count ?? 0) > 0) return false
+      // the same number as the card: non-workshop assigned courses when the server splits them, else the assigned total
+      if (assignFilter === 'assigned' && rowCounts(r).assignedCourses <= 0) return false
+      if (assignFilter === 'unassigned' && rowCounts(r).assignedCourses > 0) return false
       if (!matchesTrack(r, effectiveTrack)) return false
       return true
     })

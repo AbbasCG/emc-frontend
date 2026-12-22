@@ -105,6 +105,19 @@ describe('admin instructors: English track', () => {
     expect(screen.getByText('خالد المدرب')).toBeInTheDocument()
   })
 
+  it('«الإسناد» counts non-workshop courses, as the cards do', async () => {
+    const onlyWorkshops = row({ id: 9, user_id: 90, instructor_id: 9, name: 'منى الورش', assigned_courses_count: 2, assigned_workshops_count: 2 })
+    fetchRows.mockResolvedValue({ rows: [JOHN, onlyWorkshops], meta: { total: 2, current_page: 1, last_page: 1, per_page: 2 } })
+    mount()
+    await screen.findByText('منى الورش')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'الإسناد' }), 'assigned')
+    await waitFor(() => expect(screen.queryByText('منى الورش')).not.toBeInTheDocument())
+    expect(screen.getByText('John English')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'الإسناد' }), 'unassigned')
+    await waitFor(() => expect(screen.queryByText('John English')).not.toBeInTheDocument())
+    expect(screen.getByText('منى الورش')).toBeInTheDocument()
+  })
+
   it('saves «مسار المدرب» with PATCH and shows the source and the feedback', async () => {
     patchTrack.mockResolvedValue({ ...KHALED, is_english_instructor: true, english_override: true, english_source: 'manual' })
     mount()
