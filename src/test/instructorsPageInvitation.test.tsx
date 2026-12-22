@@ -186,6 +186,48 @@ describe('instructors page: invite dialog', () => {
     expect(await within(dialog).findByTestId('instructor-invitation-panel')).toHaveAttribute('data-state', 'cancelled')
   })
 
+  it('the card takes focus away from the vanished form: «دعوة مدرب آخر» is focused after sending', async () => {
+    lookup.mockResolvedValueOnce(lk('available'))
+    create.mockResolvedValueOnce({ panel: panel(), created: true, renewed: false, mailQueued: true, mailState: 'queued' })
+    mount()
+    const dialog = await openDialogAndCheck('new@emc.test')
+    await userEvent.click(await within(dialog).findByTestId('new-instructor-invite-send'))
+
+    await waitFor(() => expect(within(dialog).getByTestId('new-instructor-invite-another')).toHaveFocus())
+  })
+
+  it('a refusal that carries the invitation row shows it with the server reason on the card, and the instructor it names', async () => {
+    lookup.mockResolvedValueOnce(lk('available'))
+    create.mockResolvedValueOnce({ panel: panel(), created: true, renewed: false, mailQueued: true, mailState: 'queued' })
+    resend.mockRejectedValueOnce(new InstructorInvitationError('أصبح هذا البريد لمدرب؛ أُغلقت الدعوة.', {
+      code: 'unavailable',
+      status: 409,
+      panel: panel({ state: 'cancelled', stateLabel: 'أُلغيت', can: { resend: false, cancel: false } }),
+      instructor: { id: 5, name: 'خالد المدرب', email: 'khaled@emc.test' },
+    }))
+    mount()
+    const dialog = await openDialogAndCheck('new@emc.test')
+    await userEvent.click(await within(dialog).findByTestId('new-instructor-invite-send'))
+    await userEvent.click(await within(dialog).findByTestId('instructor-invitation-resend'))
+
+    const card = await within(dialog).findByTestId('instructor-invitation-panel')
+    await waitFor(() => expect(card).toHaveAttribute('data-state', 'cancelled'))
+    expect(within(card).getByRole('alert')).toHaveTextContent('أصبح هذا البريد لمدرب')
+    await userEvent.click(within(card).getByTestId('new-instructor-invite-show-offered'))
+    expect(await screen.findByRole('dialog', { name: 'خالد المدرب' })).toBeInTheDocument()
+  })
+
+  it('a create refusal with a panel (not review / expired) is told on the card, not on a hidden form', async () => {
+    lookup.mockResolvedValueOnce(lk('available'))
+    create.mockRejectedValueOnce(new InstructorInvitationError('تعذّر تجديد الدعوة الآن.', { code: 'unavailable', status: 409, panel: panel({ state: 'cancelled', stateLabel: 'أُلغيت', can: { resend: false, cancel: false } }) }))
+    mount()
+    const dialog = await openDialogAndCheck('new@emc.test')
+    await userEvent.click(await within(dialog).findByTestId('new-instructor-invite-send'))
+
+    const card = await within(dialog).findByTestId('instructor-invitation-panel')
+    expect(within(card).getByRole('alert')).toHaveTextContent('تعذّر تجديد الدعوة الآن.')
+  })
+
   it('an email that is already an instructor offers to open that instructor instead of inviting', async () => {
     lookup.mockResolvedValueOnce(lk('instructor', { instructor: { id: 5, name: 'خالد المدرب', email: 'khaled@emc.test' } }))
     mount()
