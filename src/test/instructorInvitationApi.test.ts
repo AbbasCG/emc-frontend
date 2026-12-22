@@ -8,8 +8,10 @@ import {
   canManageInstructorInvitations,
   cancelInstructorInvitation,
   createInstructorInvitation,
+  createStandaloneInstructorInvitation,
   fetchCourseInstructorInvitation,
   inspectInstructorInvitation,
+  listStandaloneInstructorInvitations,
   lookupInstructorEmail,
   normalizeInvitationPanel,
   resendInstructorInvitation,
@@ -322,5 +324,68 @@ describe('public calls', () => {
     const boom = httpError(500, {})
     post.mockRejectedValueOnce(boom)
     await expect(acceptInstructorInvitation(INPUT)).rejects.toBe(boom)
+  })
+})
+
+describe('invitations with no course (instructors page)', () => {
+  it('creates on the course-less route with the email in the body, reading the same answers as the course route', async () => {
+    post.mockResolvedValueOnce({ status: 201, data: { data: { ...RAW_PANEL, course_id: null }, mail_queued: true, mail_state: 'queued' } })
+    const out = await createStandaloneInstructorInvitation('new@emc.test')
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations', { email: 'new@emc.test' }, expect.anything())
+    expect(out).toMatchObject({ created: true, mailState: 'queued', mailQueued: true })
+    expect(out.panel.courseId).toBeNull()
+
+    post.mockRejectedValueOnce(httpError(409, { success: false, code: 'instructor_exists', message: 'مدرب موجود.', instructor: { id: 5, user_id: 50, name: 'خالد', email: 'k@emc.test' } }))
+    expect(await createStandaloneInstructorInvitation('k@emc.test').catch((e) => e)).toMatchObject({ code: 'instructor_exists', instructor: { id: 5 } })
+  })
+
+  it('a plain 422 shows the server message for the email field, not the summary line', async () => {
+    post.mockRejectedValueOnce(httpError(422, { message: 'البريد غير صالح. (و خطأ آخر)', errors: { email: ['البريد غير صالح.'] } }))
+    expect(await createStandaloneInstructorInvitation('x@y').catch((e) => e)).toMatchObject({ status: 422, code: null, message: 'البريد غير صالح.' })
+  })
+
+  it('resend and cancel of a course-less invitation use its own routes', async () => {
+    post.mockResolvedValueOnce({ status: 200, data: { data: { ...RAW_PANEL, course_id: null } } })
+    await resendInstructorInvitation(null, 7)
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/7/resend', {}, expect.anything())
+    post.mockResolvedValueOnce({ status: 200, data: { data: { ...RAW_PANEL, course_id: null, state: 'cancelled' } } })
+    await cancelInstructorInvitation(null, 7)
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/7/cancel', {}, expect.anything())
+  })
+
+  it('lists one page by state, reading the paginator in its usual envelopes', async () => {
+    get.mockResolvedValueOnce({ data: { success: true, data: [{ ...RAW_PANEL, course_id: null }, { id: 0 }], meta: { current_page: 2, last_page: 3, per_page: 20, total: 21 }, counts: { pending: 4, expired: 2, needs_review: 0, completed: 15, cancelled: 'x' } } })
+    const page = await listStandaloneInstructorInvitations({ state: 'pending', page: 2 })
+    expect(get).toHaveBeenLastCalledWith('/admin/instructor-invitations', expect.objectContaining({ params: { state: 'pending', page: 2 } }))
+    expect(page).toMatchObject({ currentPage: 2, lastPage: 3, total: 21 })
+    expect(page.counts).toEqual({ pending: 4, expired: 2, needs_review: 0, completed: 15 })
+    expect(page.items.map((p) => p.id)).toEqual([7])
+
+    get.mockResolvedValueOnce({ data: { data: { data: [RAW_PANEL], current_page: 1, last_page: 1, total: 1 } } })
+    expect((await listStandaloneInstructorInvitations({ state: 'all' })).items).toHaveLength(1)
+    expect(get).toHaveBeenLastCalledWith('/admin/instructor-invitations', expect.objectContaining({ params: {} }))
+
+    get.mockResolvedValueOnce({ data: [RAW_PANEL] })
+    expect(await listStandaloneInstructorInvitations()).toMatchObject({ currentPage: 1, lastPage: 1, total: 1 })
+
+    get.mockRejectedValueOnce(httpError(403, { message: 'غير مصرّح.' }))
+    expect(await listStandaloneInstructorInvitations().catch((e) => e)).toMatchObject({ status: 403, message: 'غير مصرّح.' })
+  })
+
+  it('inspect reads a nested course title, and no course at all as null', async () => {
+    post.mockResolvedValueOnce({ data: { data: { state: 'valid', course: { title: 'التسويق' } } } })
+    expect((await inspectInstructorInvitation('T'.repeat(64))).courseTitle).toBe('التسويق')
+    post.mockResolvedValueOnce({ data: { data: { state: 'valid', course: null } } })
+    expect((await inspectInstructorInvitation('T'.repeat(64))).courseTitle).toBeNull()
+    post.mockResolvedValueOnce({ data: { success: true, state: 'valid', with_course: false, course_title: null } })
+    expect((await inspectInstructorInvitation('T'.repeat(64))).courseTitle).toBeNull()
+  })
+
+  it('a course invitation refused because of an open course-less one says so (without_course), and never carries a panel', async () => {
+    post.mockRejectedValueOnce(httpError(409, { success: false, code: 'email_has_open_invitation', message: 'توجد دعوة مفتوحة من صفحة المدربين.', course: null, without_course: true }))
+    const err = await createInstructorInvitation(12, 'a@b.co').catch((e) => e)
+    expect(err).toMatchObject({ code: 'email_has_open_invitation', withoutCourse: true, panel: null })
+    post.mockRejectedValueOnce(httpError(409, { success: false, code: 'email_has_open_invitation', message: 'على دورة أخرى.', course: { id: 3, title: 'x' } }))
+    expect(await createInstructorInvitation(12, 'a@b.co').catch((e) => e)).toMatchObject({ withoutCourse: false })
   })
 })

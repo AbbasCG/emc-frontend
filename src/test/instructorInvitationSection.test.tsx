@@ -435,6 +435,20 @@ describe('create refusals', () => {
     expect(screen.queryByTestId('instructor-invitation-panel')).not.toBeInTheDocument()
   })
 
+  it('email_has_open_invitation for a course-less invitation (instructors page): the server message plus where to find it', async () => {
+    lookup.mockResolvedValueOnce(lk('available'))
+    create.mockRejectedValueOnce(new InstructorInvitationError('توجد دعوة مفتوحة لهذا البريد من صفحة المدربين (دون دورة). أكملها أو ألغها أولًا.', { code: 'email_has_open_invitation', status: 409, withoutCourse: true }))
+    mount({ courseId: 12 })
+
+    await enterEmail('demo.instructor@emc.test')
+    await userEvent.click(await screen.findByTestId('instructor-invite-send'))
+
+    const err = await screen.findByTestId('instructor-invite-error')
+    expect(err).toHaveTextContent('من صفحة المدربين (دون دورة)')
+    expect(err).toHaveTextContent('«الدعوات المرسلة»')
+    expect(screen.queryByTestId('instructor-invitation-panel')).not.toBeInTheDocument()
+  })
+
   it('course_not_draft from the server: its message is shown', async () => {
     lookup.mockResolvedValueOnce(lk('available'))
     create.mockRejectedValueOnce(new InstructorInvitationError('الدعوة متاحة للدورات في حالة المسودة فقط.', { code: 'course_not_draft', status: 409 }))

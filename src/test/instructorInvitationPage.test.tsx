@@ -404,4 +404,37 @@ describe('/instructor-invitation', () => {
     expect(safeLoginTarget('https://evil.example/login')).toBe('/login')
     expect(safeLoginTarget('//evil.example/login')).toBe('/login')
   })
+
+  it('an invitation with no course (sent from the instructors list) mentions no course, before or after completing', async () => {
+    const { course_title: _none, ...noCourse } = VALID
+    void _none
+    post.mockResolvedValueOnce(ok({ ...noCourse, course: null }))
+    post.mockResolvedValueOnce({ data: { success: true, login_url: '/login' } })
+    open(`#t=${'N'.repeat(64)}`)
+
+    const form = await screen.findByTestId('invitation-form')
+    expect(screen.queryByTestId('invitation-course')).not.toBeInTheDocument()
+    expect(form).not.toHaveTextContent(/دورة|الدورة/)
+    expect(screen.getByTestId('invitation-email')).toHaveTextContent('d***@emc.test')
+
+    await fillProfile()
+    await userEvent.click(screen.getByTestId('invitation-submit'))
+
+    const done = await screen.findByTestId('invitation-done')
+    expect(done).not.toHaveTextContent(/دورة|الدورة/)
+    expect(done).toHaveTextContent('إسنادك إلى البرامج')
+  })
+
+  it('a course invitation still names the course and keeps the draft note once completed', async () => {
+    post.mockResolvedValueOnce(ok(VALID))
+    post.mockResolvedValueOnce({ data: { success: true, login_url: '/login' } })
+    open(`#t=${'C'.repeat(64)}`)
+    await screen.findByTestId('invitation-form')
+    expect(screen.getByText(/مواعيد الدورة/)).toBeInTheDocument()
+
+    await fillProfile()
+    await userEvent.click(screen.getByTestId('invitation-submit'))
+
+    expect(await screen.findByTestId('invitation-done')).toHaveTextContent('تبقى الدورة مسودة')
+  })
 })
