@@ -6,6 +6,7 @@ import {
   InstructorInvitationError,
   acceptInstructorInvitation,
   canManageInstructorInvitations,
+  canManageStandaloneInstructorInvitations,
   cancelInstructorInvitation,
   createInstructorInvitation,
   createStandaloneInstructorInvitation,
@@ -65,6 +66,22 @@ describe('permission', () => {
       expect(canManageInstructorInvitations({ role, permissions: ['instructor_invitations.manage'] })).toBe(false)
     }
     expect(canManageInstructorInvitations({ role: null, permissions: ['instructor_invitations.manage'] })).toBe(false)
+  })
+})
+
+describe('course-less entry permission (instructors page)', () => {
+  it('admin with the permission and super_admin only; the course-form gate is unchanged', () => {
+    expect(canManageStandaloneInstructorInvitations(null)).toBe(false)
+    expect(canManageStandaloneInstructorInvitations({ role: 'super_admin', permissions: [] })).toBe(true)
+    expect(canManageStandaloneInstructorInvitations({ role: 'admin', permissions: ['instructor_invitations.manage'] })).toBe(true)
+    expect(canManageStandaloneInstructorInvitations({ role: 'admin', permissions: [] })).toBe(false)
+    for (const role of ['tech_admin', 'department_manager', 'programs_manager', 'hr_manager', 'instructor', 'student']) {
+      expect(canManageStandaloneInstructorInvitations({ role, permissions: ['instructor_invitations.manage'] })).toBe(false)
+    }
+    // the course form still admits these roles
+    expect(canManageInstructorInvitations({ role: 'programs_manager', permissions: ['instructor_invitations.manage'] })).toBe(true)
+    expect(canManageInstructorInvitations({ role: 'department_manager', permissions: ['instructor_invitations.manage'] })).toBe(true)
+    expect(canManageInstructorInvitations({ role: 'tech_admin' })).toBe(true)
   })
 })
 

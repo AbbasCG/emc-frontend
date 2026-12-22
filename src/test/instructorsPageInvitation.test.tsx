@@ -10,7 +10,8 @@ import type { AdminInstructorDirectoryRow } from '@/api/adminInstructorsApi'
 import toast from '@/lib/toast'
 
 /**
- * «دعوة مدرب جديد» on the instructors page: an invitation with no course. The entry shows only with the permission; the lookup states,
+ * «دعوة مدرب جديد» on the instructors page: an invitation with no course. The entry shows only to admin (with the permission) and
+ * super_admin — never to the program / department / tech roles or on the HR page; the lookup states,
  * sending, the refusals (instructor_exists / needs_review / throttled), and the «الدعوات المرسلة» list with resend / cancel, which reloads
  * the instructors when an invitation it saw open completes.
  */
@@ -83,12 +84,23 @@ function panel(over: Partial<InvitationPanel> = {}): InvitationPanel {
 const lk = (state: InvitationLookup['state'], over: Partial<InvitationLookup> = {}): InvitationLookup => ({ state, instructor: null, invitation: null, ...over })
 const page = (items: InvitationPanel[], counts: Partial<Record<InvitationPanel['state'], number>> = {}) => ({ items, currentPage: 1, lastPage: 1, total: items.length, counts })
 
-function mount() {
+function mount(props: { isHrPage?: boolean } = {}) {
   return render(
     <MemoryRouter>
-      <InstructorsManagementPage />
+      <InstructorsManagementPage {...props} />
     </MemoryRouter>,
   )
+}
+
+async function expectNoEntry(props: { isHrPage?: boolean } = {}) {
+  const view = mount(props)
+  expect(await screen.findByText('خالد المدرب')).toBeInTheDocument()
+  expect(screen.queryByTestId('instructors-invite-open')).not.toBeInTheDocument()
+  expect(screen.queryByRole('tab', { name: 'الدعوات المرسلة' })).not.toBeInTheDocument()
+  expect(screen.queryByTestId('new-instructor-invitation-dialog')).not.toBeInTheDocument()
+  expect(list).not.toHaveBeenCalled()
+  expect(lookup).not.toHaveBeenCalled()
+  view.unmount()
 }
 
 async function openDialogAndCheck(email: string) {
@@ -103,32 +115,38 @@ async function openDialogAndCheck(email: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   for (const f of [lookup, create, list, resend, cancel, fetchRows]) f.mockReset()
-  viewer.current = { role: 'programs_manager', permissions: ['instructor_invitations.manage'] }
+  viewer.current = { role: 'admin', permissions: ['instructor_invitations.manage'] }
   fetchRows.mockResolvedValue({ rows: [row()] } as Awaited<ReturnType<typeof directory.fetchInstructorsDirectoryOrThrow>>)
   list.mockResolvedValue(page([]))
 })
 
 describe('instructors page: entry point', () => {
-  it('shows «دعوة مدرب جديد» and «الدعوات المرسلة» only to a viewer who may manage instructor invitations', async () => {
-    viewer.current = { role: 'programs_manager', permissions: [] }
-    const a = mount()
-    expect(await screen.findByText('خالد المدرب')).toBeInTheDocument()
-    expect(screen.queryByTestId('instructors-invite-open')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'الدعوات المرسلة' })).not.toBeInTheDocument()
-    a.unmount()
+  it('shows «دعوة مدرب جديد» and «الدعوات المرسلة» to admin with the permission and to super_admin only', async () => {
+    // admin without the permission: nothing
+    viewer.current = { role: 'admin', permissions: [] }
+    await expectNoEntry()
 
-    // the server's invitation routes admit fixed roles: an HR manager holding the permission still gets nothing
-    viewer.current = { role: 'hr_manager', permissions: ['instructor_invitations.manage'] }
-    const b = mount()
-    expect(await screen.findByText('خالد المدرب')).toBeInTheDocument()
-    expect(screen.queryByTestId('instructors-invite-open')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'الدعوات المرسلة' })).not.toBeInTheDocument()
-    b.unmount()
+    // owner decision: the program / department / tech roles never get the course-less entry, even holding the permission
+    for (const role of ['programs_manager', 'department_manager', 'tech_admin', 'hr_manager']) {
+      viewer.current = { role, permissions: ['instructor_invitations.manage'] }
+      await expectNoEntry()
+    }
+
+    viewer.current = { role: 'admin', permissions: ['instructor_invitations.manage'] }
+    const a = mount()
+    expect(await screen.findByTestId('instructors-invite-open')).toHaveTextContent('دعوة مدرب جديد')
+    expect(screen.getByRole('tab', { name: 'الدعوات المرسلة' })).toHaveAttribute('aria-selected', 'false')
+    a.unmount()
 
     viewer.current = { role: 'super_admin', permissions: [] }
     mount()
     expect(await screen.findByTestId('instructors-invite-open')).toHaveTextContent('دعوة مدرب جديد')
     expect(screen.getByRole('tab', { name: 'الدعوات المرسلة' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('the HR instructors page never shows the entry or loads the sent invitations, even for super_admin', async () => {
+    viewer.current = { role: 'super_admin', permissions: ['instructor_invitations.manage'] }
+    await expectNoEntry({ isHrPage: true })
   })
 
   it('opens a centered dialog that asks for the email only, with the email field focused', async () => {

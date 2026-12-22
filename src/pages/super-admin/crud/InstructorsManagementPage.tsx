@@ -40,7 +40,7 @@ import {
 import { CrudToolbar } from '@/pages/super-admin/crud/shared/CrudToolbar'
 import { SaGlassCard, SaPageRoot } from '@/pages/super-admin/crud/shared/SuperAdminPrimitives'
 import { useOptionalAuth } from '@/contexts/AuthContext'
-import { canManageInstructorInvitations } from '@/api/instructorInvitationApi'
+import { canManageStandaloneInstructorInvitations } from '@/api/instructorInvitationApi'
 import NewInstructorInvitationDialog, { type FoundInstructor } from '@/components/programs/NewInstructorInvitationDialog'
 import SentInstructorInvitations from '@/components/programs/SentInstructorInvitations'
 import { newCompletionTracker, noteInvitationPage } from '@/components/programs/instructorInvitationShared'
@@ -115,8 +115,8 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
   const [view, setView] = useState<AdminInstructorDirectoryRow | null>(null)
   const [togglingId, setTogglingId] = useState<number | null>(null)
   const user = useOptionalAuth()?.user ?? null
-  // «دعوة مدرب جديد» and «الدعوات المرسلة» show only to who may manage invitations (the server re-checks every call)
-  const canInvite = canManageInstructorInvitations(user)
+  // «دعوة مدرب جديد» and «الدعوات المرسلة»: admin / super_admin only (owner decision), never on the HR page (the server re-checks every call)
+  const canInvite = !isHrPage && canManageStandaloneInstructorInvitations(user)
   const [tab, setTab] = useState<PageTab>('instructors')
   const [inviteOpen, setInviteOpen] = useState(false)
   // a new key per opening: every opening of the dialog starts clean
