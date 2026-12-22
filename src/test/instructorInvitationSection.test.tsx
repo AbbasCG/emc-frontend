@@ -675,6 +675,21 @@ describe('expired invitations, other-course invitations and the mail outcome', (
     expect(create).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a saved course', 12],
+    ['a course not saved yet', null],
+  ])('the course form never sends without_course; a bare open_invitation (maybe course-less) on %s still points to «الدعوات المرسلة»', async (_label, courseId) => {
+    lookup.mockResolvedValueOnce(lk('open_invitation'))
+    mount({ courseId })
+
+    await enterEmail('demo.instructor@emc.test')
+    expect(await screen.findByTestId('instructor-invite-without-course-hint')).toHaveTextContent('«الدعوات المرسلة»')
+    expect(screen.getByTestId('instructor-invite-open-other-course')).toHaveTextContent('من صفحة المدربين')
+    expect(screen.queryByTestId('instructor-invite-open-existing')).not.toBeInTheDocument()
+    expect(lookup).toHaveBeenLastCalledWith('demo.instructor@emc.test', courseId)
+    expect(lookup.mock.calls.at(-1)).toHaveLength(2)
+  })
+
   it('the lookup answer sits in an aria-live="polite" region', async () => {
     lookup.mockResolvedValueOnce(lk('available'))
     mount()

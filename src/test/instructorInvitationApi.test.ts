@@ -143,6 +143,22 @@ describe('staff calls', () => {
     expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/lookup', { email: 'n@emc.test' }, expect.anything())
   })
 
+  it('lookup sends without_course: true only when asked (the instructors page), never by default (the course form)', async () => {
+    post.mockResolvedValueOnce({ data: { data: { state: 'open_invitation', invitation: RAW_PANEL } } })
+    const own = await lookupInstructorEmail('o@emc.test', null, { withoutCourse: true })
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/lookup', { email: 'o@emc.test', without_course: true }, expect.anything())
+    expect(own.invitation?.id).toBe(7)
+
+    post.mockResolvedValueOnce({ data: { data: { state: 'open_invitation' } } })
+    const bare = await lookupInstructorEmail('o@emc.test', 12)
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/lookup', { email: 'o@emc.test', course_id: 12 }, expect.anything())
+    expect(bare).toMatchObject({ state: 'open_invitation', invitation: null })
+
+    post.mockResolvedValueOnce({ data: { data: { state: 'available' } } })
+    await lookupInstructorEmail('o@emc.test', null, { withoutCourse: false })
+    expect(post).toHaveBeenLastCalledWith('/admin/instructor-invitations/lookup', { email: 'o@emc.test' }, expect.anything())
+  })
+
   it('create and resend report mail_state (queued / skipped / failed) next to the panel; anything else is null', async () => {
     for (const state of ['queued', 'skipped', 'failed'] as const) {
       post.mockResolvedValueOnce({ status: 200, data: { data: RAW_PANEL, created: false, mail_queued: state === 'queued', mail_state: state } })
