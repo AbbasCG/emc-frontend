@@ -28,6 +28,20 @@ export function canManageInstructorInvitations(viewer: { role?: string | null; p
   return viewer.permissions?.includes(INSTRUCTOR_INVITATIONS_PERMISSION) === true
 }
 
+/** Owner decision: the course-less entry (instructors page) is for the platform admins only, never the program/department/tech roles. */
+const STANDALONE_INVITING_ROLES = new Set(['admin', 'super_admin'])
+
+/**
+ * Whether to SHOW the course-less entry points on the instructors page («دعوة مدرب جديد», «الدعوات المرسلة», the standalone dialog):
+ * admin or super_admin only, on top of the course-form gate (so admin still needs the permission; super_admin bypasses it as a root
+ * role). The course form keeps {@link canManageInstructorInvitations}. The server re-checks every call.
+ */
+export function canManageStandaloneInstructorInvitations(viewer: { role?: string | null; permissions?: readonly string[] | null } | null | undefined): boolean {
+  if (!viewer?.role || !STANDALONE_INVITING_ROLES.has(viewer.role)) return false
+
+  return canManageInstructorInvitations(viewer)
+}
+
 const QUIET = { skipErrorToast: true } as Record<string, unknown>
 
 // ---------------------------------------------------------------------------------------------------------------------------------
