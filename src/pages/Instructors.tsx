@@ -125,7 +125,7 @@ function CardBody({ ins, linked, heading: Heading }: { ins: InstructorPublic; li
       )}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-deepBlue/[0.06] px-5 py-4 sm:px-6">
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black text-deepBlue/70" aria-label="ما قدّمه المدرب">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] font-black text-deepBlue/70" aria-label="برامج المدرب المنشورة">
           {courses > 0 && (
             <li className="flex items-center gap-1" data-testid="count-courses">
               <BookOpen className="h-3.5 w-3.5 text-customBlue" aria-hidden />
@@ -310,7 +310,8 @@ export default function Instructors() {
   const englishRows = visible.filter(isEnglishInstructor)
   const generalRows = visible.filter((r) => !isEnglishInstructor(r))
 
-  // computed from what was loaded, never estimated; a zero tile is hidden
+  // computed from what was loaded, never estimated; a zero tile is hidden. The counts are PUBLISHED programs (upcoming ones included),
+  // so the labels never say «قدّمها» (delivered)
   const facts = useMemo<Fact[]>(() => {
     const sum = rows.reduce(
       (a, r) => {
@@ -321,8 +322,8 @@ export default function Instructors() {
     )
     return [
       { key: 'instructors', icon: Users, value: rows.length, label: 'مدرب ومدربة' },
-      { key: 'courses', icon: BookOpen, value: sum.courses, label: 'دورة قدّمها مدربونا' },
-      { key: 'workshops', icon: Presentation, value: sum.workshops, label: 'ورشة قدّمها مدربونا' },
+      { key: 'courses', icon: BookOpen, value: sum.courses, label: 'دورة منشورة' },
+      { key: 'workshops', icon: Presentation, value: sum.workshops, label: 'ورشة على المنصة' },
       { key: 'english', icon: Languages, value: rows.filter(isEnglishInstructor).length, label: 'مدرب في المعهد الإنجليزي' },
     ]
   }, [rows])
@@ -334,13 +335,13 @@ export default function Instructors() {
     <main className="bg-emcBg pt-20">
       <PublicSeo
         title="تعرّف على مدربينا"
-        description="تعرّف على مدربي EMC: ممارسون يقدّمون دورات وورشاً مباشرة، ومنهم مدربو المعهد الإنجليزي. لكل مدرب ملف عام يعرض الدورات والورش والمسارات التي قدّمها."
+        description="تعرّف على مدربي EMC: ممارسون يقدّمون دورات وورشاً مباشرة، ومنهم مدربو المعهد الإنجليزي. لكل مدرب ملف عام يعرض الدورات والورش والمسارات التي يقدّمها."
         path="/instructors"
       />
       <PublicPageHero
         eyebrow="مدربو EMC"
         title="تعرّف على مدربينا"
-        subtitle="ممارسون يقدّمون دورات وورشاً مباشرة بخبرة من الميدان، ولكل مدرب ملف عام يعرض ما قدّمه فعلاً من دورات وورش ومسارات."
+        subtitle="ممارسون يقدّمون دورات وورشاً مباشرة بخبرة من الميدان، ولكل مدرب ملف عام يعرض دوراته وورشه ومساراته المنشورة على المنصة."
         breadcrumbs={[
           { label: 'الرئيسية', href: '/' },
           { label: 'المدربون' },
@@ -359,7 +360,7 @@ export default function Instructors() {
               اختر مدربك
             </h2>
             <p className="mt-2 text-[14px] font-medium leading-7 text-deepBlue/65">
-              افتح ملف أي مدرب لتقرأ نبذته وترى الدورات والورش التي قدّمها، ثم انضم إلى برنامجه القادم.
+              افتح ملف أي مدرب لتقرأ نبذته وترى الدورات والورش التي يقدّمها، ثم انضم إلى برنامجه القادم.
             </p>
           </div>
 
