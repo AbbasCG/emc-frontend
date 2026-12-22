@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { Languages } from 'lucide-react'
-import toast from '@/lib/toast'
 import { getApiErrorMessage } from '@/api/apiErrors'
 import { fetchAdminInstructorRow, updateInstructorEnglishOverride, type AdminInstructorDirectoryRow } from '@/api/adminInstructorsApi'
 
@@ -61,9 +60,8 @@ export default function InstructorTrackControl({
     setSaved('')
     try {
       const next = await rowAfterSave(row, userId, overrideOf(choice))
-      const msg = savedMessage(next.is_english_instructor)
-      setSaved(msg)
-      toast.success(msg)
+      // announced once, like an error: the inline role="status" only (a toast as well would be read twice)
+      setSaved(savedMessage(next.is_english_instructor))
       onSaved(next)
     } catch (e) {
       // announced once: the inline role="alert" (a toast as well would make screen readers read it twice)
