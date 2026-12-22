@@ -45,6 +45,13 @@ const TRACK_LABEL: Record<InstructorTrack, string> = {
   general: 'باقي المدربين',
 }
 
+/** Below `sm` (a 390 px phone) the three tabs share the width with these shorter labels, so nothing overflows. */
+const TRACK_SHORT_LABEL: Record<InstructorTrack, string> = {
+  all: 'الكل',
+  english: 'الإنجليزي',
+  general: 'الآخرون',
+}
+
 const EMPTY_TEXT: Record<InstructorTrack, { title: string; body: string }> = {
   all: {
     title: 'لا يوجد مدربون متاحون حالياً',
@@ -361,7 +368,8 @@ export default function Instructors() {
               <div
                 role="tablist"
                 aria-label="أقسام المدربين"
-                className="flex w-full gap-1 overflow-x-auto rounded-2xl bg-white p-1 shadow-emc ring-1 ring-line lg:w-auto"
+                data-testid="instructors-track-tablist"
+                className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white p-1 shadow-emc ring-1 ring-line sm:flex sm:w-auto"
               >
                 {INSTRUCTOR_TRACKS.map((t) => (
                   <button
@@ -375,13 +383,15 @@ export default function Instructors() {
                     onClick={() => selectTrack(t)}
                     onKeyDown={onTabKey}
                     data-testid={`track-tab-${t}`}
-                    className={`inline-flex min-h-[44px] shrink-0 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[13px] font-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/50 lg:grow-0 lg:px-4 ${
+                    className={`inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[13px] font-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/50 sm:gap-1.5 sm:px-3 lg:px-4 ${
                       track === t ? 'bg-deepBlue text-white shadow' : 'text-deepBlue/70 hover:bg-deepBlue/[0.04]'
                     }`}
                   >
-                    {t === 'english' && <Languages className="h-4 w-4" aria-hidden />}
-                    {TRACK_LABEL[t]}
-                    <span className={`font-latin rounded-full px-2 py-0.5 text-[11px] tabular-nums ${track === t ? 'bg-white/20' : 'bg-deepBlue/[0.06]'}`}>
+                    {t === 'english' && <Languages className="hidden h-4 w-4 sm:block" aria-hidden />}
+                    {/* display:none drops the other label from the accessible name as well */}
+                    <span className="sm:hidden" data-testid={`track-short-${t}`}>{TRACK_SHORT_LABEL[t]}</span>
+                    <span className="hidden sm:inline">{TRACK_LABEL[t]}</span>
+                    <span className={`font-latin rounded-full px-1.5 py-0.5 sm:px-2 text-[11px] tabular-nums ${track === t ? 'bg-white/20' : 'bg-deepBlue/[0.06]'}`}>
                       {fmt(counts[t])}
                     </span>
                   </button>
