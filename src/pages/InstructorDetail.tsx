@@ -18,7 +18,7 @@ import { fetchInstructor, type InstructorProgram, type InstructorPublic } from '
 import { PublicPageHero } from '@/components/public'
 import PublicSeo from '@/components/public/PublicSeo'
 import { programPublicPath, learningPathPublicPath } from '@/utils/programLinks'
-import { hasSplitCounts, isEnglishInstructor, programKind, specializationChip } from '@/utils/instructorTrack'
+import { hasSplitCounts, isEnglishInstructor, programKind, programSection, specializationChip } from '@/utils/instructorTrack'
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -29,12 +29,20 @@ const countOr = (sent: number | undefined, fallback: number) => (typeof sent ===
 
 /* ── Stat pill ─────────────────────────────────────────────────────── */
 
+/** The stats grid has as many columns as tiles, so one or two tiles do not leave empty columns. */
+const STAT_GRID: Record<number, string> = {
+  1: 'grid-cols-1 sm:max-w-[14rem]',
+  2: 'grid-cols-2 sm:max-w-md',
+  3: 'grid-cols-3',
+}
+
 function StatPill({ icon: Icon, label, value, testId }: { icon: React.ElementType; label: string; value: string | number; testId?: string }) {
   return (
     <div data-testid={testId} className="flex flex-col items-center gap-1.5 rounded-2xl border border-deepBlue/[0.08] bg-white px-5 py-4 text-center shadow-emc ring-1 ring-line transition duration-300 ease-emc hover:-translate-y-0.5 hover:shadow-emc-md">
       <Icon className="h-5 w-5 text-customBlue" />
       <p className="font-latin text-[20px] font-black tabular-nums text-deepBlue" dir="ltr">{value}</p>
-      <p className="text-[11px] font-semibold text-slate-400">{label}</p>
+      {/* slate-600 on white: AA contrast at 11 px (slate-400 was 2.6:1) */}
+      <p className="text-[12px] font-bold text-slate-600">{label}</p>
     </div>
   )
 }
@@ -42,10 +50,8 @@ function StatPill({ icon: Icon, label, value, testId }: { icon: React.ElementTyp
 /* ── Course item ───────────────────────────────────────────────────── */
 
 function CourseItem({ course }: { course: InstructorProgram }) {
-  // the server's section first; a row without one follows its kind (a workshop opens /workshops/{slug})
-  const section = course.public_section === 'courses' || course.public_section === 'workshops'
-    ? course.public_section
-    : programKind(course) === 'workshop' ? 'workshops' : 'courses'
+  // the same rule as its group: a program in «الورش» always opens /workshops/{slug}
+  const section = programSection(course)
   return (
     <Link
       to={programPublicPath({ slug: course.slug, public_section: section })}
@@ -258,7 +264,8 @@ export default function InstructorDetail() {
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-8 grid grid-cols-3 gap-3"
+            className={`mb-8 grid gap-3 ${STAT_GRID[[coursesN, workshopsN, pathsN].filter((v) => v > 0).length] ?? 'grid-cols-3'}`}
+            data-testid="instructor-stats"
           >
             {coursesN > 0 && <StatPill testId="tile-courses" icon={BookOpen} label={split ? 'دورة' : 'برنامج'} value={fmt(coursesN)} />}
             {workshopsN > 0 && <StatPill testId="tile-workshops" icon={Presentation} label="ورشة" value={fmt(workshopsN)} />}
@@ -347,8 +354,9 @@ export default function InstructorDetail() {
             {/* Programs, grouped by kind (the same /courses vs /workshops rule as the counts) */}
             {split ? (
               <>
-                <ProgramsSection kind="course" items={courseItems} />
-                <ProgramsSection kind="workshop" items={workshopItems} />
+                {/* an empty section is shown only when the other one is empty too (each with its own empty text) */}
+                {(courseItems.length > 0 || workshopItems.length === 0) && <ProgramsSection kind="course" items={courseItems} />}
+                {(workshopItems.length > 0 || courseItems.length === 0) && <ProgramsSection kind="workshop" items={workshopItems} />}
               </>
             ) : (
               <ProgramsSection kind="program" items={programs} />

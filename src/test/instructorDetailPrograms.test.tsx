@@ -61,6 +61,8 @@ describe('instructor detail', () => {
     expect(screen.getByTestId('tile-courses')).toHaveTextContent('1')
     expect(screen.getByTestId('tile-workshops')).toHaveTextContent('2')
     expect(screen.queryByTestId('tile-paths')).not.toBeInTheDocument()
+    expect(screen.getByTestId('instructor-stats').className).toContain('grid-cols-2')
+    expect(screen.getByText('ورشة', { selector: 'p' })).toHaveClass('text-slate-600')
     // workshops outnumber courses: the CTA goes to /workshops
     expect(screen.getByTestId('instructor-cta')).toHaveAttribute('href', '/workshops')
   })
@@ -79,9 +81,13 @@ describe('instructor detail', () => {
     await screen.findByRole('heading', { level: 1, name: 'John English' })
     expect(screen.queryByText('مدرب المعهد الإنجليزي')).not.toBeInTheDocument()
     expect(screen.queryByText('المعهد الانجليزي')).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('programs-course')).getByText('لا توجد دورات منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    // the empty «الدورات» hides while «الورش» has items
+    expect(screen.queryByTestId('programs-course')).not.toBeInTheDocument()
+    expect(screen.getByTestId('programs-workshop')).toBeInTheDocument()
     expect(screen.getByTestId('tile-workshops')).toHaveTextContent('1')
     expect(screen.queryByTestId('tile-courses')).not.toBeInTheDocument()
+    // one tile: one column
+    expect(screen.getByTestId('instructor-stats').className).toContain('grid-cols-1')
   })
 
   it('sends the CTA to /courses and counts from the lists when the server sends no counts', async () => {
@@ -93,8 +99,28 @@ describe('instructor detail', () => {
     mount()
     await screen.findByRole('heading', { level: 1, name: 'John English' })
     expect(screen.getByTestId('tile-courses')).toHaveTextContent('1')
-    expect(within(screen.getByTestId('programs-workshop')).getByText('لا توجد ورش منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    expect(screen.queryByTestId('programs-workshop')).not.toBeInTheDocument()
     expect(screen.getByTestId('instructor-cta')).toHaveAttribute('href', '/courses')
+  })
+
+  it('with no programs at all both sections show their empty text', async () => {
+    fetchOne.mockResolvedValue({ ...base, is_english_instructor: false, courses: [], courses_count: 0, workshops_count: 0 })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(within(screen.getByTestId('programs-course')).getByText('لا توجد دورات منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    expect(within(screen.getByTestId('programs-workshop')).getByText('لا توجد ورش منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    expect(screen.queryByTestId('instructor-stats')).not.toBeInTheDocument()
+  })
+
+  it('groups and links a program by the same rule (kind wins over a contradicting public_section)', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      is_english_instructor: false,
+      courses: [{ id: 13, slug: 'mixed', title: 'Mixed', kind: 'workshop', public_section: 'courses' }],
+    })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(within(screen.getByTestId('programs-workshop')).getByRole('link', { name: /Mixed/ })).toHaveAttribute('href', '/workshops/mixed')
   })
 
   it('an older server (no kind, no flag): one «البرامج» list and no separate workshops count', async () => {
