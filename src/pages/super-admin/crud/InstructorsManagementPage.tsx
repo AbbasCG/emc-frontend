@@ -165,6 +165,9 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
     isHrPage ? 'instructors:hr' : 'instructors:admin',
   )
   const rows = useMemo(() => (instructors.data ?? []).map((r) => patched[r.id] ?? r), [instructors.data, patched])
+  // the HR endpoint and older servers send no English flag: the track is unknown, so its filter, KPI and badge stay hidden
+  const trackKnown = useMemo(() => rows.some((r) => r.is_english_instructor != null), [rows])
+  const effectiveTrack = trackKnown ? parseInstructorTrack(trackFilter) : 'all'
   const loading = instructors.loading
   const loadError = instructors.error ? describeLoadError(instructors.cause, { forbiddenMessage: FORBIDDEN_AR }) : null
   const reload = instructors.retry
@@ -207,15 +210,15 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
       if (photoFilter === 'none' && hasPhoto(r)) return false
       if (assignFilter === 'assigned' && (r.assigned_courses_count ?? 0) <= 0) return false
       if (assignFilter === 'unassigned' && (r.assigned_courses_count ?? 0) > 0) return false
-      if (!matchesTrack(r, parseInstructorTrack(trackFilter))) return false
+      if (!matchesTrack(r, effectiveTrack)) return false
       return true
     })
-  }, [rows, q, expertiseQ, statusFilter, photoFilter, assignFilter, trackFilter])
+  }, [rows, q, expertiseQ, statusFilter, photoFilter, assignFilter, effectiveTrack])
 
   const kpis = useMemo(() => {
     const total = rows.length
     const active = rows.filter((r) => r.is_active).length
-    const english = rows.filter((r) => r.is_english_instructor).length
+    const english = rows.filter((r) => r.is_english_instructor === true).length
     const split = rows.length > 0 && rows.every((r) => rowCounts(r).split)
     const courses = rows.reduce((a, r) => a + rowCounts(r).assignedCourses, 0)
     const workshops = rows.reduce((a, r) => a + rowCounts(r).assignedWorkshops, 0)
@@ -338,7 +341,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         <Kpi icon={Users} label="إجمالي المدربين" value={kpis.total} tone="sky" />
         <Kpi icon={Zap} label="المدربون النشطون" value={kpis.active} tone="emerald" />
-        <Kpi icon={Languages} label="مدربو الإنجليزي" value={kpis.english} tone="emerald" testId="kpi-english" />
+        {trackKnown ? <Kpi icon={Languages} label="مدربو الإنجليزي" value={kpis.english} tone="emerald" testId="kpi-english" /> : null}
         {/* the same base as the cards: courses = assigned − assigned workshops; an older server gives the assigned total only */}
         <Kpi icon={BookOpen} label={kpis.split ? 'الدورات المسندة' : 'البرامج المسندة'} value={kpis.courses} tone="blue" testId="kpi-courses" />
         {kpis.split ? <Kpi icon={Presentation} label="الورش المسندة" value={kpis.workshops} tone="amber" testId="kpi-workshops" /> : null}
@@ -388,7 +391,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
           <MiniSelect label="الحالة" value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTER} />
           <MiniSelect label="الصورة" value={photoFilter} onChange={setPhotoFilter} options={PHOTO_FILTER} />
           <MiniSelect label="الإسناد" value={assignFilter} onChange={setAssignFilter} options={ASSIGN_FILTER} />
-          <MiniSelect label="المسار" value={trackFilter} onChange={setTrackFilter} options={TRACK_FILTER} />
+          {trackKnown ? <MiniSelect label="المسار" value={trackFilter} onChange={setTrackFilter} options={TRACK_FILTER} /> : null}
           <label className="flex min-w-[160px] flex-col gap-1.5 text-right text-[11px] font-black text-deepBlue">
             تخصص
             <select
@@ -461,7 +464,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
                       </span>
                     </div>
                     <h2 className="line-clamp-2 min-h-[3rem] text-lg font-black leading-snug text-deepBlue">{row.name}</h2>
-                    {row.is_english_instructor ?
+                    {row.is_english_instructor === true ?
                       <EnglishInstituteBadge className="mb-1" />
                     : null}
                     <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 dir-ltr">
@@ -576,7 +579,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
           view ?
             <>
               <CrudBadge variant={view.is_active ? 'success' : 'default'}>{view.is_active ? 'نشط' : 'موقوف'}</CrudBadge>
-              {view.is_english_instructor ? <EnglishInstituteBadge /> : null}
+              {view.is_english_instructor === true ? <EnglishInstituteBadge /> : null}
               {rowCounts(view).split ?
                 <>
                   <CrudBadge variant="brand">{rowCounts(view).assignedCourses} دورة مسندة</CrudBadge>
@@ -625,7 +628,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
                       </EntityDetailSection>
                     : <EntityDetailSection title="مسار المدرب" icon={<Languages className="h-4 w-4" aria-hidden />}>
                         <p className="text-[13px] font-semibold text-muted-700" data-testid="instructor-track-readonly">
-                          {view.is_english_instructor ? 'مدرب المعهد الإنجليزي' : 'مدرب عام'}
+                          {view.is_english_instructor == null ? '—' : view.is_english_instructor ? 'مدرب المعهد الإنجليزي' : 'مدرب عام'}
                           {view.english_source === 'manual' ? ' — حدّده مسؤول يدوياً.' : view.english_source === 'courses' ? ' — تلقائي من الدورات.' : ''}
                         </p>
                       </EntityDetailSection>

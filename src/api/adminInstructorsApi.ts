@@ -36,8 +36,11 @@ export type AdminInstructorDirectoryRow = {
   workshops_count: number | null
   /** Workshop sessions (what an older server sent as `workshops_count`). */
   workshop_sessions_count: number
-  /** «مدرب المعهد الإنجليزي»: the override, else from the courses. False when the server does not send it. */
-  is_english_instructor: boolean
+  /**
+   * «مدرب المعهد الإنجليزي»: the override, else from the courses. null = UNKNOWN: the server did not send it (GET /api/hr/instructors,
+   * an older server), never read as «عام».
+   */
+  is_english_instructor: boolean | null
   /** The admin's choice: true / false, or null = decided by the courses. */
   english_override: boolean | null
   /** What decided `is_english_instructor`; null from an older server. */
@@ -202,7 +205,7 @@ function english(o: Record<string, unknown>) {
   const override = o.english_override
   const source = o.english_source
   return {
-    is_english_instructor: coerceBool(o.is_english_instructor, false),
+    is_english_instructor: 'is_english_instructor' in o && o.is_english_instructor != null ? coerceBool(o.is_english_instructor, false) : null,
     english_override: override === true || override === 1 || override === '1' ? true : override === false || override === 0 || override === '0' ? false : null,
     english_source: source === 'manual' || source === 'courses' ? source : null,
   } as const
