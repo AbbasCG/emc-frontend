@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import InstructorDetail from '@/pages/InstructorDetail'
+import * as api from '@/api/instructorsApi'
+import type { InstructorPublic } from '@/api/instructorsApi'
+
+/**
+ * /instructors/:slug: the English badge in the hero (from is_english_instructor only), دورة / ورشة / مسار tiles (a workshops-only
+ * instructor still shows numbers), the programs grouped «الدورات» / «الورش» by kind (else public_section) with their public links,
+ * per-section empty text and a CTA matching the section.
+ */
+vi.mock('@/api/instructorsApi', async (orig) => ({
+  ...(await orig<typeof import('@/api/instructorsApi')>()),
+  fetchInstructor: vi.fn(),
+}))
+vi.mock('@/components/public/PublicSeo', () => ({ default: () => null }))
+
+const fetchOne = vi.mocked(api.fetchInstructor)
+
+function mount() {
+  return render(
+    <MemoryRouter initialEntries={['/instructors/john']}>
+      <Routes>
+        <Route path="/instructors/:slug" element={<InstructorDetail />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+const base: InstructorPublic = { id: 2, name: 'John English', slug: 'john', title: 'IELTS coach', specialization: 'IELTS coach' }
+
+beforeEach(() => fetchOne.mockReset())
+
+describe('instructor detail', () => {
+  it('groups programs by kind with their public links and shows the English badge', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      is_english_instructor: true,
+      courses_count: 1,
+      workshops_count: 2,
+      learning_paths_count: 0,
+      courses: [
+        { id: 10, slug: 'ielts-prep', title: 'IELTS Prep', kind: 'course', public_section: 'courses' },
+        { id: 11, slug: 'speaking-night', title: 'Speaking Night', kind: 'workshop', public_section: 'workshops' },
+        // no kind: falls back to public_section
+        { id: 12, slug: 'grammar-hour', title: 'Grammar Hour', public_section: 'workshops' },
+      ],
+    })
+    mount()
+    expect(await screen.findByRole('heading', { level: 1, name: 'John English' })).toBeInTheDocument()
+    expect(screen.getByText('مدرب المعهد الإنجليزي')).toBeInTheDocument()
+
+    const courses = screen.getByTestId('programs-course')
+    const workshops = screen.getByTestId('programs-workshop')
+    expect(within(courses).getByRole('link', { name: /IELTS Prep/ })).toHaveAttribute('href', '/courses/ielts-prep')
+    expect(within(workshops).getByRole('link', { name: /Speaking Night/ })).toHaveAttribute('href', '/workshops/speaking-night')
+    expect(within(workshops).getByRole('link', { name: /Grammar Hour/ })).toHaveAttribute('href', '/workshops/grammar-hour')
+    expect(within(courses).queryByText('Speaking Night')).not.toBeInTheDocument()
+
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('1')
+    expect(screen.getByTestId('tile-workshops')).toHaveTextContent('2')
+    expect(screen.queryByTestId('tile-paths')).not.toBeInTheDocument()
+    // workshops outnumber courses: the CTA goes to /workshops
+    expect(screen.getByTestId('instructor-cta')).toHaveAttribute('href', '/workshops')
+  })
+
+  it('shows per-section empty text, no English badge when not English, and the tiles of a workshops-only instructor', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      title: null,
+      specialization: 'المعهد الانجليزي',
+      is_english_instructor: false,
+      courses_count: 0,
+      workshops_count: 1,
+      courses: [{ id: 11, slug: 'speaking-night', title: 'Speaking Night', kind: 'workshop' }],
+    })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(screen.queryByText('مدرب المعهد الإنجليزي')).not.toBeInTheDocument()
+    expect(screen.queryByText('المعهد الانجليزي')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('programs-course')).getByText('لا توجد دورات منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    expect(screen.getByTestId('tile-workshops')).toHaveTextContent('1')
+    expect(screen.queryByTestId('tile-courses')).not.toBeInTheDocument()
+  })
+
+  it('sends the CTA to /courses and counts from the lists when the server sends no counts', async () => {
+    fetchOne.mockResolvedValue({
+      ...base,
+      courses: [{ id: 10, slug: 'ielts-prep', title: 'IELTS Prep' }],
+    })
+    mount()
+    await screen.findByRole('heading', { level: 1, name: 'John English' })
+    expect(screen.getByTestId('tile-courses')).toHaveTextContent('1')
+    expect(within(screen.getByTestId('programs-workshop')).getByText('لا توجد ورش منشورة حالياً لهذا المدرب.')).toBeInTheDocument()
+    expect(screen.getByTestId('instructor-cta')).toHaveAttribute('href', '/courses')
+  })
+})
