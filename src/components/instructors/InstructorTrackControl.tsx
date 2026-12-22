@@ -66,9 +66,8 @@ export default function InstructorTrackControl({
       toast.success(msg)
       onSaved(next)
     } catch (e) {
-      const msg = getApiErrorMessage(e) || 'تعذّر حفظ مسار المدرب.'
-      setError(msg)
-      toast.error(msg)
+      // announced once: the inline role="alert" (a toast as well would make screen readers read it twice)
+      setError(getApiErrorMessage(e) || 'تعذّر حفظ مسار المدرب.')
     } finally {
       setSaving(false)
     }
