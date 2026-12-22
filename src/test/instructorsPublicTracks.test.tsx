@@ -207,6 +207,34 @@ describe('/instructors on an older server', () => {
   })
 })
 
+describe('/instructors when the English flag is unknown', () => {
+  const OLD = [
+    ins({ id: 8, name: 'قديم', slug: 'old', courses_count: 2 }),
+    ins({ id: 9, name: 'قديم آخر', slug: 'old-2', courses_count: 1 }),
+  ]
+
+  it('shows one plain list: no tabs, no English group, no English tile', async () => {
+    fetchAll.mockResolvedValue(dir(OLD))
+    mount()
+    await screen.findByText('قديم')
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('group-english')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('fact-english')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('instructor-card')).toHaveLength(2)
+    // the search still works
+    expect(screen.getByRole('searchbox', { name: 'ابحث عن مدرب' })).toBeInTheDocument()
+  })
+
+  it('ignores ?track=english instead of showing «no English instructors»', async () => {
+    fetchAll.mockResolvedValue(dir(OLD))
+    mount('/instructors?track=english')
+    await screen.findByText('قديم')
+    expect(screen.queryByTestId('instructors-empty')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('instructor-card')).toHaveLength(2)
+  })
+})
+
 describe('specializationChip', () => {
   it('drops the title copy and the department text', () => {
     expect(specializationChip({ title: 'IELTS coach', specialization: 'IELTS coach' })).toBeNull()
