@@ -369,6 +369,57 @@ describe('instructors page: «الدعوات المرسلة»', () => {
     await waitFor(() => expect(fetchRows.mock.calls.length).toBeGreaterThan(loads))
   })
 
+  it('a filtered list still notices a completion through the completed count, and reloads the instructors', async () => {
+    list.mockResolvedValue(page([panel()], { pending: 1, completed: 3 }))
+    const section = await openList()
+    await within(section).findByTestId('sent-invitation-row')
+    await userEvent.selectOptions(within(section).getByRole('combobox', { name: 'حالة الدعوة' }), 'pending')
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ state: 'pending', page: 1 }))
+    const loads = fetchRows.mock.calls.length
+
+    // the invitation completed: it leaves the «pending» list, and the completed count grows
+    list.mockResolvedValue(page([], { pending: 0, completed: 4 }))
+    await userEvent.click(within(section).getByTestId('sent-invitations-refresh'))
+
+    await waitFor(() => expect(fetchRows.mock.calls.length).toBeGreaterThan(loads))
+  })
+
+  it('what was seen open survives a tab switch: back on the list, a completion reloads the instructors', async () => {
+    list.mockResolvedValue(page([panel()]))
+    const section = await openList()
+    await within(section).findByTestId('sent-invitation-row')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'المدربون' }))
+    expect(await screen.findByText('خالد المدرب')).toBeInTheDocument()
+    const loads = fetchRows.mock.calls.length
+
+    list.mockResolvedValue(page([panel({ state: 'completed', stateLabel: 'اكتملت', completedAt: '2026-12-21T09:00:00Z', can: { resend: false, cancel: false } })]))
+    await userEvent.click(screen.getByRole('tab', { name: 'الدعوات المرسلة' }))
+
+    expect(await screen.findByTestId('sent-invitation-row')).toHaveAttribute('data-state', 'completed')
+    await waitFor(() => expect(fetchRows.mock.calls.length).toBeGreaterThan(loads))
+  })
+
+  it('when the last row of the last page goes away, the list steps back a page', async () => {
+    list.mockResolvedValueOnce({ items: [panel({ id: 30 })], currentPage: 1, lastPage: 2, total: 21, counts: {} })
+    const section = await openList()
+    await within(section).findByTestId('sent-invitation-row')
+    list.mockResolvedValueOnce({ items: [], currentPage: 2, lastPage: 1, total: 20, counts: {} })
+    list.mockResolvedValue({ items: [panel({ id: 31 })], currentPage: 1, lastPage: 1, total: 20, counts: {} })
+    await userEvent.click(within(section).getByTestId('sent-invitations-next'))
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ state: 'all', page: 1 }))
+    expect(await within(section).findByTestId('sent-invitation-row')).toHaveAttribute('data-id', '31')
+  })
+
+  it('only the shown tab points at a panel (aria-controls)', async () => {
+    mount()
+    const instructorsTab = await screen.findByRole('tab', { name: 'المدربون' })
+    expect(instructorsTab).toHaveAttribute('aria-controls', 'instructors-panel-instructors')
+    expect(document.getElementById('instructors-panel-instructors')).not.toBeNull()
+    expect(screen.getByRole('tab', { name: 'الدعوات المرسلة' })).not.toHaveAttribute('aria-controls')
+  })
+
   it('an empty list says so and points to «دعوة مدرب جديد»', async () => {
     const section = await openList()
     expect(await within(section).findByTestId('sent-invitations-empty')).toHaveTextContent('لم تُرسل دعوات بعد')

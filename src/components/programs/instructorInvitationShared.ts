@@ -2,6 +2,7 @@ import toast from '@/lib/toast'
 import {
   InstructorInvitationError,
   type InvitationMailState,
+  type InvitationPage,
   type InvitationState,
   type MailOutcome,
 } from '@/api/instructorInvitationApi'
@@ -100,4 +101,34 @@ export function describeError(e: unknown, fallback: string): string {
   }
 
   return e instanceof Error && e.message ? e.message : fallback
+}
+
+/** What the instructors page remembers about the «الدعوات المرسلة» answers it has seen (kept by the PAGE, so a tab switch keeps it). */
+export type CompletionTracker = { seenOpen: Set<number>; completed: number | null }
+
+export function newCompletionTracker(): CompletionTracker {
+  return { seenOpen: new Set(), completed: null }
+}
+
+/** States from which an invitation can still turn into a completed one. */
+const OPEN_STATES = new Set<InvitationState>(['pending', 'needs_review', 'expired'])
+
+/**
+ * Records one loaded page and says whether an invitation completed since the last look: one seen open is now completed, or the
+ * server's `completed` count grew (which also catches one that left a filtered list, e.g. «بانتظار إكمال البيانات»).
+ */
+export function noteInvitationPage(tracker: CompletionTracker, page: InvitationPage): boolean {
+  let completed = false
+  for (const item of page.items) {
+    if (item.state === 'completed' && tracker.seenOpen.has(item.id)) completed = true
+    if (OPEN_STATES.has(item.state)) tracker.seenOpen.add(item.id)
+    else tracker.seenOpen.delete(item.id)
+  }
+  const count = page.counts.completed
+  if (count != null) {
+    if (tracker.completed != null && count > tracker.completed) completed = true
+    tracker.completed = count
+  }
+
+  return completed
 }
