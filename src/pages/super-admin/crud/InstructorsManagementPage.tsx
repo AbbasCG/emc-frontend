@@ -1,4 +1,4 @@
-import { useMemo, useState, type ElementType } from 'react'
+import { useMemo, useState, type ElementType, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Sparkles,
   Tag,
+  UserPlus,
   Users,
   Zap,
 } from 'lucide-react'
@@ -38,6 +39,10 @@ import {
 } from '@/pages/super-admin/crud/shared/EntityDetailDrawer'
 import { CrudToolbar } from '@/pages/super-admin/crud/shared/CrudToolbar'
 import { SaGlassCard, SaPageRoot } from '@/pages/super-admin/crud/shared/SuperAdminPrimitives'
+import { useAuth } from '@/contexts/AuthContext'
+import { canManageInstructorInvitations } from '@/api/instructorInvitationApi'
+import NewInstructorInvitationDialog, { type FoundInstructor } from '@/components/programs/NewInstructorInvitationDialog'
+import SentInstructorInvitations from '@/components/programs/SentInstructorInvitations'
 
 function displayLastActivity(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -93,6 +98,12 @@ const ASSIGN_FILTER = [
 
 const FORBIDDEN_AR = 'لا تملك صلاحية عرض المدربين. اطلب من مسؤول الوصول منحك صلاحية عرض المدربين.'
 
+type PageTab = 'instructors' | 'invitations'
+const TABS: { id: PageTab; labelAr: string }[] = [
+  { id: 'instructors', labelAr: 'المدربون' },
+  { id: 'invitations', labelAr: 'الدعوات المرسلة' },
+]
+
 export default function InstructorsManagementPage({ isHrPage = false }: { isHrPage?: boolean } = {}) {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -101,6 +112,14 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
   const [expertiseQ, setExpertiseQ] = useState('')
   const [view, setView] = useState<AdminInstructorDirectoryRow | null>(null)
   const [togglingId, setTogglingId] = useState<number | null>(null)
+  const { user } = useAuth()
+  // «دعوة مدرب جديد» and «الدعوات المرسلة» show only to who may manage invitations (the server re-checks every call)
+  const canInvite = canManageInstructorInvitations(user)
+  const [tab, setTab] = useState<PageTab>('instructors')
+  const [inviteOpen, setInviteOpen] = useState(false)
+  // a new key per opening: every opening of the dialog starts clean
+  const [inviteKey, setInviteKey] = useState(0)
+  const [invitesRefresh, setInvitesRefresh] = useState(0)
 
   const instructors = useRetryableLoad(
     () => fetchInstructorsDirectoryOrThrow(undefined, isHrPage ? 'hr' : 'admin').then((d) => d.rows),
@@ -153,6 +172,40 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
     return { total, active, courses, upcoming, noPhoto, noExpertise }
   }, [rows])
 
+  function refreshAll() {
+    load()
+    setInvitesRefresh((n) => n + 1)
+  }
+
+  function openInvite() {
+    setInviteKey((n) => n + 1)
+    setInviteOpen(true)
+  }
+
+  /** The email already belongs to an instructor: open their card instead of inviting (by profile id, else by email). */
+  function showInstructor(found: FoundInstructor) {
+    setInviteOpen(false)
+    setTab('instructors')
+    const email = found.email.trim().toLowerCase()
+    const row = rows.find((r) => (found.id != null && r.instructor_id === found.id) || (email !== '' && r.email?.trim().toLowerCase() === email))
+    if (row) {
+      setView(row)
+      return
+    }
+    setQ(found.email || found.name)
+    toast.message('لم يظهر هذا المدرب في القائمة المحمّلة؛ بحثنا عنه ببريده.')
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    const i = TABS.findIndex((t) => t.id === tab)
+    // RTL: the left arrow moves forward
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (i + (e.key === 'ArrowLeft' ? 1 : -1) + TABS.length) % TABS.length
+    setTab(TABS[next].id)
+    document.getElementById(`instructors-tab-${TABS[next].id}`)?.focus()
+  }
+
   async function toggleActive(row: AdminInstructorDirectoryRow) {
     if (!row.user_id) {
       toast.error('لا يوجد مستخدم مرتبط بهذا السجل لا يمكن تغيير حالة التفعيل من هنا.')
@@ -193,9 +246,20 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
             </p>
           </div>
           <div className="flex flex-wrap gap-2 justify-end">
+            {canInvite ?
+              <button
+                type="button"
+                onClick={openInvite}
+                data-testid="instructors-invite-open"
+                className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-[12px] font-black text-deepBlue shadow-lg transition hover:bg-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-deepBlue"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden />
+                دعوة مدرب جديد
+              </button>
+            : null}
             <button
               type="button"
-              onClick={() => load()}
+              onClick={refreshAll}
               className="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-4 py-2.5 text-[12px] font-black text-white backdrop-blur-md transition hover:bg-white/15"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
@@ -222,187 +286,231 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
         <Kpi icon={Tag} label="بدون تخصص" value={kpis.noExpertise} tone="violet" />
       </div>
 
-      <CrudToolbar
-        sticky
-        searchValue={q}
-        onSearchChange={setQ}
-        searchPlaceholder="بحث بالاسم أو البريد أو الهاتف…"
-      >
-        <MiniSelect label="الحالة" value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTER} />
-        <MiniSelect label="الصورة" value={photoFilter} onChange={setPhotoFilter} options={PHOTO_FILTER} />
-        <MiniSelect label="الإسناد" value={assignFilter} onChange={setAssignFilter} options={ASSIGN_FILTER} />
-        <label className="flex min-w-[160px] flex-col gap-1.5 text-right text-[11px] font-black text-deepBlue">
-          تخصص
-          <select
-            value={expertiseQ}
-            onChange={(e) => setExpertiseQ(e.target.value)}
-            className="rounded-xl border border-deepBlue/[0.12] bg-white px-3 py-2 text-[12px] font-bold text-deepBlue shadow-inner"
-          >
-            <option value="">الكل</option>
-            {expertiseTags.map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </select>
-        </label>
-      </CrudToolbar>
-
-      {loading ?
-        <LoadingPanel />
-      : loadError ?
-        <LoadErrorState error={loadError} onRetry={load} />
-      : rows.length === 0 ?
-        <SaGlassCard className="p-12 text-center" glow="blue">
-          <div className="mx-auto flex max-w-md flex-col items-center gap-4">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-100 text-slate-400 ring-1 ring-slate-200">
-              <AlertCircle className="h-8 w-8" aria-hidden />
-            </div>
-            <p className="text-lg font-black text-deepBlue">لا يوجد مدربون حاليًا</p>
-            <p className="text-[13px] font-semibold leading-relaxed text-muted-700">
-              لم تُحمَّل أي صفوف من الخادم بعد التطبيع؛ تحقق من استجابة <code className="font-mono text-[11px]">GET /api/admin/instructors</code> في تبويب الشبكة
-              وسجلات الـ console.
-            </p>
+      {canInvite ?
+        <div role="tablist" aria-label="أقسام صفحة المدربين" className="flex gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:w-fit">
+          {TABS.map((t) => (
             <button
+              key={t.id}
+              id={`instructors-tab-${t.id}`}
               type="button"
-              onClick={() => load()}
-              className="rounded-2xl bg-[#0077B6] px-6 py-2.5 text-[12px] font-black text-white shadow-md"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`instructors-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              onKeyDown={onTabKey}
+              data-testid={`instructors-tab-${t.id}`}
+              className={`min-h-10 flex-1 rounded-xl px-4 py-2 text-[13px] font-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/50 sm:flex-none ${
+                tab === t.id ? 'bg-deepBlue text-white shadow' : 'text-slate-600 hover:bg-slate-50'
+              }`}
             >
-              تحديث
+              {t.labelAr}
             </button>
-          </div>
-        </SaGlassCard>
-      : filtered.length === 0 ?
-        <EmptyPanel title="لا نتائج ضمن المرشحات" subtitle="جرّب توسيع البحث أو إعادة ضبط الفلاتر." />
-      :
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <AnimatePresence initial={false}>
-            {filtered.map((row, i) => (
-              <motion.article
-                key={row.id}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ delay: Math.min(i * 0.02, 0.2) }}
-                className="group relative flex flex-col overflow-hidden rounded-[26px] border border-white/80 bg-gradient-to-b from-white via-white to-slate-50/90 shadow-[0_28px_70px_-38px_rgba(15,23,42,0.45)] ring-1 ring-slate-200/70"
+          ))}
+        </div>
+      : null}
+
+      {canInvite && tab === 'invitations' ?
+        <div role="tabpanel" id="instructors-panel-invitations" aria-labelledby="instructors-tab-invitations">
+          <SentInstructorInvitations refreshKey={invitesRefresh} onCompleted={load} />
+        </div>
+      : <div
+          className="space-y-8"
+          {...(canInvite ? { role: 'tabpanel', id: 'instructors-panel-instructors', 'aria-labelledby': 'instructors-tab-instructors' } : {})}
+        >
+        <CrudToolbar
+          sticky
+          searchValue={q}
+          onSearchChange={setQ}
+          searchPlaceholder="بحث بالاسم أو البريد أو الهاتف…"
+        >
+          <MiniSelect label="الحالة" value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTER} />
+          <MiniSelect label="الصورة" value={photoFilter} onChange={setPhotoFilter} options={PHOTO_FILTER} />
+          <MiniSelect label="الإسناد" value={assignFilter} onChange={setAssignFilter} options={ASSIGN_FILTER} />
+          <label className="flex min-w-[160px] flex-col gap-1.5 text-right text-[11px] font-black text-deepBlue">
+            تخصص
+            <select
+              value={expertiseQ}
+              onChange={(e) => setExpertiseQ(e.target.value)}
+              className="rounded-xl border border-deepBlue/[0.12] bg-white px-3 py-2 text-[12px] font-bold text-deepBlue shadow-inner"
+            >
+              <option value="">الكل</option>
+              {expertiseTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
+          </label>
+        </CrudToolbar>
+
+        {loading ?
+          <LoadingPanel />
+        : loadError ?
+          <LoadErrorState error={loadError} onRetry={load} />
+        : rows.length === 0 ?
+          <SaGlassCard className="p-12 text-center" glow="blue">
+            <div className="mx-auto flex max-w-md flex-col items-center gap-4">
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-slate-100 text-slate-400 ring-1 ring-slate-200">
+                <AlertCircle className="h-8 w-8" aria-hidden />
+              </div>
+              <p className="text-lg font-black text-deepBlue">لا يوجد مدربون حاليًا</p>
+              <p className="text-[13px] font-semibold leading-relaxed text-muted-700">
+                لم تُحمَّل أي صفوف من الخادم بعد التطبيع؛ تحقق من استجابة <code className="font-mono text-[11px]">GET /api/admin/instructors</code> في تبويب الشبكة
+                وسجلات الـ console.
+              </p>
+              <button
+                type="button"
+                onClick={() => load()}
+                className="rounded-2xl bg-[#0077B6] px-6 py-2.5 text-[12px] font-black text-white shadow-md"
               >
-                <div className="relative flex flex-col items-center px-5 pb-4 pt-8 text-center">
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0077B6]/12 via-[#0077B6]/5 to-transparent"
-                    aria-hidden
-                  />
-                  <div className="relative mb-4 h-28 w-28 shrink-0 sm:h-32 sm:w-32">
-                    <InstructorAvatar row={row} className="h-full w-full" />
-                    <span
-                      className={`absolute -bottom-1 end-1 rounded-full px-2 py-0.5 text-[9px] font-black ring-2 ring-white ${
-                        row.is_active ? 'bg-emerald-500 text-white' : 'bg-slate-400 text-white'
-                      }`}
-                    >
-                      {row.is_active ? 'نشط' : 'موقوف'}
-                    </span>
-                  </div>
-                  <h2 className="line-clamp-2 min-h-[3rem] text-lg font-black leading-snug text-deepBlue">{row.name}</h2>
-                  <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 dir-ltr">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden />
-                    <span className="truncate">{row.email || '—'}</span>
-                  </p>
-                  {row.phone ?
-                    <p className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-600 dir-ltr">
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
-                      {row.phone}
+                تحديث
+              </button>
+            </div>
+          </SaGlassCard>
+        : filtered.length === 0 ?
+          <EmptyPanel title="لا نتائج ضمن المرشحات" subtitle="جرّب توسيع البحث أو إعادة ضبط الفلاتر." />
+        :
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <AnimatePresence initial={false}>
+              {filtered.map((row, i) => (
+                <motion.article
+                  key={row.id}
+                  layout
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  transition={{ delay: Math.min(i * 0.02, 0.2) }}
+                  className="group relative flex flex-col overflow-hidden rounded-[26px] border border-white/80 bg-gradient-to-b from-white via-white to-slate-50/90 shadow-[0_28px_70px_-38px_rgba(15,23,42,0.45)] ring-1 ring-slate-200/70"
+                >
+                  <div className="relative flex flex-col items-center px-5 pb-4 pt-8 text-center">
+                    <div
+                      className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0077B6]/12 via-[#0077B6]/5 to-transparent"
+                      aria-hidden
+                    />
+                    <div className="relative mb-4 h-28 w-28 shrink-0 sm:h-32 sm:w-32">
+                      <InstructorAvatar row={row} className="h-full w-full" />
+                      <span
+                        className={`absolute -bottom-1 end-1 rounded-full px-2 py-0.5 text-[9px] font-black ring-2 ring-white ${
+                          row.is_active ? 'bg-emerald-500 text-white' : 'bg-slate-400 text-white'
+                        }`}
+                      >
+                        {row.is_active ? 'نشط' : 'موقوف'}
+                      </span>
+                    </div>
+                    <h2 className="line-clamp-2 min-h-[3rem] text-lg font-black leading-snug text-deepBlue">{row.name}</h2>
+                    <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 dir-ltr">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden />
+                      <span className="truncate">{row.email || '—'}</span>
                     </p>
-                  : null}
-                  <div className="mt-3 flex min-h-[2.25rem] flex-wrap justify-center gap-1.5">
-                    {(row.expertise?.length ?? 0) > 0 ?
-                      row.expertise!.slice(0, 3).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full border border-[#0077B6]/25 bg-[#0077B6]/[0.07] px-2.5 py-0.5 text-[10px] font-black text-[#0f3a52]"
-                        >
-                          {tag}
-                        </span>
-                      ))
-                    : <span className="text-[11px] font-bold text-slate-400">غير محدد</span>}
-                    {(row.expertise?.length ?? 0) > 3 ?
-                      <span className="text-[10px] font-black text-slate-400">+{row.expertise!.length - 3}</span>
+                    {row.phone ?
+                      <p className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-600 dir-ltr">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+                        {row.phone}
+                      </p>
                     : null}
+                    <div className="mt-3 flex min-h-[2.25rem] flex-wrap justify-center gap-1.5">
+                      {(row.expertise?.length ?? 0) > 0 ?
+                        row.expertise!.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-[#0077B6]/25 bg-[#0077B6]/[0.07] px-2.5 py-0.5 text-[10px] font-black text-[#0f3a52]"
+                          >
+                            {tag}
+                          </span>
+                        ))
+                      : <span className="text-[11px] font-bold text-slate-400">غير محدد</span>}
+                      {(row.expertise?.length ?? 0) > 3 ?
+                        <span className="text-[10px] font-black text-slate-400">+{row.expertise!.length - 3}</span>
+                      : null}
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100/90 bg-slate-50/80 px-2 py-3 [&>div]:px-1 [&>div]:text-center">
-                  <div>
-                    <p className="text-[9px] font-black uppercase text-slate-500">دورات</p>
-                    <p className="text-lg font-black tabular-nums text-deepBlue">{row.assigned_courses_count ?? 0}</p>
+                  <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100/90 bg-slate-50/80 px-2 py-3 [&>div]:px-1 [&>div]:text-center">
+                    <div>
+                      <p className="text-[9px] font-black uppercase text-slate-500">دورات</p>
+                      <p className="text-lg font-black tabular-nums text-deepBlue">{row.assigned_courses_count ?? 0}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-black uppercase text-slate-500">ورش</p>
+                      <p className="text-lg font-black tabular-nums text-deepBlue">{row.workshops_count ?? 0}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-black uppercase text-slate-500">قادمة</p>
+                      <p className="text-lg font-black tabular-nums text-[#F28C00]">{row.upcoming_workshops_count ?? 0}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase text-slate-500">ورش</p>
-                    <p className="text-lg font-black tabular-nums text-deepBlue">{row.workshops_count ?? 0}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase text-slate-500">قادمة</p>
-                    <p className="text-lg font-black tabular-nums text-[#F28C00]">{row.upcoming_workshops_count ?? 0}</p>
-                  </div>
-                </div>
 
-                <div className="border-t border-slate-100/90 px-4 py-2 text-center">
-                  <p className="text-[10px] font-bold text-slate-500">آخر نشاط</p>
-                  <p className="text-[11px] font-black text-slate-700">{displayLastActivity(row.last_activity_at)}</p>
-                </div>
+                  <div className="border-t border-slate-100/90 px-4 py-2 text-center">
+                    <p className="text-[10px] font-bold text-slate-500">آخر نشاط</p>
+                    <p className="text-[11px] font-black text-slate-700">{displayLastActivity(row.last_activity_at)}</p>
+                  </div>
 
-                <div className="flex flex-wrap justify-center gap-1.5 border-t border-slate-100 bg-white/90 px-3 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setView(row)}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm transition hover:border-[#0077B6]/40"
-                  >
-                    عرض الملف
-                  </button>
-                  {!isHrPage && row.user_id ?
-                    <Link
-                      to={`/dashboard/super-admin/crud/users/${row.user_id}/edit`}
-                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm transition hover:border-[#0077B6]/40"
-                    >
-                      تعديل
-                    </Link>
-                  : null}
-                  {!isHrPage && (
-                    <Link
-                      to="/dashboard/super-admin/crud/programs"
-                      className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-900 shadow-sm transition hover:bg-emerald-100"
-                    >
-                      إسناد دورة
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => toast.message('سيتم ربط إرسال الإشعارات عبر مركز الإشعارات قريبًا')}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm"
-                  >
-                    إشعار
-                  </button>
-                  {!isHrPage && (
+                  <div className="flex flex-wrap justify-center gap-1.5 border-t border-slate-100 bg-white/90 px-3 py-3">
                     <button
                       type="button"
-                      disabled={!row.user_id || togglingId === row.user_id}
- title={row.user_id ? undefined: 'لا يوجد مستخدم للحساب أضِف أو اربِط user_id في الخلفية'}
-                      onClick={() => void toggleActive(row)}
-                      className="rounded-xl border border-slate-800/10 bg-slate-900 px-2.5 py-1.5 text-[10px] font-black text-white shadow-sm disabled:opacity-50"
+                      onClick={() => setView(row)}
+                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm transition hover:border-[#0077B6]/40"
                     >
-                      {row.user_id && togglingId === row.user_id ? '…' : row.is_active ? 'تعطيل' : 'تفعيل'}
+                      عرض الملف
                     </button>
-                  )}
-                </div>
-              </motion.article>
-            ))}
-          </AnimatePresence>
+                    {!isHrPage && row.user_id ?
+                      <Link
+                        to={`/dashboard/super-admin/crud/users/${row.user_id}/edit`}
+                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm transition hover:border-[#0077B6]/40"
+                      >
+                        تعديل
+                      </Link>
+                    : null}
+                    {!isHrPage && (
+                      <Link
+                        to="/dashboard/super-admin/crud/programs"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-900 shadow-sm transition hover:bg-emerald-100"
+                      >
+                        إسناد دورة
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toast.message('سيتم ربط إرسال الإشعارات عبر مركز الإشعارات قريبًا')}
+                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-black text-deepBlue shadow-sm"
+                    >
+                      إشعار
+                    </button>
+                    {!isHrPage && (
+                      <button
+                        type="button"
+                        disabled={!row.user_id || togglingId === row.user_id}
+   title={row.user_id ? undefined: 'لا يوجد مستخدم للحساب أضِف أو اربِط user_id في الخلفية'}
+                        onClick={() => void toggleActive(row)}
+                        className="rounded-xl border border-slate-800/10 bg-slate-900 px-2.5 py-1.5 text-[10px] font-black text-white shadow-sm disabled:opacity-50"
+                      >
+                        {row.user_id && togglingId === row.user_id ? '…' : row.is_active ? 'تعطيل' : 'تفعيل'}
+                      </button>
+                    )}
+                  </div>
+                </motion.article>
+              ))}
+            </AnimatePresence>
+          </div>
+        }
+
+        {!loading && rows.length > 0 ?
+          <p className="text-center text-[11px] font-bold text-slate-500">
+            عرض {filtered.length} من أصل {rows.length} مدربًا
+          </p>
+        : null}
         </div>
       }
 
-      {!loading && rows.length > 0 ?
-        <p className="text-center text-[11px] font-bold text-slate-500">
-          عرض {filtered.length} من أصل {rows.length} مدربًا
-        </p>
+      {canInvite ?
+        <NewInstructorInvitationDialog
+          key={inviteKey}
+          open={inviteOpen}
+          onClose={() => setInviteOpen(false)}
+          onChanged={() => setInvitesRefresh((n) => n + 1)}
+          onShowInstructor={showInstructor}
+        />
       : null}
 
       <EntityDetailDrawer
