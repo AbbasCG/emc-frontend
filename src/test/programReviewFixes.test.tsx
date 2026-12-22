@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -59,6 +59,17 @@ function adapterFor(make: (id: number) => AttendanceSheetData): AttendanceAdapte
 const occurrences = [normalizeAdminOccurrence(occRaw(11, 1))!, normalizeAdminOccurrence(occRaw(12, 2))!]
 
 beforeEach(() => vi.clearAllMocks())
+
+// The meetings are dated 21/22 Dec 2026 and AttendancePanel / AttendanceSheet read the real clock (which meeting is current, the
+// meeting state): pin Date only, before the first meeting, so the fixtures never expire. Timers stay real (waitFor, the clock tick).
+const FIXTURE_NOW = new Date('2026-12-20T12:00:00Z')
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(FIXTURE_NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const radio = (name: 'حاضر' | 'غائب') => within(screen.getByTestId('att-card-1')).getByRole('radio', { name })
 
