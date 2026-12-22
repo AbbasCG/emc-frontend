@@ -45,9 +45,9 @@ function lastPageOf(payload: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : 1
 }
 
-/** The first page of the public directory (up to 100 instructors), e.g. for the home page's featured row. */
-export async function fetchInstructors(): Promise<InstructorPublic[]> {
-  const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: 100 } })
+/** The first page of the public directory (`perPage` instructors, 100 at most), e.g. 8 for the home page's featured row. */
+export async function fetchInstructors(perPage = 100): Promise<InstructorPublic[]> {
+  const res = await apiClient.get<{ data: InstructorPublic[] }>('/instructors', { params: { per_page: Math.min(100, Math.max(1, perPage)) } })
   const list = unwrapData<InstructorPublic[]>(res.data)
   return Array.isArray(list) ? list : []
 }

@@ -122,10 +122,18 @@ describe('/instructors tracks', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('?track=general')
   })
 
-  it('treats an unknown ?track= as «الكل»', async () => {
-    mount('/instructors?track=bogus')
+  it('treats an unknown ?track= as «الكل» and rewrites the address', async () => {
+    mount('/instructors?track=bogus&utm=x')
     await screen.findByText('John English')
     expect(screen.getByTestId('track-tab-all')).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('where')).toHaveTextContent('?utm=x')
+  })
+
+  it('an empty directory shows the general empty text on any track', async () => {
+    fetchAll.mockResolvedValue(dir([]))
+    mount('/instructors?track=english')
+    expect(await screen.findByTestId('instructors-empty')).toHaveTextContent('لا يوجد مدربون متاحون حالياً')
+    expect(screen.queryByRole('button', { name: 'عرض باقي المدربين' })).not.toBeInTheDocument()
   })
 })
 

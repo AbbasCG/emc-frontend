@@ -12,7 +12,8 @@ export default function HomeFeaturedInstructors() {
 
   useEffect(() => {
     let alive = true
-    fetchInstructors()
+    // the row shows 4: ask for a small page, not the whole directory
+    fetchInstructors(8)
       .then((list) => {
         if (!alive) return
         setRows(list.slice(0, 4))
