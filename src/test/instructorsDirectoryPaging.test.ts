@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import apiClient from '@/api/axios'
-import { fetchAllInstructors } from '@/api/instructorsApi'
+import { fetchAllInstructors, fetchInstructors } from '@/api/instructorsApi'
 
 /** fetchAllInstructors: every page of GET /api/instructors, an unpaginated older body, and a later page that fails (partial). */
 vi.mock('@/api/axios', () => ({ default: { get: vi.fn() } }))
@@ -50,5 +50,15 @@ describe('fetchAllInstructors', () => {
     expect(get).toHaveBeenCalledTimes(20)
     expect(r.partial).toBe(true)
     expect(r.rows).toHaveLength(20)
+  })
+})
+
+describe('fetchInstructors', () => {
+  it('asks for the page size it is given (the home row asks for 8), 100 by default', async () => {
+    get.mockResolvedValue(page([1]))
+    await fetchInstructors(8)
+    expect(get).toHaveBeenLastCalledWith('/instructors', { params: { per_page: 8 } })
+    await fetchInstructors()
+    expect(get).toHaveBeenLastCalledWith('/instructors', { params: { per_page: 100 } })
   })
 })
