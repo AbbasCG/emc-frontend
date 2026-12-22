@@ -17,6 +17,7 @@ vi.mock('@/api/adminInstructorsApi', async (orig) => ({
   ...(await orig<typeof import('@/api/adminInstructorsApi')>()),
   fetchInstructorsDirectoryOrThrow: vi.fn(),
   updateInstructorEnglishOverride: vi.fn(),
+  fetchAdminInstructorRow: vi.fn(),
 }))
 vi.mock('@/api/axios', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }))
 vi.mock('@/lib/toast', () => ({ default: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() } }))
@@ -26,6 +27,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useOptionalAuth: () => (viewer.curren
 
 const fetchRows = vi.mocked(directory.fetchInstructorsDirectoryOrThrow)
 const patchTrack = vi.mocked(directory.updateInstructorEnglishOverride)
+const fetchOneRow = vi.mocked(directory.fetchAdminInstructorRow)
 
 function row(over: Partial<AdminInstructorDirectoryRow> = {}): AdminInstructorDirectoryRow {
   return {
@@ -71,6 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   fetchRows.mockReset()
   patchTrack.mockReset()
+  fetchOneRow.mockReset()
   viewer.current = { role: 'programs_manager', permissions: [] }
   fetchRows.mockResolvedValue({ rows: [JOHN, KHALED], meta: { total: 2, current_page: 1, last_page: 1, per_page: 2 } })
 })
@@ -152,6 +155,44 @@ describe('admin instructors: English track', () => {
     expect(patchTrack).toHaveBeenCalledWith(50, null)
     expect(await within(control).findByRole('alert')).toBeInTheDocument()
     expect(toast.error).toHaveBeenCalled()
+  })
+
+  async function saveChoice(name: string) {
+    mount()
+    await screen.findByText('خالد المدرب')
+    await userEvent.click(within(card('خالد المدرب')).getByRole('button', { name: 'عرض الملف' }))
+    const control = await screen.findByTestId('instructor-track-control')
+    await userEvent.click(within(control).getByRole('radio', { name }))
+    await userEvent.click(within(control).getByTestId('instructor-track-save'))
+    return control
+  }
+
+  it('an unreadable PATCH body: a manual choice is the track', async () => {
+    patchTrack.mockResolvedValue(null)
+    const control = await saveChoice('مدرب إنجليزي')
+    expect(await within(control).findByRole('status')).toHaveTextContent('مدربي المعهد الإنجليزي')
+    expect(within(control).getByTestId('instructor-track-current')).toHaveTextContent('مدرب المعهد الإنجليزي')
+    expect(fetchOneRow).not.toHaveBeenCalled()
+  })
+
+  it('an unreadable PATCH body for «تلقائي»: reads the row again', async () => {
+    fetchRows.mockResolvedValue({ rows: [{ ...KHALED, english_override: false, english_source: 'manual' }], meta: { total: 1, current_page: 1, last_page: 1, per_page: 1 } })
+    patchTrack.mockResolvedValue(null)
+    fetchOneRow.mockResolvedValue({ ...KHALED, is_english_instructor: true, english_override: null, english_source: 'courses' })
+    const control = await saveChoice('تلقائي (من الدورات)')
+    expect(fetchOneRow).toHaveBeenCalledWith(50)
+    expect(await within(control).findByRole('status')).toHaveTextContent('مدربي المعهد الإنجليزي')
+  })
+
+  it('an unreadable PATCH body for «تلقائي» and no row: claims no track', async () => {
+    fetchRows.mockResolvedValue({ rows: [{ ...KHALED, english_override: true, english_source: 'manual', is_english_instructor: true }], meta: { total: 1, current_page: 1, last_page: 1, per_page: 1 } })
+    patchTrack.mockResolvedValue(null)
+    fetchOneRow.mockRejectedValue(new Error('offline'))
+    const control = await saveChoice('تلقائي (من الدورات)')
+    const status = await within(control).findByRole('status')
+    expect(status).toHaveTextContent('يُحدَّد المسار تلقائياً من الدورات')
+    expect(status).not.toHaveTextContent('ضمن')
+    expect(within(control).getByTestId('instructor-track-current')).toHaveTextContent('—')
   })
 
   it('does not render the control for other roles', async () => {

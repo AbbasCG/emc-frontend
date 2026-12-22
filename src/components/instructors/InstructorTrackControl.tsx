@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { Languages } from 'lucide-react'
 import toast from '@/lib/toast'
 import { getApiErrorMessage } from '@/api/apiErrors'
-import { updateInstructorEnglishOverride, type AdminInstructorDirectoryRow } from '@/api/adminInstructorsApi'
+import { fetchAdminInstructorRow, updateInstructorEnglishOverride, type AdminInstructorDirectoryRow } from '@/api/adminInstructorsApi'
 
 type Choice = 'auto' | 'english' | 'general'
 
@@ -14,6 +14,26 @@ const OPTIONS: { value: Choice; label: string; hint: string }[] = [
 
 const choiceOf = (override: boolean | null): Choice => (override === true ? 'english' : override === false ? 'general' : 'auto')
 const overrideOf = (c: Choice): boolean | null => (c === 'english' ? true : c === 'general' ? false : null)
+
+/** The saved message: names the track only when it is known. */
+function savedMessage(english: boolean | null): string {
+  if (english === true) return 'تم الحفظ: يظهر الآن ضمن مدربي المعهد الإنجليزي.'
+  if (english === false) return 'تم الحفظ: يظهر الآن ضمن باقي المدربين.'
+  return 'تم الحفظ: يُحدَّد المسار تلقائياً من الدورات. حدّث الصفحة لرؤية النتيجة.'
+}
+
+/**
+ * The row after a successful save. The server's updated row when it can be read; otherwise a manual choice IS the track, and for
+ * «تلقائي» the row is read again (the courses decide); if that fails too the track stays unknown (null) instead of being guessed.
+ */
+async function rowAfterSave(row: AdminInstructorDirectoryRow, userId: number, value: boolean | null): Promise<AdminInstructorDirectoryRow> {
+  const updated = await updateInstructorEnglishOverride(userId, value)
+  if (updated) return updated
+  if (value !== null) return { ...row, english_override: value, english_source: 'manual', is_english_instructor: value }
+  const again = await fetchAdminInstructorRow(userId).catch(() => null)
+
+  return again ?? { ...row, english_override: null, english_source: 'courses', is_english_instructor: null }
+}
 
 /**
  * «مسار المدرب» in the instructor drawer: automatic (from the courses), English or general, saved with
@@ -40,9 +60,8 @@ export default function InstructorTrackControl({
     setError('')
     setSaved('')
     try {
-      const updated = await updateInstructorEnglishOverride(userId, overrideOf(choice))
-      const next = updated ?? { ...row, english_override: overrideOf(choice), english_source: choice === 'auto' ? 'courses' : 'manual' }
-      const msg = next.is_english_instructor ? 'تم الحفظ: يظهر الآن ضمن مدربي المعهد الإنجليزي.' : 'تم الحفظ: يظهر الآن ضمن باقي المدربين.'
+      const next = await rowAfterSave(row, userId, overrideOf(choice))
+      const msg = savedMessage(next.is_english_instructor)
       setSaved(msg)
       toast.success(msg)
       onSaved(next)
@@ -64,7 +83,10 @@ export default function InstructorTrackControl({
     <div className="space-y-3 text-right" data-testid="instructor-track-control">
       <p className="text-[12px] font-bold text-slate-600" data-testid="instructor-track-current">
         المسار الحالي:{' '}
-        <strong className="text-deepBlue">{row.is_english_instructor ? 'مدرب المعهد الإنجليزي' : 'مدرب عام'}</strong> — {sourceText}
+        <strong className="text-deepBlue">
+          {row.is_english_instructor == null ? '—' : row.is_english_instructor ? 'مدرب المعهد الإنجليزي' : 'مدرب عام'}
+        </strong>{' '}
+        — {sourceText}
       </p>
       <fieldset disabled={saving || !userId}>
         <legend className="sr-only">مسار المدرب</legend>
