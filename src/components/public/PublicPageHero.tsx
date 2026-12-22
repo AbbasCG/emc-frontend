@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
@@ -13,6 +14,8 @@ type PublicPageHeroProps = {
   breadcrumbs: BreadcrumbItem[]
   eyebrow?: string
   badge?: string
+  /** Replaces the badge's dot, e.g. an icon so the badge does not rely on colour. */
+  badgeIcon?: ReactNode
   variant?: 'centered' | 'split'
   primaryAction?: { label: string; href: string }
   secondaryAction?: { label: string; href: string }
@@ -25,6 +28,7 @@ export default function PublicPageHero({
   breadcrumbs,
   eyebrow,
   badge,
+  badgeIcon,
   variant = 'centered',
   primaryAction,
   secondaryAction,
@@ -103,7 +107,7 @@ export default function PublicPageHero({
           variants={fadeUp}
           className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-black text-white/95 backdrop-blur-sm"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-customOrange" />
+          {badgeIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-customOrange" />}
           {badge}
         </motion.span>
       ) : (
@@ -182,7 +186,7 @@ export default function PublicPageHero({
                   variants={fadeUp}
                   className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-black text-white/95 backdrop-blur-sm"
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-customOrange" />
+                  {badgeIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-customOrange" />}
                   {badge}
                 </motion.span>
               ) : (
