@@ -39,7 +39,7 @@ import {
 } from '@/pages/super-admin/crud/shared/EntityDetailDrawer'
 import { CrudToolbar } from '@/pages/super-admin/crud/shared/CrudToolbar'
 import { SaGlassCard, SaPageRoot } from '@/pages/super-admin/crud/shared/SuperAdminPrimitives'
-import { useAuth } from '@/contexts/AuthContext'
+import { useOptionalAuth } from '@/contexts/AuthContext'
 import { canManageInstructorInvitations } from '@/api/instructorInvitationApi'
 import NewInstructorInvitationDialog, { type FoundInstructor } from '@/components/programs/NewInstructorInvitationDialog'
 import SentInstructorInvitations from '@/components/programs/SentInstructorInvitations'
@@ -112,7 +112,7 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
   const [expertiseQ, setExpertiseQ] = useState('')
   const [view, setView] = useState<AdminInstructorDirectoryRow | null>(null)
   const [togglingId, setTogglingId] = useState<number | null>(null)
-  const { user } = useAuth()
+  const user = useOptionalAuth()?.user ?? null
   // «دعوة مدرب جديد» and «الدعوات المرسلة» show only to who may manage invitations (the server re-checks every call)
   const canInvite = canManageInstructorInvitations(user)
   const [tab, setTab] = useState<PageTab>('instructors')
