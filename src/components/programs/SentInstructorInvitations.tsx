@@ -140,7 +140,11 @@ export default function SentInstructorInvitations({ refreshKey, onCompleted }: P
               setPage(1)
               setShown(null)
             }}
-            options={FILTERS}
+            options={FILTERS.map((f) => {
+              const n = f.value === 'all' ? undefined : data?.counts[f.value]
+
+              return n == null ? f : { ...f, labelAr: `${f.labelAr} (${n})` }
+            })}
           />
           <button
             type="button"

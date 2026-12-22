@@ -88,6 +88,8 @@ export class InstructorInvitationError extends Error {
   readonly retryAfter: number | null
   /** For `invitation_expired`: why the expired link could not be renewed right now (`throttled` | `mail_paused`). */
   readonly reason: string | null
+  /** For `email_has_open_invitation`: the open invitation is a course-less one (sent from the instructors page). */
+  readonly withoutCourse: boolean
 
   constructor(
     message: string,
@@ -98,6 +100,7 @@ export class InstructorInvitationError extends Error {
       instructor?: { id: number; name: string; email: string } | null
       retryAfter?: number | null
       reason?: string | null
+      withoutCourse?: boolean
     } = {},
   ) {
     super(message)
@@ -107,6 +110,7 @@ export class InstructorInvitationError extends Error {
     this.instructor = opts.instructor ?? null
     this.retryAfter = opts.retryAfter ?? null
     this.reason = opts.reason ?? null
+    this.withoutCourse = opts.withoutCourse ?? false
   }
 }
 
@@ -249,7 +253,9 @@ function toInvitationError(e: unknown, fallback: string): unknown {
   const reason = str(body.reason) ?? str(data.reason)
   const retryAfter = code === 'throttled' || (code === 'invitation_expired' && reason === 'throttled') ? retryAfterSeconds(response, body, data) : null
 
-  return new InstructorInvitationError(message, { code, status: response.status ?? null, panel, instructor, retryAfter, reason: code === 'invitation_expired' ? reason : null })
+  const withoutCourse = code === 'email_has_open_invitation' && (bool(body.without_course) || bool(data.without_course))
+
+  return new InstructorInvitationError(message, { code, status: response.status ?? null, panel, instructor, retryAfter, reason: code === 'invitation_expired' ? reason : null, withoutCourse })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -383,6 +389,8 @@ export type InvitationPage = {
   currentPage: number
   lastPage: number
   total: number
+  /** How many invitations are in each state (all pages), when the server sent them. */
+  counts: Partial<Record<InvitationState, number>>
 }
 
 function positiveInt(v: unknown, fallback: number): number {
@@ -411,12 +419,19 @@ export async function listStandaloneInstructorInvitations(params: { state?: Invi
     const meta = asRecord(root?.meta) ?? asRecord(inner?.meta) ?? inner ?? root ?? {}
     const items = list.map(normalizeInvitationPanel).filter((p): p is InvitationPanel => p != null)
     const currentPage = positiveInt(meta.current_page, params.page ?? 1)
+    const countsRaw = asRecord(root?.counts) ?? asRecord(inner?.counts) ?? {}
+    const counts: Partial<Record<InvitationState, number>> = {}
+    for (const st of STATES) {
+      const n = Number(countsRaw[st])
+      if (countsRaw[st] != null && Number.isFinite(n) && n >= 0) counts[st] = n
+    }
 
     return {
       items,
       currentPage,
       lastPage: Math.max(currentPage, positiveInt(meta.last_page, currentPage)),
       total: Number.isFinite(Number(meta.total)) ? Number(meta.total) : items.length,
+      counts,
     }
   } catch (e) {
     throw toInvitationError(e, 'تعذّر تحميل الدعوات المرسلة.')
@@ -478,7 +493,7 @@ export async function inspectInstructorInvitation(token: string): Promise<Public
     return {
       state: asPublicState(d.state ?? d.status),
       // a course-less invitation has no course at all: `course_title` / `course` missing or null
-      courseTitle: str(d.course_title) ?? str(asRecord(d.course)?.title),
+      courseTitle: d.with_course === false ? null : str(d.course_title) ?? str(asRecord(d.course)?.title),
       emailMasked: str(d.email_masked),
       expiresAt: str(d.expires_at),
       requiredFields: Array.isArray(d.required_fields) ? d.required_fields.filter((f): f is string => typeof f === 'string') : [],
