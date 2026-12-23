@@ -41,7 +41,7 @@ $PY tools/series/studio.py --cam A --lit N --out .tmp/epNNN/plate_A.png
 ابدأ الرندر في الخلفية قبل المونتاج. ١٥ إطاراً في الثانية مقصودة.
 
 ## ٥. المونتاج
-ابدأ من `episode.json` لآخر حلقة في الصفحة الخاصة، أو من `series/episodes/_demo/episode.json`. أول ٣ ثوانٍ وجه، ثم `assets/sting` مع `music_from` على ضربته. عدّل `actor` إلى قيم `ingest.json › matte`، و`captions` و`duration`، ثم اللقطات والإنفوجرافيك (الأنواع في `player.html › G`).
+ابدأ من `episode.json` لآخر حلقة في الصفحة الخاصة، أو من `series/episodes/_demo/episode.json`. أول ٣ ثوانٍ وجه، ثم العجلة على موضوع اليوم: `"wheels":[{"from":2.6,"to":5.4,"key":"phd"}]` فوق لقطة المتحدث (المفاتيح في `project.md`، والكلام لا يتوقف). `assets/sting` للحلقة الأولى والمناسبات فقط. واختم ببطاقة `{"type":"one","text":"…"}` ثم `end`. عدّل `actor` إلى قيم `ingest.json › matte`، و`captions` و`duration`، ثم اللقطات والإنفوجرافيك (الأنواع في `player.html › G`).
 ```bash
 node tools/series/render.mjs .tmp/epNNN/episode.json x --assets .tmp --stills 0.5,3,8 .tmp/stills   # راجع قبل الرندر الكامل
 $PY tools/series/sound.py .tmp/epNNN/episode.json .tmp/a.wav --voice .tmp/epNNN/voice.wav
@@ -54,6 +54,7 @@ node tools/series/render.mjs .tmp/epNNN/episode.json .tmp/NNN.mp4 --assets .tmp 
 - [ ] حواف الشعر واليدين نظيفة في ٥ إطارات عشوائية
 - [ ] عدد المصابيح = رقم اليوم
 - [ ] الصوت أوضح من الموسيقى
+- [ ] العجلة توقفت على موضوع اليوم، ولا تغطي الراس
 
 سلّم الفيديو + نص المنشور: سطر أول برقم، ثم القصة التي لم يتسع لها الفيديو، ثم طلب واحد، ثم ٣ إلى ٥ وسوم محددة. **النشر بموافقة صريحة على النسخة النهائية فقط.** حدّث `log.md`.
 
@@ -61,6 +62,7 @@ node tools/series/render.mjs .tmp/epNNN/episode.json .tmp/NNN.mp4 --assets .tmp 
 املأ الأرقام، صنّف الحلقات بالإرسال لا بالإعجاب، وأضف درساً واحداً في `project.md`.
 
 ## دروس تقنية
+- إعادة بناء العجلة (إذا تغيّر اسم أو أضيف موضوع): `node tools/series/wheel_faces.mjs` ثم `wheel.py KEY DIR` لكل مفتاح، ثم التحويل إلى webp في `assets/wheel/KEY`. نحو ٣ ثوانٍ للإطار على ٤ أنوية، وعملية واحدة بكل الأنوية أسرع من ٤ عمليات
 - Whisper في sherpa-onnx يقصّ النص عند ٦ رموز/ثانية، والعربية تحتاج أكثر: `max_tokens_per_second=25` (مضبوط في الأداة)
 - التفريغ يخطئ في الأسماء والإنجليزية. لذلك النص المعروض من السكربت، والتفريغ للتوقيت فقط
 - لا تشغّل العزل والرندر ثلاثي الأبعاد معاً: يتقاسمان نفس الأنوية
