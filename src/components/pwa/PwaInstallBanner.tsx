@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Download, X, Share, PlusSquare, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
+import { isDashboardShellPath } from '@/layouts/dashboardLayoutConstants'
 import { useLanguage } from '@/i18n/useLanguage'
 import { isStandalone, isIos, onInstallAvailabilityChange, promptInstallApp } from '@/lib/pwa'
 
@@ -18,6 +20,9 @@ function wasDismissedThisSession(): boolean {
 export default function PwaInstallBanner() {
   const { t } = useTranslation()
   const { dir } = useLanguage()
+  // From sm up the dashboard shell's bottom row is taken (assistant button bottom-left in RTL, «نقاط الأثر» + its bubble
+  // bottom-right), so there the banner sits above both; everywhere else it keeps its original corner.
+  const inDashboardShell = isDashboardShellPath(useLocation().pathname)
 
   // Already running as an installed app: never offer to install.
   const [installed, setInstalled] = useState(() => isStandalone())
@@ -64,11 +69,12 @@ export default function PwaInstallBanner() {
           exit={{ opacity: 0, y: 20, scale: 0.96 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
           /* Positioned at the bottom edge (above mobile bottom nav, bottom-end corner on desktop away from AssessmentSparkWidget)
-             so it never obstructs the navbar, hero section, or dropdown menus. From sm up the bottom row is taken: the dashboard's
-             assistant button sits in this corner (left in RTL; bottom-6, 56px + ring) and the «نقاط الأثر» spark bubble spreads from
-             the other corner (bottom-5, up to ~145px tall with 3 lines, ~320px wide), which meets this banner below ~800px width. So
-             the banner sits above both (bottom-44 = 176px). */
-          className="fixed bottom-24 inset-x-3.5 z-40 sm:bottom-44 sm:inset-x-auto sm:end-6 sm:max-w-sm pointer-events-auto"
+             so it never obstructs the navbar, hero section, or dropdown menus. Inside the dashboard shell, from sm up, the bottom row
+             is taken: the assistant button sits in this corner (left in RTL; bottom-6, 56px + ring) and the «نقاط الأثر» spark bubble
+             spreads from the other corner (bottom-5, up to ~145px tall with 3 lines, ~320px wide), meeting this banner below ~800px
+             width. There the banner sits above both (bottom-44 = 176px); public pages keep bottom-6. Phones are unchanged. */
+          data-testid="pwa-install-banner"
+          className={`fixed bottom-24 inset-x-3.5 z-40 ${inDashboardShell ? 'sm:bottom-44' : 'sm:bottom-6'} sm:inset-x-auto sm:end-6 sm:max-w-sm pointer-events-auto`}
           dir={dir}
         >
           <div className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border border-customBlue/35 bg-gradient-to-r from-deepBlue via-deepBlue to-primary-900 px-3.5 py-2.5 text-white shadow-xl backdrop-blur-xl ring-1 ring-white/10">
