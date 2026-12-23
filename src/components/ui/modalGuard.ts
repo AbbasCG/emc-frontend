@@ -53,14 +53,20 @@ export const isTopModal = (id: symbol): boolean => openModals[openModals.length 
 let scrollLocks = 0
 let savedOverflow = ''
 
-/** Lock page scrolling; returns the release function. Counted, so stacked locks restore the original value once. */
+/**
+ * Lock page scrolling; returns the release function. Counted, so stacked locks restore the original value once. Each release
+ * counts once: calling the same one twice must not release someone else's lock.
+ */
 export function lockBodyScroll(): () => void {
   if (scrollLocks++ === 0) {
     savedOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
   }
 
+  let released = false
   return () => {
+    if (released) return
+    released = true
     if (--scrollLocks === 0) document.body.style.overflow = savedOverflow
   }
 }

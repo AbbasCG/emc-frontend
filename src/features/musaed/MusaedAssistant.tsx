@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { AnimatePresence } from 'framer-motion'
+import { lockBodyScroll } from '@/components/ui/modalGuard'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { MusaedLauncher } from './MusaedLauncher'
 import { MusaedPanel } from './MusaedPanel'
@@ -29,6 +30,14 @@ export function MusaedAssistant() {
     if (wasOpen.current && !open) launcherRef.current?.focus({ preventScroll: true })
     wasOpen.current = open
   }, [open])
+
+  // Phone: the open panel is modal, so the page behind does not scroll (shared counted lock). The lock follows `open`, not the
+  // panel's lifetime: the panel stays mounted through its exit animation and a passive cleanup runs later still, so tying the
+  // release to its unmount left the page locked after close. A layout effect releases it in the same commit that closes.
+  useLayoutEffect(() => {
+    if (!open || isDesktop) return
+    return lockBodyScroll()
+  }, [open, isDesktop])
 
   const { cancel } = chat
   // closing while waiting cancels the question: it stays on screen as a retryable «أُلغي الطلب», never half-answered
