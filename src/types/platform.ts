@@ -1,7 +1,17 @@
 /** Phase 5 — scale, knowledge, partner portal, advanced LMS, notifications, AI-ready */
 
-export type KnowledgeVisibility = 'public' | 'internal'
-export type KnowledgeStatus = 'draft' | 'published'
+/** The values the admin knowledge API accepts (KnowledgeArticleController validation) and KnowledgeArticleAccess judges. */
+export type KnowledgeVisibility = 'public' | 'internal' | 'department' | 'role_based'
+export type KnowledgeStatus = 'draft' | 'published' | 'archived'
+export type KnowledgeArticleType =
+  | 'policy'
+  | 'sop'
+  | 'guide'
+  | 'template'
+  | 'report'
+  | 'lesson_learned'
+  | 'training_material'
+  | 'internal_note'
 
 export type KnowledgeCategory = {
   id: string
@@ -35,6 +45,38 @@ export type KnowledgeArticle = {
   visibility: KnowledgeVisibility
   status: KnowledgeStatus
   updated_at: string
+}
+
+/**
+ * What the admin article editor edits. `body` is the HTML the API calls `content`; `tags_text` is the raw "a, b" text so a comma
+ * can be typed. `department_id` is undefined when it is not known: KnowledgeArticleResource does not return it, so an edit
+ * leaves the saved department alone unless one is picked.
+ */
+export type KnowledgeArticleForm = {
+  title: string
+  slug: string
+  excerpt: string
+  body: string
+  category_id: number | null
+  department_id: number | null | undefined
+  type: KnowledgeArticleType
+  visibility: KnowledgeVisibility
+  status: KnowledgeStatus
+  tags_text: string
+}
+
+/** One row of GET /admin/knowledge/articles (every status, every audience). */
+export type AdminKnowledgeArticleRow = {
+  id: number
+  title: string
+  slug: string
+  type: KnowledgeArticleType | null
+  visibility: KnowledgeVisibility
+  status: KnowledgeStatus
+  category_name: string | null
+  author_name: string | null
+  published_at: string | null
+  created_at: string | null
 }
 
 export type PartnerDashboardData = {
