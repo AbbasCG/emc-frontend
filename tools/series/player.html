@@ -60,9 +60,9 @@ async function seek(t){const s=E.shots.findLast(s=>t>=s.from-1e-6)??E.shots[0],e
   g=m.createLinearGradient(0,1150,0,1920);g.addColorStop(0,'#06242A00');g.addColorStop(1,'#06242Add');m.fillStyle=g;m.fillRect(0,0,1080,1920)
   a.save();a.globalAlpha=.5;a.filter='brightness(0) blur(38px)';a.drawImage(tmp,-46,34);a.restore();a.drawImage(tmp,0,0)}
  let B='',F='';for(const o of E.graphics??[]){if(t<o.from||t>=o.to)continue;const h=G[o.type](o,t-o.from,o.to-o.from);o.type==='behind'?B+=h:F+=h}
- const busy=(E.graphics??[]).some(o=>t>=o.from&&t<o.to&&!['behind','tag','bars'].includes(o.type)),ended=(E.graphics??[]).some(o=>o.type==='end'&&t>=o.from);if(!ended&&!busy)F+=`<div style="right:64px;top:250px;opacity:.95">${MARK(74)}</div>`
+ const busy=(E.graphics??[]).some(o=>t>=o.from&&t<o.to&&!['behind','tag','bars'].includes(o.type)),ended=(E.graphics??[]).some(o=>o.type==='end'&&t>=o.from);if(!ended&&!busy&&!(s.capY<500))F+=`<div style="right:64px;top:250px;opacity:.95">${MARK(74)}</div>`
  $('behind').innerHTML=B;$('front').innerHTML=F
- const c=E.captions.find(c=>t>=c[0]&&t<c[1]);$('cap').innerHTML=c&&!ended?`<div class="cap" style="top:${s.capY??E.capY??1215}px;transform:translateY(${(1-out((t-c[0])/.12))*18}px)">${c[2].replace(/\*(.+?)\*/g,'<b>$1</b>')}</div>`:''
+ const c=E.captions.find(c=>t>=c[0]&&t<c[1]);$('cap').innerHTML=c&&!ended?`<div class="cap" style="top:${s.capY??E.capY??1215}px;${s.capSize?`font-size:${s.capSize}px;`:''}transform:translateY(${(1-out((t-c[0])/.12))*18}px)">${c[2].replace(/\*(.+?)\*/g,'<b>$1</b>')}</div>`:''
  const p=$('top').getContext('2d');p.clearRect(0,0,1080,1920);for(const w of E.wipes??[]){const v=(t-w)/.2;if(Math.abs(v)>=1)continue;const R=3100;p.fillStyle='#FFB31A';const d=r=>{p.moveTo(540,960-r);p.lineTo(540+r,960);p.lineTo(540,960+r);p.lineTo(540-r,960);p.closePath()};p.beginPath();if(v<0)d(R*(1+v)**2*.55);else{p.rect(0,0,1080,1920);d(R*v*v*.55+1)}p.fill('evenodd')}
  await Promise.all([...document.querySelectorAll('#front img')].map(i=>i.decode()));return true}
 window.seek=seek;window.init=init
