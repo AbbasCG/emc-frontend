@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -44,6 +44,10 @@ import { useSidebarOrder } from '@/hooks/useSidebarOrder'
 import SidebarOrderEditor from '@/components/dashboard/SidebarOrderEditor'
 import { filterSidebarGroups, isAdminSidebarSearchRole } from '@/utils/dashboardRouteSearch'
 import ImpactSparkWidget from '@/components/operations/ImpactSparkWidget'
+import { useMusaedEligibility } from '@/features/musaed/useMusaedEligibility'
+
+/** «مساعد» downloads only for an eligible session (the eligibility check itself is tiny and static). */
+const MusaedAssistant = lazy(() => import('@/features/musaed/MusaedAssistant').then((m) => ({ default: m.MusaedAssistant })))
 
 /** الطلاب والشركاء خارج نظام نقاط المتطوعين — لا ومضات لهم. */
 const OPS_SPARK_HIDDEN_ROLES = new Set(['student', 'partner'])
@@ -865,6 +869,8 @@ export default function DashboardLayout() {
   const [notifications, setNotifications] = useState<PlatformNotification[]>([])
   const location = useLocation()
   const { user: currentUser } = useAuth()
+  const musaedEligible = useMusaedEligibility()
+  const onAiPage = location.pathname === '/ai' || location.pathname.startsWith('/ai/')
 
   const refreshNotifications = useCallback(() => {
     void fetchNotifications().then((n) => setNotifications(n))
@@ -1009,21 +1015,31 @@ export default function DashboardLayout() {
         onUnreadChange={setWhatsNewUnread}
       />
 
-      <Link
-        to="/ai"
-        aria-label="المساعد الذكي"
-        className="group fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] left-3 z-30 flex h-12 w-12 items-center justify-center rounded-2xl sm:bottom-6 sm:left-6 sm:h-14 sm:w-14 bg-gradient-to-br from-deepBlue via-[#1A3A52] to-customBlue text-white shadow-[0_18px_44px_-10px_rgba(6,24,44,0.55),0_0_0_1px_rgba(0,119,182,0.25)] ring-4 ring-white transition-all duration-300 ease-emc-out hover:scale-[1.05] hover:shadow-[0_22px_52px_-10px_rgba(0,119,182,0.6),0_0_0_1px_rgba(0,119,182,0.35)]"
-      >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-customBlue/20 to-transparent opacity-0 transition group-hover:opacity-100"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -inset-1 rounded-2xl bg-customBlue/30 blur-xl opacity-0 transition group-hover:opacity-60"
-        />
-        <Bot size={26} className="relative" />
-      </Link>
+      {/* One assistant per screen: an eligible staff session gets «مساعد» (never on /ai itself, where the old assistant
+          is the page); everyone else keeps the /ai button exactly as before. */}
+      {musaedEligible ? (
+        !onAiPage && (
+          <Suspense fallback={null}>
+            <MusaedAssistant />
+          </Suspense>
+        )
+      ) : (
+        <Link
+          to="/ai"
+          aria-label="المساعد الذكي"
+          className="group fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.625rem)] left-3 z-30 flex h-12 w-12 items-center justify-center rounded-2xl sm:bottom-6 sm:left-6 sm:h-14 sm:w-14 bg-gradient-to-br from-deepBlue via-[#1A3A52] to-customBlue text-white shadow-[0_18px_44px_-10px_rgba(6,24,44,0.55),0_0_0_1px_rgba(0,119,182,0.25)] ring-4 ring-white transition-all duration-300 ease-emc-out hover:scale-[1.05] hover:shadow-[0_22px_52px_-10px_rgba(0,119,182,0.6),0_0_0_1px_rgba(0,119,182,0.35)]"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-customBlue/20 to-transparent opacity-0 transition group-hover:opacity-100"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -inset-1 rounded-2xl bg-customBlue/30 blur-xl opacity-0 transition group-hover:opacity-60"
+          />
+          <Bot size={26} className="relative" />
+        </Link>
+      )}
       {/* phones: an opaque dock behind the floating buttons, so the page scrolls under the dock, never under a button */}
       <div aria-hidden data-testid="fab-dock" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[var(--emc-fab-dock)] border-t border-slate-200/80 bg-white/95 backdrop-blur sm:hidden" />
 
