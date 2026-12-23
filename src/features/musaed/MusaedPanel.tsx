@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { MessageSquarePlus, SendHorizontal, X } from 'lucide-react'
-import { lockBodyScroll } from '@/components/ui/modalGuard'
 import { MusaedMark } from './MusaedMark'
 import { MusaedMessage, MusaedTypingIndicator, SyntheticBadge } from './MusaedMessage'
 import { MUSAED_CONFIG } from './musaedConfig'
@@ -71,12 +70,6 @@ export function MusaedPanel({
   useEffect(() => {
     fieldRef.current?.focus({ preventScroll: true })
   }, [])
-
-  // mobile is modal: the page behind does not scroll (shared counted lock, restored on close and on unmount)
-  useEffect(() => {
-    if (isDesktop) return
-    return lockBodyScroll()
-  }, [isDesktop])
 
   // Escape / Tab reaching the document while open (focus fell to <body>, e.g. after a clicked button unmounted).
   // Escape closes when focus is in the panel or on <body> — never while another dialog holds focus or is modal above us.

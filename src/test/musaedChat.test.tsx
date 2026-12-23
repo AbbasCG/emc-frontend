@@ -10,6 +10,7 @@ import { createMockAdapter } from '@/features/musaed/mockAdapter'
 import { MUSAED_SECTIONS } from '@/features/musaed/musaedConfig'
 import { useMusaedChat } from '@/features/musaed/useMusaedChat'
 import { MusaedConnectionError, type MusaedAdapter, type MusaedAskRequest, type MusaedReply } from '@/features/musaed/types'
+import { lockBodyScroll } from '@/components/ui/modalGuard'
 
 /**
  * «مساعد» phase 1 — integration in DashboardLayout (one assistant per screen), keyboard/focus, reduced motion, and every
@@ -294,20 +295,33 @@ describe('keyboard and focus', () => {
 
   it('mobile: the shared body scroll lock is restored on close and on unmount', async () => {
     setViewport(false)
-    document.body.style.overflow = 'auto'
+    const before = 'auto'
+    document.body.style.overflow = before
+    // no lock is held when the test starts (the counter is shared module state): a fresh lock takes, and its release restores
+    const probe = lockBodyScroll()
+    expect(document.body.style.overflow).toBe('hidden')
+    probe()
+    probe() // a second call of the same release is a no-op
+    expect(document.body.style.overflow).toBe(before)
+
     const first = renderMusaed()
     await openPanel()
     expect(document.body.style.overflow).toBe('hidden')
     fireEvent.keyDown(field(), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.body.style.overflow).toBe('auto')
+    // released in the commit that closes, before the exit animation ends
+    expect(document.body.style.overflow).toBe(before)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.body.style.overflow).toBe(before)
+    })
     first.unmount()
+    expect(document.body.style.overflow).toBe(before)
 
     const second = renderMusaed()
     await openPanel()
     expect(document.body.style.overflow).toBe('hidden')
     second.unmount()
-    expect(document.body.style.overflow).toBe('auto')
+    expect(document.body.style.overflow).toBe(before)
     document.body.style.overflow = ''
   })
 })
