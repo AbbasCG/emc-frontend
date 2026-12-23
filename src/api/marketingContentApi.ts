@@ -209,6 +209,30 @@ export interface AssistCan {
   base: boolean
   designText: boolean
   versions: PlatformFlags
+  /**
+   * May a suggestion be SAVED there (contract batch 1 §2, `can.assist.apply`): drafts only. `null` = the server did not say (an
+   * older answer); the card then applies the same rule from the stage / status it already knows.
+   */
+  apply: AssistApplyFlags
+}
+
+/** Where an AI-assisted save lands: a base field, a version draft, the open revision of a published text, or a new revision. */
+export type AssistApplyPath = 'piece' | 'version' | 'revision_edit' | 'revision_new'
+export const ASSIST_APPLY_PATHS: readonly AssistApplyPath[] = ['piece', 'version', 'revision_edit', 'revision_new']
+
+/** One apply decision: allowed or not, the server's Arabic reason when not, and the path a save takes. */
+export interface AssistApply {
+  allowed: boolean
+  code: string | null
+  reason: string | null
+  path: AssistApplyPath | null
+}
+
+export interface AssistApplyFlags {
+  /** Base fields and the title. */
+  base: AssistApply | null
+  designText: AssistApply | null
+  versions: Partial<Record<Platform, AssistApply>>
 }
 
 export interface RevisionCan {
@@ -627,10 +651,35 @@ export function normalizeAssistCan(v: unknown): AssistCan {
   if (!isObj(v)) {
     const all = bool(v)
 
-    return { base: all, designText: all, versions: all ? Object.fromEntries(PLATFORMS.map((p) => [p, true])) : {} }
+    return { base: all, designText: all, versions: all ? Object.fromEntries(PLATFORMS.map((p) => [p, true])) : {}, apply: normalizeAssistApplyFlags(undefined) }
   }
 
-  return { base: bool(v.base), designText: bool(v.design_text ?? v.designText), versions: flags(v.versions) }
+  return { base: bool(v.base), designText: bool(v.design_text ?? v.designText), versions: flags(v.versions), apply: normalizeAssistApplyFlags(v.apply) }
+}
+
+/** `{allowed, code?, reason, path?}`; anything else (missing, a bare value) = not said (null). */
+export function normalizeAssistApply(v: unknown): AssistApply | null {
+  if (!isObj(v) || !('allowed' in v)) return null
+  const allowed = bool(v.allowed)
+
+  return {
+    allowed,
+    code: strOrNull(v.code) ?? (allowed ? null : 'ASSIST_APPLY_NOT_DRAFT'),
+    reason: allowed ? null : strOrNull(v.reason),
+    path: oneOf(ASSIST_APPLY_PATHS, v.path),
+  }
+}
+
+export function normalizeAssistApplyFlags(v: unknown): AssistApplyFlags {
+  const r = obj(v)
+  const versions: Partial<Record<Platform, AssistApply>> = {}
+  for (const [k, val] of Object.entries(obj(r.versions))) {
+    const p = oneOf(PLATFORMS, k)
+    const a = normalizeAssistApply(val)
+    if (p && a) versions[p] = a
+  }
+
+  return { base: normalizeAssistApply(r.base), designText: normalizeAssistApply(r.design_text ?? r.designText), versions }
 }
 
 export function normalizeRevisionCan(v: unknown): RevisionCan {

@@ -55,9 +55,17 @@ export function usePieceDetail(id: number, onChange?: (piece: Piece) => void) {
     setAttempt((n) => n + 1)
   }, [])
 
-  /** Runs one write. Resolves to the fresh piece, or to null after a refusal (already shown). */
+  /**
+   * Runs one write. Resolves to the fresh piece, or to null after a refusal (already shown). `onError`: the caller shows the refusal
+   * itself (the assistant window, which sits above the card's toasts), so no toast; a stale write still raises «حدّث القطعة».
+   */
   const run = useCallback(
-    async (key: string, write: () => Promise<Piece>, success: string | ((p: Piece) => string)): Promise<Piece | null> => {
+    async (
+      key: string,
+      write: () => Promise<Piece>,
+      success: string | ((p: Piece) => string),
+      opts?: { onError?: (err: ContentApiError) => void },
+    ): Promise<Piece | null> => {
       setBusy(key)
       try {
         const fresh = await write()
@@ -70,7 +78,8 @@ export function usePieceDetail(id: number, onChange?: (piece: Piece) => void) {
       } catch (e) {
         const err: ContentApiError = toContentError(e)
         if (err.isStale) setStale(err.message)
-        else errorToast(err.message)
+        else if (!opts?.onError) errorToast(err.message)
+        opts?.onError?.(err)
 
         return null
       } finally {

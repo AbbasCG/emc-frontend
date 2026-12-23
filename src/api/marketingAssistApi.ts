@@ -1,12 +1,15 @@
 import axios from 'axios'
 import apiClient from './axios'
-import { ContentApiError, toContentError, type Platform } from './marketingContentApi'
+import { maskContactData } from '@/components/aiDraft/privateData'
+import { ContentApiError, normalizeAssistApply, toContentError, type AssistApply, type Platform } from './marketingContentApi'
+
+export type { AssistApply, AssistApplyPath } from './marketingContentApi'
 
 /**
- * The card's text assistant («تحسين النص» / «تكييف النص للمنصة»):
+ * The card's text assistant («تحسين النص» / «تحسين العنوان» / «تكييف النص للمنصة»), contract batch 1 §3:
  *
- *   POST /marketing/content/pieces/{id}/assist     { target, mode: 'improve', current? }
- *   POST /marketing/content/versions/{id}/assist   { mode: 'adapt', current? }
+ *   POST /marketing/content/pieces/{id}/assist     { target, mode: improve | proofread | shorten, current?, max_chars? }
+ *   POST /marketing/content/versions/{id}/assist   { mode: adapt | proofread | shorten, current?, max_chars? }
  *
  * The server proposes a text from the editor's text and the EMC program record (date and time in Mecca | Netherlands, price,
  * link — never from the model). Nothing is saved here: accepting a suggestion goes through the card's EXISTING save path for that
@@ -24,11 +27,29 @@ const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : 
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.trunc(Number(v)))
 
-/** Base fields of the card the assistant may improve. */
-export const ASSIST_FIELDS = ['caption', 'audience', 'message', 'cta', 'design_text'] as const
+/** Base fields of the card the assistant may improve (the title is a headline: one line, at most 80 characters). */
+export const ASSIST_FIELDS = ['caption', 'audience', 'message', 'cta', 'design_text', 'title'] as const
 export type AssistField = (typeof ASSIST_FIELDS)[number]
 
-export type AssistRequest = { kind: 'improve'; pieceId: number; field: AssistField; text: string } | { kind: 'adapt'; versionId: number; text: string }
+/** What the assistant is asked to do: improve (a base field) or adapt (a platform version), Arabic proofreading only, or shorten. */
+export type PieceAssistMode = 'improve' | 'proofread' | 'shorten'
+export type VersionAssistMode = 'adapt' | 'proofread' | 'shorten'
+export type AssistMode = PieceAssistMode | VersionAssistMode
+export const PIECE_ASSIST_MODES: readonly PieceAssistMode[] = ['improve', 'proofread', 'shorten']
+export const VERSION_ASSIST_MODES: readonly VersionAssistMode[] = ['adapt', 'proofread', 'shorten']
+const ALL_MODES: readonly AssistMode[] = ['improve', 'adapt', 'proofread', 'shorten']
+
+/** The target length a «اختصار» may ask for (server range). */
+export const SHORTEN_MIN_CHARS = 20
+export const SHORTEN_MAX_CHARS = 6000
+
+/**
+ * `kind` names the endpoint (a base field or a version); `mode` defaults to improve / adapt; `maxChars` is sent with «اختصار» only
+ * (none = the server's default: the platform limit or 70 % of the text, 60 for a title).
+ */
+export type AssistRequest =
+  | { kind: 'improve'; pieceId: number; field: AssistField; text: string; mode?: PieceAssistMode; maxChars?: number | null }
+  | { kind: 'adapt'; versionId: number; text: string; mode?: VersionAssistMode; maxChars?: number | null }
 
 /** A fact the suggestion used, as a labelled line («التاريخ», «السعر», «الرابط»). */
 export interface AssistFact {
@@ -64,10 +85,14 @@ export interface AssistSuggestion {
   platform: Platform | null
   facts: AssistFact[]
   notes: AssistNote[]
-  /** Platform limits of an adapted text (version adapt only). */
+  /** Limits of the suggestion: the platform's (a version) or the «اختصار» target; null = none said. */
   limits: { maxChars: number | null; hashtags: number | null } | null
   /** The deterministic local provider answered (no model). */
   mock: boolean
+  /** The mode the server answered for (null = not said). */
+  mode: AssistMode | null
+  /** May this suggestion be saved where it was asked (drafts only); null = not said (older answer: the card's own rule applies). */
+  apply: AssistApply | null
 }
 
 export type CorrectionAction = 'replaced' | 'removed' | 'flagged'
@@ -179,6 +204,8 @@ export function normalizeAssistSuggestion(v: unknown, currentFallback = ''): Ass
     notes,
     limits,
     mock: r.mock === true,
+    mode: typeof r.mode === 'string' && (ALL_MODES as readonly string[]).includes(r.mode) ? (r.mode as AssistMode) : null,
+    apply: normalizeAssistApply(r.apply),
   }
 }
 
@@ -233,15 +260,22 @@ export async function requestAssist(req: AssistRequest, signal?: AbortSignal): P
   // Over the known cap: the server would refuse it, so nothing is sent.
   if (req.text.length > maxInput) throw new ContentApiError({ status: 422, code: 'ASSIST_TEXT_TOO_LONG', message: tooLongMessage(maxInput, req.text.length) })
   // An empty editor sends no `current`, so the server falls back to the saved text (or, for an empty version, the caption).
-  const current = req.text.trim() === '' ? {} : { current: req.text }
+  // A likely email / phone number never leaves the browser: the copy that is sent carries «[بريد محذوف]» / «[هاتف محذوف]»
+  // instead (the window warned about it); the editor's own text is unchanged.
+  const empty = req.text.trim() === ''
+  const current = empty ? {} : { current: maskContactData(req.text) }
+  const mode = req.mode ?? (req.kind === 'improve' ? 'improve' : 'adapt')
+  const limit = mode === 'shorten' && req.maxChars != null ? { max_chars: req.maxChars } : {}
   const [url, body] =
     req.kind === 'improve' ?
-      [`${BASE}/pieces/${req.pieceId}/assist`, { target: req.field, mode: 'improve', ...current }]
-    : [`${BASE}/versions/${req.versionId}/assist`, { mode: 'adapt', ...current }]
+      [`${BASE}/pieces/${req.pieceId}/assist`, { target: req.field, mode, ...current, ...limit }]
+    : [`${BASE}/versions/${req.versionId}/assist`, { mode, ...current, ...limit }]
   try {
     const res = await apiClient.post(url, body, { ...silent, signal })
+    const s = normalizeAssistSuggestion(obj(res.data).data, req.text)
 
-    return normalizeAssistSuggestion(obj(res.data).data, req.text)
+    // «النص الحالي» is what the editor holds (what a save replaces), not the masked copy the server read.
+    return empty ? s : { ...s, current: req.text }
   } catch (e) {
     const err = toContentError(e)
     if (err.code === 'feature_disabled') {
