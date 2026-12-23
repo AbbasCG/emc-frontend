@@ -6,7 +6,8 @@ const F=w=>['arabic','latin'].map((s,i)=>`@font-face{font-family:R;font-weight:$
 const rh=(x,y,r,f,s='')=>`<path d="M${x} ${y-r}L${x+r} ${y}L${x} ${y+r}L${x-r} ${y}Z" fill="${f}" ${s}/>`
 // كل الرموز من شكلين فقط: الصفر (معيّن) والواحد (خط)
 const I={
- mark:(a,c)=>rh(62,132,42,a)+`<path d="M122 72L170 24V164L122 212Z" fill="${c}" transform="translate(0 -18)"/>`,
+ // الشعار الأصلي كما هو في brand/logo/mark.svg: النقطة على خط الأرض وبينها وبين الواحد مسافة
+ mark:(a,c)=>`<g transform="translate(-21 -40) scale(2.9)"><path d="M28 54L42 68L28 82L14 68Z" fill="${a}"/><path d="M55 32L72 15L72 65L55 82Z" fill="${c}"/></g>`,
  found:(a,c)=>rh(52,142,46,c)+rh(148,142,46,c)+rh(100,58,46,a),
  client:(a,c)=>rh(48,76,46,c)+rh(152,76,46,a)+`<path d="M22 146H192L178 172H8Z" fill="${c}"/>`,
  phd:(a,c)=>`<path d="M100 28L194 74L100 120L6 74Z" fill="${c}"/><path d="M48 112V150Q100 184 152 150V112L100 138Z" fill="${c}"/><path d="M172 88L186 80V150L172 158Z" fill="${a}"/>`,
