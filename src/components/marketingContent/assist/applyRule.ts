@@ -1,3 +1,4 @@
+import { MASKED_CONTACT_AR } from '@/components/aiDraft/privateData'
 import type { AssistApply, AssistApplyPath, ContentApiError, Piece, Revision, Stage, Version } from '@/api/marketingContentApi'
 
 /**
@@ -98,3 +99,10 @@ export async function assistSave(run: Run, key: string, write: () => Promise<Pie
 
   return { fresh, result: fresh !== null ? true : err ? { error: err.message, code: err.code } : false }
 }
+
+/** The suggestion still holds «[بريد محذوف]» / «[هاتف محذوف]» (client or server masking): saving it would store the placeholders. */
+export function hasMaskedContact(text: string): boolean {
+  return Object.values(MASKED_CONTACT_AR).some((m) => text.includes(m))
+}
+
+export const MASKED_CONTACT_REASON = 'الاقتراح يحتوي بيانات تواصل مخفية؛ اختر «تعديل» وأعد كتابتها قبل الحفظ.'
