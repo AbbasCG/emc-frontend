@@ -168,8 +168,8 @@ describe('assist API', () => {
   })
 
   it('reads can.assist as places (object), a bare boolean, or nothing', () => {
-    expect(api.normalizeAssistCan({ base: 1, design_text: false, versions: { tiktok: true, nope: true } })).toEqual({ base: true, designText: false, versions: { tiktok: true } })
-    expect(api.normalizeAssistCan(undefined)).toEqual({ base: false, designText: false, versions: {} })
+    expect(api.normalizeAssistCan({ base: 1, design_text: false, versions: { tiktok: true, nope: true } })).toEqual({ base: true, designText: false, versions: { tiktok: true }, apply: { base: null, designText: null, versions: {} } })
+    expect(api.normalizeAssistCan(undefined)).toEqual({ base: false, designText: false, versions: {}, apply: { base: null, designText: null, versions: {} } })
     expect(api.normalizeAssistCan(true).versions.instagram).toBe(true)
     expect(api.normalizeModuleCan({ assist: true, overview: 1 })).toMatchObject({ assist: true, overview: true })
   })
@@ -199,9 +199,14 @@ describe('«تحسين النص» on the base fields', () => {
     fireEvent.change(screen.getByLabelText('الجمهور المستهدف'), { target: { value: 'تعديل غير محفوظ' } })
     fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: الكابشن' }))
     const dialog = await screen.findByTestId('mkt-assist-dialog')
-    await within(dialog).findByText(SUGGESTION.suggestion)
+    // The difference first («نص» kept, «قديم» deleted, the rest inserted), then both texts in full on request.
+    const diff = await within(dialog).findByTestId('assist-diff')
+    expect(diff.querySelector('del')).toHaveTextContent('قديم')
+    expect(diff.querySelector('ins')).toHaveTextContent('محسّن بموعد الورشة')
     expect(http.post).toHaveBeenCalledWith('/marketing/content/pieces/7/assist', { target: 'caption', mode: 'improve', current: 'نص قديم' }, expect.anything())
+    fireEvent.click(within(dialog).getByRole('button', { name: 'النص الكامل' }))
     expect(within(dialog).getByRole('region', { name: 'النص الحالي' })).toHaveTextContent('نص قديم')
+    expect(within(dialog).getByRole('region', { name: 'الاقتراح' })).toHaveTextContent(SUGGESTION.suggestion)
     expect(within(dialog).getByText('6:00 م بتوقيت مكة (4:00 م بتوقيت هولندا)')).toBeInTheDocument()
     expect(within(dialog).getByText('مجانًا')).toBeInTheDocument()
     expect(within(dialog).getByText('https://edumc.nl/courses/x')).toBeInTheDocument()
@@ -220,7 +225,9 @@ describe('«تحسين النص» on the base fields', () => {
     render(<ContentTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
     fireEvent.click(screen.getByRole('button', { name: 'تحسين النص: الكابشن' }))
     const dialog = await screen.findByTestId('mkt-assist-dialog')
-    await within(dialog).findByText(SUGGESTION.suggestion)
+    await within(dialog).findByTestId('assist-diff')
+    expect(await axeCheck(dialog)).toHaveNoViolations()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'النص الكامل' }))
     expect(await axeCheck(dialog)).toHaveNoViolations()
   })
 
@@ -262,7 +269,7 @@ describe('«تكييف النص للمنصة» in the versions', () => {
     render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
     fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة إنستغرام' }))
     const dialog = await screen.findByTestId('mkt-assist-dialog')
-    await within(dialog).findByText('نص إنستغرام مكيّف')
+    expect((await within(dialog).findByTestId('assist-diff')).querySelector('ins')).toHaveTextContent('مكيّف')
     expect(http.post).toHaveBeenCalledWith('/marketing/content/versions/70/assist', { mode: 'adapt', current: 'نص إنستغرام' }, expect.anything())
     expect(within(dialog).getByText(/الأحرف: 17 من 2200/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'استخدام الاقتراح' }))
@@ -280,14 +287,14 @@ describe('«تكييف النص للمنصة» in the versions', () => {
     expect(http.patch).not.toHaveBeenCalled()
   })
 
-  it('a published version: «استخدام الاقتراح» creates a revision (never a version PATCH)', async () => {
+  it('a published version: «حفظ كمراجعة مسودة» creates a draft revision (never a version PATCH)', async () => {
     http.post.mockReturnValue(ok({ ...SUGGESTION, current: 'نص منشور', suggestion: 'نص منشور مكيّف' }))
     http.post.mockImplementation((url: string) => (url.endsWith('/assist') ? ok({ ...SUGGESTION, current: 'نص منشور', suggestion: 'نص منشور مكيّف' }) : ok(rawPiece())))
     render(<VersionsTab piece={api.normalizePiece(rawPiece())} detail={makeDetail()} />)
     fireEvent.click(screen.getByRole('button', { name: /لينكدإن/ }))
     fireEvent.click(screen.getByRole('button', { name: 'تكييف النص للمنصة: نسخة لينكدإن' }))
     const dialog = await screen.findByTestId('mkt-assist-dialog')
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'استخدام الاقتراح' }))
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'حفظ كمراجعة مسودة' }))
     await waitFor(() =>
       expect(http.post).toHaveBeenCalledWith('/marketing/content/versions/71/revisions', { text: 'نص منشور مكيّف', submit: false, lock_version: 3, ai_assisted: true }, expect.anything()),
     )

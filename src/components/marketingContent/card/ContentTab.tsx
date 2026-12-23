@@ -14,6 +14,7 @@ import {
 import type { AssistField } from '@/api/marketingAssistApi'
 import { cn } from '@/lib/utils'
 import AssistAction from '../assist/AssistAction'
+import { assistSave, pieceApply } from '../assist/applyRule'
 import { formatAt, meccaNlAt } from '../contentDisplay'
 import { contentPatch, draftOf, hasContentSaveBar, rebaseDraft, titleError, type Draft } from './cardModel'
 import { PlatformName } from '../ContentBits'
@@ -194,27 +195,52 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
   useModalGuard('mkt-content', { dirty, busy })
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
+  // Fields whose unsaved text came from «تعديل» (a suggestion put into the editor, offered only where applying is allowed): the next
+  // «حفظ المحتوى» that sends one of them carries `ai_assisted`, so the activity log records it. Cleared by that save, by «تجاهل
+  // التعديلات», and for a field saved directly with «استخدام الاقتراح». A field back at its saved value is not sent, so not counted.
+  const [aiFields, setAiFields] = useState<ReadonlySet<AssistField>>(() => new Set())
+  const aiInPatch = [...aiFields].some((k) => k in patch)
   const save = async () => {
     if (titleMissing) return
-    const fresh = await detail.run('content', () => updatePiece(piece.id, patch, piece.lock_version), 'حُفظ المحتوى.')
-    if (fresh) setDraft(draftOf(fresh))
+    const fresh = await detail.run('content', () => updatePiece(piece.id, aiInPatch ? { ...patch, ai_assisted: true } : patch, piece.lock_version), 'حُفظ المحتوى.')
+    if (fresh) {
+      setDraft(draftOf(fresh))
+      setAiFields(new Set())
+    }
+  }
+  const discard = () => {
+    setDraft(draftOf(piece))
+    setAiFields(new Set())
   }
   const editDesignText = piece.can.editDesignText || piece.can.editBase
-  // «تحسين النص»: only with `can.assist` (base / design text) and an editable field. «استخدام الاقتراح» saves that one field through the same PATCH as
-  // «حفظ المحتوى» (other unsaved fields stay unsaved); «تعديل» puts the suggestion into the field, unsaved (the form becomes dirty).
-  const assist = (k: AssistField, subject: string) =>
+  // «تحسين النص» / «تحسين العنوان»: only with `can.assist` (base / design text; the title counts as base) and an editable field.
+  // «استخدام الاقتراح» saves that one field through the same PATCH as «حفظ المحتوى» (other unsaved fields stay unsaved), and only
+  // while the base text is a draft (`apply`, stage idea / writing / design); «تعديل» puts the suggestion into the field, unsaved.
+  const assist = (k: AssistField, subject: string, label = 'تحسين النص') =>
     (k === 'design_text' ? piece.can.assist.designText : piece.can.assist.base) ?
       <AssistAction
-        label="تحسين النص"
+        label={label}
         subject={subject}
         disabled={busy}
+        apply={pieceApply(piece, k === 'design_text' ? 'design_text' : 'base')}
         request={() => ({ kind: 'improve', pieceId: piece.id, field: k, text: draft[k] })}
-        onEdit={(text) => set(k, text)}
+        onEdit={(text) => {
+          set(k, text)
+          setAiFields((s) => new Set(s).add(k))
+        }}
         onUse={async (text) => {
-          const fresh = await detail.run('content', () => updatePiece(piece.id, { [k]: text, ai_assisted: true }, piece.lock_version), `حُفظ الاقتراح في «${subject}».`)
-          if (fresh) set(k, fresh[k] ?? '')
+          const { fresh, result } = await assistSave(detail.run, 'content', () => updatePiece(piece.id, { [k]: text, ai_assisted: true }, piece.lock_version), `حُفظ الاقتراح في «${subject}».`)
+          if (fresh) {
+            set(k, fresh[k] ?? '')
+            setAiFields((s) => {
+              const next = new Set(s)
+              next.delete(k)
 
-          return fresh !== null
+              return next
+            })
+          }
+
+          return result
         }}
       />
     : null
@@ -267,8 +293,11 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         <h3 id={`${uid}-base`} className={headingClass}>النص الأساسي</h3>
         {!piece.can.editBase && <p className={hintClass}>للقراءة فقط: يعدّل النص الأساسي مدير الإعلام والتسويق، ومسؤول المحتوى في مرحلتي الفكرة والكتابة.</p>}
         {piece.can.editBase ?
-          <label className={cn(READING_LABEL, 'grid gap-1.5')} htmlFor={`${uid}-title`}>
-            العنوان
+          <div className="grid min-w-0 gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <label className={READING_LABEL} htmlFor={`${uid}-title`}>العنوان</label>
+              {assist('title', 'العنوان', 'تحسين العنوان')}
+            </div>
             <input
               id={`${uid}-title`}
               className={inputClass}
@@ -280,7 +309,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
               onChange={(e) => set('title', e.target.value)}
             />
             {titleMissing && <span id={`${uid}-title-e`} className="text-[12px] font-bold text-danger">{titleMissing}</span>}
-          </label>
+          </div>
         : <ReadField label="العنوان" value={piece.title} />}
         {/* The design's order and names: audience and message side by side (one column on a phone), the caption full width (it is
             the long one), then the CTA, then the text on the design. */}
@@ -312,7 +341,7 @@ export default function ContentTab({ piece, detail }: { piece: Piece; detail: Pi
         // body's bottom padding on this tab only when this bar is there). Opaque, so it reads as the window's action bar; the fields
         // above stay reachable (the scroller's scroll-padding keeps a focused one clear of it).
         <div className="sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-ink-100 bg-white px-4 py-3 sm:-mx-6 sm:px-6" data-testid="content-save-bar">
-          {dirty && <EmcButton variant="ghost" disabled={busy} onClick={() => setDraft(draftOf(piece))}>تجاهل التعديلات</EmcButton>}
+          {dirty && <EmcButton variant="ghost" disabled={busy} onClick={discard}>تجاهل التعديلات</EmcButton>}
           <EmcButton type="submit" variant="dark" disabled={!dirty || titleMissing !== null} loading={busy}>حفظ المحتوى</EmcButton>
         </div>
       )}

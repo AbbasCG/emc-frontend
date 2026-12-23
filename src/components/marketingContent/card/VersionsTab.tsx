@@ -20,6 +20,8 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import AssistAction from '../assist/AssistAction'
+import { assistSave, revisionApply, versionApply, type AssistUseResult } from '../assist/applyRule'
+import type { AssistApply } from '@/api/marketingAssistApi'
 import { PlatformMark, PlatformName, RevisionStatusChip, VersionStatusChip } from '../ContentBits'
 import { formatAt, PLATFORM_ORDER, VERSION_DOT } from '../contentDisplay'
 import { PublishPanel, SchedulePanel } from './SchedulePublishPanels'
@@ -155,9 +157,10 @@ function VersionLinkBlock({ version, links }: { version: Version; links: Program
 
 /**
  * «تكييف النص للمنصة» for one version, only with `can.assist` (the caller already checked the text is editable by the user).
- * `onUse` is the existing save path of the place it sits in (version draft, revision draft or a new revision).
+ * `onUse` is the existing save path of the place it sits in (version draft, revision draft or a new revision); `apply` says whether
+ * a suggestion may be saved there (drafts only: a pending / approved / scheduled version is preview-only).
  */
-function AdaptAction({ piece, version, text, busy, onUse, onEdit }: { piece: Piece; version: Version; text: string; busy: boolean; onUse: (text: string) => Promise<boolean>; onEdit: (text: string) => void }) {
+function AdaptAction({ piece, version, text, busy, apply, onUse, onEdit }: { piece: Piece; version: Version; text: string; busy: boolean; apply: AssistApply; onUse: (text: string) => Promise<AssistUseResult>; onEdit: (text: string) => void }) {
   if (piece.can.assist.versions[version.platform] !== true) return null
 
   return (
@@ -165,6 +168,7 @@ function AdaptAction({ piece, version, text, busy, onUse, onEdit }: { piece: Pie
       label="تكييف النص للمنصة"
       subject={`نسخة ${version.platform_label}`}
       disabled={busy}
+      apply={apply}
       request={() => ({ kind: 'adapt', versionId: version.id, text })}
       onUse={onUse}
       onEdit={onEdit}
@@ -191,27 +195,52 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
   const canSubmit = piece.can.submitVersion[version.platform] === true
   const submittable = version.status === 'draft' || version.status === 'changes'
 
-  const save = (submit: boolean) => {
+  // The unsaved text came from «تعديل» (offered only on a draft / «changes» version): its next save carries `ai_assisted`.
+  const [aiText, setAiText] = useState(false)
+  const key = `version-${version.id}`
+  const save = async (submit: boolean) => {
     // Only what the user changed is sent, so a colleague's newer text or format is never written back over.
-    const patch = { ...(textChanged ? { text } : {}), ...(formatChanged && format !== '' ? { format } : {}), ...(submit ? { submit: true } : {}) }
-    void detail.run(`version-${version.id}`, () => updateVersion(version.id, patch, version.lock_version), submit ? `حُفظ نص ${version.platform_label} وأُرسل للمراجعة.` : `حُفظ نص ${version.platform_label} كمسودة.`)
+    const fields = { ...(textChanged ? { text } : {}), ...(formatChanged && format !== '' ? { format } : {}) }
+    const ai = aiText && textChanged
+    if (ai && submit) {
+      // An AI-assisted save is never a submit (409 ASSIST_APPLY_NO_SUBMIT): save it as a draft first, then send that draft with
+      // the plain «إرسال للمراجعة» call on the fresh lock version (two writes, so a failed submit still leaves the draft saved).
+      const fresh = await detail.run(key, () => updateVersion(version.id, { ...fields, ai_assisted: true }, version.lock_version), `حُفظ نص ${version.platform_label} كمسودة.`)
+      if (!fresh) return
+      setAiText(false)
+      const saved = fresh.versions.find((v) => v.id === version.id)
+      if (saved) await detail.run(key, () => submitVersion(version.id, saved.lock_version), `أُرسل نص ${version.platform_label} للمراجعة.`)
+
+      return
+    }
+    const patch = { ...fields, ...(ai ? { ai_assisted: true } : {}), ...(submit ? { submit: true } : {}) }
+    const fresh = await detail.run(key, () => updateVersion(version.id, patch, version.lock_version), submit ? `حُفظ نص ${version.platform_label} وأُرسل للمراجعة.` : `حُفظ نص ${version.platform_label} كمسودة.`)
+    if (fresh) setAiText(false)
+  }
+  const editFromSuggestion = (suggestion: string) => {
+    setText(suggestion)
+    setAiText(true)
   }
 
-  // «استخدام الاقتراح»: the same draft PATCH as «حفظ كمسودة», text only (an unsaved format change stays unsaved).
+  // «استخدام الاقتراح»: the same draft PATCH as «حفظ كمسودة», text only (an unsaved format change stays unsaved), never `submit`.
+  // Only on a draft / «changes» version: a pending, approved or scheduled one is preview-only (the server refuses it with a 409).
   const useSuggestion = async (suggestion: string) => {
-    const fresh = await detail.run(`version-${version.id}`, () => updateVersion(version.id, { text: suggestion, ai_assisted: true }, version.lock_version), `حُفظ الاقتراح في نص ${version.platform_label} كمسودة.`)
+    const { fresh, result } = await assistSave(detail.run, `version-${version.id}`, () => updateVersion(version.id, { text: suggestion, ai_assisted: true }, version.lock_version), `حُفظ الاقتراح في نص ${version.platform_label} كمسودة.`)
     // The editor takes the SAVED text (the server may have normalized it), so it is clean against the fresh version.
-    if (fresh) setText(fresh.versions.find((v) => v.id === version.id)?.text ?? '')
+    if (fresh) {
+      setText(fresh.versions.find((v) => v.id === version.id)?.text ?? '')
+      setAiText(false)
+    }
 
-    return fresh !== null
+    return result
   }
 
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(false) }}>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(false) }}>
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1">
           <label className={READING_LABEL} htmlFor={`${uid}-t`}>نص {version.platform_label}</label>
-          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} apply={versionApply(piece, version)} onUse={useSuggestion} onEdit={editFromSuggestion} />
         </div>
         <AutoGrowTextarea id={`${uid}-t`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
         <InternalNoteWarning text={text} />
@@ -227,7 +256,7 @@ function VersionEditor({ piece, version, detail }: { piece: Piece; version: Vers
         <div className="flex flex-wrap gap-2">
           <EmcButton type="submit" variant="secondary" disabled={!dirty} loading={busy}>حفظ كمسودة</EmcButton>
           {canSubmit && submittable && (dirty ?
-            <EmcButton variant="dark" loading={busy} disabled={text.trim() === ''} onClick={() => save(true)}>حفظ وإرسال للمراجعة</EmcButton>
+            <EmcButton variant="dark" loading={busy} disabled={text.trim() === ''} onClick={() => void save(true)}>حفظ وإرسال للمراجعة</EmcButton>
           : <EmcButton variant="dark" loading={busy} disabled={!(version.text ?? '').trim()} onClick={() => void detail.run(`version-${version.id}`, () => submitVersion(version.id, version.lock_version), `أُرسل نص ${version.platform_label} للمراجعة.`)}>
               إرسال للمراجعة
             </EmcButton>)}
@@ -242,23 +271,44 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
   const initial = revision?.text ?? version.text ?? ''
   // A suggestion taken with «تعديل» starts the new revision's text (unsaved, so the guard holds it).
   const [text, setText] = useState(seed ?? initial)
+  // The text came from «تعديل» (a seed from the new-revision button, or into this editor): its next save carries `ai_assisted`.
+  const [aiText, setAiText] = useState(seed !== undefined)
   const key = revision ? `revision-${revision.id}` : `revision-new-${version.id}`
   const busy = detail.busy === key
   const dirty = text !== initial
   useModalGuard(`mkt-${key}`, { dirty, busy })
 
-  const save = (submit: boolean) => {
+  const write = (submit: boolean, ai: boolean) =>
+    revision ? updateRevision(revision.id, text, submit, revision.lock_version, ai) : createRevision(version.id, text, submit, version.lock_version, ai)
+  const save = async (submit: boolean) => {
     const verb = submit ? 'وأُرسلت للاعتماد' : 'كمسودة'
-    if (revision) {
-      void detail.run(key, () => updateRevision(revision.id, text, submit, revision.lock_version), `حُفظت مراجعة نص ${version.platform_label} ${verb}.`)
-    } else {
-      void detail.run(key, () => createRevision(version.id, text, submit, version.lock_version), `أُنشئت مراجعة نص ${version.platform_label} ${verb}.`)
+    const done = revision ? `حُفظت مراجعة نص ${version.platform_label} ${verb}.` : `أُنشئت مراجعة نص ${version.platform_label} ${verb}.`
+    const ai = aiText && (revision === null || dirty)
+    if (ai && submit) {
+      // Never `ai_assisted` with `submit` (409 ASSIST_APPLY_NO_SUBMIT): save the draft first, then send it for approval.
+      const fresh = await detail.run(key, () => write(false, true), revision ? `حُفظت مراجعة نص ${version.platform_label} كمسودة.` : `أُنشئت مراجعة نص ${version.platform_label} كمسودة.`)
+      if (!fresh) return
+      setAiText(false)
+      const v = fresh.versions.find((x) => x.id === version.id)
+      const openId = revision?.id ?? v?.open_revision_id ?? null
+      const open = v?.revisions.find((r) => r.id === openId)
+      if (open) await detail.run(`rev-submit-${open.id}`, () => revisionAction(open.id, 'submit', open.lock_version), 'أُرسلت المراجعة للاعتماد.')
+
+      return
     }
+    const fresh = await detail.run(key, () => write(submit, ai), done)
+    if (fresh) setAiText(false)
+  }
+  const editFromSuggestion = (suggestion: string) => {
+    setText(suggestion)
+    setAiText(true)
   }
 
-  // «استخدام الاقتراح» on a published text: the revision path (save the open revision, or create one), as a draft.
+  // «استخدام الاقتراح» on a published text: the revision path (save the open revision, or create one), as a draft; the published
+  // text itself is never written.
   const useSuggestion = async (suggestion: string) => {
-    const fresh = await detail.run(
+    const { fresh, result } = await assistSave(
+      detail.run,
       key,
       () => (revision ? updateRevision(revision.id, suggestion, false, revision.lock_version, true) : createRevision(version.id, suggestion, false, version.lock_version, true)),
       revision ? `حُفظ الاقتراح في مراجعة نص ${version.platform_label} كمسودة.` : `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`,
@@ -266,16 +316,17 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
     // An existing revision: the editor takes its SAVED text. A new one: this editor goes away (the open revision's editor shows).
     const saved = revision && fresh ? fresh.versions.find((v) => v.id === version.id)?.revisions.find((r) => r.id === revision.id)?.text : undefined
     if (saved !== undefined) setText(saved)
+    if (fresh) setAiText(false)
 
-    return fresh !== null
+    return result
   }
 
   return (
-    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save(false) }}>
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void save(false) }}>
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1">
           <label className={READING_LABEL} htmlFor={`${uid}-r`}>النص المعدَّل</label>
-          <AdaptAction piece={piece} version={version} text={text} busy={busy} onUse={useSuggestion} onEdit={setText} />
+          <AdaptAction piece={piece} version={version} text={text} busy={busy} apply={revisionApply(piece, version, revision)} onUse={useSuggestion} onEdit={editFromSuggestion} />
         </div>
         <AutoGrowTextarea id={`${uid}-r`} className={areaClass} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
         <InternalNoteWarning text={text} />
@@ -285,7 +336,7 @@ function RevisionEditor({ piece, version, revision, detail, seed }: { piece: Pie
           {revision ? 'حفظ المراجعة كمسودة' : 'إنشاء المراجعة كمسودة'}
         </EmcButton>
         {(revision === null || revision.can.submit) && (
-          <EmcButton variant="dark" loading={busy} disabled={text.trim() === ''} onClick={() => save(true)}>
+          <EmcButton variant="dark" loading={busy} disabled={text.trim() === ''} onClick={() => void save(true)}>
             {revision ? 'حفظ وإرسال للاعتماد' : 'إنشاء وإرسال للاعتماد'}
           </EmcButton>
         )}
@@ -343,14 +394,20 @@ function RevisionsSection({ piece, version, detail }: { piece: Piece; version: V
             version={version}
             text={version.text ?? ''}
             busy={detail.busy === `revision-new-${version.id}`}
+            apply={revisionApply(piece, version, null)}
             onUse={async (suggestion) => {
-              const fresh = await detail.run(`revision-new-${version.id}`, () => createRevision(version.id, suggestion, false, version.lock_version, true), `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`)
+              const { fresh, result } = await assistSave(
+                detail.run,
+                `revision-new-${version.id}`,
+                () => createRevision(version.id, suggestion, false, version.lock_version, true),
+                `أُنشئت مراجعة نص ${version.platform_label} من الاقتراح كمسودة.`,
+              )
               if (fresh) {
                 setSeed(undefined)
                 setCreating(false)
               }
 
-              return fresh !== null
+              return result
             }}
             onEdit={(suggestion) => {
               setSeed(suggestion)

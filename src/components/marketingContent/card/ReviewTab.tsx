@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import { useModalGuard } from '@/components/ui/modalGuard'
 import {
@@ -254,7 +255,16 @@ function Activity({ piece }: { piece: Piece }) {
       <ol className="space-y-1.5">
         {list.map((a) => (
           <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-100 pb-1.5 text-[13px]">
-            <span className="font-bold text-navy">{ACTIVITY_LABELS[a.action] ?? a.action}{a.user ? ` · ${a.user.name}` : ''}</span>
+            <span className="font-bold text-navy">
+              {ACTIVITY_LABELS[a.action] ?? a.action}{a.user ? ` · ${a.user.name}` : ''}
+              {/* The saved text came from «استخدام الاقتراح» (provenance recorded by the server): the reviewer can see it. */}
+              {a.details.ai_assisted === true && (
+                <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 align-middle text-[11px] font-black text-brand-700 ring-1 ring-brand-200" data-testid="activity-ai-assisted">
+                  <Sparkles size={12} aria-hidden="true" />
+                  بمساعدة مساعد المحتوى
+                </span>
+              )}
+            </span>
             <span className="text-[12px] text-ink-500">{formatAt(a.created_at)}</span>
           </li>
         ))}
