@@ -159,6 +159,9 @@ export function normalizeAuthUser(payload: unknown): User {
     : rawLocked === false || rawLocked === 0 || rawLocked === '0' ? false
     : undefined
 
+  // /auth/me sends it beside `user`; only a real `true` is kept (anything else = not reported)
+  const is_impersonating: boolean | undefined = (outer.is_impersonating ?? r.is_impersonating) === true ? true : undefined
+
   const department_id = r.department_id != null ? finiteId(r.department_id) : undefined
   const department_name = trimStr(r.department_name ?? department) || undefined
 
@@ -190,6 +193,7 @@ export function normalizeAuthUser(payload: unknown): User {
     is_ambassador,
     must_change_password,
     profile_locked,
+    is_impersonating,
     timezone: trimStr(r.timezone) || undefined,
     timezone_confirmed_at: trimStr(r.timezone_confirmed_at) || undefined,
   }

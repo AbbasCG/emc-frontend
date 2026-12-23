@@ -128,7 +128,10 @@ export function WhatsNewPopup({ onOpen, onUnreadChange }: Props) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.97 }}
           transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-          className="fixed bottom-6 right-6 z-[300] w-full max-w-sm overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.16)] sm:bottom-8 sm:right-8"
+          /* phones: inset from both edges (no overflow) and lifted above the floating-button row (fab-dock: 4.25rem + safe area),
+             so the assistant button and the dock stay clickable. The popup is portaled to <body>, outside the shell that
+             defines --emc-fab-dock, hence the explicit value. sm+ unchanged. */
+          className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-[300] overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.16)] sm:inset-x-auto sm:bottom-8 sm:right-8 sm:w-full sm:max-w-sm"
         >
           {/* Gradient top bar changes color for mandatory */}
           <div className={cn('h-1', isMandatory
