@@ -18,7 +18,7 @@ import { toContentError } from '@/api/marketingContentApi'
 import { detectInText, normalizeDigits } from '@/components/aiDraft/privateData'
 import { cn } from '@/lib/utils'
 import { useAssistOff } from './assistState'
-import type { AssistUseResult } from './applyRule'
+import { hasMaskedContact, MASKED_CONTACT_REASON, type AssistUseResult } from './applyRule'
 import { diffCounts, diffText } from './wordDiff'
 
 /**
@@ -129,6 +129,9 @@ function DiffBlock({ current, suggestion }: { current: string; suggestion: strin
       <p dir="auto" className="mt-1.5 whitespace-pre-wrap break-words text-sm font-semibold leading-[1.9] text-navy">
         {parts.map((p, i) =>
           p.type === 'equal' ? <span key={i}>{p.text}</span>
+          // A whitespace-only change is not marked (the counts above ignore it too): a removed space is simply not shown, an added
+          // one reads as plain text of the suggestion.
+          : /^\s+$/.test(p.text) ? p.type === 'insert' ? <span key={i}>{p.text}</span> : null
           : p.type === 'delete' ?
             <del key={i} className="rounded bg-danger/10 px-0.5 text-danger decoration-danger/70">
               <span className="sr-only">محذوف: </span>
@@ -323,7 +326,7 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
   // A second click (or Enter) while the save runs is ignored: one suggestion, one write.
   const using = useRef(false)
   const use = async (text: string) => {
-    if (using.current || blocked) return
+    if (using.current || blocked || hasMaskedContact(text)) return
     using.current = true
     setSaving(true)
     setSaveError(null)
@@ -348,11 +351,13 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
       setView('full')
     }
   }
-  const usable = ready !== null && !blocked && ready.suggestion.trim() !== '' && ready.suggestion.trim() !== ready.current.trim()
+  // Placeholders of masked contact data are never saved in place of the real values: the user rewrites them with «تعديل».
+  const masked = ready !== null && hasMaskedContact(ready.suggestion)
+  const usable = ready !== null && !blocked && !masked && ready.suggestion.trim() !== '' && ready.suggestion.trim() !== ready.current.trim()
   const modes: readonly AssistMode[] = asked?.kind === 'adapt' ? VERSION_ASSIST_MODES : PIECE_ASSIST_MODES
   const isTitle = asked?.kind === 'improve' && asked.field === 'title'
   const limitLabel = mode === 'shorten' ? 'حد الاختصار' : asked?.kind === 'adapt' ? 'حدود المنصة' : isTitle ? 'حد العنوان' : 'الحد'
-  const overLimitNote = mode === 'shorten' ? 'الاقتراح أطول من الحد المطلوب.' : asked?.kind === 'adapt' ? 'الاقتراح أطول من حد المنصة؛ اختصره قبل النشر.' : 'الاقتراح أطول من الحد.'
+  const overLimitNote = mode === 'shorten' ? 'الاقتراح أطول من الحد المطلوب؛ يمكنك استخدامه كما هو أو اختصاره بنفسك.' : asked?.kind === 'adapt' ? 'الاقتراح أطول من حد المنصة؛ اختصره قبل النشر.' : 'الاقتراح أطول من الحد.'
   const reasonId = `${uid}-why`
 
   return (
@@ -377,7 +382,7 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
       <CenteredDialog
         open={open}
         onClose={close}
-        title={`${label}: ${subject}`}
+        title={label.includes(subject) ? label : `${label}: ${subject}`}
         eyebrow="مساعد المحتوى"
         subtitle={blocked ? 'معاينة فقط: لا يُحفظ شيء من هذه النافذة.' : `لا يُحفظ شيء حتى تختار «${primaryLabel}».`}
         size="lg"
@@ -388,7 +393,7 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
           ready ?
             <div className="flex flex-wrap justify-end gap-2">
               <EmcButton variant="ghost" disabled={saving} onClick={requestClose}>تجاهل</EmcButton>
-              {blocked && (
+              {(blocked || masked) && (
                 <EmcButton variant="secondary" disabled={ready.suggestion.trim() === ''} onClick={() => void copy(ready.suggestion)} leadingIcon={<Copy size={14} aria-hidden="true" />}>
                   نسخ الاقتراح
                 </EmcButton>
@@ -404,7 +409,13 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
               >
                 تعديل
               </EmcButton>
-              <EmcButton variant="dark" loading={saving} disabled={!usable} aria-describedby={blocked ? reasonId : undefined} onClick={() => void use(ready.suggestion)}>
+              <EmcButton
+                variant="dark"
+                loading={saving}
+                disabled={!usable}
+                aria-describedby={blocked ? reasonId : masked ? `${uid}-masked` : undefined}
+                onClick={() => void use(ready.suggestion)}
+              >
                 {primaryLabel}
               </EmcButton>
             </div>
@@ -418,8 +429,8 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
             <div role="note" data-testid="assist-contact-warning" className="flex items-start gap-1.5 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-[13px] font-bold text-amber-900">
               <ShieldAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
               <span>
-                في النص بريد إلكتروني أو رقم هاتف محتمل؛ يُحذف من النسخة المرسلة إلى المساعد قبل إرسالها.
-                <span className="mt-0.5 block font-semibold text-amber-900/80">نصّك في المحرّر لا يتغيّر، والاقتراح لن يحمل هذه البيانات؛ راجعه قبل الحفظ.</span>
+                في النص بريد إلكتروني أو رقم هاتف محتمل؛ يُستبدل في النسخة المرسلة إلى المساعد بعلامة «[بريد محذوف]» أو «[هاتف محذوف]»، وتظهر العلامة نفسها في الاقتراح.
+                <span className="mt-0.5 block font-semibold text-amber-900/80">نصّك في المحرّر لا يتغيّر. لا يُحفظ اقتراح فيه هذه العلامات: اختر «تعديل» وأعد كتابة بيانات التواصل.</span>
               </span>
             </div>
           )}
@@ -514,7 +525,12 @@ export default function AssistAction({ label, subject, request, apply, onUse, on
                 </div>
               )}
               <SuggestionBody data={ready} view={view} limitLabel={limitLabel} overLimitNote={overLimitNote} />
-              {!blocked && effective.path && <p className="text-[12px] font-bold text-ink-500" data-testid="assist-path-note">{PATH_NOTES[effective.path]}</p>}
+              {masked && (
+                <p id={`${uid}-masked`} role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-bold text-amber-900 ring-1 ring-amber-300" data-testid="assist-masked-contact">
+                  {MASKED_CONTACT_REASON}
+                </p>
+              )}
+              {!blocked && !masked && effective.path && <p className="text-[12px] font-bold text-ink-500" data-testid="assist-path-note">{PATH_NOTES[effective.path]}</p>}
             </>
           )}
           <div aria-live="polite">

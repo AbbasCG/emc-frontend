@@ -16,7 +16,7 @@ vi.mock('@/lib/toast', () => toast)
 
 const api = await import('@/api/marketingContentApi')
 const assistApi = await import('@/api/marketingAssistApi')
-const { APPLY_REASONS, pieceStageReason } = await import('@/components/marketingContent/assist/applyRule')
+const { APPLY_REASONS, hasMaskedContact, MASKED_CONTACT_REASON, pieceStageReason } = await import('@/components/marketingContent/assist/applyRule')
 const { usePieceDetail } = await import('@/components/marketingContent/card/usePieceDetail')
 const { default: ContentTab } = await import('@/components/marketingContent/card/ContentTab')
 const { default: VersionsTab } = await import('@/components/marketingContent/card/VersionsTab')
@@ -277,7 +277,7 @@ describe('modes: improve or adapt, «تدقيق لغوي», «اختصار»', (
 
     fireEvent.click(within(group).getByRole('radio', { name: 'اختصار' }))
     await waitFor(() => expect(lastAssistBody()).toEqual({ target: 'caption', mode: 'shorten', current: 'نص قديم' }))
-    expect(await within(dialog).findByTestId('assist-counter')).toHaveTextContent(/حد الاختصار · الأحرف: \d+ من 5 · الاقتراح أطول من الحد المطلوب\./)
+    expect(await within(dialog).findByTestId('assist-counter')).toHaveTextContent(/حد الاختصار · الأحرف: \d+ من 5 · الاقتراح أطول من الحد المطلوب؛ يمكنك استخدامه كما هو أو اختصاره بنفسك\./)
 
     const max = within(dialog).getByLabelText('الحد الأقصى للأحرف (اختياري)')
     fireEvent.change(max, { target: { value: '5' } })
@@ -315,6 +315,21 @@ describe('the diff preview of a long, heavily changed text', () => {
     mountCard(rawPiece({ caption: current }), 'content')
     const dialog = await openAssist('تحسين النص: الكابشن')
     expect(await within(dialog).findByTestId('assist-diff-coarse')).toHaveTextContent('يُعرض الفرق بالأسطر')
+  })
+})
+
+describe('the diff preview marks words, not whitespace', () => {
+  it('a whitespace-only deletion / insertion gets no del / ins mark (the counts ignore whitespace too)', async () => {
+    // A double space made single (a whitespace-only deletion and insertion), and one word added.
+    http.post.mockReturnValue(ok(suggestion({ current: 'سجّل  الآن في الورشة', suggestion: 'سجّل الآن في الورشة اليوم' })))
+    mountCard(rawPiece({ caption: 'سجّل  الآن في الورشة' }), 'content')
+    const dialog = await openAssist('تحسين النص: الكابشن')
+    const diff = await within(dialog).findByTestId('assist-diff')
+    const marked = [...diff.querySelectorAll('del, ins')]
+    expect(marked.every((el) => (el.textContent ?? '').replace(/^(محذوف|مضاف): /, '').trim() !== '')).toBe(true)
+    expect(diff).toHaveTextContent('محذوف: 0 · مضاف: 1')
+    expect(diff.querySelectorAll('del')).toHaveLength(0)
+    expect(diff.querySelector('ins')).toHaveTextContent('اليوم')
   })
 })
 
@@ -436,6 +451,13 @@ describe('«تحسين العنوان»', () => {
     expect(screen.getByLabelText('العنوان')).toHaveValue('ورشة حوكمة الأسطول: سجّل الآن')
   })
 
+  it('the window is titled «تحسين العنوان» (not «تحسين العنوان: العنوان»)', async () => {
+    http.post.mockReturnValue(ok(suggestion({ current: 'إعلان الورشة', suggestion: 'عنوان' })))
+    mountCard(rawPiece(), 'content')
+    const dialog = await openAssist('تحسين العنوان: العنوان')
+    expect(within(dialog).getByRole('heading', { name: 'تحسين العنوان' })).toBeInTheDocument()
+  })
+
   it('no title button without can.assist.base; blocked (apply.base) once the piece is approved', async () => {
     const raw = rawPiece()
     ;(raw.can as Raw).assist = { base: false, versions: {} }
@@ -459,7 +481,7 @@ describe('M8: contact data is announced before sending and never leaves the brow
     const text = 'للاستفسار: info@example.com أو 0612345678'
     mountCard(rawPiece({ caption: text }), 'content')
     const dialog = await openAssist('تحسين النص: الكابشن')
-    expect(within(dialog).getByTestId('assist-contact-warning')).toHaveTextContent('يُحذف من النسخة المرسلة إلى المساعد قبل إرسالها')
+    expect(within(dialog).getByTestId('assist-contact-warning')).toHaveTextContent('يُستبدل في النسخة المرسلة إلى المساعد بعلامة «[بريد محذوف]» أو «[هاتف محذوف]»، وتظهر العلامة نفسها في الاقتراح')
     // The warning names the kind of data, never the value.
     expect(within(dialog).getByTestId('assist-contact-warning').textContent).not.toContain('info@example.com')
     await within(dialog).findByTestId('assist-diff')
@@ -471,6 +493,26 @@ describe('M8: contact data is announced before sending and never leaves the brow
     fireEvent.click(within(dialog).getByRole('button', { name: 'النص الكامل' }))
     expect(within(dialog).getByRole('region', { name: 'النص الحالي' })).toHaveTextContent(text)
     expect(screen.getByLabelText('الكابشن')).toHaveValue(text)
+  })
+
+  it('a suggestion holding the placeholders cannot be saved as is: «تعديل» and «نسخ الاقتراح» stay, the reason is said', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    // The server's masking (an empty-editor read, or the guard) leaves the same placeholders, with no warning beforehand.
+    http.post.mockReturnValue(ok(suggestion({ suggestion: 'للتواصل: [بريد محذوف] أو [هاتف محذوف]' })))
+    mountCard(rawPiece(), 'content')
+    const dialog = await openAssist('تحسين النص: الكابشن')
+    expect(await within(dialog).findByTestId('assist-masked-contact')).toHaveTextContent(MASKED_CONTACT_REASON)
+    const use = within(dialog).getByRole('button', { name: 'استخدام الاقتراح' })
+    expect(use).toBeDisabled()
+    expect(use).toHaveAccessibleDescription(MASKED_CONTACT_REASON)
+    expect(within(dialog).queryByTestId('assist-apply-blocked')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'نسخ الاقتراح' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('للتواصل: [بريد محذوف] أو [هاتف محذوف]'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'تعديل' }))
+    expect(screen.getByLabelText('الكابشن')).toHaveValue('للتواصل: [بريد محذوف] أو [هاتف محذوف]')
+    expect(http.patch).not.toHaveBeenCalled()
+    expect(hasMaskedContact('نص عادي')).toBe(false)
   })
 
   it('no warning for a text without contact data', async () => {
