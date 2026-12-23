@@ -23,6 +23,8 @@
 - قل كل سطر على حدة، واسكت ثانية بين السطور. أخطأت؟ أعد **السطر كاملاً**
 - اليدان داخل الإطار دائماً
 
+**من اللابتوب:** `tools/series/studio-web/studio.html` يصور من كاميرا USB مع ملقّن وإرشادات وفحص، ويخرج `take.mp4` و`take.marks.json`. قبل `ingest.py` شغّل `prepare.py` (انظر README بجانبه) ليحذف المحاولات المعادة.
+
 ## ٣. الاستلام
 ```bash
 PY=~/.cache/series-venv/bin/python
