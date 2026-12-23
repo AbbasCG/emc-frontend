@@ -52,6 +52,28 @@ const REFUSAL = 'لا أستطيع الوصول إلى هذه المعلومة �
 /** The floating /ai button (the sidebar may also list a «المساعد الذكي» menu link; that one is navigation, not a FAB). */
 const aiFab = () => screen.queryAllByRole('link', { name: OLD_AI_LINK }).filter((a) => a.className.split(/\s+/).includes('fixed'))
 
+/** A matchMedia whose lg answer can change while mounted: `set()` flips it and notifies the `change` listeners. */
+function liveViewport(desktop: boolean) {
+  let isDesktop = desktop
+  const listeners = new Set<() => void>()
+  window.matchMedia = ((query: string) => {
+    const lg = query.includes('min-width: 1024px')
+    return {
+      get matches() { return lg ? isDesktop : false },
+      media: query, onchange: null, addListener: () => {}, removeListener: () => {},
+      addEventListener: (_: string, fn: () => void) => { if (lg) listeners.add(fn) },
+      removeEventListener: (_: string, fn: () => void) => { listeners.delete(fn) },
+      dispatchEvent: () => false,
+    }
+  }) as unknown as typeof window.matchMedia
+  return {
+    set(next: boolean) {
+      isDesktop = next
+      act(() => listeners.forEach((fn) => fn()))
+    },
+  }
+}
+
 function setViewport(desktop: boolean) {
   window.matchMedia = ((query: string) => ({
     matches: query.includes('min-width: 1024px') ? desktop : false,
@@ -322,6 +344,32 @@ describe('keyboard and focus', () => {
     expect(document.body.style.overflow).toBe('hidden')
     second.unmount()
     expect(document.body.style.overflow).toBe(before)
+    document.body.style.overflow = ''
+  })
+
+  it('crossing the lg breakpoint while open: locked on a phone, released on desktop, locked again, restored on close', async () => {
+    const viewport = liveViewport(false)
+    const before = 'auto'
+    document.body.style.overflow = before
+    renderMusaed()
+    const dialog = await openPanel()
+    expect(dialog).toHaveAttribute('data-layout', 'mobile')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    viewport.set(true)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-layout', 'desktop')
+    expect(document.body.style.overflow).toBe(before)
+
+    viewport.set(false)
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-layout', 'mobile')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(document.body.style.overflow).toBe(before)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.body.style.overflow).toBe(before)
+    })
     document.body.style.overflow = ''
   })
 })

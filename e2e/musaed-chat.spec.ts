@@ -107,6 +107,25 @@ async function offerPwaInstall(page: Page): Promise<Locator> {
   return banner
 }
 
+/**
+ * «نقاط الأثر» picks its first spark with Math.random (ImpactSparkWidget: seed = floor(random × 25), then +1). Pinning random to
+ * 0.9 seeds 22 so the first spark is SPARKS[23], the longest text (56 chars), i.e. the tallest bubble.
+ */
+async function pinLongestSpark(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Math.random = () => 0.9
+  })
+}
+
+/**
+ * After a fake-clock jump, framer-motion schedules its opacity tweens (real WAAPI timeline) from the jumped clock, so they sit
+ * still for about the jump in REAL time. Finish the element's running animations (they end at their target values). Enough for
+ * an entrance; an AnimatePresence exit still waits on framer's own bookkeeping, so tests do not wait for one after a jump.
+ */
+async function finishAnimations(target: Locator): Promise<void> {
+  await target.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.finish()))
+}
+
 /** Requests for the lazy «مساعد» chunk, recorded from the first navigation on. */
 function recordMusaedChunk(page: Page): string[] {
   const urls: string[] = []
@@ -248,8 +267,6 @@ test.describe('phone 390×844: «نقاط الأثر» and the PWA install banne
 test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'tablet / desktop layout')
-    // the first spark waits 6 s; this spec waits for it at each width
-    test.slow()
     await serveStaffWithAssistant(page)
   })
 
@@ -257,6 +274,9 @@ test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)',
     test(`${width}px: the PWA install banner never covers the launcher, the message field or the «نقاط الأثر» bubble`, async ({ page }) => {
       // sm+: «نقاط الأثر» (bottom-right in RTL) pops its bubble inline and leftwards; below ~800px it reaches the banner's column
       await grantImpactPointsPage(page)
+      await pinLongestSpark(page)
+      // fake clock (runs at the natural pace until we jump it): the first spark, 6 s after load, is reached without waiting
+      await page.clock.install()
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard/super-admin')
       const launcher = page.getByRole('button', { name: 'فتح مساعد' })
@@ -268,25 +288,7 @@ test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)',
       await expectUncovered(banner.getByRole('button', { name: 'تثبيت', exact: true }), 'banner install button')
       await expectUncovered(dismiss, 'banner dismiss button')
 
-      const spark = page.getByRole('link', { name: 'نقاط أثر EMC — كل مساهمة تُحسب' })
-      await expect(spark).toBeVisible()
-      await expectApart(spark, banner, 'impact-points button and PWA banner')
-      await expectApart(spark, launcher, 'impact-points button and launcher')
-      await expectUncovered(spark, 'impact-points button')
-      // sm+: the bubble pops by itself (first spark after 6 s) and sits inline next to the button
-      const bubble = page.getByTestId('impact-spark-bubble')
-      await expect(bubble).toBeVisible({ timeout: 12_000 })
-      await expect.poll(() => bubble.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-      await expectApart(bubble, banner, 'impact-points bubble and PWA banner')
-      await expectApart(bubble, launcher, 'impact-points bubble and launcher')
-      await expectUncovered(launcher, 'launcher (bubble open)')
-      await expectUncovered(dismiss, 'banner dismiss button (bubble open)')
-      await expectUncovered(bubble.getByRole('link'), 'bubble text link')
-      const mute = bubble.getByRole('button', { name: 'إخفاء ومضات الأثر لهذه الجلسة' })
-      await expectUncovered(mute, 'bubble mute button')
-      await mute.click()
-      await expect(bubble).toBeHidden()
-
+      // the panel first, before any clock jump (see finishAnimations): open, the field is reachable, Escape closes
       await launcher.click()
       const field = page.getByRole('dialog', { name: 'مساعد' }).getByRole('textbox', { name: 'اكتب سؤالك إلى مساعد' })
       await expect(field).toBeFocused()
@@ -296,8 +298,36 @@ test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)',
       await expect(page.getByTestId('musaed-panel')).toHaveCount(0)
       await expect(page.getByTestId('musaed-backdrop')).toHaveCount(0)
       await expectUncovered(dismiss, 'banner dismiss button (panel closed)')
+
+      const spark = page.getByRole('link', { name: 'نقاط أثر EMC — كل مساهمة تُحسب' })
+      await expect(spark).toBeVisible()
+      await expectApart(spark, banner, 'impact-points button and PWA banner')
+      await expectApart(spark, launcher, 'impact-points button and launcher')
+      await expectUncovered(spark, 'impact-points button')
+      // sm+: the bubble pops by itself 6 s after the widget mounted (before now) and sits inline next to the button. Hold the
+      // clock, jump past that and run its 0.3 s entrance; it stays up for 8 s of clock time, which is never reached.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 6_000)
+      await page.clock.runFor(500)
+      const bubble = page.getByTestId('impact-spark-bubble')
+      await expect(bubble).toBeVisible()
+      await finishAnimations(bubble)
+      await expect.poll(() => bubble.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+      const lines = await bubble.locator('p').last().evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
+      test.info().annotations.push({ type: 'spark lines', description: `${width}px: ${lines}` })
+      await expectApart(bubble, banner, 'impact-points bubble and PWA banner')
+      await expectApart(bubble, launcher, 'impact-points bubble and launcher')
+      await expectUncovered(launcher, 'launcher (bubble open)')
+      await expectUncovered(dismiss, 'banner dismiss button (bubble open)')
+      await expectUncovered(bubble.getByRole('link'), 'bubble text link')
+      const mute = bubble.getByRole('button', { name: 'إخفاء ومضات الأثر لهذه الجلسة' })
+      await expectUncovered(mute, 'bubble mute button')
+
+      // both close buttons work. After the jump, exits are held ~6 real seconds (finishAnimations), so the clicks are proven by
+      // the session flag each widget writes rather than by waiting for the element to leave.
+      await mute.click()
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('emc_impact_spark_muted'))).toBe('1')
       await dismiss.click()
-      await expect(banner).toBeHidden()
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem('emc_pwa_banner_dismissed'))).toBe('true')
     })
   }
 })
