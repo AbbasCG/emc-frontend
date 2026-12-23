@@ -1,5 +1,5 @@
 """مشاهد ثلاثية الأبعاد (جسم الحلقة).
-python scene3d.py calendar|wall|team|one|actor|location START END OUTDIR [WxH] [spp]     LIT=رقم اليوم
+python scene3d.py calendar|wall|team|one|ac|product|actor|location START END OUTDIR [WxH] [spp]     LIT=رقم اليوم
 لمشهد جديد: أضف sc_اسم() تبني الأجسام وترجع f(t) تحركها، حيث t بالثواني (15 إطاراً/ث).
 أوجه عليها نص عربي: ولّد الصورة بـ label.mjs ثم imgmat()."""
 import sys,math,os,random
@@ -76,6 +76,43 @@ def sc_one():
         u=ease((t-T)/.35); p=1+.12*math.exp(-(t-T)*9)*math.cos((t-T)*22) if done else 0
         one.location=(.2,-.35,TZ+.98); one.scale=(p*u if done else .0001,1 if done else .0001,(.9+.1*u) if done else .0001)
         zero.location=(-.32,-.35,TZ+.24+drop(t-T-.12,1.5,.07)); zero.scale=(1,1,1) if t>T+.12 else (.0001,)*3
+    return f
+def sc_ac():
+    """مكيّف شغّال والشباك مفتوح: البرودة تخرج. حلقة مغلقة كل ٤٥ إطاراً"""
+    stage(); camera((0,-4.6,1.5),(0,-.2,1.3),58,4.3,3.2)
+    w=mat('w','F3F0E6',.7); wh=mat('wh','FFFFFF',.35,coat=.4); dk=mat('dk','06242A',.5); fr=mat('fr','12616B',.45); hot=mat('hot','FF5A36',.6,emit=1.5); cy=mat('cy',SKY,.3,emit=.8,coat=.5); on=mat('on2',SAFFRON,.3,emit=1.4); gl=mat('gl','BFE9EC',.15,coat=1)
+    def b(x,y,z,sx,sy,sz,m,bev=.012): o=box('x',sx,sy,sz,m,bev); o.location=(x,y,z); return o
+    y=.05; x0,x1,z0,z1=.12,.52,.98,1.62   # فتحة الشباك
+    b((-.66+x0)/2,y,TZ,x0+.66,.08,1.42,w); b((x1+.66)/2,y,TZ,.66-x1,.08,1.42,w); b((x0+x1)/2,y,TZ,x1-x0,.08,z0-TZ,w); b((x0+x1)/2,y,z1,x1-x0,.08,TZ+1.42-z1,w)
+    b(0,-.3,TZ,1.32,.62,.03,mat('fl','C98F4E',.6)); b(.32,.32,z0-.1,.75,.02,.9,hot,0)
+    for q in (z0-.02,z1-.02): b(.32,y-.03,q,.48,.08,.04,fr)
+    for q in (x0-.01,x1+.01): b(q,y-.03,z0,.04,.08,z1-z0,fr)
+    pv=bpy.data.objects.new('pv',None); bpy.context.collection.objects.link(pv); pv.location=(x1,y-.08,z0)
+    for a in ((-.2,0,.4,.05),(-.2,.59,.4,.05),(-.02,0,.045,.64),(-.38,0,.045,.64)): o=b(a[0],0,a[1],a[2],.03,a[3],fr,.006); o.parent=pv
+    o=b(-.2,0,.04,.34,.008,.56,gl,0); o.parent=pv
+    b(-.33,-.07,1.52,.54,.17,.2,wh,.03); b(-.33,-.158,1.545,.44,.01,.03,dk,.002); l=prism('l',rhomb(.018),.01,on,(-.12,-.155,1.66),.002)
+    n=26; P=[prism(f'p{i}',rhomb(.03+.012*(i%3)),.03,cy,(0,0,0),.006,3) for i in range(n)]; K=[Vector(v) for v in ((-.33,-.2,1.53),(-.42,-.62,.72),(.28,-.75,1.0),(.33,.3,1.42))]
+    def f(t):
+        c=t/3; pv.rotation_euler=(0,0,math.radians(68+7*math.sin(2*math.pi*c)))
+        for i,x in enumerate(P):
+            u=(c+i/n)%1; j=((i*37)%11-5)/5; v=K[0]*(1-u)**3+K[1]*3*u*(1-u)**2+K[2]*3*u*u*(1-u)+K[3]*u**3; k=1-abs(2*u-1)**6
+            x.location=v+Vector((.16*j*(1-u)+.05*j,.03*math.sin(i),.07*j*math.sin(math.pi*u))); x.scale=(max(.001,k),)*3; x.rotation_euler=(0,0,2*math.pi*c+i)
+    return f
+def rrect(w,h,r,n=10): return [(cx+r*math.cos(a),cz+r*math.sin(a)) for cx,cz,a0 in((w/2-r,h/2-r,0),(-w/2+r,h/2-r,90),(-w/2+r,-h/2+r,180),(w/2-r,-h/2+r,270)) for a in[math.radians(a0+90*k/n) for k in range(n+1)]]
+def decal(pts,w,h,m,y):
+    """وجه مطبوع بأي شكل"""
+    me=bpy.data.meshes.new('dc'); me.from_pydata([(x,y,z) for x,z in pts],[],[tuple(range(len(pts)))]); u=me.uv_layers.new()
+    for l in me.loops: v=me.vertices[l.vertex_index].co; u.data[l.index].uv=(v.x/w+.5,v.z/h+.5)
+    o=bpy.data.objects.new('dc',me); bpy.context.collection.objects.link(o); o.data.materials.append(m); return o
+def sc_product():
+    """الصفر وبجانبه منتج الموسم واقفاً مكان الواحد. FACE=صورة وجه المنتج (نسبة ٣٠:١١٨)، SIDE=لون حافته"""
+    stage(); camera((0,-4.2,1.5),(0,-.3,1.3),58,3.8,3)
+    w,h=.36,1.416; P=rrect(w,h,.093); c=prism('card',P,.045,mat('cd',os.environ.get('SIDE','E05A10'),.5),(0,0,0),.008,3); d=decal(P,w,h,imgmat('ct',os.environ['FACE'],.45),-.0465); d.scale=(.985,1,.996); d.parent=c
+    g=prism('zero',rhomb(.27),.2,mat('gem',SAFFRON,.28,emit=.4,coat=.6),(0,0,0),.035,5)
+    def f(t):
+        g.location=(-.36,-.38,TZ+.27+drop(t-.05,1.5,.08)); g.rotation_euler=(0,0,math.radians(10*math.sin(t*1.4)))
+        u=t-.75; c.location=(.2,-.36,TZ+h/2+drop(u,1.9,.06)); k=math.exp(-max(0,u-.27)*5)*math.sin(max(0,u-.27)*15) if u>.27 else 0
+        c.rotation_euler=(math.radians(-3),math.radians(4*k),math.radians(-16+13*ease(u/1.6)+3*math.sin(t*1.2)))
     return f
 def sc_actor():
     s=setup(spp=SPP,transparent=True); s.render.resolution_x,s.render.resolution_y=W,H; camera((0,-3.1,1.34),(0,0,1.215),84)

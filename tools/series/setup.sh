@@ -7,4 +7,5 @@ get rvm_mobilenetv3_fp32.onnx $G/PeterL1n/RobustVideoMatting/releases/download/v
 get silero_vad.onnx $G/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx &
 [ -d "$M/sherpa-onnx-whisper-turbo" ] || curl -fsSL $G/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2 | tar xj -C "$M" &
 [ -x "$V/bin/python" ] || python3 -m venv "$V"; "$V/bin/pip" install -q numpy scipy pillow onnxruntime sherpa-onnx "bpy==5.3.1"
+# لتأليف موسيقى جديدة فقط (music.py): apt-get install -y fluidsynth musescore-general-soundfont-small
 wait; ls "$M"; echo "جاهز. شغّل الأدوات بـ $V/bin/python"

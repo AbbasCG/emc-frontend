@@ -4,7 +4,7 @@ from mathutils import Vector
 def hexc(h,a=1):
     h=h.lstrip('#'); f=lambda v:(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4)
     return tuple(f(int(h[i:i+2],16)/255) for i in (0,2,4))+(a,)
-SAFFRON='FFA60D'; CHALK='F3F0E6'
+SAFFRON='FFA60D'; SKY='6FE3EC'; CHALK='F3F0E6'
 def mat(name,col,rough=.6,emit=0,metal=0,coat=0):
     m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value=hexc(col); b.inputs['Roughness'].default_value=rough; b.inputs['Metallic'].default_value=metal
@@ -43,8 +43,9 @@ def camera(loc,target,lens,focus=None,f=2.8):
     o=bpy.data.objects.new('c',c); o.location=loc; bpy.context.collection.objects.link(o); aim(o,target); bpy.context.scene.camera=o
     if focus: c.dof.use_dof=True; c.dof.focus_distance=focus; c.dof.aperture_fstop=f
     return o
-def studio(wall='0E4F57',lit=1,total=9,nx=-.62):
-    W=mat('wall',wall,.55); T=mat('niche','06242A',.5)
+# signal: «الجدار يفكّر»، أصفار وآحاد من الجدار تضيء بالسماوي
+def studio(wall='0E4F57',lit=1,total=9,nx=-.62,signal=False):
+    W=mat('wall',wall,.55); SG=mat('sig',SKY,.4,emit=.85) if signal else W; pick=lambda i,j: SG if (i*5+j*3+i*j)%3==0 else W; T=mat('niche','06242A',.5)
     on=mat('on',SAFFRON,.4,emit=1.15); off=mat('off','14525B',.35,coat=.5)
     # جدار من ألواح: معيّن (٠) وخط (١) بالتناوب، مع فتحة العدّاد
     bpy.ops.mesh.primitive_plane_add(size=14,location=(0,2.2,1.5),rotation=(math.radians(90),0,0)); bpy.context.object.data.materials.append(W)
@@ -55,8 +56,8 @@ def studio(wall='0E4F57',lit=1,total=9,nx=-.62):
         for j in range(-5,16):
             z=j*step+(.15 if i%2 else 0)
             if (i+j*2)%5==0:
-                if (i*7+j)%3!=1: prism('s',stroke(.052,.21),.075,W,(x,2.2,z+.05))
-            else: prism('d',rhomb(r),.06,W,(x,2.2,z))
+                if (i*7+j)%3!=1: prism('s',stroke(.052,.21),.075,pick(i,j),(x,2.2,z+.05))
+            else: prism('d',rhomb(r),.06,pick(i,j),(x,2.2,z))
     # عمود العدّاد = رقم ١
     zc=1.62; hh=.135; H=total*hh+.17
     prism('frame',stroke(.215,H+.12),.10,W,(nx,2.2,zc),.015); prism('back',stroke(.175,H+.055),.012,T,(nx,2.095,zc),0)
@@ -68,6 +69,6 @@ def studio(wall='0E4F57',lit=1,total=9,nx=-.62):
     aim(area('pool',(.5,.2,3.9),(0,0,0),.8,46,'FFF3E0'),(.3,2.2,1.75))
 CAMS=dict(A=((0,-3.4,1.45),(0,2.2,1.55),50,2.9,2.0), B=((.35,-2.6,1.6),(-.05,2.2,1.72),74,2.3,1.6), C=((-.1,-4.4,1.35),(0,2.2,1.5),42,4.2,4), D=((1.5,-1.9,1.2),(-.35,2.2,1.65),50,4.6,2.2))
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--cam',default='A'); p.add_argument('--lit',type=int,default=1); p.add_argument('--total',type=int,default=9); p.add_argument('--wall',default='0E4F57'); p.add_argument('--out',required=True); p.add_argument('--spp',type=int,default=48); p.add_argument('--scale',type=int,default=100); a=p.parse_args()
-    s=setup(spp=a.spp); s.render.resolution_percentage=a.scale; studio(a.wall,a.lit,a.total); l,t,f,d,n=CAMS[a.cam]; camera(l,t,f,d,n)
+    p=argparse.ArgumentParser(); p.add_argument('--cam',default='A'); p.add_argument('--lit',type=int,default=1); p.add_argument('--total',type=int,default=9); p.add_argument('--wall',default='0E4F57'); p.add_argument('--signal',action='store_true'); p.add_argument('--out',required=True); p.add_argument('--spp',type=int,default=48); p.add_argument('--scale',type=int,default=100); a=p.parse_args()
+    s=setup(spp=a.spp); s.render.resolution_percentage=a.scale; studio(a.wall,a.lit,a.total,signal=a.signal); l,t,f,d,n=CAMS[a.cam]; camera(l,t,f,d,n)
     s.render.filepath=os.path.abspath(a.out); bpy.ops.render.render(write_still=True)

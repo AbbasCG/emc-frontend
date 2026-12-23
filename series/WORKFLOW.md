@@ -7,8 +7,10 @@
 `series/memory/project.md` ثم `series/memory/script-rules.md` ثم آخر الصفوف في `series/memory/log.md` ثم `series/brand/identity.md`.
 في حاوية جديدة: `bash tools/series/setup.sh` (نحو دقيقتين، بلا مفاتيح).
 
+**المستودع عام:** اعمل على الحلقة في `.tmp/epNNN`، ولا ترفع نصوصاً أو صور مشاريع أو أرقاماً قبل نشرها. النصوص والوقائع في صفحة «معمل صفر واحد» الخاصة.
+
 ## ١. السكربت
-1. اكتب `series/episodes/NNN/script.txt`: سطر لكل جملة، `*كلمة*` للتمييز، و`#` للملاحظات والمصادر
+1. اكتب `.tmp/epNNN/script.txt`: سطر لكل جملة، `*كلمة*` للتمييز، و`#` للملاحظات والمصادر
 2. مرّره على «اختبار الستين ثانية». لا تكمل وفيه `[خانة]` فارغة: اسأل صاحب المشروع
 3. لا تكرر نوع ضربة الأمس ولا جسماً استُعمل
 
@@ -24,7 +26,7 @@
 ## ٣. الاستلام
 ```bash
 PY=~/.cache/series-venv/bin/python
-$PY tools/series/ingest.py raw.mp4 series/episodes/NNN --work .tmp/epNNN
+$PY tools/series/ingest.py raw.mp4 .tmp/epNNN --work .tmp/epNNN
 ```
 يقص الصمت، يعزل الخلفية، ينظف الصوت، ويكتب `ingest.json` بكابشن متزامن من نص السكربت.
 - `script_match` أقل من ٧٠٪: قال شيئاً مختلفاً. قارن `words` بالسكربت وعدّل `script.txt` ليطابق ما قيل فعلاً
@@ -39,11 +41,11 @@ $PY tools/series/studio.py --cam A --lit N --out .tmp/epNNN/plate_A.png
 ابدأ الرندر في الخلفية قبل المونتاج. ١٥ إطاراً في الثانية مقصودة.
 
 ## ٥. المونتاج
-انسخ `series/episodes/001/episode.json`. عدّل `actor` إلى قيم `ingest.json › matte`، و`captions` و`duration`، ثم اللقطات والإنفوجرافيك (الأنواع في `player.html › G`).
+ابدأ من `episode.json` لآخر حلقة في الصفحة الخاصة، أو من `series/episodes/_demo/episode.json`. أول ٣ ثوانٍ وجه، ثم `assets/sting` مع `music_from` على ضربته. عدّل `actor` إلى قيم `ingest.json › matte`، و`captions` و`duration`، ثم اللقطات والإنفوجرافيك (الأنواع في `player.html › G`).
 ```bash
-node tools/series/render.mjs series/episodes/NNN/episode.json x --assets .tmp --stills 0.5,3,8 .tmp/stills   # راجع قبل الرندر الكامل
-$PY tools/series/sound.py series/episodes/NNN/episode.json .tmp/a.wav --voice .tmp/epNNN/voice.wav
-node tools/series/render.mjs series/episodes/NNN/episode.json .tmp/NNN.mp4 --assets .tmp --audio .tmp/a.wav
+node tools/series/render.mjs .tmp/epNNN/episode.json x --assets .tmp --stills 0.5,3,8 .tmp/stills   # راجع قبل الرندر الكامل
+$PY tools/series/sound.py .tmp/epNNN/episode.json .tmp/a.wav --voice .tmp/epNNN/voice.wav
+node tools/series/render.mjs .tmp/epNNN/episode.json .tmp/NNN.mp4 --assets .tmp --audio .tmp/a.wav
 ```
 
 ## ٦. الفحص ثم التسليم

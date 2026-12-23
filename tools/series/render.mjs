@@ -1,4 +1,4 @@
-// رندر حلقة: node tools/series/render.mjs series/episodes/001/episode.json out.mp4 [--audio a.wav] [--stills 1,2.5 dir] [--fps 30] [--workers 3]
+// رندر حلقة: node tools/series/render.mjs series/episodes/_demo/episode.json out.mp4 [--audio a.wav] [--stills 1,2.5 dir] [--fps 30] [--workers 3]
 import {createRequire} from 'node:module';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {spawnSync,execSync} from 'node:child_process'
 const require=createRequire(import.meta.url);let pw;try{pw=require('playwright')}catch{pw=require(path.join(execSync('npm root -g').toString().trim(),'playwright'))}
 const ROOT=path.resolve(import.meta.dirname,'../..'),A=process.argv.slice(2),opt=(k,d)=>{const i=A.indexOf('--'+k);return i<0?d:A[i+1]},ep=path.resolve(A[0]),out=A[1]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """استلام التصوير الخام: قصّ الصمت ← عزل الخلفية ← تفريغ الكلام ← كابشن متزامن من السكربت.
 python ingest.py raw.mp4 series/episodes/002 --work .tmp/ep002 [--fps 30] [--height 1920] [--keep-pauses] [--no-matte]
-يقرأ series/episodes/NNN/script.txt (سطر لكل جملة، *كلمة* للتمييز) ويكتب ingest.json."""
+يقرأ script.txt من مجلد الحلقة (سطر لكل جملة، *كلمة* للتمييز) ويكتب ingest.json."""
 import argparse,json,os,re,subprocess,sys,difflib,time,numpy as np
 W0=os.environ.get('SERIES_MODELS',os.path.expanduser('~/.cache/series-models'))
 def sh(*c,**k): return subprocess.run(list(map(str,c)),check=True,**k)
