@@ -148,11 +148,20 @@ describe('DashboardLayout — one assistant per screen', () => {
     expect(aiFab()).toHaveLength(1)
   })
 
-  it('hides it from staff without the permission while the dev flag is off', () => {
-    auth.user = { id: 8, name: 'مدير', email: 'a@emc.test', role: 'admin', permissions: [] }
-    renderLayout('/dashboard/admin')
+  it.each([
+    ['student', '/dashboard/student'],
+    ['admin', '/dashboard/admin'],
+    ['super_admin', '/dashboard/super-admin'],
+  ] as const)('%s WITHOUT assistant.use (dev flag off): no «مساعد», the old /ai floating button stays', (role, path) => {
+    auth.user = { id: 8, name: 'حساب', email: `${role}@emc.test`, role, permissions: [] }
+    renderLayout(path)
+    // The launcher is lazy, so these two negative queries would pass vacuously on their own (nothing has resolved yet).
+    // The real assertion is aiFab() having length 1: the layout renders EITHER «مساعد» OR the /ai link, never both.
     expect(screen.queryByRole('button', { name: LAUNCHER })).toBeNull()
+    expect(screen.queryByTestId('musaed-launcher')).toBeNull()
     expect(aiFab()).toHaveLength(1)
+    expect(aiFab()[0]).toHaveAttribute('aria-label', OLD_AI_LINK)
+    expect(aiFab()[0]).toHaveAttribute('href', '/ai')
   })
 
   it('is absent on the /ai page itself (no second assistant button there)', () => {
