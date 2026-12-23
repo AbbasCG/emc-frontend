@@ -8,6 +8,7 @@ const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[
 await new Promise(r=>srv.on('listening',r));const base=`http://127.0.0.1:${srv.address().port}`
 const b=await pw.chromium.launch(),fps=+opt('fps',30)
 const page=async()=>{const p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>{console.error(e);process.exit(1)});await p.goto(base+'/tools/series/player.html');return[p,await p.evaluate(()=>init('/__ep'))]}
+{const[p]=await page(),bad=await p.evaluate(()=>check());await p.close();if(bad.length){console.error('خارج الحواف الآمنة (أزرار الإعجاب والتعليق والكابشن):\n'+bad.join('\n'));if(!A.includes('--stills'))process.exit(1)}else console.log('safe zones ok')}
 if(A.includes('--stills')){const[p]=await page(),d=A[A.indexOf('--stills')+2];fs.mkdirSync(d,{recursive:true});for(const t of opt('stills').split(',')){await p.evaluate(t=>seek(t),+t);await p.screenshot({path:`${d}/${t.padStart(5,'0')}.jpg`,type:'jpeg',quality:90})}}
 else{const d=fs.mkdtempSync(path.join(path.dirname(path.resolve(out)),'.frames-')),W=+opt('workers',3);const ps=await Promise.all(Array.from({length:W},page)),N=Math.round(ps[0][1]*fps);let n=0
  await Promise.all(ps.map(async([p])=>{while(n<N){const i=n++;await p.evaluate(t=>seek(t),i/fps);await p.screenshot({path:`${d}/${String(i).padStart(6,'0')}.jpg`,type:'jpeg',quality:93})}}))

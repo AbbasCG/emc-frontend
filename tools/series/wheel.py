@@ -1,13 +1,12 @@
 """عجلة البرامج: تنزل من فوق، تدور حول رأس المتحدث، وتفتح على برنامج اليوم. خلفيتها شفافة فتركب على أي ديكور.
-python wheel.py KEY OUT_DIR [--spp 10] [--frames 0,30,53]   KEY = found|client|phd|lesson|bts
-الإطار 1080x653 (أعلى الريل)، ٣٠ إطاراً في الثانية، ٥٢ إطاراً. الوجوه من wheel_faces.mjs
---face N: يعيد رسم مستطيل اللوحة N فقط (بعد تغيير وجهها) مع ملف موضعها، نحو ثانية للإطار"""
+python wheel.py KEY OUT_DIR [--spp 12] [--frames 0,30,53]   KEY = found|client|phd|lesson|bts
+الإطار 540x326 (عجلة صغيرة، المشغّل يضعها على الحافة اليمنى بجانب الراس)، ٣٠ إطاراً في الثانية، ٥٢ إطاراً. الوجوه من wheel_faces.mjs"""
 import sys,os,math
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); A=sys.argv[1:]; sys.argv=sys.argv[:1]
 from studio import *
 KEYS=['mark','found','client','phd','lesson','bts']; T=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../series/assets/tex/wheel'); opt=lambda k,d: A[A.index('--'+k)+1] if '--'+k in A else d
 key,out=A[0],A[1]; K=KEYS.index(key); N=52; os.makedirs(out,exist_ok=True)
-s=setup(1080,1920,int(opt('spp',8)),True); s.cycles.max_bounces=2; s.render.threads_mode='FIXED'; s.render.threads=int(opt('threads',os.cpu_count())); s.render.use_border=True; s.render.use_crop_to_border=True; s.render.border_min_y=.66; s.render.border_max_y=1
+s=setup(1080,1920,int(opt('spp',12)),True); s.render.resolution_percentage=50; s.cycles.max_bounces=2; s.render.threads_mode='FIXED'; s.render.threads=int(opt('threads',os.cpu_count())); s.render.use_border=True; s.render.use_crop_to_border=True; s.render.border_min_y=.66; s.render.border_max_y=1
 s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGBA'
 W,H,SL=.19,.130,0; Q=[(-W-SL,-H),(W-SL,-H),(W+SL,H),(-W+SL,H)]
 def face(i,v):
@@ -34,11 +33,5 @@ for f in fr:
     ring.location=(C[0],C[1],z+H+.012); ring.rotation_euler=(math.radians(0),0,q)
     for i,e in enumerate(P):
         a=-i*math.pi/3+q; x,y=C[0]+R*math.sin(a),C[1]-R*math.cos(a); sel=i==K; k=o if sel else 0
-        e.location=(x,y-.10*k,z+.012*k); e.rotation_euler=(0,0,.62*math.sin(a)+math.pi*k); dp=.80+.20*(1+math.cos(a))/2; sc=(dp+.42*k) if sel else dp*(1-.10*o); e.scale=(sc,)*3
-    if '--face' in A: # أعد رسم مستطيل لوحة واحدة فقط (بعد تغيير وجهها) ثم الصقه فوق الإطار القديم
-        from bpy_extras.object_utils import world_to_camera_view as wc
-        bpy.context.view_layer.update(); e=P[int(opt('face',0))]; c=[wc(s,s.camera,e.matrix_world@Vector((x,y,z))) for x in (-W,W) for y in (-.03,.03) for z in (-H,H)]; r=s.render
-        u0,u1=min(v.x for v in c)*1080-8,max(v.x for v in c)*1080+8; v0,v1=max(.66*1920,min(v.y for v in c)*1920-8),min(1920,max(v.y for v in c)*1920+8)
-        if v1-v0<4: continue
-        u0,v0=max(0,int(u0)),int(v0); u1,v1=min(1080,int(u1)),int(v1); r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=u0/1080,u1/1080,v0/1920,v1/1920; open(os.path.join(out,f'{f:04d}.txt'),'w').write(f'{u0} {1920-v1}')
+        e.location=(x,y-.10*k,z+.012*k); e.rotation_euler=(0,0,.62*math.sin(a)+math.pi*k); dp=.80+.20*(1+math.cos(a))/2; sc=(dp+.8*k) if sel else dp*(1-.10*o); e.scale=(sc,)*3
     s.render.filepath=os.path.join(os.path.abspath(out),f'{f:04d}.png'); bpy.ops.render.render(write_still=True)
