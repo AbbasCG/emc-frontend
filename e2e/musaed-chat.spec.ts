@@ -248,14 +248,15 @@ test.describe('phone 390×844: «نقاط الأثر» and the PWA install banne
 test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'tablet / desktop layout')
+    // the first spark waits 6 s; this spec waits for it at each width
+    test.slow()
     await serveStaffWithAssistant(page)
   })
 
-  for (const width of [768, 1280]) {
-    test(`${width}px: the PWA install banner never covers the launcher or the message field`, async ({ page }) => {
-      // 768: the narrowest sm+ width, where «نقاط الأثر» (bottom-right) and its inline bubble get closest to the banner
-      const withImpactPoints = width === 768
-      if (withImpactPoints) await grantImpactPointsPage(page)
+  for (const width of [640, 768, 1280]) {
+    test(`${width}px: the PWA install banner never covers the launcher, the message field or the «نقاط الأثر» bubble`, async ({ page }) => {
+      // sm+: «نقاط الأثر» (bottom-right in RTL) pops its bubble inline and leftwards; below ~800px it reaches the banner's column
+      await grantImpactPointsPage(page)
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard/super-admin')
       const launcher = page.getByRole('button', { name: 'فتح مساعد' })
@@ -267,26 +268,24 @@ test.describe('sm+ (the PWA banner\'s corner is the launcher\'s corner in RTL)',
       await expectUncovered(banner.getByRole('button', { name: 'تثبيت', exact: true }), 'banner install button')
       await expectUncovered(dismiss, 'banner dismiss button')
 
-      if (withImpactPoints) {
-        const spark = page.getByRole('link', { name: 'نقاط أثر EMC — كل مساهمة تُحسب' })
-        await expect(spark).toBeVisible()
-        await expectApart(spark, banner, 'impact-points button and PWA banner')
-        await expectApart(spark, launcher, 'impact-points button and launcher')
-        await expectUncovered(spark, 'impact-points button')
-        // sm+: the bubble pops by itself (first spark after 6 s) and sits inline next to the button
-        const bubble = page.getByTestId('impact-spark-bubble')
-        await expect(bubble).toBeVisible({ timeout: 12_000 })
-        await expect.poll(() => bubble.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-        await expectApart(bubble, banner, 'impact-points bubble and PWA banner')
-        await expectApart(bubble, launcher, 'impact-points bubble and launcher')
-        await expectUncovered(launcher, 'launcher (bubble open)')
-        await expectUncovered(dismiss, 'banner dismiss button (bubble open)')
-        await expectUncovered(bubble.getByRole('link'), 'bubble text link')
-        const mute = bubble.getByRole('button', { name: 'إخفاء ومضات الأثر لهذه الجلسة' })
-        await expectUncovered(mute, 'bubble mute button')
-        await mute.click()
-        await expect(bubble).toBeHidden()
-      }
+      const spark = page.getByRole('link', { name: 'نقاط أثر EMC — كل مساهمة تُحسب' })
+      await expect(spark).toBeVisible()
+      await expectApart(spark, banner, 'impact-points button and PWA banner')
+      await expectApart(spark, launcher, 'impact-points button and launcher')
+      await expectUncovered(spark, 'impact-points button')
+      // sm+: the bubble pops by itself (first spark after 6 s) and sits inline next to the button
+      const bubble = page.getByTestId('impact-spark-bubble')
+      await expect(bubble).toBeVisible({ timeout: 12_000 })
+      await expect.poll(() => bubble.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+      await expectApart(bubble, banner, 'impact-points bubble and PWA banner')
+      await expectApart(bubble, launcher, 'impact-points bubble and launcher')
+      await expectUncovered(launcher, 'launcher (bubble open)')
+      await expectUncovered(dismiss, 'banner dismiss button (bubble open)')
+      await expectUncovered(bubble.getByRole('link'), 'bubble text link')
+      const mute = bubble.getByRole('button', { name: 'إخفاء ومضات الأثر لهذه الجلسة' })
+      await expectUncovered(mute, 'bubble mute button')
+      await mute.click()
+      await expect(bubble).toBeHidden()
 
       await launcher.click()
       const field = page.getByRole('dialog', { name: 'مساعد' }).getByRole('textbox', { name: 'اكتب سؤالك إلى مساعد' })
