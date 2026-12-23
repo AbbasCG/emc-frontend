@@ -2,7 +2,7 @@
 """صوت الحلقة: إيقاع دفّ + مؤثرات + (اختياري) صوتك مع خفض الموسيقى تحته.
 python sound.py episode.json out.wav [--voice clean.wav]
 الصوت كله مولّد حسابياً هنا، فلا حقوق موسيقى لأحد."""
-import json,sys,argparse,numpy as np
+import json,re,subprocess,sys,argparse,numpy as np
 from scipy.signal import butter,sosfilt
 from scipy.io import wavfile
 SR=48000; rng=np.random.default_rng(1)
@@ -24,6 +24,9 @@ SFX=dict(whoosh=whoosh,impact=impact,tick=tick,logo=logo,stamp=lambda:dum(1.1),t
 def put(b,x,t,v=1):
     i=int(t*SR)
     if 0<=i<len(b): m=min(len(x),len(b)-i); b[i:i+m]+=v*x[:m]
+def lufs(path):
+    o=subprocess.run(['ffmpeg','-hide_banner','-i',path,'-af','ebur128=framelog=quiet','-f','null','-'],capture_output=True,text=True).stderr
+    return float(re.findall(r'I:\s+(-?[\d.]+) LUFS',o)[-1])
 def main():
     p=argparse.ArgumentParser(); p.add_argument('ep'); p.add_argument('out'); p.add_argument('--voice'); a=p.parse_args()
     E=json.load(open(a.ep)); N=int(E['duration']*SR); mus=np.zeros(N); fx=np.zeros(N); bpm=E.get('bpm',94); q=60/bpm/2
@@ -44,5 +47,11 @@ def main():
         if r!=SR: v=np.interp(np.arange(int(len(v)*SR/r))/SR,np.arange(len(v))/r,v)
         v=np.pad(v,(0,max(0,N-len(v))))[:N]; e=np.convolve(np.abs(v),np.ones(4800)/4800,'same'); g=.85/np.percentile(np.abs(v),99.8); duck=1-.62*np.clip(e*g/.06,0,1); mix=v*g+mix*duck
     mix=np.tanh(mix*1.05); mix/=max(1,np.abs(mix).max()/.93); f=int(.12*SR); mix[-f:]*=np.linspace(1,0,f)
-    wavfile.write(a.out,SR,(np.stack([mix,mix],1)*32767).astype(np.int16)); print(a.out,round(E['duration'],2),'s')
+    save=lambda m: wavfile.write(a.out,SR,(np.stack([m,m],1)*32767).astype(np.int16)); save(mix)
+    if a.voice:   # مستوى المنصات: -14 LUFS
+        for _ in range(2):
+            mix=mix*10**((-14-lufs(a.out))/20); pk=np.abs(mix).max()
+            if pk>.89: mix=np.where(np.abs(mix)>.7,np.sign(mix)*(.7+.19*np.tanh((np.abs(mix)-.7)/.19)),mix)
+            save(mix)
+    print(a.out,round(E['duration'],2),'s',round(lufs(a.out),1),'LUFS')
 main()
