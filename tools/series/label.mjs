@@ -1,0 +1,6 @@
+// نص عربي كصورة لوجه مجسّم: node tools/series/label.mjs "مبرمج" series/assets/tex/w0.png [عرض=1300] [ارتفاع=300] [خلفية=D8452A] [لون=F3F0E6] [مقاس=170]
+import {createRequire} from 'node:module';import path from 'node:path';import {execSync} from 'node:child_process';import {pathToFileURL} from 'node:url';import fs from 'node:fs'
+const q=createRequire(import.meta.url);let pw;try{pw=q('playwright')}catch{pw=q(path.join(execSync('npm root -g').toString().trim(),'playwright'))}
+const[t,o,w=1300,h=300,bg='D8452A',fg='F3F0E6',s=170]=process.argv.slice(2),F=path.resolve(import.meta.dirname,'../../series/brand/fonts')
+const f=n=>`url(data:font/woff2;base64,${fs.readFileSync(`${F}/readex-pro-${n}-700-normal.woff2`).toString('base64')})`
+const b=await pw.chromium.launch(),p=await b.newPage({viewport:{width:+w,height:+h}});await p.setContent(`<style>@font-face{font-family:R;src:${f('arabic')};unicode-range:U+0600-06FF}@font-face{font-family:R;src:${f('latin')};unicode-range:U+0-2FF}body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#${bg};color:#${fg};font:700 ${s}px/1 R;direction:rtl}span{margin-top:-.18em}</style><span></span>`);await p.evaluate(t=>{document.querySelector('span').textContent=t;return document.fonts.ready},t);await p.screenshot({path:o});await b.close()

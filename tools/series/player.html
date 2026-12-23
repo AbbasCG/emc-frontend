@@ -1,0 +1,69 @@
+<!DOCTYPE html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>صفر واحد: محرّك المونتاج</title>
+<!-- كل شيء دالة في الزمن: window.seek(t). لا توجد حركات CSS، حتى يخرج نفس الإطار دائماً. -->
+<style>
+@font-face{font-family:Readex;font-weight:700;src:url(/series/brand/fonts/readex-pro-arabic-700-normal.woff2);unicode-range:U+0600-06FF,U+FB50-FEFF}
+@font-face{font-family:Readex;font-weight:700;src:url(/series/brand/fonts/readex-pro-latin-700-normal.woff2);unicode-range:U+0000-02FF,U+2000-206F}
+@font-face{font-family:Readex;font-weight:400;src:url(/series/brand/fonts/readex-pro-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+FB50-FEFF}
+@font-face{font-family:Readex;font-weight:400;src:url(/series/brand/fonts/readex-pro-latin-400-normal.woff2);unicode-range:U+0000-02FF,U+2000-206F}
+:root{--petrol:#0E4F57;--deep:#06242A;--saf:#FFB31A;--chalk:#F3F0E6;--red:#FF5A36}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:var(--deep);font:700 60px Readex;color:var(--chalk)}
+html{overflow:hidden}canvas,.l{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}.l>*{position:absolute}
+.cap{left:70px;right:70px;text-align:center;font-size:78px;line-height:1.42;text-shadow:0 4px 22px #0009,0 1px 3px #0008}
+.cap b,.hl{position:relative;color:var(--deep);text-shadow:none;padding:0 .22em;display:inline-block;isolation:isolate}
+.cap b::before,.hl::before{content:"";position:absolute;inset:.17em 0 .10em;background:var(--saf);clip-path:polygon(.24em 0,100% 0,calc(100% - .24em) 100%,0 100%);z-index:-1}
+.card{background:var(--chalk);color:var(--deep);border-radius:14px}
+</style><body><canvas id="bg" width="1080" height="1920"></canvas><div class="l" id="behind"></div><canvas id="act" width="1080" height="1920"></canvas><div class="l" id="front"></div><div class="l" id="cap"></div><canvas id="top" width="1080" height="1920"></canvas>
+<script>
+const $=i=>document.getElementById(i),C=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),out=t=>1-(1-C(t))**3,io=t=>{t=C(t);return t<.5?4*t**3:1-(-2*t+2)**3/2},lerp=(a,b,t)=>a+(b-a)*t
+const back=t=>{t=C(t);const c=1.9;return 1+(c+1)*(t-1)**3+c*(t-1)**2}
+const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])
+const RH=(x,y,r,f,s='')=>`<path d="M${x} ${y-r}L${x+r} ${y}L${x} ${y+r}L${x-r} ${y}Z" fill="${f}" ${s}/>`
+const MARK=(h,a='#FFB31A',b='#F3F0E6')=>`<svg height="${h}" viewBox="12 13 62 71" style="display:block"><path d="M28 54L42 68L28 82L14 68Z" fill="${a}"/><path d="M55 32L72 15L72 65L55 82Z" fill="${b}"/></svg>`
+const svg=(h,x='')=>`<svg class="l" viewBox="0 0 1080 1920" ${x}>${h}</svg>`
+const T=(x,y,s,t,f='#F3F0E6',e='')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" direction="rtl" ${e}>${t}</text>`
+let E,IM={}
+const load=u=>IM[u]||(IM[u]=new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j('image missing: '+u);i.src=u}))
+const pad=(n,k)=>String(n).padStart(k,'0')
+/* عناصر الإنفوجرافيك: كل عنصر (o=إعداداته، t=زمنه المحلي، d=مدته) */
+const G={
+ behind:(o,t,d)=>{const k=out(t/.35),q=C((d-t)/.15);return `<div style="left:${o.x??0}px;width:1080px;top:${o.y??330}px;text-align:center;font-size:${o.size??420}px;line-height:1;color:${o.color??'var(--saf)'};opacity:${k*q};transform:translateY(${(1-k)*160}px) scale(${1+.02*t})">${o.text}</div>`},
+ title:(o,t)=>{const k=back(t/.35);return `<div style="left:60px;right:60px;top:${o.y??300}px;text-align:center;font-size:${o.size??130}px;line-height:1.25;opacity:${C(t/.1)};transform:scale(${.7+.3*k})">${o.text}</div>`},
+ steps:(o,t)=>{let h='';const n=o.n??9,w=100,x0=540+(n-1)*w/2,y=o.y??440;h+=`<line x1="${x0}" x2="${x0-(n-1)*w}" y1="${y}" y2="${y}" stroke="#F3F0E6" stroke-opacity=".35" stroke-width="4"/>`
+  for(let i=0;i<n;i++){const k=back((t-.15-i*.16)/.28),on=t>.15+i*.16;h+=RH(x0-i*w,y,30,'#12616B')+(on?RH(x0-i*w,y,40*k,'#FFB31A'):'')}
+  const m=C((t-.15)/(.16*n))*(n-1);h+=T(x0-m*w,y-72,58,o.a??'أنا','#FFB31A')+T(x0,y+122,58,o.b??'هم','#F3F0E6');return svg(h)},
+ bubble:(o,t)=>{const k=back(t/.3);return `<div class="card" style="right:90px;top:${o.y??300}px;max-width:800px;padding:30px 48px 38px;font-size:74px;line-height:1.35;transform-origin:100% 100%;transform:scale(${k});box-shadow:0 24px 60px #0007"><span style="font:400 38px Readex;color:#12616B;display:block">${o.who??'سؤالك الآن'}</span>${o.text}<svg style="position:absolute;right:60px;bottom:-44px" width="70" height="46"><path d="M0 0H70L70 46Z" fill="#F3F0E6"/></svg></div>`},
+ bars:(o,t)=>{let h='';const y=o.y??830,M=540;o.items.forEach((b,i)=>{const s=i*(o.gap??1.3),k=out((t-s)/.55),x=540+(i?-1:1)*165,H=M*b.v*k,w=190;if(t<s)return
+   h+=`<path d="M${x-w/2} ${y}V${y-H+40*k}L${x+w/2} ${y-H-40*k}V${y}Z" fill="${b.c??'#FFB31A'}"/>`+T(x,y+82,60,b.label)});h+=`<rect x="250" y="${y}" width="580" height="5" fill="#F3F0E6"/>`;return svg(h)},
+ month:(o,t)=>{let h='';const n=o.n??31,y0=o.y??330;for(let i=0;i<n;i++){const r=Math.floor(i/7),c=i%7,g=o.gap??110,x=540+3*g-c*g,y=y0+r*g,k=back((t-.1-i*.045)/.25);h+=RH(x,y,.27*g,'none','stroke="#F3F0E6" stroke-opacity=".5" stroke-width="3"')+(t>.1+i*.045?RH(x,y,.38*g*k,'#FFB31A'):'')}return svg(h)},
+ list:(o,t)=>o.items.map((x,i)=>{const s=(o.at?.[i]??i*.8),k=out((t-s)/.3);return t<s?'':`<div style="right:90px;top:${(o.y??300)+i*(o.dy??140)}px;font-size:${o.size??76}px;line-height:1.3;opacity:${k};transform:translateX(${(1-k)*90}px);display:flex;gap:34px;align-items:center;text-shadow:0 4px 22px #0009"><svg width="78" height="78" viewBox="-39 -39 78 78">${RH(0,0,39,'#FFB31A')}<text y="15" font-size="40" fill="#06242A" text-anchor="middle">${AR(i+1)}</text></svg>${x}</div>`}).join(''),
+ stat:(o,t)=>{const k=out(t/.8),v=Math.round((o.v)*k);return `<div style="left:0;right:0;top:${o.y??290}px;text-align:center"><div style="font-size:300px;line-height:1.05;color:var(--saf)">${AR(v)}${o.unit??''}</div><div style="font-size:64px;line-height:1.4">${o.label}</div><div style="font:400 30px Readex;opacity:.75;margin-top:14px">${o.source??''}</div></div>`},
+ stamps:(o,t)=>o.items.map((x,i)=>{const s=(o.at?.[i]??i*.7),k=C((t-s)/.16);return t<s?'':`<div class="hl" style="position:absolute;${i%2?'left:110px':'right:110px'};top:${(o.y??330)+i*190}px;font-size:128px;line-height:1.35;padding:0 .4em;transform:scale(${lerp(1.9,1,out(k))}) rotate(${i%2?3:-3}deg);opacity:${k}">${x}</div>`}).join(''),
+ image:(o,t)=>{const k=back(t/.35);return `<img src="${o.src}" style="left:50%;top:${o.y??280}px;width:${o.w??800}px;transform:translateX(-50%) scale(${k});border-radius:18px;box-shadow:0 30px 80px #0009">`},
+ tag:(o,t,d)=>`<div style="right:${o.x??90}px;top:${o.y??1010}px;font-size:40px;border:4px dashed var(--saf);padding:8px 28px 14px;border-radius:12px;background:#06242Acc;opacity:${C(t/.2)*C((d-t)/.2)}">${o.text}</div>`,
+ end:(o,t)=>{const k=back(t/.4),q=out((t-.15)/.35);return `<div style="inset:0;background:var(--petrol)"></div><div style="left:50%;top:600px;transform:translateX(-50%) scale(${k})">${MARK(400)}</div><div style="left:0;right:0;top:1040px;text-align:center;font-size:150px;line-height:1.3;opacity:${q}">صفر واحد</div><div style="left:0;right:0;top:1255px;text-align:center;font-size:56px;opacity:${q}">${o.text}</div>`}}
+function seqIndex(s,t){return C(Math.floor((t-(s.at??s.from))*(s.fps??15)),0,s.n-1)}
+async function init(u){E=await(await fetch(u)).json();const L=[];for(const s of E.shots){if(s.plate)L.push(load(s.plate));if(s.seq)for(let i=0;i<s.n;i++)L.push(load(`${s.seq}/${pad(i,4)}.${s.ext??'png'}`))}
+ const A=E.actor;if(A.loop)for(let i=0;i<A.loop;i++)L.push(load(`${A.dir}/${pad(i,4)}.${A.ext??'png'}`));await Promise.all(L);await Promise.all(['700 60px Readex','400 60px Readex'].map(f=>document.fonts.load(f,'صفر a')));return E.duration}
+const last=[];async function actor(t){const A=E.actor;if(A.loop)return load(`${A.dir}/${pad(Math.floor(t*(A.fps??15))%A.loop,4)}.${A.ext??'png'}`)
+ const u=`${A.dir}/${pad(C(Math.floor(t*A.fps+1e-6),0,A.count-1),5)}.webp`;const i=await load(u);if(!last.includes(u)){last.push(u);if(last.length>6)delete IM[last.shift()]}return i}
+const tmp=new OffscreenCanvas(1080,1920)
+async function seek(t){const s=E.shots.findLast(s=>t>=s.from-1e-6)??E.shots[0],end=s.to,u=C((t-s.from)/(end-s.from)),b=$('bg').getContext('2d'),a=$('act').getContext('2d')
+ const z=lerp(...(s.zoom??[1,1.05]),io(u)*.6+u*.4);a.clearRect(0,0,1080,1920);b.filter='none'
+ const cover=(x,im,z,cx=.5,cy=.5)=>{const k=Math.max(1080/im.width,1920/im.height)*z,w=im.width*k,h=im.height*k;x.drawImage(im,(1080-w)*cx,(1920-h)*cy,w,h)}
+ if(s.seq)cover(b,await load(`${s.seq}/${pad(seqIndex(s,t),4)}.${s.ext??'png'}`),z,.5,s.cy??.5)
+ else{cover(b,await load(s.plate),1.03+(z-1)*.4);const g=b.createLinearGradient(0,1100,0,1920);g.addColorStop(0,'#06242A00');g.addColorStop(1,'#06242Aaa');b.fillStyle=g;b.fillRect(0,0,1080,1920)}
+ if(s.actor!==false&&!s.seq){const im=await actor(t),sc=(s.scale??1)*(E.actor.scale??1)*z,w=1080*sc,h=w*im.height/im.width,x=540-w/2+(s.x??0)+(E.actor.x??0),y=1920-h+(s.y??0)+(E.actor.y??0)+Math.max(0,h-1920)*(s.anchor??.55)
+  const m=tmp.getContext('2d');m.globalCompositeOperation='source-over';m.clearRect(0,0,1080,1920);m.filter=E.actor.grade??'none';m.drawImage(im,x,y,w,h);m.filter='none';m.globalCompositeOperation='source-atop'
+  // إعادة إضاءة: سماوي من اليسار، دافئ من اليمين، وتعتيم أسفل، حتى ينتمي الشخص للديكور
+  let g=m.createLinearGradient(x+w*.12,0,x+w*.5,0);g.addColorStop(0,`rgba(70,205,220,${E.actor.cool??.10})`);g.addColorStop(1,'rgba(70,205,220,0)');m.fillStyle=g;m.fillRect(0,0,1080,1920)
+  g=m.createLinearGradient(x+w*.9,0,x+w*.5,0);g.addColorStop(0,`rgba(255,170,60,${E.actor.warm??.12})`);g.addColorStop(1,'rgba(255,170,60,0)');m.fillStyle=g;m.fillRect(0,0,1080,1920)
+  g=m.createLinearGradient(0,1150,0,1920);g.addColorStop(0,'#06242A00');g.addColorStop(1,'#06242Add');m.fillStyle=g;m.fillRect(0,0,1080,1920)
+  a.save();a.globalAlpha=.5;a.filter='brightness(0) blur(38px)';a.drawImage(tmp,-46,34);a.restore();a.drawImage(tmp,0,0)}
+ let B='',F='';for(const o of E.graphics??[]){if(t<o.from||t>=o.to)continue;const h=G[o.type](o,t-o.from,o.to-o.from);o.type==='behind'?B+=h:F+=h}
+ const busy=(E.graphics??[]).some(o=>t>=o.from&&t<o.to&&!['behind','tag','bars'].includes(o.type)),ended=(E.graphics??[]).some(o=>o.type==='end'&&t>=o.from);if(!ended&&!busy)F+=`<div style="right:64px;top:250px;opacity:.95">${MARK(74)}</div>`
+ $('behind').innerHTML=B;$('front').innerHTML=F
+ const c=E.captions.find(c=>t>=c[0]&&t<c[1]);$('cap').innerHTML=c&&!ended?`<div class="cap" style="top:${s.capY??E.capY??1215}px;transform:translateY(${(1-out((t-c[0])/.12))*18}px)">${c[2].replace(/\*(.+?)\*/g,'<b>$1</b>')}</div>`:''
+ const p=$('top').getContext('2d');p.clearRect(0,0,1080,1920);for(const w of E.wipes??[]){const v=(t-w)/.2;if(Math.abs(v)>=1)continue;const R=3100;p.fillStyle='#FFB31A';const d=r=>{p.moveTo(540,960-r);p.lineTo(540+r,960);p.lineTo(540,960+r);p.lineTo(540-r,960);p.closePath()};p.beginPath();if(v<0)d(R*(1+v)**2*.55);else{p.rect(0,0,1080,1920);d(R*v*v*.55+1)}p.fill('evenodd')}
+ await Promise.all([...document.querySelectorAll('#front img')].map(i=>i.decode()));return true}
+window.seek=seek;window.init=init
+</script></body></html>
