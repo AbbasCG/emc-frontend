@@ -157,6 +157,14 @@
           }
         }
       }
+    },
+    "freeWorkshop": "ورشة مجانية",
+    "freeWorkshopShort": "مجانية",
+    "joinApplyVolunteer": "قدّم كمتطوع",
+    "joinBadges": {
+      "browse": "تصفح",
+      "apply": "تقديم",
+      "join": "انضمام"
     }
   },
   "footer": {
@@ -221,7 +229,28 @@
     "privacyLink": "الخصوصية",
     "managePreferences": "إدارة التفضيلات",
     "rejectNonEssential": "رفض غير الضرورية",
-    "acceptAll": "قبول الكل"
+    "acceptAll": "قبول الكل",
+    "settings": "إعدادات الكوكيز",
+    "preferences": {
+      "description": "اختر ما تسمح به EMC وفق AVG/GDPR. يمكنك تغيير اختيارك في أي وقت.",
+      "close": "إغلاق",
+      "alwaysOn": "مفعّلة دائماً",
+      "moreDetails": "لمزيد من التفاصيل راجع",
+      "save": "حفظ التفضيلات",
+      "withdraw": "سحب الموافقة",
+      "necessary": {
+        "title": "ضرورية",
+        "description": "مطلوبة لتشغيل المنصة والجلسات والأمان وتفضيلات الموافقة. لا يمكن تعطيلها."
+      },
+      "analytics": {
+        "title": "تحليلات",
+        "description": "تساعدنا على فهم استخدام المنصة وتحسين التجربة، ولا تُحمَّل قبل موافقتك."
+      },
+      "marketing": {
+        "title": "تسويق",
+        "description": "قياس الحملات والمحتوى الترويجي عند تفعيل أدوات التسويق."
+      }
+    }
   },
   "about": {
     "hero": {
@@ -1453,6 +1482,50 @@
           "desc": "اثنا عشر محوراً تعريفياً متصلاً بذكاء مع البرامج والمدربين والمخرجات."
         }
       }
+    },
+    "proposal": {
+      "bookRecommendation": "احجز هذه التوصية",
+      "capstoneProject": "المشروع الختامي",
+      "durationValue": "{{count}} {{unit}}",
+      "durationUnits": {
+        "days": "يوم",
+        "weeks": "أسبوع",
+        "months": "شهر"
+      },
+      "featuredSubtitle": "ستة برامج منتقاة قادمة أو متاحة الآن، دون أي برنامج منتهٍ.",
+      "freeWorkshopCta": "سجّل في ورشة مجانية",
+      "grandCtaFallbackDescription": "ابدأ بورشة مجانية قادمة وتعرّف على مسارك المناسب دون التزام.",
+      "grandCtaFootnote": "التسجيل يخضع لتوفر المقاعد في الورشة المختارة.",
+      "grandCtaWorkshopDescription": "احجز مقعدك في هذه الورشة القادمة وابدأ رحلتك مع EMC.",
+      "grandCtaWorkshopEyebrow": "الورشة القادمة",
+      "grandCtaWorkshopPrimary": "احجز مقعدك في الورشة",
+      "grandCtaWorkshopTitle": "ابدأ مع: {{title}}",
+      "lmsWhySubtitle": "منصة تعلم واحدة تجمع دروسك ومهامك وشهاداتك، مع متابعة واضحة من EMC.",
+      "lmsWhyTitleBefore": "منصة EMC و",
+      "lmsWhyTitleHighlight": "لماذا تتعلم معنا؟",
+      "nearestWorkshop": "أقرب ورشة قادمة",
+      "nextCohort": "الدفعة القادمة",
+      "noRecommendationSubtitle": "تصفح الورش القادمة أو تحدث مع مستشار ليقترح عليك الأنسب.",
+      "noRecommendationTitle": "لا توجد توصية مطابقة الآن",
+      "noUpcomingWorkshopSubtitle": "تصفح كل الورش أو عد قريباً؛ تُنشر المواعيد الجديدة هنا فور اعتمادها.",
+      "noUpcomingWorkshopTitle": "لا ورشة قادمة مجدولة الآن",
+      "pathFinderCta": "اكتشف مسارك",
+      "pathFinderSubtitle": "أجب عن ثلاثة أسئلة واحصل على توصية واحدة محددة تناسب هدفك ووقتك ومستواك.",
+      "reasonLabel": "لماذا يناسبك؟",
+      "recommendationBanner": "توصيتك المحددة",
+      "recommendationLoading": "جارٍ تجهيز توصيتك…",
+      "recommendationReason": "لأن هدفك {{goal}}، ووقتك المتاح {{time}}، ومستواك الحالي {{level}}، فهذا الخيار يوازن بين البداية العملية والتقدم الواضح.",
+      "startDate": "تاريخ البدء",
+      "startingPrice": "سعر البداية",
+      "themesSubtitle": "اثنا عشر محوراً معرفياً في خريطة واحدة مضغوطة.",
+      "tracksSubtitle": "ثلاثة مسارات رئيسية للبدء، وكل المسارات متاحة عند الحاجة.",
+      "upcomingEmptySubtitle": "لا توجد ورش قادمة مجدولة الآن؛ تصفح كل الورش أو عد قريباً.",
+      "upcomingEmptyTitle": "لا ورش قادمة الآن",
+      "upcomingEyebrow": "ابدأ قريباً",
+      "upcomingSubtitle": "أقرب ثلاث ورش قادمة فقط، دون أي ورشة منتهية.",
+      "upcomingTitle": "الورش القادمة",
+      "viewAllTracks": "عرض كل المسارات",
+      "viewAllWorkshops": "عرض كل الورش"
     }
   },
   "auth": {
@@ -2194,6 +2267,12 @@
       "ended": "منتهية",
       "unscheduled": "موعد غير محدد",
       "nextMeeting": "اللقاء القادم"
+    },
+    "card": {
+      "courseDetails": "تفاصيل الدورة",
+      "defaultDescription": "برنامج تدريبي مصمم لمساعدتك على تطوير مهاراتك بثقة ووضوح.",
+      "limitedSeats": "مقاعد محدودة",
+      "programLanguage": "لغة التقديم: {{language}}"
     }
   },
   "commandPalette": {
@@ -2274,7 +2353,10 @@
       "نتيجة فورية + خطة شخصية + مكافأة 7% على برامجك المقترحة.",
       "لا تتعلم كل شيء — اعرف مستواك واختر الخطوة الصحيحة.",
       "تحدَّ أصدقاءك: من منكم أعلى مستوى في AI؟"
-    ]
+    ],
+    "minimize": "تصغير زر اختبار الذكاء الاصطناعي",
+    "expand": "توسيع زر اختبار الذكاء الاصطناعي",
+    "dragHint": "اسحب لتحريك الزر"
   },
   "registrationConsent": {
     "legend": "الموافقات المطلوبة لإنشاء الحساب",
@@ -2282,5 +2364,8 @@
     "age": "أؤكد أن عمري 16 سنة فأكثر، أو أنني وليّ أمر أسجّل باسم من هو أصغر من ذلك.",
     "acceptRequired": "يجب الموافقة على الشروط وسياسة الخصوصية لإنشاء الحساب.",
     "ageRequired": "يجب تأكيد العمر (16 سنة فأكثر) أو أنك وليّ الأمر."
+  },
+  "layout": {
+    "skipToContent": "تخطي إلى المحتوى الرئيسي"
   }
 }

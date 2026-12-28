@@ -68,12 +68,34 @@ export type PublicProgramSchedule = {
 /** live = live meetings; self_paced = recorded, at the learner's own pace; blended = recorded content plus live meetings. */
 export type ProgramLearningFormat = 'live' | 'self_paced' | 'blended'
 
+/** The three interface / content languages of the platform (same codes as i18n `LangCode`). */
+export type CourseTranslationLocale = 'ar' | 'en' | 'nl'
+
+/** One language's copy of a program, as the backend will send it inside `translations`. Any field may be missing/null. */
+export type CourseLocalizedText = {
+  title?: string | null
+  short_description?: string | null
+  description?: string | null
+}
+
+/**
+ * Per-language program copy: `{ ar: {...}, en: {...}, nl: {...} }` (any language may be absent).
+ * Read it through `resolveCourseTitle` / `resolveCourseDescription` (`@/utils/courseLocalization`),
+ * which fall back selected language → en → ar → the legacy top-level `title` / `short_description`,
+ * so payloads without `translations` keep rendering exactly as before. Switching the interface
+ * language re-resolves from this already-loaded object — no extra API request.
+ */
+export type CourseTranslations = Partial<Record<CourseTranslationLocale, CourseLocalizedText | null>>
+
 export type Course = {
   id: number
+  /** Legacy single-language title (kept as the final fallback when `translations` has no usable copy). */
   title: string
   slug: string
   description?: string | null
   short_description?: string | null
+  /** Per-language copy (ar/en/nl) when the backend sends it; absent on older payloads. See CourseTranslations. */
+  translations?: CourseTranslations | null
   instructor_name?: string | null
   type: 'free' | 'paid'
   price: number | string
@@ -97,6 +119,7 @@ export type Course = {
   duration?: string | null
   training_hours?: number | null
   target_audience?: string | null
+  /** Language the program is delivered in: a code ('ar' | 'en' | 'nl', maybe 'en-US') or free text from the backend. */
   language?: string | null
   level?: string | null
   study_days?: string | null

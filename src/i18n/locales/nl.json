@@ -163,6 +163,14 @@
           }
         }
       }
+    },
+    "freeWorkshop": "Gratis workshop",
+    "freeWorkshopShort": "Gratis",
+    "joinApplyVolunteer": "Meld je aan als vrijwilliger",
+    "joinBadges": {
+      "browse": "Bekijken",
+      "apply": "Aanmelden",
+      "join": "Meedoen"
     }
   },
   "footer": {
@@ -227,7 +235,28 @@
     "privacyLink": "Privacy",
     "managePreferences": "Voorkeuren beheren",
     "rejectNonEssential": "Niet-essentiële weigeren",
-    "acceptAll": "Alles accepteren"
+    "acceptAll": "Alles accepteren",
+    "settings": "Cookie-instellingen",
+    "preferences": {
+      "description": "Kies wat EMC mag gebruiken volgens de AVG/GDPR. Je kunt je keuze op elk moment wijzigen.",
+      "close": "Sluiten",
+      "alwaysOn": "Altijd aan",
+      "moreDetails": "Zie voor meer details",
+      "save": "Voorkeuren opslaan",
+      "withdraw": "Toestemming intrekken",
+      "necessary": {
+        "title": "Noodzakelijk",
+        "description": "Nodig voor het platform, sessies, beveiliging en toestemmingsvoorkeuren. Ze kunnen niet worden uitgeschakeld."
+      },
+      "analytics": {
+        "title": "Analyse",
+        "description": "Helpen ons het platformgebruik te begrijpen en de ervaring te verbeteren; worden nooit geladen vóór je toestemming."
+      },
+      "marketing": {
+        "title": "Marketing",
+        "description": "Het meten van campagnes en promotionele content wanneer marketingtools zijn ingeschakeld."
+      }
+    }
   },
   "about": {
     "hero": {
@@ -1459,6 +1488,50 @@
           "desc": "Twaalf kerndomeinen slim verbonden met programma’s, docenten en leeruitkomsten."
         }
       }
+    },
+    "proposal": {
+      "bookRecommendation": "Boek deze aanbeveling",
+      "capstoneProject": "Eindproject",
+      "durationValue": "{{count}} {{unit}}",
+      "durationUnits": {
+        "days": "dagen",
+        "weeks": "weken",
+        "months": "maanden"
+      },
+      "featuredSubtitle": "Zes geselecteerde komende of nu beschikbare programma's, zonder afgelopen programma's.",
+      "freeWorkshopCta": "Meld je aan voor een gratis workshop",
+      "grandCtaFallbackDescription": "Begin met een komende gratis workshop en ontdek wat bij je past, zonder verplichting.",
+      "grandCtaFootnote": "Aanmelden hangt af van beschikbare plaatsen in de gekozen workshop.",
+      "grandCtaWorkshopDescription": "Reserveer je plaats in deze komende workshop en begin je EMC-reis.",
+      "grandCtaWorkshopEyebrow": "Komende workshop",
+      "grandCtaWorkshopPrimary": "Reserveer je workshopplaats",
+      "grandCtaWorkshopTitle": "Begin met: {{title}}",
+      "lmsWhySubtitle": "Eén leerplatform voor je lessen, opdrachten en certificaten, met duidelijke EMC-begeleiding.",
+      "lmsWhyTitleBefore": "Het EMC-platform en ",
+      "lmsWhyTitleHighlight": "waarom bij ons leren?",
+      "nearestWorkshop": "Eerstvolgende workshop",
+      "nextCohort": "Volgende groep",
+      "noRecommendationSubtitle": "Bekijk komende workshops of praat met een adviseur voor de beste match.",
+      "noRecommendationTitle": "Nog geen passende aanbeveling",
+      "noUpcomingWorkshopSubtitle": "Bekijk alle workshops of kom binnenkort terug; nieuwe data verschijnen hier zodra ze bevestigd zijn.",
+      "noUpcomingWorkshopTitle": "Nog geen komende workshop gepland",
+      "pathFinderCta": "Ontdek je pad",
+      "pathFinderSubtitle": "Beantwoord drie vragen voor één specifieke aanbeveling die past bij je doel, tijd en niveau.",
+      "reasonLabel": "Waarom dit bij je past",
+      "recommendationBanner": "Jouw specifieke aanbeveling",
+      "recommendationLoading": "Je aanbeveling wordt voorbereid…",
+      "recommendationReason": "Omdat je doel {{goal}} is, je beschikbare tijd {{time}} is en je huidige niveau {{level}} is, biedt deze optie een praktische start met duidelijke vooruitgang.",
+      "startDate": "Startdatum",
+      "startingPrice": "Vanafprijs",
+      "themesSubtitle": "Twaalf kennisthema's in één compacte kaart.",
+      "tracksSubtitle": "Drie hoofdtrajecten om mee te beginnen, met alle trajecten beschikbaar wanneer je ze nodig hebt.",
+      "upcomingEmptySubtitle": "Er zijn nog geen komende workshops gepland; bekijk alle workshops of kom binnenkort terug.",
+      "upcomingEmptyTitle": "Nog geen komende workshops",
+      "upcomingEyebrow": "Begin binnenkort",
+      "upcomingSubtitle": "Alleen de eerstvolgende drie workshops, nooit afgelopen workshops.",
+      "upcomingTitle": "Komende workshops",
+      "viewAllTracks": "Bekijk alle trajecten",
+      "viewAllWorkshops": "Bekijk alle workshops"
     }
   },
   "auth": {
@@ -2200,6 +2273,12 @@
       "ended": "Afgelopen",
       "unscheduled": "Datum nog niet bekend",
       "nextMeeting": "Volgende bijeenkomst"
+    },
+    "card": {
+      "courseDetails": "Cursusdetails",
+      "defaultDescription": "Een trainingsprogramma dat je helpt je vaardigheden met vertrouwen en duidelijkheid te ontwikkelen.",
+      "limitedSeats": "Beperkt aantal plekken",
+      "programLanguage": "Voertaal: {{language}}"
     }
   },
   "commandPalette": {
@@ -2280,7 +2359,10 @@
       "Direct resultaat + persoonlijk plan + 7% voordeel op aanbevolen programma’s.",
       "Leer niet zomaar alles — ken je niveau en kies de juiste stap.",
       "Daag je vrienden uit: wie scoort het hoogst in AI?"
-    ]
+    ],
+    "minimize": "AI-testknop minimaliseren",
+    "expand": "AI-testknop uitvouwen",
+    "dragHint": "Sleep om te verplaatsen"
   },
   "registrationConsent": {
     "legend": "Bevestigingen die nodig zijn om een account aan te maken",
@@ -2288,5 +2370,8 @@
     "age": "Ik bevestig dat ik 16 jaar of ouder ben, of dat ik als ouder of voogd registreer namens iemand die jonger is.",
     "acceptRequired": "Je moet akkoord gaan met de voorwaarden en het privacybeleid om een account aan te maken.",
     "ageRequired": "Bevestig je leeftijd (16 jaar of ouder) of dat je ouder of voogd bent."
+  },
+  "layout": {
+    "skipToContent": "Ga naar hoofdinhoud"
   }
 }

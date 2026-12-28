@@ -1,5 +1,6 @@
 import type { Course } from '@/types'
 import { isProgramScheduleEnded } from '@/utils/programSchedule'
+import { courseStatusLabel, type TranslateFn } from '@/utils/courseLocalization'
 
 /** Standard Arabic label for ended courses (public + admin). */
 export const ENDED_COURSE_LABEL_AR = 'منتهية'
@@ -61,4 +62,19 @@ export function resolveCourseComputedStatus(c: EndedLike, nowMs: number = Date.n
  */
 export function endedCourseBlocksEnrollment(c: EndedLike, nowMs: number = Date.now()): boolean {
   return resolveCourseIsEnded(c, nowMs)
+}
+
+/**
+ * The status label in the interface language: an ended program reads «منتهية / Ended /
+ * Afgelopen» from i18n; otherwise the row's status CODE (schedule_status, then
+ * computed_status, then status) is translated, and backend free text is shown as sent.
+ * Null when the row names no status at all.
+ */
+export function resolveCourseStatusLabel(
+  c: EndedLike & { schedule_status?: string | null },
+  t: TranslateFn,
+  nowMs: number = Date.now(),
+): string | null {
+  if (resolveCourseIsEnded(c, nowMs)) return courseStatusLabel('ended', t)
+  return courseStatusLabel(c.schedule_status, t) ?? courseStatusLabel(c.computed_status, t) ?? courseStatusLabel(c.status, t)
 }

@@ -1,6 +1,7 @@
 import type { Course } from '../types'
 import { formatEuro } from './currency'
 import { amsterdamWallClockParts } from './amsterdamTime'
+import { courseLocaleOf, formatLocalizedNumber, formatLocalizedPrice, intlLocaleFor } from './courseLocalization'
 
 export const courseImages = [
   'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80',
@@ -22,7 +23,15 @@ export function extractItem<T>(payload: T | { data?: T }) {
   return 'data' in Object(payload) ? (payload as { data?: T }).data : (payload as T)
 }
 
-export function formatPrice(price: Course['price']) {
+/**
+ * Price label. With `lang` (the public cards) it is formatted by Intl in the
+ * interface language and currency; a missing/non-numeric price returns '' so the
+ * caller shows its translated «paid» label. Without `lang` the legacy behaviour is
+ * kept byte-for-byte (always-Dutch € format, «مدفوعة» fallback) for the older
+ * Arabic-only screens that still call it that way.
+ */
+export function formatPrice(price: Course['price'], lang?: string | null, currency?: string | null) {
+  if (lang) return formatLocalizedPrice(price, lang, currency)
   if (price === null || price === undefined || price === '') return 'مدفوعة'
   const numericPrice = Number(price)
   if (Number.isNaN(numericPrice)) return `${price}`
@@ -52,10 +61,15 @@ function dayInstant(day: string): Date {
   return new Date(Date.UTC(y, mo - 1, d, 12))
 }
 
-export function formatSchedule(startDate?: string | null, endDate?: string | null) {
-  if (!startDate && !endDate) return 'المدة تحدد قريباً'
+export function formatSchedule(
+  startDate?: string | null,
+  endDate?: string | null,
+  lang?: string | null,
+  fallbackLabel?: string,
+) {
+  if (!startDate && !endDate) return fallbackLabel ?? 'المدة تحدد قريباً'
 
-  const formatter = new Intl.DateTimeFormat('ar', {
+  const formatter = new Intl.DateTimeFormat(lang ? intlLocaleFor(lang) : 'ar', {
     day: 'numeric',
     month: 'short',
     numberingSystem: 'latn',
@@ -70,11 +84,11 @@ export function formatSchedule(startDate?: string | null, endDate?: string | nul
   return [start, end].filter(Boolean).join(' - ')
 }
 
-export function formatSingleDate(date?: string | null) {
+export function formatSingleDate(date?: string | null, lang?: string | null, fallbackLabel?: string) {
   const day = date ? programCalendarDay(date) : null
-  if (!day) return 'يحدد قريباً'
+  if (!day) return fallbackLabel ?? 'يحدد قريباً'
 
-  return new Intl.DateTimeFormat('ar', {
+  return new Intl.DateTimeFormat(lang ? intlLocaleFor(lang) : 'ar', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -83,7 +97,7 @@ export function formatSingleDate(date?: string | null) {
   }).format(dayInstant(day))
 }
 
-export function formatDuration(startDate?: string | null, endDate?: string | null) {
+export function formatDuration(startDate?: string | null, endDate?: string | null, lang?: string | null) {
   if (!startDate || !endDate) return ''
   const startDay = programCalendarDay(startDate)
   const endDay = programCalendarDay(endDate)
@@ -93,5 +107,9 @@ export function formatDuration(startDate?: string | null, endDate?: string | nul
   const diffInDays = Math.max(1, Math.ceil((dayInstant(endDay).getTime() - dayInstant(startDay).getTime()) / 86400000))
   const weeks = Math.max(1, Math.ceil(diffInDays / 7))
 
+  // en/nl: Intl week unit ("2 weeks" / "2 weken"); Arabic keeps its established wording.
+  if (lang && courseLocaleOf(lang) !== 'ar') {
+    return formatLocalizedNumber(weeks, lang, { style: 'unit', unit: 'week', unitDisplay: 'long' })
+  }
   return `${String(weeks)} ${weeks === 1 ? 'أسبوع' : 'أسابيع'}`
 }
