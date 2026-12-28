@@ -100,7 +100,7 @@ function FooterAccordion({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between py-3.5 text-right sm:hidden"
+        className="flex w-full items-center justify-between py-3.5 text-start sm:hidden"
       >
         <span className="text-xs font-black tracking-wider text-ice">{title}</span>
         <ChevronDown
@@ -157,7 +157,7 @@ export default function Footer() {
       <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:gap-8">
           {/* 1. Identity & Wordmark */}
-          <div className="text-right sm:col-span-2 md:col-span-1 lg:col-span-1">
+          <div className="text-start sm:col-span-2 md:col-span-1 lg:col-span-1">
             <Link
               to="/"
               aria-label={t('nav.aria.homeLink')}
@@ -222,7 +222,7 @@ export default function Footer() {
       <div className="relative border-t border-white/[0.08] bg-night/60">
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <p className="text-center text-[11px] font-semibold text-white/35 lg:text-right">
+            <p className="text-center text-[11px] font-semibold text-white/35 lg:text-start">
               © {new Date().getFullYear()} <span className="font-latin text-white/45">EMC</span> · {t('footer.copyright')}
             </p>
 
@@ -250,10 +250,11 @@ export default function Footer() {
                   <button
                     type="button"
                     onClick={cookieConsent.openPreferences}
+                    aria-haspopup="dialog"
                     className="inline-flex items-center gap-1 transition hover:text-white"
                   >
                     <Cookie className="h-3 w-3" aria-hidden />
-                    {t('footer.cookieSettings')}
+                    {t('cookie.settings')}
                   </button>
                 </>
               : null}
