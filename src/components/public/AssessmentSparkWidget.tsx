@@ -127,21 +127,20 @@ export default function AssessmentSparkWidget() {
 
   // Measure the cookie banner so the shrunken icon can lift clear of it.
   useEffect(() => {
-    if (!cookieSurfaceOpen) {
-      setBannerHeight(0)
-      return
-    }
+    if (!cookieSurfaceOpen) return
     const banner = document.getElementById('emc-cookie-banner')
-    if (!banner) {
-      setBannerHeight(0)
-      return
-    }
+    if (!banner) return
     const measure = () => setBannerHeight(banner.getBoundingClientRect().height)
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
+    const frame = window.requestAnimationFrame(measure)
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.cancelAnimationFrame(frame)
+    }
     const observer = new ResizeObserver(measure)
     observer.observe(banner)
-    return () => observer.disconnect()
+    return () => {
+      window.cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
   }, [cookieSurfaceOpen])
 
   // Keep a saved position inside the viewport when the window changes size.

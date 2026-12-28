@@ -1,9 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import HomeCinematicHero from '../components/home/HomeCinematicHero'
-import UpcomingWorkshopsSection, {
-  getUpcomingWorkshops,
-  isFreeProgram,
-} from '../components/home/UpcomingWorkshopsSection'
+import UpcomingWorkshopsSection from '../components/home/UpcomingWorkshopsSection'
+import { getUpcomingWorkshops, isFreeProgram } from '@/utils/homePrograms'
 import HomePathFinder from '../components/home/HomePathFinder'
 import HomeLearningTracks from '../components/home/HomeLearningTracks'
 import HomeLearningJourney from '../components/home/HomeLearningJourney'

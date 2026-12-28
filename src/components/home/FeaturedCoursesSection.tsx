@@ -11,7 +11,7 @@ import { sortFeaturedPrograms } from '@/utils/featuredPrograms'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { sectionOfProgram } from '@/utils/programLinks'
 import { staggerContainer } from '@/utils/animations'
-import { isPublishedProgram } from './UpcomingWorkshopsSection'
+import { isPublishedProgram } from '@/utils/homePrograms'
 
 type TierTabId = 'all' | 'workshops' | 'courses' | 'paths'
 

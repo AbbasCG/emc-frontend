@@ -11,7 +11,7 @@ import {
   programDateTimeLabel,
   programDurationLabel,
   programPriceLabel,
-} from './UpcomingWorkshopsSection'
+} from '@/utils/homePrograms'
 
 type Props = {
   workshop: Course | null
