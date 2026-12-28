@@ -1,7 +1,8 @@
 import { memo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
-import { ArrowLeft, BookOpen, Building2, Clock3, MapPin, Monitor } from 'lucide-react'
+import { ArrowLeft, BookOpen, Building2, Clock3, Languages, MapPin, Monitor } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { Course } from '../types'
 import { fadeUp, formatPrice } from '../utils/course'
 import { resolveCourseCoverImageUrl } from '@/utils/publicCourseDisplay'
@@ -9,6 +10,16 @@ import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { formatPublicCount } from '@/utils/publicDetailFormat'
 import { programPublicPath } from '@/utils/programLinks'
+import { resolveLang } from '@/i18n'
+import {
+  courseDeliveryLabel,
+  courseLevelLabel,
+  formatLocalizedNumber,
+  programLanguageLabel,
+  resolveCourseDeliveryKind,
+  resolveCourseDescription,
+  resolveCourseTitle,
+} from '@/utils/courseLocalization'
 
 type CourseCardProps = {
   course: Course
@@ -16,10 +27,35 @@ type CourseCardProps = {
 }
 
 function CourseCard({ course, index }: CourseCardProps) {
-  const isOnline = Boolean(course.is_online)
+  const { t, i18n } = useTranslation()
+  // Language switching is purely local: title/description re-resolve from the
+  // already-loaded `translations` object (selected → en → ar → legacy), no API request.
+  const { code: lang, dir } = resolveLang(i18n.resolvedLanguage ?? i18n.language)
+
   const image = resolveCourseCoverImageUrl(course)
-  const isFree = course.type === 'free'
+  const isFree = course.type === 'free' || Boolean(course.is_free) || Number(course.price) === 0
   const isEnded = resolveCourseIsEnded(course)
+
+  const localizedTitle = resolveCourseTitle(course, lang)
+  const titleText = localizedTitle.text || t('courseDetailsPage.shareFallbackTitle')
+  const description = resolveCourseDescription(course, lang)
+  const descriptionText = description.text || t('shared.card.defaultDescription')
+
+  // Attendance from its code (delivery_type/location_type/session_format) or the is_online flag;
+  // this card keeps its established «أونلاين / حضوري» wording through the workshops keys.
+  const deliveryKind = resolveCourseDeliveryKind(course)
+  const deliveryLabel =
+    courseDeliveryLabel(course, t, {
+      online: 'workshopsPage.card.online',
+      onsite: 'workshopsPage.card.offline',
+      hybrid: 'workshopsPage.card.hybrid',
+    }) ?? t('workshopsPage.card.offline')
+  const isOnline = deliveryKind === 'online' || deliveryKind === 'hybrid'
+
+  // Delivery-language badge, named in the interface language; absent when the row sends no language.
+  const languageLabel = programLanguageLabel(course.language, lang)
+  const levelLabel = courseLevelLabel(course.level, t)
+  const priceLabel = formatPrice(course.price, lang, course.currency) || t('workshopsPage.paid')
 
   return (
     <motion.article
@@ -28,13 +64,15 @@ function CourseCard({ course, index }: CourseCardProps) {
       animate="visible"
       whileHover={{ y: -6 }}
       transition={{ duration: 0.45, delay: index * 0.05 }}
-      className="group overflow-hidden rounded-2xl bg-white text-right shadow-lg shadow-slate-200/80 ring-1 ring-slate-100 transition-shadow hover:shadow-2xl hover:shadow-slate-200"
+      dir={dir}
+      aria-label={titleText}
+      className="group overflow-hidden rounded-2xl bg-white text-start shadow-lg shadow-slate-200/80 ring-1 ring-slate-100 transition-shadow hover:shadow-2xl hover:shadow-slate-200"
     >
       <div className="relative h-52 overflow-hidden">
         {image ? (
           <img
             src={image}
-            alt={course.title}
+            alt={titleText}
             className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
             loading="lazy"
           />
@@ -45,53 +83,71 @@ function CourseCard({ course, index }: CourseCardProps) {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-deepBlue/60 via-transparent to-transparent" />
 
-        {isEnded ?
-          <div className="absolute left-4 top-4 z-10">
+        {isEnded ? (
+          <div className="absolute end-4 top-4 z-10">
             <CourseStatusBadge isEnded placement="overlay" />
           </div>
-        : null}
+        ) : null}
 
         <span
-          className={`absolute right-4 top-4 rounded-full px-4 py-1.5 text-xs font-black text-white backdrop-blur-sm ${
+          dir="auto"
+          className={`absolute start-4 top-4 rounded-full px-4 py-1.5 text-xs font-black text-white backdrop-blur-sm ${
             isFree ? 'bg-customBlue/90' : 'bg-customOrange/90'
           }`}
         >
-          {isFree ? 'مجانية' : formatPrice(course.price)}
+          {isFree ? t('courseDetailsPage.sidebar.free') : priceLabel}
         </span>
 
-        <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-deepBlue shadow">
+        <span className="absolute bottom-4 end-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-deepBlue shadow">
           {isOnline ? (
             <Monitor size={13} className="text-customBlue" />
           ) : (
             <MapPin size={13} className="text-customOrange" />
           )}
-          {isOnline ? 'أونلاين' : 'حضوري'}
+          {deliveryLabel}
         </span>
+
+        {languageLabel ? (
+          <span className="absolute bottom-4 start-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-deepBlue shadow">
+            <Languages size={13} className="text-customBlue" />
+            {t('shared.card.programLanguage', { language: languageLabel })}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex min-h-[256px] flex-col p-6">
-        <h3 className="line-clamp-2 text-xl font-black leading-8 text-deepBlue">{course.title}</h3>
-        <p className="mt-3 line-clamp-3 min-h-[66px] text-sm leading-7 text-slate-500">
-          {course.short_description || 'دورة تدريبية مصممة لمساعدتك على تطوير مهاراتك بثقة ووضوح.'}
+        <h3
+          lang={localizedTitle.locale ?? undefined}
+          className="line-clamp-2 font-display text-xl font-black leading-8 text-deepBlue"
+        >
+          {titleText}
+        </h3>
+        <p
+          lang={description.locale ?? undefined}
+          className="mt-3 line-clamp-3 min-h-[66px] text-sm leading-7 text-slate-500"
+        >
+          {descriptionText}
         </p>
 
         <div className="mt-4 grid gap-2 text-sm font-semibold text-slate-500">
           {course.training_hours ? (
             <span className="inline-flex items-center gap-2">
               <Clock3 size={15} className="text-customBlue" />
-              {formatPublicCount(Number(course.training_hours), 'ساعة تدريبية')}
+              {t('home.pathFinder.meta.hours', {
+                hours: formatLocalizedNumber(Math.round(Number(course.training_hours)), lang),
+              })}
             </span>
           ) : null}
           <span className="inline-flex items-center gap-2">
             <Building2 size={15} className="text-customBlue" />
-            {course.capacity ?
-              formatPublicCount(Number(course.capacity), 'مقعد متاح')
-            : 'مقاعد محدودة'}
+            {course.capacity
+              ? formatPublicCount(Number(course.capacity), t('workshopsPage.card.seatsAvailable'), lang)
+              : t('shared.card.limitedSeats')}
           </span>
-          {course.level ? (
+          {levelLabel ? (
             <span className="inline-flex items-center gap-2">
               <BookOpen size={15} className="text-customOrange" />
-              {course.level}
+              {levelLabel}
             </span>
           ) : null}
         </div>
@@ -101,8 +157,9 @@ function CourseCard({ course, index }: CourseCardProps) {
             to={programPublicPath(course)}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-customBlue px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#1f7aab]"
           >
-            تفاصيل الدورة
-            <ArrowLeft size={17} />
+            {t('shared.card.courseDetails')}
+            {/* Forward arrow follows the language direction: left in RTL, right in LTR. */}
+            <ArrowLeft size={17} className={dir === 'ltr' ? 'rotate-180' : undefined} />
           </Link>
         </motion.div>
       </div>

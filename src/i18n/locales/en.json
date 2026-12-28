@@ -162,6 +162,14 @@
           }
         }
       }
+    },
+    "freeWorkshop": "Free workshop",
+    "freeWorkshopShort": "Free",
+    "joinApplyVolunteer": "Apply as a volunteer",
+    "joinBadges": {
+      "browse": "Browse",
+      "apply": "Apply",
+      "join": "Join"
     }
   },
   "footer": {
@@ -226,7 +234,28 @@
     "privacyLink": "Privacy",
     "managePreferences": "Manage Preferences",
     "rejectNonEssential": "Reject Non-Essential",
-    "acceptAll": "Accept All"
+    "acceptAll": "Accept All",
+    "settings": "Cookie settings",
+    "preferences": {
+      "description": "Choose what you allow EMC to use under the AVG/GDPR. You can change your choice at any time.",
+      "close": "Close",
+      "alwaysOn": "Always on",
+      "moreDetails": "For more details, see",
+      "save": "Save preferences",
+      "withdraw": "Withdraw consent",
+      "necessary": {
+        "title": "Essential",
+        "description": "Required for the platform, sessions, security and consent preferences. They cannot be disabled."
+      },
+      "analytics": {
+        "title": "Analytics",
+        "description": "Help us understand platform use and improve the experience; never loaded before your consent."
+      },
+      "marketing": {
+        "title": "Marketing",
+        "description": "Measuring campaigns and promotional content when marketing tools are enabled."
+      }
+    }
   },
   "about": {
     "hero": {
@@ -1458,6 +1487,50 @@
           "desc": "Twelve core domains intelligently connected with programs, instructors, and outcomes."
         }
       }
+    },
+    "proposal": {
+      "bookRecommendation": "Book this recommendation",
+      "capstoneProject": "Capstone project",
+      "durationValue": "{{count}} {{unit}}",
+      "durationUnits": {
+        "days": "days",
+        "weeks": "weeks",
+        "months": "months"
+      },
+      "featuredSubtitle": "Six selected upcoming or currently available programs, with no ended programs.",
+      "freeWorkshopCta": "Register for a free workshop",
+      "grandCtaFallbackDescription": "Start with an upcoming free workshop and find your fit with no commitment.",
+      "grandCtaFootnote": "Registration depends on seat availability in the selected workshop.",
+      "grandCtaWorkshopDescription": "Book your seat in this upcoming workshop and start your EMC journey.",
+      "grandCtaWorkshopEyebrow": "Upcoming workshop",
+      "grandCtaWorkshopPrimary": "Book your workshop seat",
+      "grandCtaWorkshopTitle": "Start with: {{title}}",
+      "lmsWhySubtitle": "One learning platform for your lessons, tasks and certificates, with clear EMC follow-up.",
+      "lmsWhyTitleBefore": "The EMC platform and ",
+      "lmsWhyTitleHighlight": "why learn with us?",
+      "nearestWorkshop": "Nearest upcoming workshop",
+      "nextCohort": "Next cohort",
+      "noRecommendationSubtitle": "Browse upcoming workshops or talk to an adviser for the best fit.",
+      "noRecommendationTitle": "No matching recommendation yet",
+      "noUpcomingWorkshopSubtitle": "Browse all workshops or check back soon; new dates appear here once confirmed.",
+      "noUpcomingWorkshopTitle": "No upcoming workshop scheduled yet",
+      "pathFinderCta": "Find your path",
+      "pathFinderSubtitle": "Answer three questions for one specific recommendation matching your goal, time and level.",
+      "reasonLabel": "Why it fits you",
+      "recommendationBanner": "Your specific recommendation",
+      "recommendationLoading": "Preparing your recommendation…",
+      "recommendationReason": "Because your goal is {{goal}}, your available time is {{time}}, and your current level is {{level}}, this option balances a practical start with clear progress.",
+      "startDate": "Start date",
+      "startingPrice": "Starting price",
+      "themesSubtitle": "Twelve knowledge themes in one compact map.",
+      "tracksSubtitle": "Three main tracks to start with, with all tracks available when you need them.",
+      "upcomingEmptySubtitle": "No upcoming workshops are scheduled yet; browse all workshops or check back soon.",
+      "upcomingEmptyTitle": "No upcoming workshops yet",
+      "upcomingEyebrow": "Start soon",
+      "upcomingSubtitle": "Only the next three upcoming workshops, never ended ones.",
+      "upcomingTitle": "Upcoming workshops",
+      "viewAllTracks": "View all tracks",
+      "viewAllWorkshops": "View all workshops"
     }
   },
   "auth": {
@@ -2199,6 +2272,12 @@
       "ended": "Ended",
       "unscheduled": "Date to be announced",
       "nextMeeting": "Next meeting"
+    },
+    "card": {
+      "courseDetails": "Course details",
+      "defaultDescription": "A training program designed to help you build your skills with confidence and clarity.",
+      "limitedSeats": "Limited seats",
+      "programLanguage": "Delivered in {{language}}"
     }
   },
   "commandPalette": {
@@ -2279,7 +2358,10 @@
       "Instant result + personal roadmap + 7% reward on recommended programs.",
       "Don’t learn everything blindly — know your level and pick the right path.",
       "Challenge your friends: who scores highest in AI?"
-    ]
+    ],
+    "minimize": "Minimize AI test button",
+    "expand": "Expand AI test button",
+    "dragHint": "Drag to move"
   },
   "registrationConsent": {
     "legend": "Confirmations required to create an account",
@@ -2287,5 +2369,8 @@
     "age": "I confirm that I am 16 or older, or that I am a parent or guardian registering on behalf of someone younger.",
     "acceptRequired": "You need to agree to the terms and the privacy policy to create an account.",
     "ageRequired": "Please confirm your age (16 or older) or that you are a parent or guardian."
+  },
+  "layout": {
+    "skipToContent": "Skip to main content"
   }
 }

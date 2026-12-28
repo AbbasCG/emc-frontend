@@ -419,7 +419,24 @@ export function formatProgramScheduleDate(ms: number, lang: string = 'ar'): stri
   return new Intl.DateTimeFormat(locale, { timeZone: SCHEDULE_TIMEZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms))
 }
 
-/** «19:00» Amsterdam, 24h. */
-export function formatProgramScheduleTime(ms: number): string {
-  return formatAmsterdamTime24(new Date(ms))
+/**
+ * «19:00» Amsterdam wall time in the interface language (Intl, Latin digits).
+ * All three languages read a 24h clock here, so the digits match
+ * `formatAmsterdamTime24`; the locale still decides the exact rendering.
+ * The «Netherlands time» label next to it is the caller's i18n string
+ * (`courseDetailsPage.scheduleLine.reference`), never hardcoded here.
+ */
+export function formatProgramScheduleTime(ms: number, lang: string = 'ar'): string {
+  const locale = lang.startsWith('en') ? 'en-GB' : lang.startsWith('nl') ? 'nl-NL' : ARABIC_GREGORIAN_LOCALE
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: SCHEDULE_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      numberingSystem: 'latn',
+    }).format(new Date(ms))
+  } catch {
+    return formatAmsterdamTime24(new Date(ms))
+  }
 }

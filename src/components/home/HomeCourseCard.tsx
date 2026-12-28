@@ -10,6 +10,7 @@ import {
   Sparkles,
   Target,
   CheckCircle2,
+  Languages,
 } from 'lucide-react'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import type { Course } from '../../types'
@@ -18,7 +19,16 @@ import { resolvePublicAssetUrl } from '@/utils/mediaUrl'
 import CourseStatusBadge from '@/components/shared/CourseStatusBadge'
 import CoverImage from '@/components/ui/CoverImage'
 import { resolveCourseSeatMetrics } from '@/utils/courseDetailPageData'
-import { toLatinDigits, WORKSHOP_TZ_LABEL } from '@/utils/publicDetailFormat'
+import {
+  allCourseTitles,
+  courseDeliveryLabel,
+  courseLevelLabel,
+  formatLocalizedNumber,
+  programLanguageLabel,
+  resolveCourseDeliveryKind,
+  resolveCourseDescription,
+  resolveCourseTitle,
+} from '@/utils/courseLocalization'
 import { useLanguage } from '@/i18n/useLanguage'
 import { staggerItem } from '@/utils/animations'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
@@ -40,20 +50,31 @@ type Props = {
 }
 
 /** The card's date (Amsterdam calendar date, never UTC midnight) with its Amsterdam time when known. */
-function formatMomentLabel(moment: ProgramScheduleMoment | null, lang: string): string | null {
+function formatMomentLabel(moment: ProgramScheduleMoment | null, lang: string, t: TFunction): string | null {
   if (!moment) return null
   const date = formatProgramScheduleDate(moment.at, lang)
-  return moment.showTime ? `${date} · ${formatProgramScheduleTime(moment.at)} ${WORKSHOP_TZ_LABEL}` : date
+  // «بتوقيت هولندا / Netherlands time / Nederlandse tijd» from i18n, never hardcoded.
+  return moment.showTime
+    ? `${date} · ${formatProgramScheduleTime(moment.at, lang)} ${t('courseDetailsPage.scheduleLine.reference')}`
+    : date
 }
 
 function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 'path' | 'course'; label: string; badgeCls: string; isFree: boolean } {
   const isFree = course.type === 'free' || Boolean(course.is_free) || Number(course.price) === 0
-  const title = (course.title || '').toLowerCase()
+  // Classification reads every language's title, so the tier never flips with the interface language.
+  const title = allCourseTitles(course).toLowerCase()
   const rawCatalogType = (course as Record<string, unknown>).catalog_type as string | undefined
   const kind = ((course.program_kind || course.program_type || rawCatalogType || '') as string).toLowerCase()
   const hours = Number(course.training_hours || 0)
 
-  if (kind === 'workshop' || title.includes('ورشة') || title.includes('ندوة') || (hours > 0 && hours <= 6)) {
+  if (
+    kind === 'workshop' ||
+    title.includes('ورشة') ||
+    title.includes('ندوة') ||
+    title.includes('workshop') ||
+    title.includes('seminar') ||
+    (hours > 0 && hours <= 6)
+  ) {
     return {
       kind: 'workshop',
       label: isFree ? t('home.card.tiers.workshopFree') : t('home.card.tiers.workshopPaid'),
@@ -68,6 +89,8 @@ function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 
     kind === 'path' ||
     title.includes('مسار') ||
     title.includes('دبلوم') ||
+    title.includes('diploma') ||
+    title.includes('leertraject') ||
     hours >= 40
   ) {
     return {
@@ -86,31 +109,45 @@ function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 
   }
 }
 
-function resolveOutcomeHook(course: Course, t: TFunction): string {
-  if (course.short_description && course.short_description.trim().length > 0) {
-    return course.short_description.trim()
+function resolveOutcomeHook(course: Course, t: TFunction, lang: string): { text: string; locale: string | null } {
+  // The program's own description in the interface language (translations → en → ar → legacy).
+  const description = resolveCourseDescription(course, lang)
+  if (description.text) return description
+  const title = allCourseTitles(course).toLowerCase()
+  if (
+    title.includes('برمج') || title.includes('كود') || title.includes('ويب') || title.includes('مطور') ||
+    title.includes('develop') || title.includes('coding') || title.includes('web') || title.includes('programmeren')
+  ) {
+    return { text: t('home.card.outcomes.dev'), locale: lang }
   }
-  const title = (course.title || '').toLowerCase()
-  if (title.includes('برمج') || title.includes('كود') || title.includes('ويب') || title.includes('مطور')) {
-    return t('home.card.outcomes.dev')
+  if (
+    title.includes('ذكاء') || title.includes('بيان') || title.includes('آل') || title.includes('ai') ||
+    title.includes('data') || title.includes('kunstmatige')
+  ) {
+    return { text: t('home.card.outcomes.ai'), locale: lang }
   }
-  if (title.includes('ذكاء') || title.includes('بيان') || title.includes('آل') || title.includes('ai')) {
-    return t('home.card.outcomes.ai')
+  if (
+    title.includes('إدارة') || title.includes('قياد') || title.includes('مشروع') ||
+    title.includes('manage') || title.includes('leadership') || title.includes('project')
+  ) {
+    return { text: t('home.card.outcomes.mgmt'), locale: lang }
   }
-  if (title.includes('إدارة') || title.includes('قياد') || title.includes('مشروع')) {
-    return t('home.card.outcomes.mgmt')
+  if (title.includes('تصميم') || title.includes('واجه') || title.includes('design') || title.includes('ontwerp')) {
+    return { text: t('home.card.outcomes.design'), locale: lang }
   }
-  if (title.includes('تصميم') || title.includes('واجه')) {
-    return t('home.card.outcomes.design')
+  if (
+    title.includes('لغ') || title.includes('إنجليز') || title.includes('هولند') ||
+    title.includes('english') || title.includes('dutch') || title.includes('nederlands') || title.includes('taal')
+  ) {
+    return { text: t('home.card.outcomes.lang'), locale: lang }
   }
-  if (title.includes('لغ') || title.includes('إنجليز') || title.includes('هولند')) {
-    return t('home.card.outcomes.lang')
-  }
-  return t('home.card.outcomes.default')
+  return { text: t('home.card.outcomes.default'), locale: lang }
 }
 
 function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'course', t: TFunction): string {
-  if (course.level && course.level.trim().length > 0) return course.level
+  // A level CODE ('beginner') is translated; backend free text is shown as sent.
+  const label = courseLevelLabel(course.level, t)
+  if (label) return label
   if (tierKind === 'workshop') return t('home.card.levels.beginnerToInter')
   if (tierKind === 'path') return t('home.card.levels.interToAdv')
   return t('home.card.levels.all')
@@ -118,7 +155,9 @@ function resolveLevelText(course: Course, tierKind: 'workshop' | 'path' | 'cours
 
 function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
   const { t } = useTranslation()
-  const { lang } = useLanguage()
+  // Language switching is purely local: title/description re-resolve from the
+  // already-loaded `translations` object, with no API request.
+  const { lang, dir } = useLanguage()
   const ownNowMs = useScheduleNow()
   const nowMs = pageNowMs ?? ownNowMs
   const rawImg =
@@ -132,7 +171,14 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
   const cardSrc = course.image_card_url ? (resolvePublicAssetUrl(course.image_card_url) ?? course.image_card_url) : null
 
   const isFree = course.type === 'free' || Boolean(course.is_free) || Number(course.price) === 0
-  const isOnline = Boolean(course.is_online)
+  // Attendance from its code (delivery_type/location_type/session_format) or the is_online flag.
+  const deliveryKind = resolveCourseDeliveryKind(course)
+  const deliveryLabel = courseDeliveryLabel(course, t) ?? t('home.card.onsite')
+  const isOnline = deliveryKind === 'online' || deliveryKind === 'hybrid'
+  // Delivery-language badge, named in the interface language; absent when the row sends no language.
+  const languageLabel = programLanguageLabel(course.language, lang)
+  const localizedTitle = resolveCourseTitle(course, lang)
+  const titleText = localizedTitle.text || t('courseDetailsPage.shareFallbackTitle')
 
   const instructorName = course.instructor?.name || course.instructor_name || null
   const hours = course.training_hours ? Math.round(Number(course.training_hours)) : null
@@ -148,21 +194,23 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course, t)
-  const formattedDate = formatMomentLabel(moment, lang)
-  const outcomeHook = resolveOutcomeHook(course, t)
+  const formattedDate = formatMomentLabel(moment, lang, t)
+  const outcomeHook = resolveOutcomeHook(course, t, lang)
   const levelText = resolveLevelText(course, tier.kind, t)
+  const priceLabel = formatPrice(course.price, lang, course.currency) || t('workshopsPage.paid')
 
   const seatMetrics = resolveCourseSeatMetrics(course)
   // Never invent scarcity: nothing is shown unless a real remaining-seats number exists (same rule as webSpec's seatsLine, now translated).
   const remainingSeats = seatMetrics.remaining
-  const seatsUrgency = isEnded || remainingSeats == null || !Number.isFinite(remainingSeats) ? null : t('home.card.seatsLeft', { n: toLatinDigits(Math.round(remainingSeats)) })
+  const seatsUrgency = isEnded || remainingSeats == null || !Number.isFinite(remainingSeats) ? null : t('home.card.seatsLeft', { n: formatLocalizedNumber(Math.round(remainingSeats), lang) })
   const isHighDemand = !isEnded && seatMetrics.remaining != null && seatMetrics.remaining <= 5 && seatMetrics.remaining > 0
   const isFullCapacity = !isEnded && seatMetrics.remaining === 0
 
   return (
     <motion.article
       variants={staggerItem}
-      aria-label={course.title}
+      dir={dir}
+      aria-label={titleText}
       className={`group relative flex flex-col justify-between rounded-2xl border border-line bg-white p-5 sm:p-6 transition-colors duration-200 hover:border-customBlue/50 ${
         isEnded ? 'opacity-85 grayscale-[0.2]' : ''
       }`}
@@ -201,6 +249,13 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
                 <span>{t('home.card.instantEnroll')}</span>
               </span>
             )}
+            {/* Delivery language, named in the interface language */}
+            {languageLabel ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                <Languages size={11} className="shrink-0 text-customBlue" />
+                <span>{t('shared.card.programLanguage', { language: languageLabel })}</span>
+              </span>
+            ) : null}
           </div>
 
           {/* Price Tag */}
@@ -210,8 +265,8 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
                 {t('home.card.freeBadge')}
               </span>
             ) : (
-              <span className="font-latin text-base font-black text-deepBlue" dir="ltr">
-                {formatPrice(course.price)}
+              <span className="font-latin text-base font-black text-deepBlue" dir="auto">
+                {priceLabel}
               </span>
             )}
           </div>
@@ -223,7 +278,7 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
             <CoverImage
               src={imgSrc}
               cardSrc={cardSrc}
-              alt={course.title}
+              alt={titleText}
               className="rounded-2xl border border-slate-100"
               imgClassName="transition-transform duration-500 group-hover:scale-105"
             />
@@ -238,10 +293,11 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
               </p>
             )}
 
-            <h3 className="line-clamp-2 font-display text-base font-black leading-snug text-deepBlue transition group-hover:text-customBlue sm:text-lg">
-              <Link to={detailHref}>
-                {course.title}
-              </Link>
+            <h3
+              lang={localizedTitle.locale ?? undefined}
+              className="line-clamp-2 font-display text-base font-black leading-snug text-deepBlue transition group-hover:text-customBlue sm:text-lg"
+            >
+              <Link to={detailHref}>{titleText}</Link>
             </h3>
 
             {/* Dynamic Demand / Seats Indicator */}
@@ -264,7 +320,7 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
               </div>
             ) : seatMetrics.enrolled != null && seatMetrics.enrolled >= 5 ? (
               <p className="mt-1 text-[11px] font-bold text-slate-500">
-                {t('home.card.enrolledCount', { count: seatMetrics.enrolled })}
+                {t('home.card.enrolledCount', { count: formatLocalizedNumber(seatMetrics.enrolled, lang) })}
               </p>
             ) : null}
           </div>
@@ -274,8 +330,8 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
         <div className="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-start">
           <div className="flex items-start gap-2">
             <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-            <p className="text-xs font-bold leading-relaxed text-slate-700">
-              {outcomeHook}
+            <p lang={outcomeHook.locale ?? undefined} className="text-xs font-bold leading-relaxed text-slate-700">
+              {outcomeHook.text}
             </p>
           </div>
         </div>
@@ -285,7 +341,7 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
           {/* Duration */}
           <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
             <Clock size={13} className="text-customBlue shrink-0" />
-            <span className="truncate">{hours ? t('home.card.hours', { count: hours }) : t('home.card.flexible')}</span>
+            <span className="truncate">{hours ? t('home.card.hours', { count: formatLocalizedNumber(hours, lang) }) : t('home.card.flexible')}</span>
           </div>
 
           {/* Modality */}
@@ -295,7 +351,7 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
             ) : (
               <MapPin size={13} className="text-customBlue shrink-0" />
             )}
-            <span className="truncate">{isOnline ? t('home.card.online') : t('home.card.onsite')}</span>
+            <span className="truncate">{deliveryLabel}</span>
           </div>
 
           {/* Level */}
@@ -313,7 +369,7 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
           className="flex h-11 sm:h-12 w-full items-center justify-center gap-2 rounded-xl bg-customOrange px-4 text-xs sm:text-sm font-black text-white shadow-md shadow-customOrange/20 transition-all duration-200 hover:bg-customOrange/90 hover:shadow-lg active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-customOrange focus:ring-offset-2"
         >
           <span>{detailLabel}</span>
-          <ArrowLeftIcon size={16} />
+          <ArrowLeftIcon size={16} className={dir === 'ltr' ? 'rotate-180' : undefined} />
         </Link>
       </div>
     </motion.article>

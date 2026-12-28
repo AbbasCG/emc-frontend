@@ -1,6 +1,12 @@
+import { courseLocaleOf, formatLocalizedNumber, intlLocaleFor } from './courseLocalization'
+
 const TZ = 'Europe/Amsterdam'
 
-/** Label shown next to workshop times — all times are entered and stored in Netherlands time. */
+/**
+ * Arabic label shown next to workshop times — all times are entered and stored in
+ * Netherlands time. Translated surfaces use `t('courseDetailsPage.scheduleLine.reference')`
+ * instead; this constant stays for the older Arabic-only screens.
+ */
 export const WORKSHOP_TZ_LABEL = 'بتوقيت هولندا'
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 
@@ -25,12 +31,13 @@ export function formatPublicText(raw: unknown): string {
   return s ? toLatinDigits(s) : ''
 }
 
-export function formatPublicDate(raw: unknown): string {
+/** Amsterdam calendar date in the interface language (Gregorian, Latin digits); default Arabic, as before. */
+export function formatPublicDate(raw: unknown, lang?: string | null): string {
   if (raw == null || String(raw).trim() === '') return ''
   const d = new Date(String(raw))
   if (Number.isNaN(d.getTime())) return ''
   try {
-    return new Intl.DateTimeFormat('ar', {
+    return new Intl.DateTimeFormat(lang ? intlLocaleFor(lang) : 'ar', {
       timeZone: TZ,
       day: 'numeric',
       month: 'long',
@@ -42,16 +49,20 @@ export function formatPublicDate(raw: unknown): string {
   }
 }
 
-export function formatPublicTime(raw: unknown): string {
+/**
+ * Clock time in the interface language. Arabic keeps its 12-hour «3:00 م» form;
+ * en-GB/nl-NL read 24-hour («15:00») by their own Intl convention.
+ */
+export function formatPublicTime(raw: unknown, lang?: string | null): string {
   const s = raw == null ? '' : String(raw).trim()
   if (!s) return ''
   const d = Date.parse(`1970-01-01T${s}`)
   if (!Number.isFinite(d)) return s
   try {
-    return new Intl.DateTimeFormat('ar', {
+    return new Intl.DateTimeFormat(lang ? intlLocaleFor(lang) : 'ar', {
       hour: 'numeric',
       minute: '2-digit',
-      hour12: true,
+      ...(courseLocaleOf(lang) === 'ar' ? { hour12: true } : {}),
       numberingSystem: 'latn',
     }).format(new Date(d))
   } catch {
@@ -63,15 +74,17 @@ export function formatPublicTime(raw: unknown): string {
  * study_time is free text: a bare "15:00" becomes "3:00 م بتوقيت هولندا";
  * anything else ("19:00 - 21:00 بتوقيت هولندا", "مساءً") is shown as-is.
  */
-export function formatStudyTime(raw: unknown): string {
+export function formatStudyTime(raw: unknown, lang?: string | null, tzLabel: string = WORKSHOP_TZ_LABEL): string {
   const s = raw == null ? '' : String(raw).trim()
-  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return `${formatPublicTime(s)} ${WORKSHOP_TZ_LABEL}`
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return `${formatPublicTime(s, lang)} ${tzLabel}`
   return formatPublicText(s)
 }
 
-export function formatPublicCount(n: number, unit: string): string {
+/** «12 مقعد» / "12 seats" / "1.250 plekken": the count grouped per interface language, the unit already translated by the caller. */
+export function formatPublicCount(n: number, unit: string, lang?: string | null): string {
   if (!Number.isFinite(n) || n <= 0) return ''
-  return `${formatNumberEn(Math.round(n))} ${unit}`
+  const count = lang ? formatLocalizedNumber(Math.round(n), lang) : formatNumberEn(Math.round(n))
+  return `${count} ${unit}`
 }
 
 function parseTimeToMinutes(raw: unknown): number | null {
@@ -117,6 +130,33 @@ export function formatSessionDurationFromRange(startTime: unknown, endTime: unkn
   const hours = calculateDurationFromTimeRange(startTime, endTime)
   if (hours == null) return ''
   return formatSessionDurationArabic(hours)
+}
+
+/**
+ * Session length in the interface language: Arabic keeps its established wording
+ * («ساعتان», «ساعة ونصف»); en/nl use the Intl hour unit ("2 hours" / "2 uur"),
+ * with a half hour kept as a fraction (1.5 hours).
+ */
+export function formatSessionDuration(hours: number, lang?: string | null): string {
+  if (!Number.isFinite(hours) || hours <= 0) return ''
+  if (courseLocaleOf(lang) === 'ar') return formatSessionDurationArabic(hours)
+  const roundedHalf = Math.round(hours * 2) / 2
+  return formatLocalizedNumber(roundedHalf, lang, {
+    style: 'unit',
+    unit: 'hour',
+    unitDisplay: 'long',
+    maximumFractionDigits: 1,
+  })
+}
+
+export function formatSessionDurationFromRangeLocalized(
+  startTime: unknown,
+  endTime: unknown,
+  lang?: string | null,
+): string {
+  const hours = calculateDurationFromTimeRange(startTime, endTime)
+  if (hours == null) return ''
+  return formatSessionDuration(hours, lang)
 }
 
 /** Alias requested by product spec */
