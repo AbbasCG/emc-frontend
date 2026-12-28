@@ -11,7 +11,7 @@ import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { learningPathPublicPath } from '@/utils/programLinks'
 import { resolveProgramSchedule } from '@/utils/programSchedule'
-import { programDateTimeLabel } from './UpcomingWorkshopsSection'
+import { programDateTimeLabel } from '@/utils/homePrograms'
 import { intlLocaleFor } from '@/utils/courseLocalization'
 
 type TrackCard = {

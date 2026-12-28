@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import type { Course } from '../../types'
 import { programPublicPath } from '@/utils/programLinks'
-import { programDateTimeLabel, programPriceLabel } from './UpcomingWorkshopsSection'
+import { programDateTimeLabel, programPriceLabel } from '@/utils/homePrograms'
 import { resolveCourseTitle } from '@/utils/courseLocalization'
 
 type Props = {

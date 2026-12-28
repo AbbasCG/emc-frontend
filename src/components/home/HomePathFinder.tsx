@@ -26,7 +26,7 @@ import {
   programDateTimeLabel,
   programDurationLabel,
   programPriceLabel,
-} from './UpcomingWorkshopsSection'
+} from '@/utils/homePrograms'
 import { intlLocaleFor, resolveCourseDescription, resolveCourseTitle } from '@/utils/courseLocalization'
 
 const QUESTION_DEFS = [
