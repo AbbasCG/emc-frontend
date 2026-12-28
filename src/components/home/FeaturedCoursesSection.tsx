@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { BookOpen } from 'lucide-react'
@@ -7,111 +7,43 @@ import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import HomeCourseCard from './HomeCourseCard'
 import type { Course } from '../../types'
-import { extractCoursesList, fetchCoursesFromApi } from '../../api/coursesApi.public'
-import apiClient from '@/api/axios'
 import { sortFeaturedPrograms } from '@/utils/featuredPrograms'
-import { useScheduleNow } from '@/hooks/useScheduleNow'
+import { resolveCourseIsEnded } from '@/utils/courseEnded'
+import { sectionOfProgram } from '@/utils/programLinks'
 import { staggerContainer } from '@/utils/animations'
+import { isPublishedProgram } from './UpcomingWorkshopsSection'
 
 type TierTabId = 'all' | 'workshops' | 'courses' | 'paths'
 
-interface TierTab {
-  id: TierTabId
-  label: string
-  sublabel: string
-}
-
-const TIER_TABS: TierTab[] = [
-  { id: 'all', label: 'home.featured.tabs.all', sublabel: '' },
-  { id: 'workshops', label: 'home.featured.tabs.workshops', sublabel: '' },
-  { id: 'courses', label: 'home.featured.tabs.courses', sublabel: '' },
-  { id: 'paths', label: 'home.featured.tabs.paths', sublabel: '' },
+const TIER_TABS: { id: TierTabId; label: string }[] = [
+  { id: 'all', label: 'home.featured.tabs.all' },
+  { id: 'workshops', label: 'home.featured.tabs.workshops' },
+  { id: 'courses', label: 'home.featured.tabs.courses' },
+  { id: 'paths', label: 'home.featured.tabs.paths' },
 ]
 
-/**
- * جلب الدورات وورش العمل معاً بالتوازي لعرضها في برامج الصفحة الرئيسية
- */
-async function fetchAllFeaturedPrograms(): Promise<Course[]> {
-  const [coursesRes, workshopsRes] = await Promise.allSettled([
-    fetchCoursesFromApi(),
-    apiClient
-      .get('/workshops', { params: { per_page: 50 }, skipErrorToast: true })
-      .then((res) => extractCoursesList(res.data))
-      .catch(() => [] as Course[]),
-  ])
-
-  const listA = coursesRes.status === 'fulfilled' ? coursesRes.value : []
-  const listB = workshopsRes.status === 'fulfilled' ? workshopsRes.value : []
-
-  // دمج البرامج وإزالة أي تكرار عبر الـ id والـ slug
-  const map = new Map<string, Course>()
-  for (const item of [...listA, ...listB]) {
-    if (!item || !item.title) continue
-    const key = item.id != null ? `id_${item.id}` : `slug_${item.slug}`
-    if (!map.has(key)) {
-      map.set(key, item)
-    }
-  }
-  return Array.from(map.values())
+function isPathProgram(course: Course): boolean {
+  const rawCatalogType = (course as Record<string, unknown>).catalog_type as string | undefined
+  const kind = String(course.program_kind || course.program_type || rawCatalogType || '').toLowerCase()
+  return kind === 'path' || kind === 'learning_path' || course.public_section === 'learning-paths'
 }
 
-function matchTier(c: Course, tier: TierTabId): boolean {
+function matchTier(course: Course, tier: TierTabId): boolean {
   if (tier === 'all') return true
-
-  const title = (c.title || '').toLowerCase()
-  const rawCatalogType = (c as Record<string, unknown>).catalog_type as string | undefined
-  const kind = ((c.program_kind || c.program_type || rawCatalogType || '') as string).toLowerCase()
-  const hours = Number(c.training_hours || 0)
-
-  if (tier === 'workshops') {
-    return (
-      kind === 'workshop' ||
-      title.includes('ورشة') ||
-      title.includes('ندوة') ||
-      (hours > 0 && hours <= 6)
-    )
-  }
-
-  if (tier === 'paths') {
-    return (
-      Boolean(c.learning_path) ||
-      Boolean(c.is_part_of_learning_path) ||
-      kind === 'path' ||
-      title.includes('مسار') ||
-      title.includes('دبلوم') ||
-      title.includes('تأهيل') ||
-      hours >= 40
-    )
-  }
-
-  if (tier === 'courses') {
-    const isWorkshop =
-      kind === 'workshop' || title.includes('ورشة') || title.includes('ندوة') || (hours > 0 && hours <= 6)
-    const isPath =
-      Boolean(c.learning_path) ||
-      Boolean(c.is_part_of_learning_path) ||
-      kind === 'path' ||
-      title.includes('مسار') ||
-      title.includes('دبلوم') ||
-      title.includes('تأهيل') ||
-      hours >= 40
-
-    return !isWorkshop && !isPath
-  }
-
-  return true
+  if (tier === 'workshops') return sectionOfProgram(course) === 'workshops'
+  if (tier === 'paths') return isPathProgram(course)
+  return sectionOfProgram(course) === 'courses' && !isPathProgram(course)
 }
 
-// Skeleton screen matching the 3-second card anatomy
 function CardSkeleton() {
   return (
-    <div className="flex animate-pulse flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+    <div className="flex animate-pulse flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
       <div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex items-center justify-between">
           <div className="h-6 w-32 rounded-lg bg-slate-200" />
           <div className="h-6 w-16 rounded-lg bg-slate-100" />
         </div>
-        <div className="flex items-start gap-4 mb-4">
+        <div className="mb-4 flex items-start gap-4">
           <div className="aspect-video w-24 shrink-0 rounded-2xl bg-slate-200 sm:w-32" />
           <div className="flex-1 space-y-2">
             <div className="h-3 w-20 rounded bg-slate-100" />
@@ -119,69 +51,64 @@ function CardSkeleton() {
             <div className="h-3 w-1/2 rounded bg-slate-100" />
           </div>
         </div>
-        <div className="h-12 rounded-xl bg-slate-100 mb-4" />
+        <div className="mb-4 h-12 rounded-xl bg-slate-100" />
         <div className="grid grid-cols-3 gap-2 py-2">
           <div className="h-7 rounded-lg bg-slate-100" />
           <div className="h-7 rounded-lg bg-slate-100" />
           <div className="h-7 rounded-lg bg-slate-100" />
         </div>
       </div>
-      <div className="mt-4 pt-3 border-t border-slate-100">
+      <div className="mt-4 border-t border-slate-100 pt-3">
         <div className="h-11 rounded-xl bg-slate-200" />
       </div>
     </div>
   )
 }
 
-export default function FeaturedCoursesSection() {
+type Props = {
+  programs: Course[]
+  loading: boolean
+  nowMs: number
+}
+
+export default function FeaturedCoursesSection({ programs, loading, nowMs }: Props) {
   const { t } = useTranslation()
   const { dir } = useLanguage()
-  const [courses, setCourses] = useState<Course[]>([])
   const [activeTier, setActiveTier] = useState<TierTabId>('all')
-  const [loading, setLoading] = useState(true)
-  const nowMs = useScheduleNow()
 
-  useEffect(() => {
-    let active = true
-    fetchAllFeaturedPrograms()
-      .then((list) => {
-        if (!active) return
-        setCourses(list)
-      })
-      .catch(() => {
-        if (active) setCourses([])
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  // Ended and unpublished rows are removed before counting, filtering or
+  // slicing, so no tab can surface an ended program.
+  const availablePrograms = useMemo(
+    () =>
+      programs.filter(
+        (program) =>
+          Boolean(program.title) &&
+          isPublishedProgram(program) &&
+          !resolveCourseIsEnded(program, nowMs),
+      ),
+    [programs, nowMs],
+  )
 
-  // Calculate counts per tier tab
-  const counts = useMemo(() => {
-    return {
-      all: courses.length,
-      workshops: courses.filter((c) => matchTier(c, 'workshops')).length,
-      courses: courses.filter((c) => matchTier(c, 'courses')).length,
-      paths: courses.filter((c) => matchTier(c, 'paths')).length,
-    }
-  }, [courses])
+  const counts = useMemo(
+    () => ({
+      all: availablePrograms.length,
+      workshops: availablePrograms.filter((c) => matchTier(c, 'workshops')).length,
+      courses: availablePrograms.filter((c) => matchTier(c, 'courses')).length,
+      paths: availablePrograms.filter((c) => matchTier(c, 'paths')).length,
+    }),
+    [availablePrograms],
+  )
 
-  // Filter by active tier, then the shared schedule order on the whole list (live, upcoming nearest, ended latest, no date), then slice
   const displayedCourses = useMemo(() => {
-    const filtered = courses.filter((c) => matchTier(c, activeTier))
-    const sorted = sortFeaturedPrograms(filtered, nowMs)
-    return sorted.slice(0, 8)
-  }, [courses, activeTier, nowMs])
+    const filtered = availablePrograms.filter((c) => matchTier(c, activeTier))
+    return sortFeaturedPrograms(filtered, nowMs).slice(0, 6)
+  }, [availablePrograms, activeTier, nowMs])
 
   return (
     <section
       dir={dir}
       className="relative overflow-hidden border-y border-deepBlue/[0.05] bg-paper px-4 py-16 sm:px-6 lg:px-10 lg:py-24"
     >
-      {/* Decorative ambient orb */}
       <div
         aria-hidden
         className="animate-soft-float pointer-events-none absolute -right-32 -top-32 h-[26rem] w-[26rem] rounded-full bg-customBlue/10 blur-3xl"
@@ -191,7 +118,6 @@ export default function FeaturedCoursesSection() {
       </span>
 
       <div className="relative mx-auto max-w-[1540px]">
-        {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -205,7 +131,7 @@ export default function FeaturedCoursesSection() {
               {t('home.featured.title')}
             </h2>
             <p className="mt-2 text-xs font-semibold text-ink-400 sm:text-sm">
-              {t('home.featured.subtitle')}
+              {t('home.proposal.featuredSubtitle')}
             </p>
           </div>
 
@@ -215,19 +141,17 @@ export default function FeaturedCoursesSection() {
           </Link>
         </motion.div>
 
-        {/* 3-Tier Hierarchy Filter Tabs with Badges */}
         <div className="mb-8 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex items-center gap-2 min-w-max border-b border-line pb-3">
+          <div className="flex min-w-max items-center gap-2 border-b border-line pb-3">
             {TIER_TABS.map((tab) => {
               const isSelected = activeTier === tab.id
-              const count = counts[tab.id]
-
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTier(tab.id)}
-                  className={`group relative flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
+                  aria-pressed={isSelected}
+                  className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
                     isSelected
                       ? 'bg-deepBlue text-white shadow-md'
                       : 'bg-paper2 text-ink-500 hover:bg-slate-200/70 hover:text-deepBlue'
@@ -235,13 +159,11 @@ export default function FeaturedCoursesSection() {
                 >
                   <span>{t(tab.label)}</span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums transition-colors ${
-                      isSelected
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-300/60 text-ink-500 group-hover:bg-slate-300'
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-300/60 text-ink-500'
                     }`}
                   >
-                    {count}
+                    {counts[tab.id]}
                   </span>
                 </button>
               )
@@ -249,10 +171,9 @@ export default function FeaturedCoursesSection() {
           </div>
         </div>
 
-        {/* Body grid with CardSkeleton */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
               <CardSkeleton key={i} />
             ))}
           </div>
@@ -262,10 +183,10 @@ export default function FeaturedCoursesSection() {
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
-            className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6"
+            className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2"
           >
             {displayedCourses.map((course, i) => (
-              <div key={course.id}>
+              <div key={`${sectionOfProgram(course)}-${course.slug || course.id}`}>
                 <HomeCourseCard course={course} index={i} nowMs={nowMs} />
               </div>
             ))}
