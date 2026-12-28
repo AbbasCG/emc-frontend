@@ -1,38 +1,33 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import {
-  Compass,
   ArrowLeft,
+  CalendarDays,
   CheckCircle2,
-  RotateCcw,
+  Clock,
+  Compass,
   MessageCircle,
-  Zap,
+  RotateCcw,
   Sparkles,
-  BookOpen,
+  Wallet,
+  Zap,
 } from 'lucide-react'
 import type { Course } from '../../types'
-import { fetchCoursesFromApi } from '../../api/coursesApi.public'
+import type { LearningPath } from '@/api/learningPathsApi'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
-import { formatPrice } from '@/utils/course'
-import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
-import { programPublicPath } from '@/utils/programLinks'
-
-interface QuestionOption {
-  label: string
-  sub?: string
-  value: string
-}
-
-interface Question {
-  id: string
-  title: string
-  subtitle: string
-  options: QuestionOption[]
-}
+import { learningPathPublicPath, programPublicPath, sectionOfProgram } from '@/utils/programLinks'
+import {
+  isFreeProgram,
+  isPublishedProgram,
+  programDateTimeLabel,
+  programDurationLabel,
+  programPriceLabel,
+} from './UpcomingWorkshopsSection'
+import { intlLocaleFor, resolveCourseDescription, resolveCourseTitle } from '@/utils/courseLocalization'
 
 const QUESTION_DEFS = [
   { id: 'goal', options: ['ai', 'career', 'quick_workshop', 'full_track'] },
@@ -40,229 +35,270 @@ const QUESTION_DEFS = [
   { id: 'level', options: ['beginner', 'intermediate', 'advanced'] },
 ] as const
 
-export interface MatchedProgram {
-  id: string | number
+type Answers = Partial<Record<(typeof QUESTION_DEFS)[number]['id'], string>>
+
+type Recommendation = {
+  id: string
   title: string
   badge: string
-  badgeCls: string
-  duration: string
-  level: string
-  delivery: string
-  priceText: string
-  instructor?: string | null
-  description: string
+  description: string | null
+  duration: string | null
+  price: string | null
+  startDate: string | null
   href: string
-  ctaText: string
-  matchPercentage: number
-  isTrack: boolean
+  score: number
+  sortTime: number
 }
 
-/**
- * Intelligent recommendation engine: matches live courses and tracks from DB
- */
-function scorePrograms(
-  answers: Record<string, string>,
-  courses: Course[],
+function pathDurationLabel(path: LearningPath, t: TFunction): string | null {
+  if (path.duration == null || String(path.duration).trim() === '') return null
+  const value = Number(path.duration)
+  if (!Number.isFinite(value) || value <= 0) return String(path.duration).trim()
+  const unit = String(path.duration_unit || 'weeks').toLowerCase()
+  const unitKey =
+    unit === 'months' || unit === 'month'
+      ? 'home.proposal.durationUnits.months'
+      : unit === 'days' || unit === 'day'
+        ? 'home.proposal.durationUnits.days'
+        : 'home.proposal.durationUnits.weeks'
+  return t('home.proposal.durationValue', { count: value, unit: t(unitKey) })
+}
+
+function pathPriceLabel(path: LearningPath, t: TFunction, lang: string): string | null {
+  const price = path.discount_price ?? path.price
+  if (price == null) return null
+  if (price <= 0) return t('home.pathFinder.meta.free')
+  const locale = intlLocaleFor(lang)
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: Number.isInteger(price) ? 0 : 2,
+  }).format(price)
+}
+
+function searchableText(parts: (string | null | undefined)[]): string {
+  return parts.filter(Boolean).join(' ').toLowerCase()
+}
+
+function scoreText(answers: Answers, text: string): number {
+  let score = 0
+  if (answers.goal === 'ai') {
+    if (/ذكاء|بيانات|أتمتة|\bai\b|artificial|data|python|machine learning|kunstmatige/.test(text)) score += 45
+  }
+  if (answers.goal === 'career') {
+    if (/مهني|وظيف|قياد|إدارة|تسويق|career|business|management|marketing|loopbaan/.test(text)) score += 25
+  }
+  if (answers.level === 'beginner') {
+    if (/مبتدئ|أساسيات|من الصفر|beginner|fundamental|basis|starters/.test(text)) score += 25
+  } else if (answers.level === 'advanced') {
+    if (/متقدم|احتراف|advanced|professional|gevorderd/.test(text)) score += 20
+  } else if (answers.level === 'intermediate') {
+    if (/متوسط|intermediate|gemiddeld/.test(text)) score += 20
+  }
+  return score
+}
+
+function recommend(
+  answers: Answers,
+  programs: Course[],
+  learningPaths: LearningPath[],
   t: TFunction,
   lang: string,
-): MatchedProgram[] {
-  const { goal, time, level } = answers
-  const results: MatchedProgram[] = []
+  nowMs: number,
+): Recommendation | null {
+  const candidates: Recommendation[] = []
 
-  // 1. Evaluate live courses from database
-  courses.forEach((c) => {
-    // Skip ended courses
-    if (resolveCourseIsEnded(c)) return
+  for (const program of programs) {
+    if (!program.title || !isPublishedProgram(program) || resolveCourseIsEnded(program, nowMs)) continue
+    const isWorkshop = sectionOfProgram(program) === 'workshops'
+    const hours = Number(program.training_hours || 0)
+    const text = searchableText([
+      program.title,
+      program.short_description,
+      program.description,
+      program.translations?.ar?.title,
+      program.translations?.en?.title,
+      program.translations?.nl?.title,
+      program.translations?.ar?.short_description,
+      program.translations?.en?.short_description,
+      program.translations?.nl?.short_description,
+      program.level,
+      program.keywords,
+    ])
+    let score = 10 + scoreText(answers, text)
 
-    let score = 50 // Base match score
-    const title = (c.title || '').toLowerCase()
-    const desc = (c.description || c.short_description || '').toLowerCase()
-    const hours = Number(c.training_hours || 0)
-    const isFree = c.type === 'free' || Boolean(c.is_free) || Number(c.price) === 0
-    const rawKind = ((c.program_kind || c.program_type || (c as Record<string, unknown>).catalog_type || '') as string).toLowerCase()
-    const isWorkshop = rawKind === 'workshop' || title.includes('ورشة') || title.includes('ندوة') || (hours > 0 && hours <= 6)
-    const isTrack = Boolean(c.learning_path) || Boolean(c.is_part_of_learning_path) || rawKind === 'path' || title.includes('مسار') || hours >= 40
-
-    // Goal matching
-    if (goal === 'quick_workshop') {
-      if (isWorkshop) score += 35
-      if (isFree) score += 20
-    } else if (goal === 'ai') {
-      if (title.includes('ذكاء') || title.includes('ai') || desc.includes('ذكاء') || desc.includes('بيانات')) score += 35
-    } else if (goal === 'career') {
-      if (!isWorkshop || hours >= 12) score += 25
-      if (c.certificate) score += 15
-    } else if (goal === 'full_track') {
-      if (isTrack) score += 40
-      if (hours >= 20) score += 20
+    if (answers.goal === 'quick_workshop') {
+      if (isWorkshop) score += 55
+      if (isFreeProgram(program)) score += 25
+    } else if (answers.goal === 'full_track') {
+      if (program.learning_path || program.is_part_of_learning_path) score += 15
+      if (hours >= 40) score += 20
+    } else if (answers.goal === 'career') {
+      if (!isWorkshop) score += 15
+      if (program.certificate) score += 15
     }
 
-    // Time commitment matching
-    if (time === 'light') {
-      if (isWorkshop || hours <= 8) score += 25
+    if (answers.time === 'light') {
+      if (isWorkshop || (hours > 0 && hours <= 8)) score += 30
       else if (hours > 30) score -= 20
-    } else if (time === 'medium') {
-      if (hours >= 10 && hours <= 30) score += 25
-    } else if (time === 'intensive') {
-      if (hours >= 20 || isTrack) score += 30
+    } else if (answers.time === 'medium') {
+      if (hours >= 10 && hours <= 30) score += 30
+    } else if (answers.time === 'intensive') {
+      if (hours >= 20) score += 30
     }
 
-    // Level matching
-    if (level === 'beginner') {
-      if (c.level?.toLowerCase().includes('مبتدئ') || title.includes('أساسيات') || title.includes('placement') || title.includes('fundamentals')) {
-        score += 25
-      }
-    } else if (level === 'intermediate' || level === 'advanced') {
-      if (!title.includes('أساسيات') && !title.includes('placement')) {
-        score += 15
-      }
-    }
-
-    const durationText = hours > 0 ? t('home.pathFinder.meta.hours', { hours }) : (c.duration || t('home.pathFinder.meta.flexible'))
-    const priceFormatted = isFree ? t('home.pathFinder.meta.free') : formatPrice(c.price)
-
-    results.push({
-      id: `course-${c.id}`,
-      title: c.title,
-      badge: isWorkshop ? t('home.pathFinder.meta.workshopBadge') : isTrack ? t('home.pathFinder.meta.trackBadge') : t('home.pathFinder.meta.courseBadge'),
-      badgeCls: isWorkshop ? 'bg-amber-500/10 text-amber-700 border-amber-300' : isTrack ? 'bg-indigo-500/10 text-indigo-700 border-indigo-300' : 'bg-customBlue/10 text-customBlue border-customBlue/30',
-      duration: durationText,
-      level: c.level || (level === 'beginner' ? t('home.pathFinder.meta.beginner') : t('home.pathFinder.meta.allLevels')),
-      delivery: c.is_online ? t('home.pathFinder.meta.onlineDelivery') : (c.location || t('home.pathFinder.meta.onsiteDelivery')),
-      priceText: priceFormatted,
-      instructor: c.instructor?.name || c.instructor_name || null,
-      description: c.short_description || c.description || t('home.pathFinder.meta.defaultDesc'),
-      href: programPublicPath(c),
-      ctaText: isFree ? t('home.pathFinder.meta.ctaFree') : t('home.pathFinder.meta.ctaPaid'),
-      matchPercentage: Math.min(Math.max(score, 75), 98),
-      isTrack: false,
+    const start = program.schedule_starts_at || program.start_date
+    const sortTime = start ? Date.parse(start) : Number.POSITIVE_INFINITY
+    candidates.push({
+      id: `program-${sectionOfProgram(program)}-${program.slug || program.id}`,
+      title: resolveCourseTitle(program, lang).text || program.title,
+      badge: isWorkshop
+        ? t('home.pathFinder.meta.workshopBadge')
+        : t('home.pathFinder.meta.courseBadge'),
+      description: resolveCourseDescription(program, lang).text || null,
+      duration: programDurationLabel(program, t),
+      price: programPriceLabel(program, t, lang),
+      startDate: programDateTimeLabel(program, lang, nowMs),
+      href: programPublicPath(program),
+      score,
+      sortTime: Number.isFinite(sortTime) ? sortTime : Number.POSITIVE_INFINITY,
     })
-  })
+  }
 
-  // 2. Evaluate official professional tracks
-  PROFESSIONAL_TRACKS.forEach((track) => {
-    let score = 55
-    const title = track.title.toLowerCase()
-    const focus = track.focus.toLowerCase()
+  for (const path of learningPaths) {
+    if (!path.title || path.status !== 'published' || resolveCourseIsEnded(path, nowMs)) continue
+    const text = searchableText([
+      path.title,
+      path.short_description,
+      path.full_description,
+      path.level,
+      ...(path.learning_outcomes || []),
+    ])
+    let score = 15 + scoreText(answers, text)
+    if (path.is_featured) score += 5
+    if (answers.goal === 'full_track') score += 60
+    if (answers.goal === 'career') score += 35
+    if (answers.goal === 'quick_workshop') score -= 45
+    if (answers.time === 'intensive') score += 30
+    if (answers.time === 'medium') score += 15
+    if (answers.time === 'light') score -= 25
+    if (path.certificate_name) score += 10
 
-    if (goal === 'full_track') score += 40
-    if (goal === 'career') score += 30
-    if (goal === 'ai' && (title.includes('ذكاء') || focus.includes('ذكاء') || focus.includes('python'))) score += 35
-
-    if (time === 'intensive') score += 25
-    if (time === 'light') score -= 25
-
-    if (level === 'advanced' || level === 'intermediate') score += 15
-
-    results.push({
-      id: `track-${track.id}`,
-      title: lang === 'ar' ? track.title : track.titleEn || track.title,
-      badge: t('home.pathFinder.meta.proTrackBadge'),
-      badgeCls: 'bg-indigo-500/10 text-indigo-700 border-indigo-300',
-      duration: track.duration,
-      level: t('home.pathFinder.meta.interToAdv'),
-      delivery: t('home.pathFinder.meta.trackDelivery'),
-      priceText: track.price ? `${track.price} €` : t('home.pathFinder.meta.scholarship'),
-      instructor: t('home.pathFinder.meta.trackInstructor'),
-      description: track.focus,
-      href: track.landingSlug ? `/tracks/${track.landingSlug}` : '/courses',
-      ctaText: t('home.pathFinder.meta.ctaTrack'),
-      matchPercentage: Math.min(Math.max(score, 70), 99),
-      isTrack: true,
+    const start = path.schedule_starts_at || path.start_date
+    const sortTime = start ? Date.parse(start) : Number.POSITIVE_INFINITY
+    candidates.push({
+      id: `path-${path.id}`,
+      title: path.title,
+      badge: t('home.pathFinder.meta.trackBadge'),
+      description: path.short_description || path.full_description || null,
+      duration: pathDurationLabel(path, t),
+      price: pathPriceLabel(path, t, lang),
+      startDate: programDateTimeLabel(path as unknown as Course, lang, nowMs),
+      href: learningPathPublicPath(path),
+      score,
+      sortTime: Number.isFinite(sortTime) ? sortTime : Number.POSITIVE_INFINITY,
     })
-  })
+  }
 
-  // Sort descending by matchPercentage
-  return results.sort((a, b) => b.matchPercentage - a.matchPercentage)
+  return candidates.sort((a, b) => b.score - a.score || a.sortTime - b.sortTime)[0] ?? null
 }
 
-export default function HomePathFinder() {
+type Props = {
+  programs: Course[]
+  learningPaths: LearningPath[]
+  loading: boolean
+  nowMs: number
+}
+
+export default function HomePathFinder({ programs, learningPaths, loading, nowMs }: Props) {
   const { t } = useTranslation()
   const { lang, dir } = useLanguage()
   const [stepIndex, setStepIndex] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Answers>({})
   const [isCompleted, setIsCompleted] = useState(false)
-  const [courses, setCourses] = useState<Course[]>([])
 
-  useEffect(() => {
-    fetchCoursesFromApi()
-      .then((res) => setCourses(res))
-      .catch(() => setCourses([]))
-  }, [])
-
-  const questions: Question[] = useMemo(
+  const questions = useMemo(
     () =>
-      QUESTION_DEFS.map((q) => ({
-        id: q.id,
-        title: t(`home.pathFinder.questions.${q.id}.title`),
-        subtitle: t(`home.pathFinder.questions.${q.id}.subtitle`),
-        options: q.options.map((opt) => ({
-          value: opt,
-          label: t(`home.pathFinder.questions.${q.id}.options.${opt}.label`),
-          sub: t(`home.pathFinder.questions.${q.id}.options.${opt}.sub`),
+      QUESTION_DEFS.map((question) => ({
+        id: question.id,
+        title: t(`home.pathFinder.questions.${question.id}.title`),
+        subtitle: t(`home.pathFinder.questions.${question.id}.subtitle`),
+        options: question.options.map((option) => ({
+          value: option,
+          label: t(`home.pathFinder.questions.${question.id}.options.${option}.label`),
+          sub: t(`home.pathFinder.questions.${question.id}.options.${option}.sub`),
         })),
       })),
     [t],
   )
-  const currentQ = questions[stepIndex]
+  const currentQuestion = questions[stepIndex]
 
-  const handleSelect = (val: string) => {
-    const updated = { ...answers, [currentQ.id]: val }
-    setAnswers(updated)
+  const recommendation = useMemo(
+    () => (isCompleted ? recommend(answers, programs, learningPaths, t, lang, nowMs) : null),
+    [answers, isCompleted, lang, learningPaths, nowMs, programs, t],
+  )
 
-    if (stepIndex < questions.length - 1) {
-      setStepIndex((prev) => prev + 1)
-    } else {
-      setIsCompleted(true)
-    }
+  const reason = useMemo(() => {
+    if (!answers.goal || !answers.time || !answers.level) return null
+    return t('home.proposal.recommendationReason', {
+      goal: t(`home.pathFinder.questions.goal.options.${answers.goal}.label`),
+      time: t(`home.pathFinder.questions.time.options.${answers.time}.label`),
+      level: t(`home.pathFinder.questions.level.options.${answers.level}.label`),
+    })
+  }, [answers, t])
+
+  function handleSelect(value: string) {
+    setAnswers((previous) => ({ ...previous, [currentQuestion.id]: value }))
+    if (stepIndex < questions.length - 1) setStepIndex((previous) => previous + 1)
+    else setIsCompleted(true)
   }
 
-  const handleReset = () => {
+  function handleReset() {
     setAnswers({})
     setStepIndex(0)
     setIsCompleted(false)
   }
 
-  const matchedPrograms = useMemo(() => {
-    if (!isCompleted) return []
-    return scorePrograms(answers, courses, t, lang)
-  }, [isCompleted, answers, courses, t, lang])
-
-  const topMatch = matchedPrograms[0] || null
-  const alternatives = matchedPrograms.slice(1, 3)
+  const facts = recommendation
+    ? [
+        recommendation.duration
+          ? { icon: Clock, label: t('courseDetailsPage.metrics.duration'), value: recommendation.duration }
+          : null,
+        recommendation.price
+          ? { icon: Wallet, label: t('registerPage.priceLabel'), value: recommendation.price }
+          : null,
+        recommendation.startDate
+          ? { icon: CalendarDays, label: t('home.proposal.startDate'), value: recommendation.startDate }
+          : null,
+      ].filter((fact): fact is NonNullable<typeof fact> => Boolean(fact))
+    : []
 
   return (
-    <section
-      id="path-finder"
-      dir={dir}
-      className="relative overflow-hidden bg-paper py-16 sm:py-24 border-b border-slate-200/60"
-    >
+    <section id="path-finder" dir={dir} className="relative scroll-mt-24 overflow-hidden border-b border-slate-200/60 bg-paper py-16 sm:py-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-customBlue/20 bg-customBlue/5 px-4 py-1 text-xs font-bold text-customBlue mb-3">
-            <Compass size={14} className="text-customOrange" />
+        <div className="mb-10 text-center">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-customBlue/20 bg-customBlue/5 px-4 py-1 text-xs font-bold text-customBlue">
+            <Compass size={14} className="text-customOrange" aria-hidden />
             <span>{t('home.pathFinder.badge')}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-deepBlue">
-            {t('home.pathFinder.titleBefore')}<span className="text-customBlue">{t('home.pathFinder.titleHighlight')}</span>
+          <h2 className="font-display text-2xl font-black text-deepBlue sm:text-3xl lg:text-4xl">
+            {t('home.pathFinder.titleBefore')}
+            <span className="text-customBlue">{t('home.pathFinder.titleHighlight')}</span>
           </h2>
-          <p className="mt-3 text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
-            {t('home.pathFinder.subtitle')}
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-600">
+            {t('home.proposal.pathFinderSubtitle')}
           </p>
         </div>
 
-        {/* Interactive Box */}
-        <div className="rounded-3xl bg-white p-6 sm:p-10 shadow-xl border border-slate-100 relative overflow-hidden">
+        <div className="relative overflow-hidden rounded-3xl border border-slate-100 bg-white p-6 shadow-xl sm:p-10">
           {!isCompleted ? (
             <div>
-              {/* Progress Bar */}
               <div className="mb-8">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
+                <div className="mb-2 flex items-center justify-between text-xs font-bold text-slate-400">
                   <span>{t('home.pathFinder.questionProgress', { current: stepIndex + 1, total: questions.length })}</span>
                   <span>{Math.round(((stepIndex + 1) / questions.length) * 100)}%</span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                   <motion.div
                     className="h-full bg-customOrange"
                     initial={{ width: '33%' }}
@@ -272,10 +308,9 @@ export default function HomePathFinder() {
                 </div>
               </div>
 
-              {/* Question */}
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={currentQ.id}
+                  key={currentQuestion.id}
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
@@ -283,199 +318,143 @@ export default function HomePathFinder() {
                   className="space-y-6 text-start"
                 >
                   <div>
-                    <h3 className="text-lg sm:text-xl font-black text-deepBlue">
-                      {currentQ.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1">{currentQ.subtitle}</p>
+                    <h3 className="text-lg font-black text-deepBlue sm:text-xl">{currentQuestion.title}</h3>
+                    <p className="mt-1 text-xs text-slate-500">{currentQuestion.subtitle}</p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3">
-                    {currentQ.options.map((opt) => (
+                    {currentQuestion.options.map((option) => (
                       <button
-                        key={opt.value}
+                        key={option.value}
                         type="button"
-                        onClick={() => handleSelect(opt.value)}
-                        className="group flex items-center justify-between p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/60 text-start transition-all duration-200 hover:border-customBlue hover:bg-white hover:shadow-md hover:ring-2 hover:ring-customBlue/15"
+                        onClick={() => handleSelect(option.value)}
+                        className="group flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/60 p-4 text-start transition-all duration-200 hover:border-customBlue hover:bg-white hover:shadow-md hover:ring-2 hover:ring-customBlue/15 sm:p-5"
                       >
-                        <div className="min-w-0 flex-1">
-                          <span className="block text-sm sm:text-base font-bold text-deepBlue group-hover:text-customBlue transition">
-                            {opt.label}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-deepBlue transition group-hover:text-customBlue sm:text-base">
+                            {option.label}
                           </span>
-                          {opt.sub && (
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {opt.sub}
-                            </span>
-                          )}
-                        </div>
-                        <div className="ms-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-400 group-hover:border-customBlue group-hover:bg-customBlue group-hover:text-white transition">
-                          <ArrowLeft size={16} />
-                        </div>
+                          {option.sub && <span className="mt-1 block text-xs text-slate-500">{option.sub}</span>}
+                        </span>
+                        <span className="ms-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition group-hover:border-customBlue group-hover:bg-customBlue group-hover:text-white">
+                          <ArrowLeft size={16} aria-hidden />
+                        </span>
                       </button>
                     ))}
                   </div>
 
                   {stepIndex > 0 && (
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setStepIndex((prev) => Math.max(prev - 1, 0))}
-                        className="text-xs font-bold text-slate-400 hover:text-slate-600 transition"
-                      >
-                        {t('home.pathFinder.prevQuestion')}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStepIndex((previous) => Math.max(previous - 1, 0))}
+                      className="text-xs font-bold text-slate-400 transition hover:text-slate-600"
+                    >
+                      {t('home.pathFinder.prevQuestion')}
+                    </button>
                   )}
                 </motion.div>
               </AnimatePresence>
             </div>
           ) : (
-            /* Result Screen */
-            topMatch && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.35 }}
-                className="text-start"
-              >
-                <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 size={14} />
-                    <span>{t('home.pathFinder.resultBanner')}</span>
-                  </div>
+            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35 }} className="text-start">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
+                  <CheckCircle2 size={14} aria-hidden />
+                  {t('home.proposal.recommendationBanner')}
+                </span>
+                <button type="button" onClick={handleReset} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 transition hover:text-deepBlue">
+                  <RotateCcw size={13} aria-hidden />
+                  {t('home.pathFinder.reset')}
+                </button>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-deepBlue transition"
-                  >
-                    <RotateCcw size={13} />
-                    <span>{t('home.pathFinder.reset')}</span>
-                  </button>
+              {loading ? (
+                <div className="animate-pulse rounded-2xl border border-slate-200 bg-slate-50 p-8" aria-busy="true">
+                  <div className="h-6 w-2/3 rounded bg-slate-200" />
+                  <div className="mt-4 h-4 w-1/2 rounded bg-slate-100" />
+                  <p className="mt-6 text-sm font-bold text-slate-500">{t('home.proposal.recommendationLoading')}</p>
                 </div>
+              ) : recommendation ? (
+                <article className="rounded-2xl border-2 border-customBlue/30 bg-gradient-to-br from-white via-sky-50/25 to-orange-50/20 p-6 shadow-sm sm:p-8">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-customBlue/10 px-3 py-1 text-xs font-black text-customBlue">
+                    <Sparkles size={13} aria-hidden />
+                    {recommendation.badge}
+                  </span>
 
-                {/* Primary Top Recommendation Card */}
-                <div className="rounded-2xl border-2 border-customBlue/30 bg-gradient-to-br from-white via-sky-50/25 to-orange-50/20 p-6 sm:p-8 shadow-sm">
-                  {/* Top Badges Bar */}
-                  <div className="flex flex-wrap items-center gap-2 mb-4">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-black text-white shadow-sm">
-                      <Sparkles size={12} />
-                      <span>{t('home.pathFinder.matchBadge', { pct: topMatch.matchPercentage })}</span>
-                    </span>
-
-                    <span className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${topMatch.badgeCls}`}>
-                      {topMatch.badge}
-                    </span>
-
-                    <span className="rounded-lg bg-deepBlue/5 px-2.5 py-1 text-xs font-bold text-deepBlue">
-                      ⏱ {topMatch.duration}
-                    </span>
-
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
-                      🎯 {topMatch.level}
-                    </span>
-
-                    <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800">
-                      🌐 {topMatch.delivery}
-                    </span>
-
-                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-200">
-                      💰 {topMatch.priceText}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="text-xl sm:text-2xl font-black text-deepBlue leading-snug mb-2">
-                    {topMatch.title}
+                  <h3 className="mt-4 font-display text-xl font-black leading-snug text-deepBlue sm:text-2xl">
+                    {recommendation.title}
                   </h3>
-
-                  {topMatch.instructor && (
-                    <p className="text-xs font-bold text-customBlue mb-3">
-                      {t('home.pathFinder.presentedBy', { name: topMatch.instructor })}
+                  {recommendation.description && (
+                    <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">
+                      {recommendation.description}
                     </p>
                   )}
 
-                  {/* Description */}
-                  <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                    {topMatch.description}
-                  </p>
+                  {reason && (
+                    <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                      <p className="text-xs font-black text-emerald-800">{t('home.proposal.reasonLabel')}</p>
+                      <p className="mt-1 text-sm font-semibold leading-7 text-emerald-900">{reason}</p>
+                    </div>
+                  )}
 
-                  {/* Action CTAs */}
-                  <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200/60">
+                  {facts.length > 0 && (
+                    <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+                      {facts.map((fact) => {
+                        const Icon = fact.icon
+                        return (
+                          <div key={fact.label} className="rounded-2xl bg-white px-4 py-3 ring-1 ring-slate-200/80">
+                            <dt className="flex items-center gap-1.5 text-[11px] font-black text-slate-400">
+                              <Icon size={14} className="text-customBlue" aria-hidden />
+                              {fact.label}
+                            </dt>
+                            <dd className="mt-1 text-sm font-black text-deepBlue">{fact.value}</dd>
+                          </div>
+                        )
+                      })}
+                    </dl>
+                  )}
+
+                  <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-200/60 pt-5">
                     <Link
-                      to={topMatch.href}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-customOrange/25 hover:bg-customOrange/90 transition transform hover:-translate-y-0.5"
+                      to={recommendation.href}
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-customOrange/25 transition hover:bg-customOrange/90"
                     >
-                      <Zap size={16} />
-                      <span>{topMatch.ctaText}</span>
-                      <ArrowLeft size={16} />
+                      <Zap size={16} aria-hidden />
+                      {t('home.proposal.bookRecommendation')}
+                      <ArrowLeft size={16} aria-hidden />
                     </Link>
-
                     <a
                       href={`https://wa.me/3197010204555?text=${encodeURIComponent(
-                        t('home.pathFinder.whatsappMessage', { title: topMatch.title }),
+                        t('home.pathFinder.whatsappMessage', { title: recommendation.title }),
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
                     >
-                      <MessageCircle size={16} className="text-emerald-600" />
-                      <span>{t('home.pathFinder.whatsappCta')}</span>
+                      <MessageCircle size={16} className="text-emerald-600" aria-hidden />
+                      {t('learningPathsPage.advisorCta')}
                     </a>
                   </div>
-                </div>
-
-                {/* Alternative Programs Options */}
-                {alternatives.length > 0 && (
-                  <div className="mt-8 pt-6 border-t border-slate-100">
-                    <h4 className="text-sm font-black text-deepBlue mb-4 flex items-center gap-2">
-                      <BookOpen size={16} className="text-customBlue" />
-                      <span>{t('home.pathFinder.alternativesTitle')}</span>
-                    </h4>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      {alternatives.map((alt) => (
-                        <div
-                          key={alt.id}
-                          className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:bg-white hover:shadow-md hover:border-customBlue/40"
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-2 mb-2">
-                              <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${alt.badgeCls}`}>
-                                {alt.badge}
-                              </span>
-                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                                {t('home.pathFinder.altMatchBadge', { pct: alt.matchPercentage })}
-                              </span>
-                            </div>
-
-                            <h5 className="text-xs sm:text-sm font-black text-deepBlue line-clamp-2 mb-1.5">
-                              {alt.title}
-                            </h5>
-
-                            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                              {alt.description}
-                            </p>
-                          </div>
-
-                          <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
-                            <span className="font-bold text-slate-500 text-[11px]">
-                              {alt.duration}
-                            </span>
-                            <Link
-                              to={alt.href}
-                              className="font-bold text-customBlue hover:text-deepBlue inline-flex items-center gap-1 text-[11px]"
-                            >
-                              <span>{t('home.pathFinder.viewDetails')}</span>
-                              <ArrowLeft size={12} />
-                            </Link>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                </article>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center">
+                  <h3 className="font-display text-xl font-black text-deepBlue">
+                    {t('home.proposal.noRecommendationTitle')}
+                  </h3>
+                  <p className="mx-auto mt-2 max-w-lg text-sm font-semibold leading-7 text-slate-500">
+                    {t('home.proposal.noRecommendationSubtitle')}
+                  </p>
+                  <div className="mt-6 flex flex-wrap justify-center gap-3">
+                    <Link to="/workshops" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-customOrange px-5 py-3 text-sm font-black text-white">
+                      {t('home.proposal.viewAllWorkshops')}
+                    </Link>
+                    <Link to="/contact" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-deepBlue">
+                      {t('learningPathsPage.advisorCta')}
+                    </Link>
                   </div>
-                )}
-              </motion.div>
-            )
+                </div>
+              )}
+            </motion.div>
           )}
         </div>
       </div>
