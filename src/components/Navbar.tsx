@@ -9,6 +9,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Presentation,
   Search,
   User,
   X,
@@ -32,6 +33,46 @@ import CommandPalette from '@/components/ai/CommandPalette'
  */
 const NAV_ITEMS = [{ href: '/', labelKey: 'nav.home', end: true }] as const
 
+/**
+ * «انضم إلينا» — the seven join paths, always complete on desktop and mobile.
+ * «قدّم كمتطوع» is its own apply item, distinct from browsing the open
+ * opportunities. Badges say what the tap does: browse / apply / join.
+ * Labels reuse the site-index catalog keys; only the volunteer-apply label
+ * and the badges are new keys (nav.joinApplyVolunteer, nav.joinBadges.*).
+ */
+const JOIN_ITEMS = [
+  { href: '/volunteer-opportunities', labelKey: 'nav.siteIndex.join.links.volunteerOpportunities.label', badge: 'browse' },
+  { href: '/volunteer/apply', labelKey: 'nav.joinApplyVolunteer', badge: 'apply' },
+  { href: '/ambassador', labelKey: 'nav.siteIndex.join.links.ambassador.label', badge: 'join' },
+  { href: '/consultants', labelKey: 'nav.siteIndex.join.links.consultants.label', badge: 'apply' },
+  { href: '/join-trainer', labelKey: 'nav.siteIndex.join.links.joinTrainer.label', badge: 'apply' },
+  { href: '/partnerships', labelKey: 'nav.siteIndex.join.links.partnerships.label', badge: 'join' },
+  { href: '/submit-workshop', labelKey: 'nav.siteIndex.join.links.submitWorkshop.label', badge: 'apply' },
+] as const
+
+/** Existing join destinations that are not part of the seven — kept reachable, secondary. */
+const JOIN_EXTRA_ITEMS = [
+  { href: '/join-expert', labelKey: 'nav.siteIndex.join.links.joinExpert.label' },
+  { href: '/business', labelKey: 'nav.siteIndex.join.links.business.label' },
+] as const
+
+const JOIN_BADGE_CLASS: Record<(typeof JOIN_ITEMS)[number]['badge'], string> = {
+  browse: 'bg-customBlue/[0.08] text-customBlue ring-customBlue/20',
+  apply: 'bg-customOrange/[0.12] text-ember ring-customOrange/25',
+  join: 'bg-sky/[0.12] text-ocean ring-sky/25',
+}
+
+function JoinBadge({ badge }: { badge: (typeof JOIN_ITEMS)[number]['badge'] }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ring-1 ${JOIN_BADGE_CLASS[badge]}`}
+    >
+      {t(`nav.joinBadges.${badge}`)}
+    </span>
+  )
+}
+
 /* §1: no shadows on public surfaces — depth is carried by 1px hairlines (border/ring). */
 const navLinkBase =
   'relative inline-flex min-h-[2.625rem] items-center px-1 py-2 text-[13.5px] font-bold tracking-tight text-ink-500 transition-colors duration-200 ease-emc-out hover:text-customBlue'
@@ -49,10 +90,10 @@ const navLinkDarkIdle = 'text-white/70 hover:text-white'
  * into the sea family.
  */
 const startJourneyBase =
-  'group/start inline-flex items-center justify-center gap-2 rounded-2xl bg-customOrange px-5 font-bold tracking-tight text-white transition-colors duration-200 ease-emc-out hover:bg-ember'
-const startJourneyClass = `${startJourneyBase} h-11 shrink-0 text-[13px]`
+  'group/start inline-flex items-center justify-center gap-2 rounded-2xl bg-customOrange font-bold tracking-tight text-white transition-colors duration-200 ease-emc-out hover:bg-ember'
+const startJourneyClass = `${startJourneyBase} h-11 shrink-0 px-4 text-[13px] xl:px-5`
 /** §1 mobile-first at 380px: the single primary action is a full-width button. */
-const startJourneyMobileClass = `${startJourneyBase} h-12 w-full text-sm`
+const startJourneyMobileClass = `${startJourneyBase} h-12 w-full px-5 text-sm`
 
 /** Lightweight secondary actions — the primary decision stays the orange CTA. */
 const loginBtnClass =
@@ -82,6 +123,7 @@ function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
   const [indexOpen, setIndexOpen] = useState(false)
+  const [joinOpen, setJoinOpen] = useState(false)
   const [openSection, setOpenSection] = useState(0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -113,6 +155,7 @@ function Navbar() {
     setUserMenuOpen(false)
     setLangMenuOpen(false)
     setIndexOpen(false)
+    setJoinOpen(false)
     setMobileOpen(false)
   }
 
@@ -122,6 +165,7 @@ function Navbar() {
         setUserMenuOpen(false)
         setLangMenuOpen(false)
         setIndexOpen(false)
+        setJoinOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -138,6 +182,7 @@ function Navbar() {
         setUserMenuOpen(false)
         setLangMenuOpen(false)
         setIndexOpen(false)
+        setJoinOpen(false)
         setMobileOpen(false)
       }
     }
@@ -171,7 +216,7 @@ function Navbar() {
             overDark ? 'hover:bg-white/10 hover:ring-white/20' : 'hover:bg-paper hover:ring-customBlue/20',
           ].join(' ')}
         >
-          <img src={overDark ? '/brand/logos/logo_full_white.png' : '/brand/logos/logo_full_color.png'} alt={t('brand.logoAlt')} className="h-10 w-auto sm:h-12 lg:h-[3.25rem]" width={180} height={52} loading="eager" fetchPriority="high" />
+          <img src={overDark ? '/brand/logos/logo_full_white.png' : '/brand/logos/logo_full_color.png'} alt={t('brand.logoAlt')} className="h-8 w-auto sm:h-12 lg:h-[3.25rem]" width={180} height={52} loading="eager" fetchPriority="high" />
         </Link>
 
         <nav
@@ -180,7 +225,7 @@ function Navbar() {
         >
           <div
             className={[
-              'pointer-events-auto flex items-center justify-center gap-6',
+              'pointer-events-auto flex items-center justify-center gap-4 xl:gap-6',
             ].join(' ')}
           >
             {NAV_ITEMS.map((item) => (
@@ -201,19 +246,26 @@ function Navbar() {
             {/* The four main sections sit on the bar; each opens the index panel
                 already showing its own pages. */}
             {SITE_INDEX.map((group, i) => {
-              const isOpen = indexOpen && openSection === i
+              const isJoinGroup = group.titleKey === 'nav.siteIndex.join.title'
+              const isOpen = isJoinGroup ? joinOpen : indexOpen && openSection === i
               return (
                 <button
                   key={t(group.titleKey, group.title)}
                   type="button"
                   onClick={() => {
-                    setOpenSection(i)
-                    setIndexOpen(!(indexOpen && openSection === i))
+                    if (isJoinGroup) {
+                      setJoinOpen((v) => !v)
+                      setIndexOpen(false)
+                    } else {
+                      setOpenSection(i)
+                      setIndexOpen(!(indexOpen && openSection === i))
+                      setJoinOpen(false)
+                    }
                     setUserMenuOpen(false)
                     setLangMenuOpen(false)
                   }}
                   onMouseEnter={() => {
-                    if (indexOpen) setOpenSection(i)
+                    if (indexOpen && !isJoinGroup) setOpenSection(i)
                   }}
                   aria-expanded={isOpen}
                   aria-haspopup="menu"
@@ -240,9 +292,10 @@ function Navbar() {
             })}
           </div>
 
-          {/* The one primary decision on every public screen. */}
-          <Link to="/learn" className={startJourneyClass}>
-            <span className="whitespace-nowrap">{t('nav.startJourney')}</span>
+          {/* The one primary decision on every public screen: the free workshop. */}
+          <Link to="/workshops" className={startJourneyClass}>
+            <Presentation size={15} className="shrink-0 opacity-95" aria-hidden />
+            <span className="whitespace-nowrap">{t('nav.freeWorkshop')}</span>
             <ArrowLeftIcon size={14} className="shrink-0 opacity-90" />
           </Link>
         </nav>
@@ -259,10 +312,10 @@ function Navbar() {
             aria-label={t('nav.aria.quickSearch')}
           >
             <Search size={15} className={overDark ? 'shrink-0 text-ice' : 'text-customBlue shrink-0'} />
-            <span className="whitespace-nowrap">{t('nav.quickSearch')}</span>
+            <span className="hidden whitespace-nowrap xl:inline">{t('nav.quickSearch')}</span>
             <kbd
               className={[
-                'rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold',
+                'hidden rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold xl:inline',
                 overDark ? 'border-white/20 bg-white/10 text-white/70' : 'border-line bg-paper2 text-ink-400',
               ].join(' ')}
             >
@@ -430,7 +483,17 @@ function Navbar() {
           </div>}
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden">
+          {/* The free workshop stays visible on the mobile bar itself, not only in the drawer. */}
+          <Link
+            to="/workshops"
+            aria-label={t('nav.freeWorkshop')}
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-customOrange px-3 text-[12.5px] font-black text-white transition-colors hover:bg-ember"
+          >
+            <Presentation size={15} className="shrink-0" aria-hidden />
+            <span className="whitespace-nowrap">{t('nav.freeWorkshopShort')}</span>
+          </Link>
+
           {/* Visible language switcher directly on the mobile top bar */}
           {LANGS.length > 1 && (
             <button
@@ -442,14 +505,14 @@ function Navbar() {
               }}
               aria-label={t('nav.aria.changeLanguage')}
               className={[
-                'flex h-11 items-center gap-1 rounded-xl border px-2.5 text-xs font-black uppercase transition-colors',
+                'flex h-11 w-11 items-center justify-center gap-1 rounded-xl border text-xs font-black uppercase transition-colors sm:w-auto sm:px-2.5',
                 overDark
                   ? utilityDarkChip
                   : 'border-line bg-white/80 text-deepBlue backdrop-blur-md hover:border-customBlue/30 hover:text-customBlue',
               ].join(' ')}
             >
               <Globe size={15} strokeWidth={2} className={overDark ? 'shrink-0 text-ice' : 'shrink-0 text-customBlue'} aria-hidden />
-              <span className="font-latin">{currentLang.code}</span>
+              <span className="hidden font-latin sm:inline">{currentLang.code}</span>
             </button>
           )}
 
@@ -457,31 +520,18 @@ function Navbar() {
           {!isLoading && !isAuthenticated && (
             <Link
               to="/login"
+              aria-label={t('nav.auth.login')}
               className={[
-                'flex h-11 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-bold transition-colors',
+                'flex h-11 w-11 items-center justify-center gap-1.5 rounded-xl border text-[13px] font-bold transition-colors sm:w-auto sm:px-3',
                 overDark
                   ? utilityDarkChip
                   : 'border-line bg-white/70 text-customBlue backdrop-blur-md hover:border-customBlue/25 hover:bg-customBlue/[0.08]',
               ].join(' ')}
             >
               <LogIn strokeWidth={2} size={15} aria-hidden />
-              <span className="whitespace-nowrap">{t('nav.auth.login')}</span>
+              <span className="hidden whitespace-nowrap sm:inline">{t('nav.auth.login')}</span>
             </Link>
           )}
-
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-label={t('nav.quickSearch')}
-            className={[
-              'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors',
-              overDark
-                ? utilityDarkChip
-                : 'border-line bg-white/70 text-customBlue backdrop-blur-md hover:border-customBlue/25 hover:bg-customBlue/[0.08]',
-            ].join(' ')}
-          >
-            <Search size={20} />
-          </button>
 
           <button
             type="button"
@@ -498,6 +548,50 @@ function Navbar() {
           </button>
         </div>
       </div>
+
+      {/* «انضم إلينا» desktop: one compact dropdown with the seven join paths and
+          their browse/apply/join badges — never a mega-menu. */}
+      <AnimatePresence>
+        {joinOpen && (
+          <motion.div
+            variants={dropdownMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            role="menu"
+            aria-label={t('nav.siteIndex.join.title')}
+            className="absolute inset-x-0 top-full z-50 hidden justify-center px-4 lg:flex"
+          >
+            <div className="mt-2 w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150">
+              {JOIN_ITEMS.map((item) => (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  role="menuitem"
+                  onClick={() => setJoinOpen(false)}
+                  className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-deepBlue transition-colors duration-200 ease-emc-out hover:bg-customBlue/[0.06] hover:text-customBlue"
+                >
+                  <span>{t(item.labelKey)}</span>
+                  <JoinBadge badge={item.badge} />
+                </Link>
+              ))}
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-3.5 py-2.5">
+                {JOIN_EXTRA_ITEMS.map((item) => (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    role="menuitem"
+                    onClick={() => setJoinOpen(false)}
+                    className="text-xs font-bold text-ink-400 transition-colors hover:text-customBlue"
+                  >
+                    {t(item.labelKey)}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Desktop site index the destinations the old mega-menus carried, in one
           editorial sheet instead of four dropdowns. */}
@@ -542,15 +636,29 @@ function Navbar() {
                 </NavLink>
               ))}
 
-              {/* §1 mobile-first: the primary action is full width. */}
+              {/* §1 mobile-first: the primary action — the free workshop — is full width. */}
               <Link
-                to="/learn"
+                to="/workshops"
                 onClick={() => setMobileOpen(false)}
                 className={startJourneyMobileClass}
               >
-                <span className="whitespace-nowrap">{t('nav.startJourney')}</span>
+                <Presentation size={16} className="shrink-0 opacity-95" aria-hidden />
+                <span className="whitespace-nowrap">{t('nav.freeWorkshop')}</span>
                 <ArrowLeftIcon size={15} className="shrink-0 opacity-90" />
               </Link>
+
+              {/* Quick search lives in the drawer on phones (the bar carries the workshop pill). */}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false)
+                  setSearchOpen(true)
+                }}
+                className="flex w-full items-center gap-2 rounded-2xl border border-line bg-paper px-4 py-3.5 text-sm font-bold text-deepBlue transition-colors hover:text-customBlue"
+              >
+                <Search size={16} className="shrink-0 text-customBlue" aria-hidden />
+                {t('nav.quickSearch')}
+              </button>
 
               {/* Site index on mobile the same destinations as the desktop sheet,
                   so a phone visitor never loses a page the old drawer reached. */}
@@ -559,16 +667,44 @@ function Navbar() {
                   <p className="px-4 pb-1 text-[11px] font-black tracking-[0.14em] text-ocean">
                     {t(group.titleKey, group.title)}
                   </p>
-                  {group.links.map((link) => (
-                    <Link
-                      key={link.href}
-                      to={link.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block border-b border-line px-4 py-3 text-sm font-bold text-ink-700 last:border-b-0 hover:bg-paper"
-                    >
-                      {t(link.labelKey, link.label)}
-                    </Link>
-                  ))}
+                  {group.titleKey === 'nav.siteIndex.join.title' ? (
+                    <>
+                      {JOIN_ITEMS.map((item) => (
+                        <Link
+                          key={item.href}
+                          to={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 text-sm font-bold text-ink-700 hover:bg-paper"
+                        >
+                          <span>{t(item.labelKey)}</span>
+                          <JoinBadge badge={item.badge} />
+                        </Link>
+                      ))}
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-2.5">
+                        {JOIN_EXTRA_ITEMS.map((item) => (
+                          <Link
+                            key={item.href}
+                            to={item.href}
+                            onClick={() => setMobileOpen(false)}
+                            className="text-xs font-bold text-ink-400 transition-colors hover:text-customBlue"
+                          >
+                            {t(item.labelKey)}
+                          </Link>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    group.links.map((link) => (
+                      <Link
+                        key={link.href}
+                        to={link.href}
+                        onClick={() => setMobileOpen(false)}
+                        className="block border-b border-line px-4 py-3 text-sm font-bold text-ink-700 last:border-b-0 hover:bg-paper"
+                      >
+                        {t(link.labelKey, link.label)}
+                      </Link>
+                    ))
+                  )}
                 </div>
               ))}
 

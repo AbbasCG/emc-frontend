@@ -1,15 +1,20 @@
 import { Outlet } from 'react-router'
 import { motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import Footer from './Footer'
 import Navbar from './Navbar'
 import QuickJoinModal from './enrollment/QuickJoinModal'
 import MobileBottomNav from './navigation/MobileBottomNav'
+import { useLanguage } from '@/i18n/useLanguage'
 
 export default function Layout() {
+  const { t } = useTranslation()
+  // Direction follows the chosen language (ar = rtl, en/nl = ltr) — never forced RTL.
+  const { dir } = useLanguage()
   return (
     <motion.div
       className="relative min-h-screen overflow-x-hidden bg-white font-sans text-deepBlue antialiased pb-16 sm:pb-0"
-      dir="rtl"
+      dir={dir}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}
@@ -39,7 +44,7 @@ export default function Layout() {
         href="#main-content"
         className="sr-only sr-only-focusable emc-focus-ring rounded-lg bg-deepBlue px-4 py-2 text-sm font-black text-white ring-2 ring-customOrange"
       >
-        تخطي إلى المحتوى الرئيسي
+        {t('layout.skipToContent')}
       </a>
       <Navbar />
       <main id="main-content" tabIndex={-1} className="relative outline-none">

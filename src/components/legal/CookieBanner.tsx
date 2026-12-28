@@ -40,11 +40,12 @@ export default function CookieBanner() {
       initial={{ y: 48, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-      className="fixed inset-x-0 bottom-0 z-[190] px-4 pb-4 sm:px-6 lg:px-10"
+      id="emc-cookie-banner"
+      className="fixed inset-x-0 bottom-0 z-[190] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] sm:px-6 lg:px-10"
     >
       <div className="mx-auto max-w-[1540px] overflow-hidden rounded-2xl border border-white/15 bg-navy text-white">
         <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-          <div className="flex min-w-0 items-start gap-4 text-right">
+          <div className="flex min-w-0 items-start gap-4 text-start">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-ice ring-1 ring-white/20">
               <Cookie className="h-6 w-6" aria-hidden />
             </span>
