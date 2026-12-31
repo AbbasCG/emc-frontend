@@ -129,7 +129,7 @@ export default function Home() {
 
       {/* 4. Six selected, non-ended programs with filters */}
       <Suspense fallback={<SectionFallback />}>
-        <FeaturedCoursesSection programs={programs} loading={loading} nowMs={nowMs} />
+        <FeaturedCoursesSection programs={programs} learningPaths={learningPaths} loading={loading} nowMs={nowMs} />
       </Suspense>
 
       {/* 5. Learning journey: workshop → course → track → certificate */}

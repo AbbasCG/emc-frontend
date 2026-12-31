@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import type { LearningPath } from '@/api/learningPathsApi'
 import { formatEuroInteger } from '@/utils/currency'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
 import TrackMonthTimeline from '@/components/tracks/TrackMonthTimeline'
 import ProgramScheduleLine from '@/components/public/course-detail/ProgramScheduleLine'
@@ -249,7 +250,7 @@ export default function LearningPathDetailView({
   const nowMs = useScheduleNow()
 
   // ── Derived display values ──────────────────────────────────────────────────
-  const effectivePrice = path.discount_price ?? path.price
+  const effectivePrice = learningPathEffectivePrice(path)
   const durationLabel = durationHeadline(path)
   const weeklyLoad = weeklyLoadLabel(path)
   // §6.2 — «المدة بالأشهر + الحمل الأسبوعي» in bold display type. When the weekly
@@ -289,7 +290,7 @@ export default function LearningPathDetailView({
   // §11 — the price never stands bare: the struck reference value is one of the
   // sanctioned contexts (never a «خصم %» headline).
   const struckOriginal =
-    path.discount_price != null && path.price != null && path.price > path.discount_price ?
+    effectivePrice != null && path.price != null && effectivePrice < path.price ?
       formatEuroInteger(path.price, 'ar')
     : null
   // §1.3 — «تسجيل مفتوح» replaces any date, and seats are the only urgency.

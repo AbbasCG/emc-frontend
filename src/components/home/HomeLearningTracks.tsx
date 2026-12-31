@@ -10,6 +10,7 @@ import type { Course } from '../../types'
 import { PROFESSIONAL_TRACKS } from '@/data/officialTracks'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { learningPathPublicPath } from '@/utils/programLinks'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import { resolveProgramSchedule } from '@/utils/programSchedule'
 import { programDateTimeLabel } from '@/utils/homePrograms'
 import { intlLocaleFor } from '@/utils/courseLocalization'
@@ -59,7 +60,7 @@ function apiCapstone(path: LearningPath): string | null {
 
 function apiTrackCard(path: LearningPath, t: TFunction, lang: string, nowMs: number): TrackCard {
   const schedule = resolveProgramSchedule(path, nowMs)
-  const price = path.discount_price ?? path.price
+  const price = learningPathEffectivePrice(path)
   return {
     id: `api-${path.id}`,
     title: path.title,
@@ -234,7 +235,7 @@ export default function HomeLearningTracks({ learningPaths, loading, nowMs }: Pr
                     className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-deepBlue px-5 py-3 text-sm font-black text-white transition hover:bg-customBlue"
                   >
                     {t('home.tracksSection.explore')}
-                    <ArrowLeftIcon size={15} />
+                    <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
                   </Link>
                 </motion.article>
               )
@@ -248,7 +249,7 @@ export default function HomeLearningTracks({ learningPaths, loading, nowMs }: Pr
             className="inline-flex min-h-12 items-center gap-2.5 rounded-2xl border border-deepBlue/20 bg-white px-8 py-4 text-sm font-black text-deepBlue shadow-sm transition hover:border-customOrange hover:text-customOrange hover:shadow-md"
           >
             <span>{t('home.proposal.viewAllTracks')}</span>
-            <ArrowLeftIcon size={16} />
+            <ArrowLeftIcon size={16} className={dir === 'ltr' ? 'rotate-180' : undefined} />
           </Link>
         </div>
       </div>

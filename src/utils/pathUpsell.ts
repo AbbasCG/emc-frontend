@@ -15,6 +15,7 @@ import {
   type LearningPath,
   type LearningPathCourse,
 } from '@/api/learningPathsApi'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 
 export type PathUpsellMatch = {
   path: LearningPath
@@ -25,7 +26,7 @@ export type PathUpsellMatch = {
 export type PathSavings = {
   /** Sum of the individual course prices (each course's effective price: discount over base). */
   coursesTotal: number
-  /** The path's effective price (discount_price ?? price). */
+  /** The path's effective price (learningPathEffectivePrice). */
   pathPrice: number
   /** Whole percent saved — always ≥ 1 when returned. */
   savingsPercent: number
@@ -81,7 +82,7 @@ export function computePathSavings(path: LearningPath): PathSavings | null {
     if (price == null) return null
     coursesTotal += price
   }
-  const pathPrice = path.discount_price ?? path.price
+  const pathPrice = learningPathEffectivePrice(path)
   if (typeof pathPrice !== 'number' || !Number.isFinite(pathPrice) || pathPrice < 0) return null
   if (coursesTotal <= 0 || pathPrice >= coursesTotal) return null
   const savingsPercent = Math.round(((coursesTotal - pathPrice) / coursesTotal) * 100)

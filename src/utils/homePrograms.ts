@@ -1,7 +1,9 @@
 import type { TFunction } from 'i18next'
 import type { Course } from '../types'
+import type { LearningPath } from '@/api/learningPathsApi'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { sectionOfProgram } from '@/utils/programLinks'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import {
   formatProgramScheduleDate,
   formatProgramScheduleTime,
@@ -76,3 +78,35 @@ export function programDurationLabel(program: Course, t: TFunction): string | nu
   return null
 }
 
+export function learningPathDurationLabel(path: LearningPath, t: TFunction): string | null {
+  if (path.duration == null || String(path.duration).trim() === '') return null
+  const value = Number(path.duration)
+  if (!Number.isFinite(value) || value <= 0) return String(path.duration).trim()
+  const unit = String(path.duration_unit || 'weeks').toLowerCase()
+  const unitKey =
+    unit === 'months' || unit === 'month'
+      ? 'home.proposal.durationUnits.months'
+      : unit === 'days' || unit === 'day'
+        ? 'home.proposal.durationUnits.days'
+        : 'home.proposal.durationUnits.weeks'
+  return t('home.proposal.durationValue', { count: value, unit: t(unitKey) })
+}
+
+/**
+ * A learning path (GET /learning-paths) as a homepage program row. Paths are not part of GET /courses or /workshops, so the
+ * programs section would otherwise never have one. Schedule, status, level and translations keep their names; only the fields
+ * the card reads under another name are mapped, and nothing the path does not carry is filled in.
+ */
+export function learningPathAsProgram(path: LearningPath, t: TFunction): Course {
+  const price = learningPathEffectivePrice(path)
+  return {
+    ...path,
+    public_section: 'learning-paths',
+    program_kind: 'path',
+    type: price != null && price > 0 ? 'paid' : 'free',
+    price: price ?? 0,
+    description: path.full_description,
+    image_url: path.featured_image,
+    duration: learningPathDurationLabel(path, t),
+  } as unknown as Course
+}

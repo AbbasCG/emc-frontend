@@ -28,6 +28,7 @@ import { fetchCoursesFromApi } from '@/api/coursesApi.public'
 import { useFetch } from '@/hooks/useFetch'
 import { UPGRADE_COUPON_NOTE } from '@/data/webSpec'
 import { publicProgramPath, sameSlug, programPublicPath, sectionOfProgram, learningPathPublicPath } from '@/utils/programLinks'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import {
   enteredOnProgramPage,
   rememberRegistrationSourceFromVisit,
@@ -217,9 +218,9 @@ export default function CourseDetails() {
           kind: 'path',
           slug: path.slug,
           title: path.title,
-          isFree: (path.discount_price ?? path.price ?? 0) === 0,
+          isFree: (learningPathEffectivePrice(path) ?? 0) === 0,
           id: path.id,
-          price: path.discount_price ?? path.price ?? undefined,
+          price: learningPathEffectivePrice(path) ?? undefined,
         })
         return
       }

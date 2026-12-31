@@ -20,9 +20,11 @@ import type { Course } from '../../types'
 import type { LearningPath } from '@/api/learningPathsApi'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
 import { learningPathPublicPath, programPublicPath, sectionOfProgram } from '@/utils/programLinks'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import {
   isFreeProgram,
   isPublishedProgram,
+  learningPathDurationLabel,
   programDateTimeLabel,
   programDurationLabel,
   programPriceLabel,
@@ -50,22 +52,8 @@ type Recommendation = {
   sortTime: number
 }
 
-function pathDurationLabel(path: LearningPath, t: TFunction): string | null {
-  if (path.duration == null || String(path.duration).trim() === '') return null
-  const value = Number(path.duration)
-  if (!Number.isFinite(value) || value <= 0) return String(path.duration).trim()
-  const unit = String(path.duration_unit || 'weeks').toLowerCase()
-  const unitKey =
-    unit === 'months' || unit === 'month'
-      ? 'home.proposal.durationUnits.months'
-      : unit === 'days' || unit === 'day'
-        ? 'home.proposal.durationUnits.days'
-        : 'home.proposal.durationUnits.weeks'
-  return t('home.proposal.durationValue', { count: value, unit: t(unitKey) })
-}
-
 function pathPriceLabel(path: LearningPath, t: TFunction, lang: string): string | null {
-  const price = path.discount_price ?? path.price
+  const price = learningPathEffectivePrice(path)
   if (price == null) return null
   if (price <= 0) return t('home.pathFinder.meta.free')
   const locale = intlLocaleFor(lang)
@@ -191,7 +179,7 @@ function recommend(
       title: path.title,
       badge: t('home.pathFinder.meta.trackBadge'),
       description: path.short_description || path.full_description || null,
-      duration: pathDurationLabel(path, t),
+      duration: learningPathDurationLabel(path, t),
       price: pathPriceLabel(path, t, lang),
       startDate: programDateTimeLabel(path as unknown as Course, lang, nowMs),
       href: learningPathPublicPath(path),
@@ -337,7 +325,7 @@ export default function HomePathFinder({ programs, learningPaths, loading, nowMs
                           {option.sub && <span className="mt-1 block text-xs text-slate-500">{option.sub}</span>}
                         </span>
                         <span className="ms-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition group-hover:border-customBlue group-hover:bg-customBlue group-hover:text-white">
-                          <ArrowLeft size={16} aria-hidden />
+                          <ArrowLeft size={16} aria-hidden className={dir === 'ltr' ? 'rotate-180' : undefined} />
                         </span>
                       </button>
                     ))}
@@ -421,7 +409,7 @@ export default function HomePathFinder({ programs, learningPaths, loading, nowMs
                     >
                       <Zap size={16} aria-hidden />
                       {t('home.proposal.bookRecommendation')}
-                      <ArrowLeft size={16} aria-hidden />
+                      <ArrowLeft size={16} aria-hidden className={dir === 'ltr' ? 'rotate-180' : undefined} />
                     </Link>
                     <a
                       href={`https://wa.me/3197010204555?text=${encodeURIComponent(

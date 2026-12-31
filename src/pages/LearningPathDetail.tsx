@@ -21,6 +21,7 @@ import PublicSeo from '@/components/public/PublicSeo'
 import LearningPathDetailView from '@/components/public/learning-path-detail/LearningPathDetailView'
 import { UNDER_REVIEW_LABEL, UNDER_REVIEW_NOTICE } from '@/utils/publicCourseDetailCta'
 import { absolutePublicUrl, learningPathPublicPath } from '@/utils/programLinks'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import toast from '@/lib/toast'
 import { copyText } from '@/components/operations/formAdmin/shareUrl'
 import { captureViaVisit } from '@/api/sourceClaimsApi'
@@ -139,9 +140,9 @@ export default function LearningPathDetail() {
           kind: 'path',
           slug,
           title: path.title,
-          isFree: (path.discount_price ?? path.price ?? 0) === 0,
+          isFree: (learningPathEffectivePrice(path) ?? 0) === 0,
           id: path.id,
-          price: path.discount_price ?? path.price ?? undefined,
+          price: learningPathEffectivePrice(path) ?? undefined,
         })
         return
       }
@@ -151,7 +152,7 @@ export default function LearningPathDetail() {
     setEnrolling(true)
     setEnrollMsg(null)
     try {
-      const isPaid = Number(path?.discount_price ?? path?.price ?? 0) > 0
+      const isPaid = path != null && (learningPathEffectivePrice(path) ?? 0) > 0
       if (isPaid) {
         const checkout = await checkoutLearningPath(slug, path?.id)
         if (checkout.checkout_url) {
