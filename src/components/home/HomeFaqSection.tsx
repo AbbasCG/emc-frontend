@@ -73,7 +73,7 @@ export default function HomeFaqSection() {
             <div className="mt-10">
               <Link to="/contact" className="emc-cta-line text-sm">
                 {t('home.faq.cta')}
-                <ArrowLeftIcon size={15} />
+                <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
               </Link>
             </div>
           </motion.div>

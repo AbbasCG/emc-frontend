@@ -40,7 +40,7 @@ export default function UpcomingWorkshopsSection({ workshops, loading, nowMs }: 
           </div>
           <Link to="/workshops" className="emc-cta-line shrink-0 text-sm">
             {t('home.proposal.viewAllWorkshops')}
-            <ArrowLeftIcon size={15} />
+            <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
           </Link>
         </div>
 
@@ -134,7 +134,7 @@ export default function UpcomingWorkshopsSection({ workshops, loading, nowMs }: 
                     className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-customOrange px-5 py-3 text-sm font-black text-white transition hover:bg-ember"
                   >
                     {t('home.card.workshopCta')}
-                    <ArrowLeftIcon size={15} />
+                    <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
                   </Link>
                 </motion.article>
               )
@@ -150,7 +150,7 @@ export default function UpcomingWorkshopsSection({ workshops, loading, nowMs }: 
             </p>
             <Link to="/workshops" className="emc-cta-line mt-5 text-sm">
               {t('home.proposal.viewAllWorkshops')}
-              <ArrowLeftIcon size={15} />
+              <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
             </Link>
           </div>
         )}

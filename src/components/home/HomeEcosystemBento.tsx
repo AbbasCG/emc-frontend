@@ -23,6 +23,7 @@ type CapItem = {
 }
 
 function CapabilityRow({ item }: { item: CapItem }) {
+  const { dir } = useLanguage()
   const Icon = item.icon
   return (
     <motion.div
@@ -46,7 +47,10 @@ function CapabilityRow({ item }: { item: CapItem }) {
             {item.desc}
           </span>
         </span>
-        <ArrowLeftIcon size={16} className="shrink-0 text-white/25 transition-all duration-300 group-hover:-translate-x-1 group-hover:text-sky" />
+        <ArrowLeftIcon
+          size={16}
+          className={`shrink-0 text-white/25 transition-all duration-300 group-hover:text-sky ${dir === 'ltr' ? 'rotate-180 group-hover:translate-x-1' : 'group-hover:-translate-x-1'}`}
+        />
       </Link>
     </motion.div>
   )
@@ -96,7 +100,7 @@ export default function HomeEcosystemBento() {
           </div>
           <Link to="/platform" className="emc-cta-line shrink-0 self-start text-sm text-ice/80 transition-colors hover:text-white lg:self-end">
             {t('home.ecosystem.cta')}
-            <ArrowLeftIcon size={15} />
+            <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
           </Link>
         </motion.div>
 
@@ -134,7 +138,7 @@ export default function HomeEcosystemBento() {
               </div>
               <Link to={lead.href} className="emc-cta-line shrink-0 self-start text-sm text-ice/80 transition-colors hover:text-white lg:self-center">
                 {t('home.ecosystem.cta')}
-                <ArrowLeftIcon size={15} />
+                <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
               </Link>
             </div>
           </motion.div>
@@ -166,7 +170,7 @@ export default function HomeEcosystemBento() {
                   {t(`home.learningHero.ecosystem.${key}`)}
                 </span>
               </span>
-              <ArrowLeftIcon size={16} className="shrink-0 text-white/35 transition group-hover:text-customOrange" />
+              <ArrowLeftIcon size={16} className={`shrink-0 text-white/35 transition group-hover:text-customOrange${dir === 'ltr' ? ' rotate-180' : ''}`} />
             </a>
           ))}
         </div>

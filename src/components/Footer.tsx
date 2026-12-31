@@ -177,7 +177,7 @@ export default function Footer() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-customOrange px-4 py-2 text-xs font-black text-white shadow-md shadow-customOrange/20 transition hover:bg-customOrange/90"
               >
                 {t('footer.contactCta')}
-                <ArrowLeftIcon size={14} className="shrink-0 opacity-90" />
+                <ArrowLeftIcon size={14} className={`shrink-0 opacity-90${dir === 'ltr' ? ' rotate-180' : ''}`} />
               </Link>
             </div>
           </div>
