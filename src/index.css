@@ -86,7 +86,9 @@
   --z-nested-modal-backdrop: 9998;
   --z-nested-modal: 9999;
   --z-datetime-popover: 300;
-  --z-toast: 400;
+  /* Above every z-index in the app (the highest is 99999), so the close button is reachable over those dialogs.
+     A native <dialog> opened with showModal() is in the browser's top layer and still covers it. */
+  --z-toast: 100000;
   --dashboard-header-height: 4rem;
   /* The width the dashboard sidebar takes from the right edge (0 without the dashboard shell or below lg, where it overlays).
      Windows opened with `centerInContent` centre between the content area's real edges with it. Keep in step with the

@@ -1,15 +1,42 @@
-import { Toaster } from 'react-hot-toast'
+import type { TouchEvent } from 'react'
+import toast, { ToastBar, Toaster } from 'react-hot-toast'
+import { X } from 'lucide-react'
+
+/**
+ * Closes one toast. The library pauses every timer while the pointer is over a toast and resumes on
+ * mouseleave, which never comes when the hovered toast is removed, so the leave is reported here;
+ * otherwise later toasts would stay until closed by hand.
+ */
+function closeToast(button: HTMLButtonElement, id: string) {
+  toast.dismiss(id)
+  button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+}
+
+/**
+ * A tap is handled here, without the mouse events the browser derives from it: they leave a "hover" at
+ * the tapped point, and the next toast moving up under it would pause there. A finger that slid off
+ * the button cancels, as with a click.
+ */
+function closeToastOnTap(event: TouchEvent<HTMLButtonElement>, id: string) {
+  const touch = event.changedTouches[0]
+  if (!event.currentTarget.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return
+  event.preventDefault()
+  closeToast(event.currentTarget, id)
+}
 
 /**
  * Global toast host — mount once inside BrowserRouter.
  * Uses react-hot-toast with EMC branding and RTL support.
+ *
+ * Placement is the physical top-left: the library lays toasts out with flex-start for "left", so the
+ * container is ltr whatever the page direction is, and each toast is rtl again.
  */
 export default function AppToaster() {
   return (
     <Toaster
-      position="top-right"
+      position="top-left"
       reverseOrder={false}
-      containerStyle={{ zIndex: 400 }}
+      containerStyle={{ zIndex: 'var(--z-toast)', direction: 'ltr' }}
       toastOptions={{
         duration: 5000,
         style: {
@@ -26,6 +53,7 @@ export default function AppToaster() {
           fontWeight: '600',
           maxWidth: '420px',
           lineHeight: '1.65',
+          overflowWrap: 'anywhere',
         },
         success: {
           iconTheme: { primary: '#22c55e', secondary: '#ffffff' },
@@ -39,6 +67,30 @@ export default function AppToaster() {
           duration: Infinity,
         },
       }}
-    />
+    >
+      {(t) => (
+        <ToastBar toast={t}>
+          {({ icon, message }) => (
+            <>
+              {icon}
+              {message}
+              {/* Outside the message, which is the live region: screen readers do not read the button with it. */}
+              {t.type !== 'loading' && (
+                <button
+                  type="button"
+                  aria-label="إغلاق الرسالة"
+                  onMouseDown={(event) => event.preventDefault()} // keeps focus in the open dialog or field
+                  onClick={(event) => closeToast(event.currentTarget, t.id)}
+                  onTouchEnd={(event) => closeToastOnTap(event, t.id)}
+                  className="-my-1 -me-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-customBlue"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
+        </ToastBar>
+      )}
+    </Toaster>
   )
 }
