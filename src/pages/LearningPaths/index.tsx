@@ -3,7 +3,6 @@ import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { useLanguage } from '@/i18n/useLanguage'
 import { motion } from 'framer-motion'
 import { Route } from 'lucide-react'
 import PublicSeo from '@/components/public/PublicSeo'
@@ -99,7 +98,6 @@ function TrackBandLead({ path, t }: { path: LearningPath; t: TFunction }) {
 export default function LearningPathsPage() {
   const nowMs = useScheduleNow()
   const { t } = useTranslation()
-  const { dir } = useLanguage()
   const { isAuthenticated, user } = useAuth()
   const [paths, setPaths] = useState<LearningPath[]>([])
   const [meta, setMeta] = useState({ total: 0, current_page: 1, last_page: 1, per_page: 12 })
@@ -223,7 +221,7 @@ export default function LearningPathsPage() {
     level !== 'all' || priceFilter !== 'all' || featuredFilter !== 'all' || enrollmentFilter !== 'all'
 
   return (
-    <main className="overflow-x-hidden bg-paper" dir={dir}>
+    <div className="overflow-x-hidden bg-paper">
       <PublicSeo
         title={t('learningPathsPage.seoTitle')}
         description={t('learningPathsPage.seoDesc')}
@@ -416,6 +414,6 @@ export default function LearningPathsPage() {
           </Link>
         </div>
       </motion.section>
-    </main>
+    </div>
   )
 }

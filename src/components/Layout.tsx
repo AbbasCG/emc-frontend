@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import Footer from './Footer'
@@ -6,11 +6,15 @@ import Navbar from './Navbar'
 import QuickJoinModal from './enrollment/QuickJoinModal'
 import MobileBottomNav from './navigation/MobileBottomNav'
 import { useLanguage } from '@/i18n/useLanguage'
+import { isTranslatedPublicPath } from '@/utils/translatedPublicRoutes'
 
 export default function Layout() {
   const { t } = useTranslation()
-  // Direction follows the chosen language (ar = rtl, en/nl = ltr) — never forced RTL.
-  const { dir } = useLanguage()
+  // The shell (navbar, footer, bottom nav) follows the chosen language; the page inside follows it only when it is
+  // translated. Any other page is Arabic text and stays rtl in every language.
+  const { lang, dir } = useLanguage()
+  const { pathname } = useLocation()
+  const pageIsTranslated = isTranslatedPublicPath(pathname)
   return (
     <motion.div
       className="relative min-h-screen overflow-x-hidden bg-white font-sans text-deepBlue antialiased pb-16 sm:pb-0"
@@ -47,7 +51,13 @@ export default function Layout() {
         {t('layout.skipToContent')}
       </a>
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="relative outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        dir={pageIsTranslated ? dir : 'rtl'}
+        lang={pageIsTranslated ? lang : 'ar'}
+        className="relative outline-none"
+      >
         <Outlet />
       </main>
       <Footer />

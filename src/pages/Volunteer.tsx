@@ -145,7 +145,7 @@ export default function Volunteer() {
             <span className="h-1.5 w-1.5 rounded-full bg-customBlue" />
             {t('volunteer.why.badge')}
           </div>
-          <p className="mb-10 mt-4 max-w-2xl text-sm leading-8 text-slate-600">{volunteerLead.ar}</p>
+          <p dir="rtl" lang="ar" className="mb-10 mt-4 max-w-2xl text-sm leading-8 text-slate-600">{volunteerLead.ar}</p>
 
           <motion.div
             variants={staggerContainer}
@@ -192,6 +192,8 @@ export default function Volunteer() {
           </p>
 
           <motion.div
+            dir="rtl"
+            lang="ar"
             className="grid gap-4 md:grid-cols-2"
             variants={staggerContainer}
             initial="hidden"

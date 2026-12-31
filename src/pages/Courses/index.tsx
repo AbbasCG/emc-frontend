@@ -21,7 +21,7 @@ const EMPTY_WORKSHOPS: WorkshopItem[] = []
 
 export default function CoursesPage() {
   const { t } = useTranslation()
-  const { lang, dir } = useLanguage()
+  const { lang } = useLanguage()
   const coursesQ = useFetch(() => fetchCourses({ excludeWorkshops: true }), [])
   const pathsQ = useFetch(() => fetchPublicLearningPaths({ per_page: 3 }), [])
   const workshopsQ = useFetch(() => fetchUpcomingWorkshops(), [])
@@ -209,7 +209,7 @@ export default function CoursesPage() {
   ])
 
   return (
-    <main dir={dir} className="overflow-x-hidden">
+    <div className="overflow-x-hidden">
       <PublicSeo
         title={t('coursesPage.seoTitle')}
         description={t('coursesPage.seoDesc')}
@@ -267,6 +267,6 @@ export default function CoursesPage() {
 
       {/* CoursesPricingSection / CoursesRegistrationSection stay out of the flow (redundant static copy; files kept for reversibility). */}
       <CoursesCTA />
-    </main>
+    </div>
   )
 }
