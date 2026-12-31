@@ -268,6 +268,7 @@ const ROUTES = extractRoutes(appSource)
 const REDIRECTS_OUTSIDE_GUARD: Record<string, string> = {
   '/dashboard/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
   '/dashboard/admin/marketing': 'old marketing board → /dashboard/marketing/planner/overview (guarded there)',
+  '/dashboard/marketing/content': 'old content notices → /dashboard/marketing/planner (guarded there)',
 }
 
 const DOCUMENTED = { unregistered: UNREGISTERED, prefixOwned: PREFIX_OWNED, deadPatterns: DEAD_PATTERNS, redirectsOutsideGuard: REDIRECTS_OUTSIDE_GUARD }

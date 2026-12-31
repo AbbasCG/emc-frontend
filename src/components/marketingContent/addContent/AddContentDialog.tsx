@@ -315,7 +315,7 @@ export default function AddContentDialog({
                 </button>
               }
             >
-              {!can.planPieces && <p className="text-[12px] font-bold text-ink-500">موعد النشر والمرحلة يحدّدهما مدير الإعلام والتسويق؛ تُنشأ البطاقة بحالة «فكرة».</p>}
+              {!can.planPieces && <p className="text-[12px] font-bold text-ink-500">موعد النشر والمرحلة يحدّدهما مدير الإعلام والتسويق؛ تُنشأ البطاقة بحالة «فكرة» وتكون أنت مسؤول محتواها{can.assign ? ' ما لم تختر غيرك' : ''}.</p>}
               {can.planPieces && draft.manualTimes ? (
                 <div className="grid gap-3 md:grid-cols-3">
                   <TimeField label="موعد النشر (بتوقيت جهازك)" value={draft.publishAt} onChange={(v) => change({ publishAt: v })} error={visibleErrors.planned_publish_at} />
@@ -340,7 +340,8 @@ export default function AddContentDialog({
                     <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-own`}>
                       مسؤول المحتوى
                       <select id={`${uid}-own`} className={inputClass} value={draft.ownerId} onChange={(e) => change({ ownerId: e.target.value ? Number(e.target.value) : '' })}>
-                        <option value="">غير مُسنَد</option>
+                        {/* Without an owner the server makes a member (delegated to assign, not the manager) the owner of what they add. */}
+                        <option value="">{can.planPieces ? 'غير مُسنَد' : 'أنت (تلقائيًا)'}</option>
                         {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                       </select>
                     </label>
@@ -379,7 +380,7 @@ export default function AddContentDialog({
               <Ready ok={Boolean(campaign?.program?.link_available)}>الموعد والرابط من سجل EMC</Ready>
               <Ready ok={draft.platforms.length > 0}>المنصات والمقاسات</Ready>
               <Ready ok={draft.caption.trim() !== ''}>{draft.caption.trim() ? 'الكابشن' : 'الكابشن · يمكن إضافته لاحقًا'}</Ready>
-              <Ready ok={draft.ownerId !== '' || draft.contentDueAt !== ''}>المسؤولون ومواعيد التسليم</Ready>
+              <Ready ok={!can.planPieces || draft.ownerId !== '' || draft.contentDueAt !== ''}>المسؤولون ومواعيد التسليم</Ready>
             </div>
             <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[12px] font-bold text-brand-700 ring-1 ring-brand-200">
               <Lock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />

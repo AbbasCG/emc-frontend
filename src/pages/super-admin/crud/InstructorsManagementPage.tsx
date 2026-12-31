@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react'
 import toast from '@/lib/toast'
+import { showUserSaveNotice } from '@/lib/userSaveNotice'
 import {
   assignedNonWorkshopCount,
   canSetInstructorTrack,
@@ -279,13 +280,14 @@ export default function InstructorsManagementPage({ isHrPage = false }: { isHrPa
     }
     setTogglingId(row.user_id)
     try {
-      await updateAdminUser(row.user_id, {
+      const saved = await updateAdminUser(row.user_id, {
         name: row.name,
         email: row.email.trim(),
         role: row.role,
         is_active: !row.is_active,
       })
       toast.success(!row.is_active ? 'تم التفعيل' : 'تم التعطيل')
+      showUserSaveNotice(saved)
       load()
     } catch (e) {
       toast.error(getApiErrorMessage(e))

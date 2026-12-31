@@ -12,6 +12,7 @@ import {
   UserSquare2,
 } from 'lucide-react'
 import toast from '@/lib/toast'
+import { showUserSaveNotice } from '@/lib/userSaveNotice'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/contexts/AuthContext'
@@ -596,8 +597,9 @@ export default function UsersManagementPage() {
         how_did_you_hear_about_us: formHow.trim() || undefined,
       }
       setServerFieldErrors({})
-      await createAdminUser(body)
+      const saved = await createAdminUser(body)
       setCreateSuccessOpen(true)
+      showUserSaveNotice(saved)
       void load()
     } catch (e) {
       const message = reportMutationFailure(e)
@@ -647,8 +649,9 @@ export default function UsersManagementPage() {
         patch.password_confirmation = pwcTrim || pwTrim
       }
       setServerFieldErrors({})
-      await updateAdminUser(focusedId, patch)
+      const saved = await updateAdminUser(focusedId, patch)
       toast.success('تم الحفظ')
+      showUserSaveNotice(saved)
       closeModal()
       void load()
     } catch (e) {

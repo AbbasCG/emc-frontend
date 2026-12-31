@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react'
-import { ShieldCheck } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { RotateCcw, ShieldCheck, TriangleAlert } from 'lucide-react'
 import EmcButton from '@/components/ui/EmcButton'
 import EmcDateTimePicker from '@/components/ui/EmcDateTimePicker'
 import { useModalGuard } from '@/components/ui/modalGuard'
@@ -21,6 +21,10 @@ import { useMarketingMembers } from './useMarketingMembers'
  * «صلاحيات المنصات» (was the «مسؤولو المنصات» window): who writes, schedules and logs the publishing of each platform (owner), and who covers for them inside a
  * delegation window (backup). Writable by the marketing manager only (the server's `can_manage`); without owners the flow cannot
  * move past writing, so the planner header links here. The manager never appears in the pickers (they approve, they do not publish).
+ *
+ * A stopped appointment (`owner_lapsed` / `backup_lapsed`: the person's membership changed after they were appointed) is said beside
+ * the name. Saving the same person again re-appoints them, so the manager gets one button for it, offered only when the server would
+ * accept the row: it refuses the whole save when either person is not an active member or is a manager.
  */
 
 const selectClass =
@@ -42,7 +46,36 @@ const draftOf = (r: PlatformOwnerRow): Draft => ({
   enabled: r.configured ? r.is_enabled : true,
 })
 
-function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow; members: Member[]; canManage: boolean; onSaved: (rows: PlatformOwnerRow[]) => void }) {
+const LAPSED_REASON = 'توقّف التعيين: تغيّرت عضويته بعد تعيينه.'
+
+/** Whether a person already set may be saved again: a plain active member, someone to replace, or not known yet (members not loaded). */
+type Standing = 'member' | 'manager' | 'gone' | 'unknown'
+
+const REPLACE_TEXT: Partial<Record<Standing, string>> = {
+  gone: 'ليس عضوًا نشطًا في الإدارة الآن؛ اختر شخصًا آخر.',
+  manager: 'أصبح مديرًا في الإدارة، والمدير يعتمد ولا ينشر؛ اختر شخصًا آخر.',
+}
+
+function PersonNote({ id, lapsed, standing, canManage }: { id: string; lapsed: boolean; standing: Standing; canManage: boolean }) {
+  const text = [lapsed ? LAPSED_REASON : null, canManage ? REPLACE_TEXT[standing] : null].filter(Boolean).join(' ')
+
+  return (
+    <p id={id} className="flex items-start gap-1.5 rounded-xl bg-accent-50 px-3 py-2 text-[13px] font-bold leading-relaxed text-accent-900">
+      <TriangleAlert size={15} aria-hidden="true" className="mt-1 shrink-0" />
+      <span className="min-w-0">{text}</span>
+    </p>
+  )
+}
+
+function statusLabel(row: PlatformOwnerRow): string {
+  if (!row.configured) return 'لم يُعيَّن بعد'
+  if (!row.is_enabled) return 'موقوفة'
+  if (row.backup_active_now && !row.backup_lapsed) return 'البديل يغطي الآن'
+
+  return row.owner && row.owner_lapsed ? 'التعيين متوقّف' : 'مفعّلة'
+}
+
+function OwnerRow({ row, members, membersKnown, canManage, onSaved }: { row: PlatformOwnerRow; members: Member[]; membersKnown: boolean; canManage: boolean; onSaved: (rows: PlatformOwnerRow[]) => void }) {
   const uid = useId()
   const [draft, setDraft] = useState<Draft>(() => draftOf(row))
   const [seen, setSeen] = useState(row)
@@ -59,7 +92,38 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
   const dirty = JSON.stringify(original) !== JSON.stringify(draft)
   useModalGuard(`mkt-owner-${row.platform}`, { dirty: canManage && dirty, busy })
 
-  const save = async () => {
+  const standing = (id: number | ''): Standing => {
+    if (!membersKnown) return 'unknown'
+    const m = members.find((x) => x.id === id)
+
+    return !m ? 'gone' : m.is_manager ? 'manager' : 'member'
+  }
+  // Another person picked in the select: the note about the previous one no longer applies.
+  const ownerLapsed = row.owner_lapsed && row.owner !== null && draft.owner === row.owner.id
+  const backupLapsed = row.backup_lapsed && row.backup !== null && draft.backup === row.backup.id
+  const lapsedNames = [ownerLapsed ? row.owner?.name : null, backupLapsed ? row.backup?.name : null].filter(Boolean).join(' و')
+  // One save covers both people, so re-appointing is offered only when the server accepts both; whoever blocks it is named as such.
+  const canReappoint = lapsedNames !== '' && [draft.owner, draft.backup].every((id) => id === '' || standing(id) === 'member')
+  const blocks = (id: number | '') => canManage && lapsedNames !== '' && id !== '' && REPLACE_TEXT[standing(id)] !== undefined
+  const ownerNote = ownerLapsed || blocks(draft.owner)
+  const backupNote = backupLapsed || blocks(draft.backup)
+
+  // The pressed button is disabled while saving, and after a success it is gone (or has nothing left to save), so the focus would
+  // fall out of the row: back to the button when it can be pressed again (a refusal), else to the owner field.
+  const ownerRef = useRef<HTMLSelectElement>(null)
+  const pressed = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const button = pressed.current
+    if (busy || !button) return
+    pressed.current = null
+    const active = document.activeElement
+    if (active && active !== document.body && active !== button) return
+    if (button.isConnected && !button.disabled) button.focus()
+    else ownerRef.current?.focus()
+  }, [busy])
+
+  const save = async (button: HTMLButtonElement, success: string) => {
+    pressed.current = button
     setBusy(true)
     setError(null)
     try {
@@ -70,7 +134,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
         delegation_ends_at: draft.ends ? localInputToUtcIso(draft.ends) : null,
         is_enabled: draft.enabled,
       })
-      successToast(`حُفظ مسؤول منصة ${row.platform_label}.`)
+      successToast(success)
       const saved = res.data.find((r) => r.platform === row.platform)
       if (saved) {
         setSeen(saved)
@@ -93,25 +157,41 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
           {row.platform_label}
         </h2>
         <p className="rounded-full bg-ink-50 px-2.5 py-0.5 text-[12px] font-black text-ink-700 ring-1 ring-ink-100">
-          {!row.configured ? 'لم يُعيَّن بعد' : row.is_enabled ? (row.backup_active_now ? 'البديل يغطي الآن' : 'مفعّلة') : 'موقوفة'}
+          {statusLabel(row)}
         </p>
       </div>
       {error && <p role="alert" className="mt-2 rounded-xl bg-danger/10 px-3 py-2 text-[13px] font-bold text-danger">{error}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-o`}>
-          مسؤول المنصة
-          <select id={`${uid}-o`} className={selectClass} disabled={!canManage || busy} value={draft.owner} onChange={(e) => setDraft({ ...draft, owner: e.target.value ? Number(e.target.value) : '' })}>
-            <option value="">بلا مسؤول</option>
-            {[...choices, ...extra(row.owner)].map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-b`}>
-          البديل
-          <select id={`${uid}-b`} className={selectClass} disabled={!canManage || busy} value={draft.backup} onChange={(e) => setDraft({ ...draft, backup: e.target.value ? Number(e.target.value) : '' })}>
-            <option value="">بلا بديل</option>
-            {[...choices, ...extra(row.backup)].map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </label>
+        <div className="grid min-w-0 content-start gap-1.5">
+          <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-o`}>
+            مسؤول المنصة
+            <select ref={ownerRef} id={`${uid}-o`} aria-describedby={ownerNote ? `${uid}-ol` : undefined} className={selectClass} disabled={!canManage || busy} value={draft.owner} onChange={(e) => setDraft({ ...draft, owner: e.target.value ? Number(e.target.value) : '' })}>
+              <option value="">بلا مسؤول</option>
+              {[...choices, ...extra(row.owner)].map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          {ownerNote && <PersonNote id={`${uid}-ol`} lapsed={ownerLapsed} standing={standing(draft.owner)} canManage={canManage} />}
+        </div>
+        <div className="grid min-w-0 content-start gap-1.5">
+          <label className="grid gap-1 text-[12px] font-black text-ink-500" htmlFor={`${uid}-b`}>
+            البديل
+            <select id={`${uid}-b`} aria-describedby={backupNote ? `${uid}-bl` : undefined} className={selectClass} disabled={!canManage || busy} value={draft.backup} onChange={(e) => setDraft({ ...draft, backup: e.target.value ? Number(e.target.value) : '' })}>
+              <option value="">بلا بديل</option>
+              {[...choices, ...extra(row.backup)].map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          {backupNote && <PersonNote id={`${uid}-bl`} lapsed={backupLapsed} standing={standing(draft.backup)} canManage={canManage} />}
+        </div>
+        {canManage && canReappoint && (
+          <div className="sm:col-span-2">
+            {dirty ?
+              <p className="text-[13px] font-bold text-ink-700">حفظ تغييراتك يعيد تعيين {lapsedNames} أيضًا.</p>
+            : <EmcButton size="sm" variant="secondary" loading={busy} leadingIcon={<RotateCcw size={15} aria-hidden="true" />} onClick={(e) => void save(e.currentTarget, `أُعيد تعيين ${lapsedNames} في منصة ${row.platform_label}.`)}>
+                إعادة تعيين {lapsedNames}
+              </EmcButton>
+            }
+          </div>
+        )}
         {canManage ?
           <>
             <EmcDateTimePicker label="بداية نافذة التفويض (بتوقيت جهازك)" value={draft.starts} onChange={(v) => setDraft({ ...draft, starts: v })} showDatePresets={false} />
@@ -132,7 +212,7 @@ function OwnerRow({ row, members, canManage, onSaved }: { row: PlatformOwnerRow;
             {(draft.starts || draft.ends) && (
               <EmcButton size="sm" variant="ghost" disabled={busy} onClick={() => setDraft({ ...draft, starts: '', ends: '' })}>مسح النافذة</EmcButton>
             )}
-            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} leadingIcon={<ShieldCheck size={15} aria-hidden="true" />} onClick={() => void save()}>
+            <EmcButton size="sm" variant="dark" disabled={!dirty} loading={busy} leadingIcon={<ShieldCheck size={15} aria-hidden="true" />} onClick={(e) => void save(e.currentTarget, `حُفظ مسؤول منصة ${row.platform_label}.`)}>
               حفظ مسؤول {row.platform_label}
             </EmcButton>
           </div>
@@ -149,7 +229,7 @@ export default function PlatformOwnersPanel() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const { members, error: membersError } = useMarketingMembers(true)
+  const { members, loading: membersLoading, error: membersError } = useMarketingMembers(true)
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -193,7 +273,7 @@ export default function PlatformOwnersPanel() {
           {membersError && canManage && <p role="alert" className="mb-4 rounded-xl bg-accent-50 px-3 py-2.5 text-[14px] font-bold text-accent-900">تعذّر تحميل أعضاء الإدارة: {membersError}</p>}
           <ul className="grid gap-4 lg:grid-cols-2">
             {rows.map((r) => (
-              <OwnerRow key={r.platform} row={r} members={members} canManage={canManage} onSaved={setRows} />
+              <OwnerRow key={r.platform} row={r} members={members} membersKnown={!membersLoading && !membersError} canManage={canManage} onSaved={setRows} />
             ))}
           </ul>
         </>

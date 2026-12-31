@@ -158,7 +158,7 @@ export function FormWizardShell({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-[200] overflow-hidden bg-[#0F172A]/55 backdrop-blur-md"
+          className="fixed inset-0 z-[200] !m-0 overflow-hidden bg-[#0F172A]/55 backdrop-blur-md"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) onClose()
           }}

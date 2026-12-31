@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import apiClient from '@/api/axios'
 import { unwrapData } from '@/api/unwrap'
 import toast from '@/lib/toast'
+import { showUserSaveNotice } from '@/lib/userSaveNotice'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   ADMIN_USER_FORBIDDEN_AR,
@@ -151,6 +152,7 @@ export default function SuperAdminUsersForm({ variant, userId }: Props) {
             department_id: department ? Number(department) : null,
           })
           toast.success('تم إنشاء المستخدم')
+          showUserSaveNotice(created)
           navigate(`/dashboard/super-admin/crud/users/${created.id}`)
         } else if (userId != null) {
           const pw = password.trim()
@@ -170,8 +172,9 @@ export default function SuperAdminUsersForm({ variant, userId }: Props) {
             patch.password = pw
             patch.password_confirmation = pwc || pw
           }
-          await updateAdminUser(userId, patch)
+          const saved = await updateAdminUser(userId, patch)
           toast.success('تم حفظ التعديلات')
+          showUserSaveNotice(saved)
           navigate(`/dashboard/super-admin/crud/users/${userId}`)
         }
       } catch (err) {

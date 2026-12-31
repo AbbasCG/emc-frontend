@@ -42,7 +42,7 @@ export function FormSuccessState({ open, title, description, continueLabel = 'ت
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.28 }}
-          className="fixed inset-0 z-[210] flex items-center justify-center bg-[#0F172A]/55 px-4 backdrop-blur-md"
+          className="fixed inset-0 z-[210] !m-0 flex items-center justify-center bg-[#0F172A]/55 px-4 backdrop-blur-md"
         >
           <motion.div
             ref={panelRef}
