@@ -309,6 +309,8 @@ const MarketingMaterialPreviewPage = lazy(() => import('./pages/marketing/Market
 const MarketingPlannerPage        = lazy(() => import('./pages/marketing/MarketingPlannerPage'))
 /** Where the old marketing board's addresses (/dashboard/marketing, /dashboard/admin/marketing) now land. */
 const MARKETING_OVERVIEW_PATH = '/dashboard/marketing/planner/overview'
+/** Where the first content notices' address (/dashboard/marketing/content?piece=…) lands: that page never existed. */
+const MARKETING_PLANNER_PATH = '/dashboard/marketing/planner'
 const MarketingOverviewPage       = lazy(() => import('./pages/marketing/MarketingOverviewPage'))
 const MarketingResultsPage        = lazy(() => import('./pages/marketing/MarketingResultsPage'))
 const MarketingPlatformOwnersPage = lazy(() => import('./pages/marketing/MarketingPlatformOwnersPage'))
@@ -547,6 +549,8 @@ function App() {
                   their home first; the overview itself is guarded as usual. The API /operations/marketing stays. */}
               <Route path="/dashboard/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
               <Route path="/dashboard/admin/marketing" element={<Navigate to={MARKETING_OVERVIEW_PATH} replace />} />
+              {/* Same reason for the old content notices' address: the planner it opens is guarded as usual. */}
+              <Route path="/dashboard/marketing/content" element={<Navigate to={MARKETING_PLANNER_PATH} replace />} />
               {/* Forced password change: ProtectedRoute sends every flagged user here and keeps them here; no dashboard shell. */}
               <Route path={PASSWORD_CHANGE_PATH} element={<Suspense fallback={<RouteFallback />}><ChangePasswordRequired /></Suspense>} />
               <Route

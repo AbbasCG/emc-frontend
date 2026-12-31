@@ -118,6 +118,29 @@ export function refreshSize(cols: BoardColumns, base: number, max: number): numb
   return Math.min(Math.floor(max / base) * base, pages * base)
 }
 
+/** The task of the marketing window (no card on the board for it) as the reassign dialog takes it. */
+export function opsTaskToBoardTask(t: OpsTask): BoardTask {
+  const departmentId = Number(t.department_id)
+
+  return {
+    id: t.id,
+    title: t.title,
+    description: t.description ?? null,
+    rejection_reason: t.rejection_reason ?? null,
+    priority: t.priority === 'critical' ? 'urgent' : t.priority,
+    task_scope: t.task_scope ?? null,
+    points: t.points ?? null,
+    estimated_hours: t.estimated_hours ?? null,
+    status: t.status,
+    acceptance_status: t.acceptance_status,
+    locked_at: null,
+    locked_by: null,
+    due_date: t.due_at ?? null,
+    department: departmentId > 0 ? { id: departmentId, name: t.department_name ?? '' } : null,
+    assigned_to: t.assignee_id ? { id: t.assignee_id, name: t.assignee_name ?? '' } : null,
+  }
+}
+
 /**
  * What the evaluate / reassign dialogs read of a task. The public card gives the basics; `detail` (the task as the drawer loaded
  * it, through the authorised endpoint) adds what a card never carries: the description and the decline reason of the member.

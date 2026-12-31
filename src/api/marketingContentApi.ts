@@ -533,6 +533,9 @@ export interface PlatformOwnerRow {
   platform_label: string
   owner: Person | null
   backup: Person | null
+  /** The person is still set but the appointment no longer holds (the membership changed after it). An older server: false. */
+  owner_lapsed: boolean
+  backup_lapsed: boolean
   delegation_starts_at: string | null
   delegation_ends_at: string | null
   backup_active_now: boolean
@@ -930,6 +933,8 @@ export function normalizePlatformOwner(v: unknown): PlatformOwnerRow | null {
     platform_label: str(r.platform_label, PLATFORM_LABELS[platform]),
     owner: normalizePerson(r.owner),
     backup: normalizePerson(r.backup),
+    owner_lapsed: bool(r.owner_lapsed),
+    backup_lapsed: bool(r.backup_lapsed),
     delegation_starts_at: strOrNull(r.delegation_starts_at),
     delegation_ends_at: strOrNull(r.delegation_ends_at),
     backup_active_now: bool(r.backup_active_now),

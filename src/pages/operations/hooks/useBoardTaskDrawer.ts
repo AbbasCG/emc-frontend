@@ -25,11 +25,13 @@ function statusOf(e: unknown): number | null {
 /**
  * The read-only read of a workshop request's marketing task (GET /marketing/tasks/{id}): for the media & marketing members the
  * request page offers «فتح مهمة التسويق» to when the board does not show them the card. The server has no write route behind it,
- * so whatever it answers is shown read-only. 404 = not such a task, 403 = not a viewer of it.
+ * so whatever it answers is shown read-only. 404 = not such a task, 403 = not a viewer of it. `meta.can_assign` (the department's
+ * leader) is the one thing the window may offer: the assignment, through the board's own reassign endpoint. Absent = false.
  */
-async function fetchMarketingTaskQuietly(id: number): Promise<OpsTask> {
+async function fetchMarketingTaskQuietly(id: number): Promise<{ task: OpsTask; canAssign: boolean }> {
   const res = await apiClient.get<unknown>(`/marketing/tasks/${id}`, { skipErrorToast: true })
-  return normalizeOpsTask(unwrapLms<unknown>(res.data))
+  const meta = (res.data as { meta?: { can_assign?: unknown } } | null)?.meta
+  return { task: normalizeOpsTask(unwrapLms<unknown>(res.data)), canAssign: meta?.can_assign === true }
 }
 
 function deepLinkMessage(e: unknown, status: number | null): string {
@@ -59,6 +61,8 @@ export function useBoardTaskDrawer(onChanged: () => void) {
   const [open, setOpen] = useState(false)
   /** The task was opened through the marketing read: shown, never edited (no action, checklist, comment or assignment). */
   const [readOnly, setReadOnly] = useState(false)
+  /** The read-only marketing task may be assigned by this viewer (the server's `meta.can_assign`). */
+  const [canAssign, setCanAssign] = useState(false)
   const readOnlyRef = useRef(false)
   const openSeq = useRef(0)
   const selectedRef = useRef<OpsTask | null>(null)
@@ -72,6 +76,7 @@ export function useBoardTaskDrawer(onChanged: () => void) {
 
   const show = useCallback((d: BoardTaskDetail) => {
     setReadOnly(false)
+    setCanAssign(false)
     setSelected(d.task)
     setActions(d.actions)
     setCapabilities(d.capabilities)
@@ -99,7 +104,9 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     try {
       if (readOnlyRef.current) {
         const full = await fetchMarketingTaskQuietly(current.id)
-        if (mine === openSeq.current) setSelected(full)
+        if (mine !== openSeq.current) return
+        setSelected(full.task)
+        setCanAssign(full.canAssign)
         return
       }
       const d = await fetchBoardTask(current.id)
@@ -147,7 +154,8 @@ export function useBoardTaskDrawer(onChanged: () => void) {
           const full = await fetchMarketingTaskQuietly(id)
           if (mine !== openSeq.current) return { ok: true, departmentId: null, readOnly: true }
           setReadOnly(true)
-          setSelected(full)
+          setSelected(full.task)
+          setCanAssign(full.canAssign)
           setActions([])
           setCapabilities(NO_CAPABILITIES)
           setOpen(true)
@@ -173,6 +181,7 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     setActions([])
     setCapabilities(NO_CAPABILITIES)
     setReadOnly(false)
+    setCanAssign(false)
   }, [])
 
   /** Priority (and the other details) only: a status in the patch is dropped, never sent. */
@@ -250,5 +259,6 @@ export function useBoardTaskDrawer(onChanged: () => void) {
     onComment,
     memberView: !capabilities.can_edit,
     readOnly,
+    canAssign,
   }
 }

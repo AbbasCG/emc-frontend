@@ -28,7 +28,7 @@ import { useNow } from '@/hooks/useNow'
 import { useWorkBoard } from '@/hooks/useWorkBoard'
 import { MY_WORK_COLUMNS, MY_WORK_COLUMN_LABEL, columnForTask, type MyWorkColumnKey } from '@/lib/myWorkColumns'
 import { DEFAULT_WORK_FILTERS, filterWorkItems, workBoardCardToItem, type WorkFilters, type WorkItem } from '@/lib/myWork'
-import { allCards, anyHasMore, cardToBoardTask, matchesQuickView, type QuickView } from '@/lib/workBoard'
+import { allCards, anyHasMore, cardToBoardTask, matchesQuickView, opsTaskToBoardTask, type QuickView } from '@/lib/workBoard'
 import { formatDue } from '@/lib/dueDate'
 import { cn } from '@/lib/utils'
 import { TASK_PRIORITY_AR } from '@/data/operationsLabels'
@@ -109,6 +109,9 @@ export default function OperationsBoardPage() {
   const { user } = useAuth()
   const { canAccessPath } = usePageAccess()
   const canManage = MANAGER_ROLES.has(user?.role ?? '')
+  // The account's EFFECTIVE permissions, the very list the server's rule reads. `can_assign` / `can_reassign` cannot tell: they are
+  // also true for the leader who assigns by appointment without the key, whose note the server drops.
+  const holdsTaskAssign = user?.permissions?.includes('tasks.assign') === true
 
   const [scope, setScope] = useState<WorkBoardScope>('all')
   const [quick, setQuick] = useState<QuickView>('all')
@@ -121,6 +124,8 @@ export default function OperationsBoardPage() {
   // is typing must not turn the assignee controls off under them and send the task unassigned.
   const [formCanAssign, setFormCanAssign] = useState(false)
   const [reassigning, setReassigning] = useState<WorkBoardCard | null>(null)
+  /** The workshop marketing task (its id) whose assign dialog is open over the read-only window: assigned without a board card. */
+  const [assigningMarketing, setAssigningMarketing] = useState<number | null>(null)
   const [actingKey, setActingKey] = useState<string | null>(null)
   const [decliningTask, setDecliningTask] = useState<{ id: number; title: string } | null>(null)
   const [decliningTicketId, setDecliningTicketId] = useState<number | null>(null)
@@ -237,6 +242,7 @@ export default function OperationsBoardPage() {
   }, [linkedDepartment, deptMeta, setDepartmentParam])
 
   const closeTaskDrawer = useCallback(() => {
+    setAssigningMarketing(null)
     closeDrawer()
     dropTaskParam()
   }, [closeDrawer, dropTaskParam])
@@ -276,6 +282,8 @@ export default function OperationsBoardPage() {
   const loadedAll = !anyHasMore(columns)
   // One object per card / drawer state, so the reassign dialog does not re-read the department's members on every board refresh.
   const reassignTask = useMemo(() => (reassigning ? cardToBoardTask(reassigning, drawer.selected) : null), [reassigning, drawer.selected])
+
+  const marketingAssignTask = useMemo(() => (drawer.readOnly && drawer.canAssign && drawer.selected ? opsTaskToBoardTask(drawer.selected) : null), [drawer.readOnly, drawer.canAssign, drawer.selected])
 
   // Priority, the due filter and the management quick views read fields that are already on the cards, so they filter the
   // cards that are loaded; kind, search, scope and department go to the server and change what is loaded.
@@ -643,8 +651,15 @@ export default function OperationsBoardPage() {
           : null}
         </div>}
 
-      {/* A workshop request's marketing task opened by a media & marketing member who neither holds nor manages it: shown only. */}
-      <MarketingTaskReadOnlyDrawer task={drawer.selected} open={drawer.open && drawer.readOnly} onClose={closeTaskDrawer} />
+      {/* A workshop request's marketing task opened by a media & marketing member who neither holds nor manages it: shown only (its
+          department's leader may also assign it, through the board's own dialog). */}
+      <MarketingTaskReadOnlyDrawer
+        task={drawer.selected}
+        open={drawer.open && drawer.readOnly}
+        onClose={closeTaskDrawer}
+        canAssign={drawer.canAssign}
+        onAssign={() => setAssigningMarketing(drawer.selected?.id ?? null)}
+      />
 
       <TaskDetailPanel
         task={drawer.selected}
@@ -683,6 +698,16 @@ export default function OperationsBoardPage() {
         open={reassigning !== null}
         onClose={() => setReassigning(null)}
         onReassigned={afterTaskWrite}
+        canSendNotes={holdsTaskAssign}
+      />
+
+      <TaskReassignModal
+        task={marketingAssignTask}
+        open={marketingAssignTask !== null && marketingAssignTask.id === assigningMarketing}
+        onClose={() => setAssigningMarketing(null)}
+        onReassigned={afterTaskWrite}
+        onFailed={afterTaskWrite}
+        canSendNotes={holdsTaskAssign}
       />
 
       <TaskRejectModal task={decliningTask} open={decliningTask !== null} onClose={() => setDecliningTask(null)} onRejected={() => void refresh()} reject={rejectMyTask} onFailed={() => void refresh()} />

@@ -669,7 +669,19 @@ export type CreateAdminUserInput = {
   how_did_you_hear_about_us?: string | null
 }
 
-export async function createAdminUser(input: CreateAdminUserInput): Promise<AdminManagedUser> {
+/**
+ * A created / updated user, with the server's `notice` about the save: an Arabic sentence when something was deliberately NOT done
+ * (the department already has a leader, so that leader was kept), else null. An older server never sends it.
+ */
+export type SavedAdminUser = AdminManagedUser & { notice: string | null }
+
+function saveNotice(body: unknown): string | null {
+  const n = body && typeof body === 'object' ? (body as { notice?: unknown }).notice : null
+
+  return typeof n === 'string' && n.trim() !== '' ? n.trim() : null
+}
+
+export async function createAdminUser(input: CreateAdminUserInput): Promise<SavedAdminUser> {
   const body: Record<string, unknown> = {
     name: input.name,
     email: input.email,
@@ -694,7 +706,7 @@ export async function createAdminUser(input: CreateAdminUserInput): Promise<Admi
     : typeof res.data === 'object' && res.data !== null ?
       (res.data as Record<string, unknown>)
     : {}
-  return normalizeManagedUser(rec as Record<string, unknown>)
+  return { ...normalizeManagedUser(rec as Record<string, unknown>), notice: saveNotice(res.data) }
 }
 
 export type UpdateAdminUserInput = {
@@ -716,16 +728,16 @@ export type UpdateAdminUserInput = {
   remove_avatar?: boolean
 }
 
-export async function updateAdminUser(id: number, patch: UpdateAdminUserInput): Promise<AdminManagedUser> {
+export async function updateAdminUser(id: number, patch: UpdateAdminUserInput): Promise<SavedAdminUser> {
   const pwd = patch.password?.trim()
 
-  function mergedRecord(resData: unknown, fallbackBody: Record<string, unknown>): AdminManagedUser {
+  function mergedRecord(resData: unknown, fallbackBody: Record<string, unknown>): SavedAdminUser {
     const inner = unwrapData<unknown>(resData)
     const rec =
       inner && typeof inner === 'object' && !Array.isArray(inner) ?
         (inner as Record<string, unknown>)
       : { ...fallbackBody, id }
-    return normalizeManagedUser(rec as Record<string, unknown>)
+    return { ...normalizeManagedUser(rec as Record<string, unknown>), notice: saveNotice(resData) }
   }
 
   const useMultipart = Boolean(patch.avatarFile) || Boolean(patch.remove_avatar)

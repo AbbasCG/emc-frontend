@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react'
+import { Eye, UserPlus } from 'lucide-react'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import type { OpsTask } from '@/types/operations'
 import { TASK_PRIORITY_AR, TASK_STATUS_AR } from '@/data/operationsLabels'
@@ -8,6 +8,7 @@ import OpsPriorityBadge from '@/components/operations/OpsPriorityBadge'
 import OpsTaskStatusBadge from '@/components/operations/OpsTaskStatusBadge'
 
 const MARKETING_READ_ONLY_NOTE = 'للعرض فقط — يُسند لاحقًا من اللوحة'
+const MARKETING_ASSIGN_NOTE = 'للاطلاع، ويمكنك من هنا إسنادها لعضو من إدارتك.'
 
 const noop = () => {}
 
@@ -15,14 +16,20 @@ type Props = {
   task: OpsTask | null
   open: boolean
   onClose: () => void
+  /** The viewer leads the department and may put the task on a member (the server's `meta.can_assign`). */
+  canAssign?: boolean
+  /** Opens the board's own assign dialog (the page owns it). */
+  onAssign?: () => void
 }
 
 /**
  * The board drawer of a workshop request's marketing task for a media & marketing member who is neither its assignee nor a
  * manager (GET /marketing/tasks/{id}, `meta.read_only`). It shows the task and offers nothing: no status, priority, checklist,
- * comment or assignment control, because the server has no write route behind this read.
+ * comment or assignment control, because the server has no write route behind this read. The one exception is the department's leader
+ * (`canAssign`): they pick the member here, and the task stays read-only otherwise.
  */
-export default function MarketingTaskReadOnlyDrawer({ task, open, onClose }: Props) {
+export default function MarketingTaskReadOnlyDrawer({ task, open, onClose, canAssign = false, onAssign }: Props) {
+  const assignable = canAssign && onAssign !== undefined
   // The shell (src/components/ui/CenteredDialog.tsx) owns the window: centered, focus trapped and returned, Escape for the top layer only.
   return (
     <CenteredDialog
@@ -51,8 +58,20 @@ export default function MarketingTaskReadOnlyDrawer({ task, open, onClose }: Pro
                 data-testid="marketing-readonly-note"
               >
                 <Eye size={14} aria-hidden className="shrink-0 text-customBlue" />
-                {MARKETING_READ_ONLY_NOTE}
+                {assignable ? MARKETING_ASSIGN_NOTE : MARKETING_READ_ONLY_NOTE}
               </p>
+
+              {assignable ?
+                <button
+                  type="button"
+                  onClick={onAssign}
+                  data-testid="marketing-task-assign"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-customBlue px-5 text-sm font-black text-white shadow-sm transition hover:bg-customBlue/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-customBlue/60 focus-visible:ring-offset-2 sm:w-auto"
+                >
+                  <UserPlus size={16} aria-hidden="true" />
+                  {task.assignee_id ? 'إعادة إسناد' : 'إسناد لعضو'}
+                </button>
+              : null}
 
               <section className="text-right">
                 <p className="text-xs font-black text-slate-400">الوصف</p>

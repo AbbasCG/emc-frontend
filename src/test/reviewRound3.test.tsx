@@ -88,10 +88,10 @@ describe('6. always-mounted modals do not keep the previous task\'s input', () =
   })
 
   it('reassigning task A then task B starts blank for B', async () => {
-    const { rerender } = render(<TaskReassignModal task={board(1, 'أ')} open onClose={vi.fn()} onReassigned={vi.fn()} />)
+    const { rerender } = render(<TaskReassignModal task={board(1, 'أ')} open canSendNotes onClose={vi.fn()} onReassigned={vi.fn()} />)
     await userEvent.selectOptions(await screen.findByLabelText(/توجيه المهمة إلى عضو جديد/), '9')
     await userEvent.type(screen.getByLabelText(/ملاحظات أو تعديلات/), 'ملاحظة أ')
-    rerender(<TaskReassignModal task={board(2, 'ب')} open onClose={vi.fn()} onReassigned={vi.fn()} />)
+    rerender(<TaskReassignModal task={board(2, 'ب')} open canSendNotes onClose={vi.fn()} onReassigned={vi.fn()} />)
     expect((await screen.findByLabelText(/توجيه المهمة إلى عضو جديد/) as HTMLSelectElement).value).toBe('')
     expect((screen.getByLabelText(/ملاحظات أو تعديلات/) as HTMLTextAreaElement).value).toBe('')
   })
