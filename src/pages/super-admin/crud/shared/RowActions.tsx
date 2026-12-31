@@ -3,7 +3,15 @@ import { MoreHorizontal } from 'lucide-react'
 import { DropdownPortal } from '@/components/ui/DropdownPortal'
 import { cn } from '@/lib/utils'
 
-export type MenuAction = { key: string; label: string; onClick: () => void; destructive?: boolean; disabled?: boolean }
+export type MenuAction = {
+  key: string
+  label: string
+  onClick: () => void
+  destructive?: boolean
+  disabled?: boolean
+  /** Why a disabled action is not available, written under its label. */
+  hint?: string
+}
 
 export function RowActionsMenu({
   ariaLabel,
@@ -54,10 +62,16 @@ export function RowActionsMenu({
               className={cn(
                 'block w-full px-4 py-2.5 text-right text-[12px] font-black rtl:text-right transition-colors',
                 a.destructive ? 'text-red-700 hover:bg-red-50' : 'text-deepBlue hover:bg-brand-50',
-                a.disabled ? 'cursor-not-allowed opacity-45' : '',
+                a.disabled ? 'cursor-not-allowed' : '',
+                a.disabled && !a.hint ? 'opacity-45' : '',
               )}
             >
-              {a.label}
+              {a.hint ?
+                <>
+                  <span className={cn('block', a.disabled && 'opacity-45')}>{a.label}</span>
+                  <span className="mt-0.5 block max-w-[12rem] text-[11px] font-semibold leading-relaxed text-slate-600">{a.hint}</span>
+                </>
+              : a.label}
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import axios from 'axios'
 import apiClient from '@/api/axios'
 
 export type TeamMember = {
@@ -233,6 +234,18 @@ export async function getAdminTeam(): Promise<Department[]> {
 }
 
 // ─── Admin CRUD ───────────────────────────────────────────────────────────────
+
+/**
+ * The server refused a write that would change who leads a department: only the admin tier may (a changed `is_leader`; the
+ * department, the account or the removal of a leader's profile). Its Arabic message is already shown by the API client's toast.
+ */
+export function isLeadershipRefusal(error: unknown): boolean {
+  return (
+    axios.isAxiosError(error) &&
+    error.response?.status === 403 &&
+    (error.response.data as { code?: unknown } | undefined)?.code === 'DEPARTMENT_AUTHORITY_FIELDS'
+  )
+}
 
 export async function createTeamProfile(payload: CreateTeamProfilePayload): Promise<AdminTeamProfile> {
   const res = await apiClient.post<{ success: boolean; data: AdminTeamProfile }>('/admin/team-profiles', payload)

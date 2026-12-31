@@ -1,5 +1,5 @@
 import ImageUploadField from '@/components/ui/ImageUploadField'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router'
 import {
@@ -37,6 +37,7 @@ import {
   linkUserToTeamProfile,
   unlinkUserFromTeamProfile,
   createAccountForTeamProfile,
+  isLeadershipRefusal,
   type AdminTeamProfile,
   type CreateAccountResult,
   type CreateTeamProfilePayload,
@@ -47,6 +48,8 @@ import {
 import { errorToast, successToast } from '@/lib/toast'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
 import { RowActionsMenu } from '@/pages/super-admin/crud/shared/RowActions'
+import { useAuth } from '@/contexts/AuthContext'
+import { isAdminTier } from '@/utils/dashboardAccess'
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
@@ -58,6 +61,28 @@ function initials(name: string): string {
     .map((w) => w[0] ?? '')
     .join('')
     .toUpperCase()
+}
+
+/**
+ * Who leads a department is the admin tier's decision (the server refuses anyone else). Everyone else who manages the team sees the
+ * leader flag and cannot change it, and on a leader's profile the department, the account and the deletion are closed too: each of
+ * them would move or drop the leadership.
+ */
+const LEADERSHIP_REASON = 'تعيين القائد من صلاحية الإدارة العليا'
+
+function useMayChangeLeadership(): boolean {
+  const { user } = useAuth()
+
+  return isAdminTier(user?.role)
+}
+
+function LeadershipReason({ id, className = '' }: { id?: string; className?: string }) {
+  return (
+    <p id={id} className={`flex items-center gap-1.5 text-right text-[12px] font-semibold text-slate-600 ${className}`}>
+      <Crown size={12} aria-hidden="true" className="shrink-0 text-amber-700" />
+      {LEADERSHIP_REASON}
+    </p>
+  )
 }
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
@@ -181,6 +206,7 @@ function MemberCard({
   onManageAccount: () => void
 }) {
   const src = member.image
+  const locked = !useMayChangeLeadership() && member.is_leader
 
   const isPublic = member.is_active !== false
 
@@ -235,7 +261,7 @@ function MemberCard({
                 label: member.image ? 'تغيير الصورة' : 'إضافة صورة',
                 onClick: onPhotoUpload,
               },
-              { key: 'delete', label: 'حذف', onClick: onDelete, destructive: true },
+              { key: 'delete', label: 'حذف', onClick: onDelete, destructive: true, disabled: locked, hint: locked ? LEADERSHIP_REASON : undefined },
             ]}
           />
         </div>
@@ -525,8 +551,8 @@ function UserAccountModal({
       successToast('تم ربط الحساب بنجاح.')
       onUpdated(updated)
       onClose()
-    } catch {
-      errorToast('تعذّر ربط الحساب. يرجى المحاولة مجدداً.')
+    } catch (err) {
+      if (!isLeadershipRefusal(err)) errorToast('تعذّر ربط الحساب. يرجى المحاولة مجدداً.')
     } finally {
       setLinking(false)
     }
@@ -539,8 +565,8 @@ function UserAccountModal({
       successToast('تم فك ربط الحساب بنجاح.')
       onUpdated(updated)
       onClose()
-    } catch {
-      errorToast('تعذّر فك ربط الحساب.')
+    } catch (err) {
+      if (!isLeadershipRefusal(err)) errorToast('تعذّر فك ربط الحساب.')
     } finally {
       setUnlinking(false)
     }
@@ -565,8 +591,8 @@ function UserAccountModal({
         onUpdated(updated)
         onClose()
       }
-    } catch {
-      errorToast('تعذّر إنشاء الحساب. يرجى المحاولة مجدداً.')
+    } catch (err) {
+      if (!isLeadershipRefusal(err)) errorToast('تعذّر إنشاء الحساب. يرجى المحاولة مجدداً.')
     } finally {
       setCreating(false)
     }
@@ -585,6 +611,9 @@ function UserAccountModal({
   }
 
   const hasAccount = !!profile.user_id
+  const reasonId = useId()
+  const locked = !useMayChangeLeadership() && profile.is_leader
+  const describedBy = locked ? reasonId : undefined
   const userIsActive = profile.user?.is_active !== false
 
   return (
@@ -691,18 +720,22 @@ function UserAccountModal({
 
               {/* Actions */}
               <div className="flex flex-col gap-2">
+                {locked && <LeadershipReason id={reasonId} />}
                 {!hasAccount && (
                   <>
                     <button
                       type="button"
+                      disabled={locked}
+                      aria-describedby={describedBy}
                       onClick={() => setView('search')}
-                      className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-[12px] font-black text-deepBlue hover:bg-slate-50"
+                      className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-[12px] font-black text-deepBlue hover:bg-slate-50 disabled:opacity-50"
                     >
                       <Link2 size={13} /> ربط بحساب موجود
                     </button>
                     <button
                       type="button"
-                      disabled={creating || !profile.email}
+                      disabled={creating || locked || !profile.email}
+                      aria-describedby={describedBy}
                       onClick={() => void handleCreateAccount()}
                       className="flex items-center justify-center gap-2 rounded-xl bg-customBlue py-2.5 text-[12px] font-black text-white shadow hover:bg-customBlue/90 disabled:opacity-50"
                     >
@@ -718,7 +751,8 @@ function UserAccountModal({
                 {hasAccount && (
                   <button
                     type="button"
-                    disabled={unlinking}
+                    disabled={unlinking || locked}
+                    aria-describedby={describedBy}
                     onClick={() => void handleUnlink()}
                     className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 py-2.5 text-[12px] font-black text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                   >
@@ -915,6 +949,10 @@ function ProfileModal({
       : { ...EMPTY_FORM },
   )
   const [saving, setSaving] = useState(false)
+  const uid = useId()
+  const mayChangeLeadership = useMayChangeLeadership()
+  /** A leader's profile edited by someone who may not change who leads: its department stays too. */
+  const locked = !mayChangeLeadership && profile?.is_leader === true
 
   function set<K extends keyof CreateTeamProfilePayload>(k: K, v: CreateTeamProfilePayload[K]) {
     setForm((f) => ({ ...f, [k]: v }))
@@ -934,6 +972,9 @@ function ProfileModal({
         department_id: form.department_id || null,
         sort_order: form.sort_order ?? 0,
       }
+      // Not sent at all, rather than sent unchanged: a value read before someone else changed it would look like a change.
+      if (!mayChangeLeadership) delete payload.is_leader
+      if (locked) delete payload.department_id
 
       const saved =
         mode === 'create'
@@ -942,8 +983,8 @@ function ProfileModal({
 
       successToast(mode === 'create' ? 'تم إضافة العضو بنجاح.' : 'تم تحديث بيانات العضو.')
       onSaved(saved)
-    } catch {
-      errorToast('حدث خطأ أثناء الحفظ. يرجى المحاولة مجدداً.')
+    } catch (err) {
+      if (!isLeadershipRefusal(err)) errorToast('حدث خطأ أثناء الحفظ. يرجى المحاولة مجدداً.')
     } finally {
       setSaving(false)
     }
@@ -1043,17 +1084,20 @@ function ProfileModal({
 
             {/* Department */}
             <div>
-              <label className="mb-1 block text-[11px] font-black uppercase tracking-wide text-slate-500">
+              <label htmlFor={`${uid}-department`} className="mb-1 block text-[11px] font-black uppercase tracking-wide text-slate-500">
                 الإدارة
               </label>
               <div className="relative">
                 <select
+                  id={`${uid}-department`}
+                  disabled={locked}
+                  aria-describedby={locked ? `${uid}-department-reason` : undefined}
                   value={form.department_id ?? ''}
                   onChange={(e) =>
                     set('department_id', e.target.value ? Number(e.target.value) : null)
                   }
                   dir="rtl"
-                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pr-3 pl-8 text-sm font-semibold text-deepBlue outline-none focus:border-customBlue"
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pr-3 pl-8 text-sm font-semibold text-deepBlue outline-none focus:border-customBlue disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <option value=""> اختر الإدارة </option>
                   {departments.map((d) => (
@@ -1067,6 +1111,7 @@ function ProfileModal({
                   className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
               </div>
+              {locked && <LeadershipReason id={`${uid}-department-reason`} className="mt-1.5" />}
             </div>
 
             {/* Bio */}
@@ -1134,20 +1179,26 @@ function ProfileModal({
                   { key: 'is_leader', label: 'قائد إدارة', color: 'amber' },
                   { key: 'is_executive', label: 'تنفيذي', color: 'sky' },
                 ] as const
-              ).map(({ key, label, color }) => (
-                <label
-                  key={key}
-                  className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-slate-700 select-none"
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!form[key]}
-                    onChange={(e) => set(key, e.target.checked)}
-                    className={`h-4 w-4 rounded border-slate-300 accent-${color}-600`}
-                  />
-                  {label}
-                </label>
-              ))}
+              )
+                // A new profile has no leader flag to show: someone who may not set it is not offered it.
+                .filter(({ key }) => key !== 'is_leader' || mayChangeLeadership || mode === 'edit')
+                .map(({ key, label, color }) => (
+                  <label
+                    key={key}
+                    className={`flex items-center gap-2 text-[12px] font-semibold text-slate-700 select-none ${key === 'is_leader' && !mayChangeLeadership ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={key === 'is_leader' && !mayChangeLeadership}
+                      aria-describedby={key === 'is_leader' && !mayChangeLeadership ? `${uid}-leader-reason` : undefined}
+                      checked={!!form[key]}
+                      onChange={(e) => set(key, e.target.checked)}
+                      className={`h-4 w-4 rounded border-slate-300 accent-${color}-600`}
+                    />
+                    {label}
+                  </label>
+                ))}
+              {mode === 'edit' && !mayChangeLeadership && <LeadershipReason id={`${uid}-leader-reason`} className="w-full" />}
             </div>
           </div>
 
@@ -1193,8 +1244,8 @@ function DeleteConfirm({
       await deleteTeamProfile(row.member.id)
       successToast('تم حذف العضو بنجاح.')
       onDeleted(row.member.id)
-    } catch {
-      errorToast('تعذّر حذف العضو. يرجى المحاولة مجدداً.')
+    } catch (err) {
+      if (!isLeadershipRefusal(err)) errorToast('تعذّر حذف العضو. يرجى المحاولة مجدداً.')
     } finally {
       setDeleting(false)
     }
