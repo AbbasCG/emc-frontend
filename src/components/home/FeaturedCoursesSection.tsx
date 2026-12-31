@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next'
 import { useLanguage } from '@/i18n/useLanguage'
 import HomeCourseCard from './HomeCourseCard'
 import type { Course } from '../../types'
+import type { LearningPath } from '@/api/learningPathsApi'
 import { sortFeaturedPrograms } from '@/utils/featuredPrograms'
 import { resolveCourseIsEnded } from '@/utils/courseEnded'
-import { sectionOfProgram } from '@/utils/programLinks'
+import { programPublicPath, sectionOfProgram } from '@/utils/programLinks'
 import { staggerContainer } from '@/utils/animations'
-import { isPublishedProgram } from '@/utils/homePrograms'
+import { isPublishedProgram, learningPathAsProgram } from '@/utils/homePrograms'
 
 type TierTabId = 'all' | 'workshops' | 'courses' | 'paths'
 
@@ -67,11 +68,13 @@ function CardSkeleton() {
 
 type Props = {
   programs: Course[]
+  /** The published learning paths (their own endpoint; /courses never carries them). */
+  learningPaths: LearningPath[]
   loading: boolean
   nowMs: number
 }
 
-export default function FeaturedCoursesSection({ programs, loading, nowMs }: Props) {
+export default function FeaturedCoursesSection({ programs, learningPaths, loading, nowMs }: Props) {
   const { t } = useTranslation()
   const { dir } = useLanguage()
   const [activeTier, setActiveTier] = useState<TierTabId>('all')
@@ -80,13 +83,13 @@ export default function FeaturedCoursesSection({ programs, loading, nowMs }: Pro
   // slicing, so no tab can surface an ended program.
   const availablePrograms = useMemo(
     () =>
-      programs.filter(
+      [...programs, ...learningPaths.map((path) => learningPathAsProgram(path, t))].filter(
         (program) =>
           Boolean(program.title) &&
           isPublishedProgram(program) &&
           !resolveCourseIsEnded(program, nowMs),
       ),
-    [programs, nowMs],
+    [programs, learningPaths, nowMs, t],
   )
 
   const counts = useMemo(
@@ -137,7 +140,7 @@ export default function FeaturedCoursesSection({ programs, loading, nowMs }: Pro
 
           <Link to="/courses" className="emc-cta-line shrink-0 text-sm">
             {t('home.featured.viewAll')}
-            <ArrowLeftIcon size={15} />
+            <ArrowLeftIcon size={15} className={dir === 'ltr' ? 'rotate-180' : undefined} />
           </Link>
         </motion.div>
 
@@ -186,7 +189,7 @@ export default function FeaturedCoursesSection({ programs, loading, nowMs }: Pro
             className="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2"
           >
             {displayedCourses.map((course, i) => (
-              <div key={`${sectionOfProgram(course)}-${course.slug || course.id}`}>
+              <div key={`${programPublicPath(course)}-${course.id}`}>
                 <HomeCourseCard course={course} index={i} nowMs={nowMs} />
               </div>
             ))}

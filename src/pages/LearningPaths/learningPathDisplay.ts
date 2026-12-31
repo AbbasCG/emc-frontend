@@ -1,5 +1,6 @@
 import type { LearningPath, LearningPathCourse } from '@/api/learningPathsApi'
 import { formatEuroInteger } from '@/utils/currency'
+import { learningPathEffectivePrice } from '@/utils/learningPathPrice'
 import { toLatinDigits } from '@/utils/publicDetailFormat'
 
 const LEVEL_AR: Record<string, string> = {
@@ -40,7 +41,7 @@ export function formatPathPrice(path: LearningPath): {
   hasPrice: boolean
   original: string | null
 } {
-  const effective = path.discount_price ?? path.price
+  const effective = learningPathEffectivePrice(path)
   if (effective == null) {
     return { label: '', isFree: false, hasPrice: false, original: null }
   }
@@ -48,9 +49,7 @@ export function formatPathPrice(path: LearningPath): {
     return { label: 'مجاناً', isFree: true, hasPrice: true, original: null }
   }
   const original =
-    path.discount_price != null &&
-    path.price != null &&
-    path.price > path.discount_price ?
+    path.price != null && effective < path.price ?
       formatEuroInteger(path.price, 'ar')
     : null
   return {

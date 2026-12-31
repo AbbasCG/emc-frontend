@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { Link } from 'react-router'
-import { publicProgramPath, publicSectionOf } from '@/utils/programLinks'
+import { learningPathPublicPath, publicProgramPath, publicSectionOf } from '@/utils/programLinks'
 import { motion } from 'framer-motion'
 import {
   Clock,
@@ -66,6 +66,16 @@ function resolveProgramTier(course: Course, t: TFunction): { kind: 'workshop' | 
   const rawCatalogType = (course as Record<string, unknown>).catalog_type as string | undefined
   const kind = ((course.program_kind || course.program_type || rawCatalogType || '') as string).toLowerCase()
   const hours = Number(course.training_hours || 0)
+
+  // A row from the learning-paths endpoint is a path whatever its title says.
+  if (course.public_section === 'learning-paths') {
+    return {
+      kind: 'path',
+      label: t('home.card.tiers.path'),
+      badgeCls: 'bg-customBlue/10 text-customBlue border-customBlue/30',
+      isFree,
+    }
+  }
 
   if (
     kind === 'workshop' ||
@@ -190,7 +200,13 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
   const isLive = schedule.status === 'live'
   const moment = programScheduleMoment(schedule)
   // the address of its kind (a one-session workshop too), the same one that is copied and shared
-  const detailHref = publicProgramPath(isWorkshop ? 'workshops' : publicSectionOf(course), course.slug)
+  const isLearningPath = course.public_section === 'learning-paths'
+  const detailHref = isLearningPath ? learningPathPublicPath(course) : publicProgramPath(isWorkshop ? 'workshops' : publicSectionOf(course), course.slug)
+  // A path shows only what the API sent: no chip rather than an invented duration, attendance or level.
+  const showDuration = !isLearningPath || Boolean(hours || course.duration)
+  const showModality = !isLearningPath || deliveryKind !== null
+  const showLevel = !isLearningPath || courseLevelLabel(course.level, t) != null
+  const chipCount = [showDuration, showModality, showLevel].filter(Boolean).length
   const detailLabel = isWorkshop ? t('home.card.workshopCta') : t('home.card.programCta')
 
   const tier = resolveProgramTier(course, t)
@@ -337,29 +353,37 @@ function HomeCourseCard({ course, nowMs: pageNowMs }: Props) {
         </div>
 
         {/* 3. Triad Metadata Tokens (شريط البيانات الثلاثي) */}
-        <div className="grid grid-cols-3 gap-2 py-3 border-t border-slate-100 text-center text-[11px] font-bold text-slate-600">
-          {/* Duration */}
-          <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
-            <Clock size={13} className="text-customBlue shrink-0" />
-            <span className="truncate">{hours ? t('home.card.hours', { count: formatLocalizedNumber(hours, lang) }) : t('home.card.flexible')}</span>
-          </div>
+        {chipCount > 0 ? (
+          <div className={`grid gap-2 py-3 border-t border-slate-100 text-center text-[11px] font-bold text-slate-600 ${chipCount === 3 ? 'grid-cols-3' : chipCount === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {/* Duration */}
+            {showDuration ? (
+              <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
+                <Clock size={13} className="text-customBlue shrink-0" />
+                <span className="truncate">{hours ? t('home.card.hours', { count: formatLocalizedNumber(hours, lang) }) : (isLearningPath && course.duration) || t('home.card.flexible')}</span>
+              </div>
+            ) : null}
 
-          {/* Modality */}
-          <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
-            {isOnline ? (
-              <Monitor size={13} className="text-customBlue shrink-0" />
-            ) : (
-              <MapPin size={13} className="text-customBlue shrink-0" />
-            )}
-            <span className="truncate">{deliveryLabel}</span>
-          </div>
+            {/* Modality */}
+            {showModality ? (
+              <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
+                {isOnline ? (
+                  <Monitor size={13} className="text-customBlue shrink-0" />
+                ) : (
+                  <MapPin size={13} className="text-customBlue shrink-0" />
+                )}
+                <span className="truncate">{deliveryLabel}</span>
+              </div>
+            ) : null}
 
-          {/* Level */}
-          <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
-            <Target size={13} className="text-customBlue shrink-0" />
-            <span className="truncate">{levelText}</span>
+            {/* Level */}
+            {showLevel ? (
+              <div className="flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 py-1.5 px-2">
+                <Target size={13} className="text-customBlue shrink-0" />
+                <span className="truncate">{levelText}</span>
+              </div>
+            ) : null}
           </div>
-        </div>
+        ) : null}
       </div>
 
       {/* 4. Full-Width Direct CTA (10% Accent Orange, min 44px touch target) */}
