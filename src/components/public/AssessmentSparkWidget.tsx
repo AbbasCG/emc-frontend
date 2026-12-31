@@ -100,6 +100,9 @@ export default function AssessmentSparkWidget() {
     moved: boolean
   } | null>(null)
   const suppressClickRef = useRef(false)
+  /** Removes the window listeners of the press in progress. */
+  const releasePressRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => releasePressRef.current?.(), [])
 
   const minimized = widget.minimized || cookieSurfaceOpen
 
@@ -201,6 +204,8 @@ export default function AssessmentSparkWidget() {
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    // The main button / first finger only: a right click can end without a pointerup.
+    if (!e.isPrimary || e.button !== 0) return
     if ((e.target as HTMLElement).closest('[data-no-drag]')) return
     const rect = rootRef.current?.getBoundingClientRect()
     if (!rect) return
@@ -214,25 +219,50 @@ export default function AssessmentSparkWidget() {
       height: rect.height,
       moved: false,
     }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // The press is followed on the window, NOT captured yet: capturing here would send a plain mouse click to this
+    // wrapper instead of the link. The window also sees a fast drag, or a release, that has already left the pill.
+    releasePressRef.current?.()
+    window.addEventListener('pointermove', moveDrag)
+    window.addEventListener('pointerup', endDrag)
+    window.addEventListener('pointercancel', endDrag)
+    releasePressRef.current = () => {
+      window.removeEventListener('pointermove', moveDrag)
+      window.removeEventListener('pointerup', endDrag)
+      window.removeEventListener('pointercancel', endDrag)
+      releasePressRef.current = null
+    }
   }
 
-  function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+  function moveDrag(e: PointerEvent) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
+    // The button was released where no pointerup reached the page: never keep following a free mouse.
+    if (e.buttons === 0) {
+      endDrag(e)
+      return
+    }
     const dx = e.clientX - drag.startX
     const dy = e.clientY - drag.startY
     if (!drag.moved && Math.hypot(dx, dy) < 6) return
-    drag.moved = true
-    setDragging(true)
+    if (!drag.moved) {
+      drag.moved = true
+      setDragging(true)
+      // A real drag: from here the pointer belongs to the pill.
+      try {
+        rootRef.current?.setPointerCapture(e.pointerId)
+      } catch {
+        /* the pointer is already gone; the window listeners still end the drag */
+      }
+    }
     const next = clampPosition(drag.originX + dx, drag.originY + dy, drag.width, drag.height)
     setWidget((prev) => ({ ...prev, x: next.x, y: next.y }))
   }
 
-  function endDrag(e: ReactPointerEvent<HTMLDivElement>) {
+  function endDrag(e: PointerEvent) {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
     dragRef.current = null
+    releasePressRef.current?.()
     setDragging(false)
     if (!drag.moved) return
     suppressClickRef.current = true
@@ -271,9 +301,6 @@ export default function AssessmentSparkWidget() {
       ref={rootRef}
       dir={dir}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
       onClickCapture={(e) => {
         if (suppressClickRef.current) {
           e.preventDefault()
@@ -381,7 +408,7 @@ export default function AssessmentSparkWidget() {
               </p>
               <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-black text-customOrange group-hover/link:text-white transition-colors">
                 <span>{t('assessmentSpark.cta')}</span>
-                <ArrowLeftIcon size={12} />
+                <ArrowLeftIcon size={12} className={dir === 'ltr' ? 'rotate-180' : undefined} />
               </span>
             </Link>
           </motion.div>
