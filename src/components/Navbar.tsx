@@ -75,11 +75,11 @@ function JoinBadge({ badge }: { badge: (typeof JOIN_ITEMS)[number]['badge'] }) {
 
 /* §1: no shadows on public surfaces — depth is carried by 1px hairlines (border/ring). */
 const navLinkBase =
-  'relative inline-flex min-h-[2.625rem] items-center px-1 py-2 text-[13.5px] font-bold tracking-tight text-ink-500 transition-colors duration-200 ease-emc-out hover:text-customBlue'
+  'relative inline-flex min-h-[2.625rem] items-center whitespace-nowrap px-1 py-2 text-[13.5px] font-bold tracking-tight text-ink-500 transition-colors duration-200 ease-emc-out hover:text-customBlue'
 const navLinkActive = 'text-deepBlue emc-cta-line after:scale-x-100'
 
 const navLinkDarkBase =
-  'relative inline-flex min-h-[2.625rem] items-center px-1 py-2 text-[13.5px] font-bold tracking-tight transition-colors duration-200 ease-emc-out'
+  'relative inline-flex min-h-[2.625rem] items-center whitespace-nowrap px-1 py-2 text-[13.5px] font-bold tracking-tight transition-colors duration-200 ease-emc-out'
 const navLinkDarkActive = 'text-white emc-cta-line after:scale-x-100'
 const navLinkDarkIdle = 'text-white/70 hover:text-white'
 
@@ -91,7 +91,7 @@ const navLinkDarkIdle = 'text-white/70 hover:text-white'
  */
 const startJourneyBase =
   'group/start inline-flex items-center justify-center gap-2 rounded-2xl bg-customOrange font-bold tracking-tight text-white transition-colors duration-200 ease-emc-out hover:bg-ember'
-const startJourneyClass = `${startJourneyBase} h-11 shrink-0 px-4 text-[13px] xl:px-5`
+const startJourneyClass = `${startJourneyBase} h-11 shrink-0 px-4 text-[13px]`
 /** §1 mobile-first at 380px: the single primary action is a full-width button. */
 const startJourneyMobileClass = `${startJourneyBase} h-12 w-full px-5 text-sm`
 
@@ -204,7 +204,7 @@ function Navbar() {
             : 'border-b border-line/70 bg-white/70 backdrop-blur-lg backdrop-saturate-150',
       ].join(' ')}
     >
-      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:gap-6 sm:px-6 lg:h-[4.25rem] lg:px-8">
+      <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:gap-6 sm:px-6 lg:h-[4.25rem] lg:px-8 xl:gap-3">
         {/* §1: the logo is final and appears ONCE site-wide here. It is never
             recoloured, redrawn or stretched; only the approved colour/white
             lockups are swapped for contrast. */}
@@ -219,13 +219,15 @@ function Navbar() {
           <img src={overDark ? '/brand/logos/logo_full_white.png' : '/brand/logos/logo_full_color.png'} alt={t('brand.logoAlt')} className="h-8 w-auto sm:h-12 lg:h-[3.25rem]" width={180} height={52} loading="eager" fetchPriority="high" />
         </Link>
 
+        {/* The full bar starts at xl: below it the links, the CTA and the account cluster do not fit on one line in any language.
+            Free space is spread between the links; when a language needs it (Dutch), the quick-search text gives way first. */}
         <nav
-          className="hidden flex-1 items-center justify-center gap-3 px-4 lg:flex"
+          className="hidden shrink-0 grow items-center justify-center gap-3 xl:flex"
           aria-label={t('nav.aria.mainMenu')}
         >
           <div
             className={[
-              'pointer-events-auto flex items-center justify-center gap-4 xl:gap-6',
+              'pointer-events-auto flex grow items-center justify-evenly gap-3',
             ].join(' ')}
           >
             {NAV_ITEMS.map((item) => (
@@ -296,31 +298,33 @@ function Navbar() {
           <Link to="/workshops" className={startJourneyClass}>
             <Presentation size={15} className="shrink-0 opacity-95" aria-hidden />
             <span className="whitespace-nowrap">{t('nav.freeWorkshop')}</span>
-            <ArrowLeftIcon size={14} className="shrink-0 opacity-90" />
+            <ArrowLeftIcon size={14} className={`shrink-0 opacity-90${dir === 'ltr' ? ' rotate-180' : ''}`} />
           </Link>
         </nav>
 
-        <div className="relative z-20 hidden shrink-0 items-center gap-3 lg:flex">
-          {/* Quick Search Ctrl + K trigger button */}
+        <div className="relative z-20 hidden min-w-0 items-center gap-3 xl:flex">
+          {/* Quick Search Ctrl + K trigger button: one 2.75rem line that clips, so the shortcut, then the text, drop out when the bar is full */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
             className={[
-              'flex h-11 items-center gap-2 px-2 text-[13px] font-bold transition-colors duration-200',
+              'flex h-11 min-w-8 shrink-[99] flex-wrap content-start items-center gap-2 overflow-hidden px-2 text-[13px] font-bold transition-colors duration-200',
               overDark ? 'text-white/70 hover:text-white' : 'text-ink-500 hover:text-customBlue',
             ].join(' ')}
             aria-label={t('nav.aria.quickSearch')}
           >
-            <Search size={15} className={overDark ? 'shrink-0 text-ice' : 'text-customBlue shrink-0'} />
-            <span className="hidden whitespace-nowrap xl:inline">{t('nav.quickSearch')}</span>
-            <kbd
-              className={[
-                'hidden rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold xl:inline',
-                overDark ? 'border-white/20 bg-white/10 text-white/70' : 'border-line bg-paper2 text-ink-400',
-              ].join(' ')}
-            >
-              Ctrl K
-            </kbd>
+            <Search size={15} className={`h-11 shrink-0 ${overDark ? 'text-ice' : 'text-customBlue'}`} />
+            <span className="whitespace-nowrap leading-[2.75rem]">{t('nav.quickSearch')}</span>
+            <span className="flex h-11 items-center">
+              <kbd
+                className={[
+                  'whitespace-nowrap rounded-lg border px-2 py-0.5 font-latin text-[10px] font-extrabold',
+                  overDark ? 'border-white/20 bg-white/10 text-white/70' : 'border-line bg-paper2 text-ink-400',
+                ].join(' ')}
+              >
+                Ctrl K
+              </kbd>
+            </span>
           </button>
 
           {/* Never an empty gap: cached-user sessions render the dashboard cluster
@@ -338,18 +342,18 @@ function Navbar() {
           ) : (
             (isAuthenticated && user ? (
               <>
-                <motion.span whileHover={{ opacity: 0.96 }} whileTap={{ scale: 0.987 }}>
+                <motion.span whileHover={{ opacity: 0.96 }} whileTap={{ scale: 0.987 }} className="shrink-0">
                   <Link to="/dashboard" className={overDark ? dashboardBtnDarkClass : dashboardBtnClass}>
                     <span className="whitespace-nowrap">{t('nav.auth.dashboard')}</span>
                   </Link>
                 </motion.span>
-                <div className="relative">
+                <div className="relative min-w-0">
                   <button
                     type="button"
                     onClick={() => setUserMenuOpen((v) => !v)}
                     aria-expanded={userMenuOpen}
                     className={[
-                      'flex h-11 items-center gap-2 px-1.5 text-[13px] font-semibold transition-colors duration-200',
+                      'flex h-11 max-w-full items-center gap-2 px-1.5 text-[13px] font-semibold transition-colors duration-200',
                       overDark
                         ? userMenuOpen
                           ? 'text-white'
@@ -364,10 +368,10 @@ function Navbar() {
                       className="h-8 w-8 shrink-0 rounded-full bg-deepBlue/[0.9] text-xs text-white ring-1 ring-white/20"
                       textClassName="text-xs font-black text-white"
                     />
-                    <span className="max-w-[6.5rem] truncate">{user.name}</span>
+                    <span className="min-w-0 max-w-[6.5rem] truncate">{user.name}</span>
                     <ChevronDown
                       size={14}
-                      className={['transition-transform duration-300 ease-emc-out', userMenuOpen ? '-rotate-180 opacity-80' : 'opacity-55'].join(' ')}
+                      className={['shrink-0 transition-transform duration-300 ease-emc-out', userMenuOpen ? '-rotate-180 opacity-80' : 'opacity-55'].join(' ')}
                     />
                   </button>
                   <AnimatePresence>
@@ -409,7 +413,7 @@ function Navbar() {
                 </div>
               </>
             ) : (
-              <motion.span whileHover={{ opacity: 0.96 }} whileTap={{ scale: 0.987 }}>
+              <motion.span whileHover={{ opacity: 0.96 }} whileTap={{ scale: 0.987 }} className="shrink-0">
                 <Link to="/login" className={overDark ? loginBtnDarkClass : loginBtnClass}>
                   <LogIn strokeWidth={2} className={loginIconClass} aria-hidden />
                   <span className="whitespace-nowrap">{t('nav.auth.login')}</span>
@@ -419,7 +423,7 @@ function Navbar() {
           )}
 
           {/* M3: language switcher trailing utility at the outer edge of the cluster */}
-          {LANGS.length > 1 && <div className="relative">
+          {LANGS.length > 1 && <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -441,7 +445,8 @@ function Navbar() {
               ].join(' ')}
             >
               <Globe size={15} strokeWidth={2} className={overDark ? 'shrink-0 text-ice' : 'shrink-0 text-customBlue opacity-95'} aria-hidden />
-              <span className="whitespace-nowrap">{currentLang.label}</span>
+              {/* signed in: the short code, as on the mobile bar, so the account name keeps its room */}
+              <span className="whitespace-nowrap">{user ? currentLang.code.toUpperCase() : currentLang.label}</span>
               <ChevronDown
                 size={14}
                 className={['transition-transform duration-300 ease-emc-out', langMenuOpen ? '-rotate-180 opacity-80' : 'opacity-55'].join(' ')}
@@ -483,7 +488,7 @@ function Navbar() {
           </div>}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden">
+        <div className="flex items-center gap-1.5 sm:gap-2 xl:hidden">
           {/* The free workshop stays visible on the mobile bar itself, not only in the drawer. */}
           <Link
             to="/workshops"
@@ -560,7 +565,7 @@ function Navbar() {
             exit="exit"
             role="menu"
             aria-label={t('nav.siteIndex.join.title')}
-            className="absolute inset-x-0 top-full z-50 hidden justify-center px-4 lg:flex"
+            className="absolute inset-x-0 top-full z-50 hidden justify-center px-4 xl:flex"
           >
             <div className="mt-2 w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-line bg-white/[0.97] p-1.5 ring-1 ring-line backdrop-blur-2xl backdrop-saturate-150">
               {JOIN_ITEMS.map((item) => (
@@ -597,7 +602,7 @@ function Navbar() {
           editorial sheet instead of four dropdowns. */}
       <AnimatePresence>
         {indexOpen && (
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <SiteIndexPanel
               dark={overDark}
               activeIndex={openSection}
@@ -615,7 +620,7 @@ function Navbar() {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="max-h-[min(88vh,600px)] overflow-y-auto border-t border-line bg-white/[0.97] backdrop-blur-2xl backdrop-saturate-150 lg:hidden"
+            className="max-h-[min(88vh,600px)] overflow-y-auto border-t border-line bg-white/[0.97] backdrop-blur-2xl backdrop-saturate-150 xl:hidden"
           >
             <div className="space-y-1.5 px-4 py-4">
               {/* §2: the same five flat items the drawer mirrors the bar, no accordions. */}
@@ -644,7 +649,7 @@ function Navbar() {
               >
                 <Presentation size={16} className="shrink-0 opacity-95" aria-hidden />
                 <span className="whitespace-nowrap">{t('nav.freeWorkshop')}</span>
-                <ArrowLeftIcon size={15} className="shrink-0 opacity-90" />
+                <ArrowLeftIcon size={15} className={`shrink-0 opacity-90${dir === 'ltr' ? ' rotate-180' : ''}`} />
               </Link>
 
               {/* Quick search lives in the drawer on phones (the bar carries the workshop pill). */}
@@ -757,6 +762,14 @@ function Navbar() {
                       >
                         <LayoutDashboard strokeWidth={2} className={dashboardIconClass} aria-hidden />
                         <span className="whitespace-nowrap">{t('nav.auth.dashboard')}</span>
+                      </Link>
+                      <Link
+                        to="/dashboard/profile"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-black text-deepBlue transition-colors hover:text-customBlue"
+                      >
+                        <User size={16} aria-hidden />
+                        <span className="whitespace-nowrap">{t('nav.auth.profile')}</span>
                       </Link>
                       <button
                         type="button"

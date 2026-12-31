@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import ArrowLeftIcon from '@/components/ui/ArrowLeftIcon'
+import { useLanguage } from '@/i18n/useLanguage'
 import { SITE_INDEX } from './siteIndex'
 
 /**
@@ -23,6 +24,7 @@ type Props = {
 
 export default function SiteIndexPanel({ dark = false, activeIndex, onActiveIndexChange, onClose }: Props) {
   const { t } = useTranslation()
+  const { dir } = useLanguage()
   const setActiveIndex = onActiveIndexChange
   const active = SITE_INDEX[activeIndex] ?? SITE_INDEX[0]
 
@@ -137,6 +139,7 @@ export default function SiteIndexPanel({ dark = false, activeIndex, onActiveInde
                       className={[
                         'opacity-0 transition-opacity duration-200 group-hover/idx:opacity-100',
                         dark ? 'text-ice' : 'text-customBlue',
+                        dir === 'ltr' ? 'rotate-180' : '',
                       ].join(' ')}
                     />
                   </span>
