@@ -23,6 +23,7 @@ import {
   type ResourceCenterCourse,
   type ResourceCenterFilters,
 } from '@/api/resourceCenterApi'
+import { errorToast, successToast } from '@/lib/toast'
 import { useScheduleNow } from '@/hooks/useScheduleNow'
 import { PROGRAM_SCHEDULE_LABEL_AR, resolveProgramSchedule } from '@/utils/programSchedule'
 
@@ -65,21 +66,9 @@ async function copyText(text: string) {
   }
 }
 
-function Toast({ message, onDone }: { message: string; onDone: () => void }) {
-  useEffect(() => {
-    const t = setTimeout(onDone, 2200)
-    return () => clearTimeout(t)
-  }, [onDone])
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 20 }}
-      className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-xl bg-deepBlue px-5 py-3 text-sm font-bold text-white shadow-xl"
-    >
-      {message}
-    </motion.div>
-  )
+function notifyLinkCopied(ok: boolean) {
+  if (ok) successToast('تم نسخ الرابط بنجاح')
+  else errorToast('تعذر نسخ الرابط')
 }
 
 function ShareModal({ course, onClose }: { course: ResourceCenterCourse; onClose: () => void }) {
@@ -205,14 +194,12 @@ function QrModal({ course, onClose }: { course: ResourceCenterCourse; onClose: (
 
 function CourseCard({
   course,
-  onToast,
   onFavorite,
   onShare,
   onQr,
   nowMs: pageNowMs,
 }: {
   course: ResourceCenterCourse
-  onToast: (m: string) => void
   onFavorite: (id: number) => void
   onShare: (c: ResourceCenterCourse) => void
   onQr: (c: ResourceCenterCourse) => void
@@ -284,7 +271,7 @@ function CourseCard({
             title="نسخ الرابط"
             onClick={async () => {
               const ok = await copyText(course.public_url)
-              onToast(ok ? 'تم نسخ الرابط بنجاح ✅' : 'تعذر نسخ الرابط')
+              notifyLinkCopied(ok)
             }}
             className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-50"
           >
@@ -321,7 +308,6 @@ export default function ResourceCenterCoursesPage() {
   const [sort, setSort] = useState<ResourceCenterFilters['sort']>('latest')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const nowMs = useScheduleNow()
-  const [toast, setToast] = useState<string | null>(null)
   const [shareCourse, setShareCourse] = useState<ResourceCenterCourse | null>(null)
   const [qrCourse, setQrCourse] = useState<ResourceCenterCourse | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -394,9 +380,9 @@ export default function ResourceCenterCoursesPage() {
   const handleExport = async (format: 'csv' | 'xlsx') => {
     try {
       await exportResourceCenterCourses(format, filters)
-      setToast('جاري تنزيل الملف...')
+      successToast('جاري تنزيل الملف...')
     } catch {
-      setToast('تعذر تصدير البيانات')
+      errorToast('تعذر تصدير البيانات')
     }
   }
 
@@ -521,7 +507,6 @@ export default function ResourceCenterCoursesPage() {
                 nowMs={nowMs}
                 key={c.id}
                 course={c}
-                onToast={setToast}
                 onFavorite={handleFavorite}
                 onShare={setShareCourse}
                 onQr={setQrCourse}
@@ -567,7 +552,7 @@ export default function ResourceCenterCoursesPage() {
                         <button
                           onClick={async () => {
                             const ok = await copyText(c.public_url)
-                            setToast(ok ? 'تم نسخ الرابط بنجاح ✅' : 'تعذر نسخ الرابط')
+                            notifyLinkCopied(ok)
                           }}
                           className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
                         >
@@ -597,7 +582,6 @@ export default function ResourceCenterCoursesPage() {
 
       <AnimatePresence>{shareCourse && <ShareModal course={shareCourse} onClose={() => setShareCourse(null)} />}</AnimatePresence>
       <AnimatePresence>{qrCourse && <QrModal course={qrCourse} onClose={() => setQrCourse(null)} />}</AnimatePresence>
-      <AnimatePresence>{toast && <Toast message={toast} onDone={() => setToast(null)} />}</AnimatePresence>
     </div>
   )
 }

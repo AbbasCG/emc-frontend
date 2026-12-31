@@ -108,6 +108,19 @@ export function getApiMessageOr(error: unknown, fallback: string): string {
   return typeof message === 'string' && message.trim() ? message : fallback
 }
 
+/**
+ * For a page that shows its own single failure toast (`skipErrorToast`): the server's Arabic reason when it refused the
+ * request, otherwise the page's text, which says more than «Server Error» or a generic network message.
+ */
+export function getServerReasonOr(error: unknown, pageText: string): string {
+  if (!axios.isAxiosError(error)) return pageText
+  const status = error.response?.status ?? 0
+  if (status < 400 || status >= 500) return pageText
+  const reason = getApiErrorMessage(error)
+  if (/[\u0600-\u06FF]/.test(reason)) return reason
+  return status === 403 || status === 429 ? STATUS_MESSAGES[status] : pageText
+}
+
 export function getApiErrorMessage(error: unknown): string {
   if (!axios.isAxiosError(error)) {
     if (error instanceof Error && error.message) return error.message

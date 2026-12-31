@@ -523,7 +523,7 @@ describe('attendance settings', () => {
   it('updateAttendanceSettings PUTs to the admin endpoint and unwraps the echo', async () => {
     mockedApi.put.mockResolvedValueOnce({ data: { data: settings } })
     await expect(updateAttendanceSettings(settings)).resolves.toEqual(settings)
-    expect(mockedApi.put).toHaveBeenCalledWith('/admin/attendance-settings', settings)
+    expect(mockedApi.put).toHaveBeenCalledWith('/admin/attendance-settings', settings, { skipErrorToast: true })
   })
 })
 
