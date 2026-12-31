@@ -77,7 +77,7 @@ function HomeThemesBento() {
                   className="mt-4 inline-flex items-center gap-1 text-xs font-black text-customBlue transition hover:text-customOrange"
                 >
                   {t('home.themesBento.details')}
-                  <ArrowLeftIcon size={12} />
+                  <ArrowLeftIcon size={12} className={dir === 'ltr' ? 'rotate-180' : undefined} />
                 </Link>
               </motion.article>
             )

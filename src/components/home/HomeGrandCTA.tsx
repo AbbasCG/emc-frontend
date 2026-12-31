@@ -125,7 +125,7 @@ export default function HomeGrandCTA({ workshop, loading, nowMs }: Props) {
                 className="group relative flex min-h-12 w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-customOrange px-8 py-[18px] text-center text-base font-extrabold text-white transition-all hover:brightness-105"
               >
                 {workshop ? t('home.proposal.grandCtaWorkshopPrimary') : t('home.proposal.freeWorkshopCta')}
-                <ArrowLeftIcon size={19} className="transition-transform group-hover:-translate-x-1" />
+                <ArrowLeftIcon size={19} className={`transition-transform ${dir === 'ltr' ? 'rotate-180 group-hover:translate-x-1' : 'group-hover:-translate-x-1'}`} />
               </Link>
             </motion.div>
             <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>

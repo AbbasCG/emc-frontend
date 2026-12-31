@@ -68,7 +68,7 @@ export default function HomeCinematicHero({ workshop, freeWorkshop, loading, now
             <Link to={freeWorkshopHref} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-customOrange px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-customOrange/25 transition hover:bg-ember">
               <Ticket size={18} aria-hidden />
               {t('home.proposal.freeWorkshopCta')}
-              <ArrowLeftIcon size={16} />
+              <ArrowLeftIcon size={16} className={dir === 'ltr' ? 'rotate-180' : undefined} />
             </Link>
             <a href="#path-finder" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/[0.08] px-6 py-3.5 text-sm font-black text-white backdrop-blur-md transition hover:border-customOrange hover:bg-white/[0.14]">
               <Compass size={18} className="text-customOrange" aria-hidden />
@@ -119,7 +119,7 @@ export default function HomeCinematicHero({ workshop, freeWorkshop, loading, now
 
                 <Link to={programPublicPath(workshop)} className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3.5 text-sm font-black text-white transition hover:bg-ember">
                   {t('home.card.workshopCta')}
-                  <ArrowLeftIcon size={16} />
+                  <ArrowLeftIcon size={16} className={dir === 'ltr' ? 'rotate-180' : undefined} />
                 </Link>
               </>
             ) : (
@@ -128,7 +128,7 @@ export default function HomeCinematicHero({ workshop, freeWorkshop, loading, now
                 <p className="mt-3 text-sm font-medium leading-7 text-white/70">{t('home.proposal.noUpcomingWorkshopSubtitle')}</p>
                 <Link to="/workshops" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-customOrange px-6 py-3.5 text-sm font-black text-white transition hover:bg-ember">
                   {t('home.proposal.viewAllWorkshops')}
-                  <ArrowLeftIcon size={16} />
+                  <ArrowLeftIcon size={16} className={dir === 'ltr' ? 'rotate-180' : undefined} />
                 </Link>
               </>
             )}
