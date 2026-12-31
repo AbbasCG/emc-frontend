@@ -252,14 +252,14 @@ describe('admin list/detail/CRUD', () => {
   it('deleteLearningPath calls DELETE /admin/learning-paths/{id}', async () => {
     mockedApi.delete.mockResolvedValueOnce({ data: {} })
     await deleteLearningPath(8)
-    expect(mockedApi.delete).toHaveBeenCalledWith('/admin/learning-paths/8')
+    expect(mockedApi.delete).toHaveBeenCalledWith('/admin/learning-paths/8', { skipErrorToast: true })
   })
 
   it('updateLearningPathStatus PATCHes the status endpoint', async () => {
     const path = makePath(6, { status: 'archived' })
     mockedApi.patch.mockResolvedValueOnce({ data: { success: true, data: path } })
     await expect(updateLearningPathStatus(6, 'archived')).resolves.toEqual(path)
-    expect(mockedApi.patch).toHaveBeenCalledWith('/admin/learning-paths/6/status', { status: 'archived' })
+    expect(mockedApi.patch).toHaveBeenCalledWith('/admin/learning-paths/6/status', { status: 'archived' }, { skipErrorToast: true })
   })
 
   it('updateLearningPathCourses posts the full ordered course id list', async () => {

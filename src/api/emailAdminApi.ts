@@ -169,5 +169,5 @@ export async function fetchEmailQueueStats(): Promise<EmailQueueStats> {
 }
 
 export async function retryEmailLog(id: number): Promise<void> {
-  await apiClient.post(`/admin/email-logs/${id}/retry`)
+  await apiClient.post(`/admin/email-logs/${id}/retry`, undefined, silent)
 }

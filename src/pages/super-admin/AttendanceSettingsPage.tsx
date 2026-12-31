@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Save, ClipboardCheck, CheckCircle, AlertCircle } from 'lucide-react'
+import { Save, ClipboardCheck } from 'lucide-react'
 import { fetchAttendanceSettings, updateAttendanceSettings, type AttendanceSettingsData } from '@/api/instructorApi'
+import { getServerReasonOr } from '@/api/apiErrors'
+import { errorToast, successToast } from '@/lib/toast'
 
 const FIELDS: { key: keyof AttendanceSettingsData; label: string; suffix: string; hint: string }[] = [
   { key: 'late_threshold_minutes', label: 'مهلة التأخير', suffix: 'دقيقة', hint: 'المدة التي يُعتبر بعدها الطالب متأخراً' },
@@ -18,12 +20,6 @@ export default function AttendanceSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
-
-  const showToast = (type: 'success' | 'error', msg: string) => {
-    setToast({ type, msg })
-    setTimeout(() => setToast(null), 4000)
-  }
 
   // Initial load — inlined in the effect so no state is set on its synchronous path
   // (`loading` already starts as `true`).
@@ -36,7 +32,7 @@ export default function AttendanceSettingsPage() {
         setSettings(data)
         setForm(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])))
       } catch {
-        if (alive) showToast('error', 'فشل تحميل إعدادات الحضور')
+        if (alive) errorToast('فشل تحميل إعدادات الحضور', 'attendance-settings-load')
       } finally {
         if (alive) setLoading(false)
       }
@@ -56,14 +52,14 @@ export default function AttendanceSettingsPage() {
       const updated = await updateAttendanceSettings(payload)
       setSettings(updated)
       setForm(Object.fromEntries(Object.entries(updated).map(([k, v]) => [k, String(v)])))
-      showToast('success', 'تم حفظ إعدادات الحضور بنجاح')
+      successToast('تم حفظ إعدادات الحضور بنجاح')
     } catch (err: unknown) {
       const res = (err as { response?: { status?: number; data?: { errors?: Record<string, string[]> } } })?.response
       if (res?.status === 422 && res.data?.errors) {
         setErrors(Object.fromEntries(Object.entries(res.data.errors).map(([k, v]) => [k, v[0]])))
-        showToast('error', 'تحقق من القيم المدخلة')
+        errorToast('تحقق من القيم المدخلة')
       } else {
-        showToast('error', 'فشل حفظ الإعدادات')
+        errorToast(getServerReasonOr(err, 'فشل حفظ الإعدادات'))
       }
     } finally {
       setSaving(false)
@@ -72,15 +68,6 @@ export default function AttendanceSettingsPage() {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] p-6" dir="rtl">
-      {toast && (
-        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-5 py-3 rounded-xl shadow-lg text-sm font-bold text-white transition-all ${
-          toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
-        }`}>
-          {toast.type === 'success' ? <CheckCircle className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-          {toast.msg}
-        </div>
-      )}
-
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-[#0C2A4B] flex items-center justify-center">

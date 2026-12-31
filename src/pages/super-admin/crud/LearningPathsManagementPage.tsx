@@ -42,6 +42,8 @@ import {
   type LearningPathStudent,
   type InstructorOption,
 } from '../../../api/learningPathsApi'
+import { getServerReasonOr } from '@/api/apiErrors'
+import { errorToast, successToast } from '@/lib/toast'
 import CourseSelector from '../../../components/learning-paths/CourseSelector'
 import { DropdownPortal } from '@/components/ui/DropdownPortal'
 import { CenteredDialog } from '@/components/ui/CenteredDialog'
@@ -1066,7 +1068,6 @@ export default function LearningPathsManagementPage() {
   const [editPath, setEditPath]     = useState<LearningPath | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<LearningPath | null>(null)
   const [deleting, setDeleting]     = useState(false)
-  const [toast, setToast]           = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [statusTarget, setStatusTarget] = useState<{ path: LearningPath; action: StatusAction } | null>(null)
   const [statusLoading, setStatusLoading] = useState(false)
   const [detailPath, setDetailPath] = useState<LearningPath | null>(null)
@@ -1076,11 +1077,6 @@ export default function LearningPathsManagementPage() {
   const [detailTab, setDetailTab]   = useState<'overview' | 'courses' | 'students'>('overview')
   const [editCourse, setEditCourse] = useState<Course | null>(null)
   const savedByInvitation = useRef(false)
-
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   /** Imperative reload after a mutation — called from handlers, so the synchronous
    *  loading flip is allowed here. */
@@ -1093,7 +1089,7 @@ export default function LearningPathsManagementPage() {
       per_page: 20,
     })
       .then((res) => { setPaths(res.data); setMeta(res.meta) })
-      .catch(() => showToast('فشل تحميل المسارات', 'error'))
+      .catch(() => errorToast('فشل تحميل المسارات', 'learning-paths-load'))
       .finally(() => setLoading(false))
   }, [search, statusFilter, page])
 
@@ -1119,7 +1115,7 @@ export default function LearningPathsManagementPage() {
       per_page: 20,
     })
       .then((res) => { if (alive) { setPaths(res.data); setMeta(res.meta) } })
-      .catch(() => { if (alive) showToast('فشل تحميل المسارات', 'error') })
+      .catch(() => { if (alive) errorToast('فشل تحميل المسارات', 'learning-paths-load') })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [search, statusFilter, page])
@@ -1135,11 +1131,11 @@ export default function LearningPathsManagementPage() {
     setDeleting(true)
     try {
       await deleteLearningPath(deleteTarget.id)
-      showToast('تم حذف المسار بنجاح')
+      successToast('تم حذف المسار بنجاح')
       setDeleteTarget(null)
       load()
-    } catch {
-      showToast('فشل حذف المسار', 'error')
+    } catch (err) {
+      errorToast(getServerReasonOr(err, 'فشل حذف المسار'))
     } finally {
       setDeleting(false)
     }
@@ -1155,11 +1151,11 @@ export default function LearningPathsManagementPage() {
         draft:     'تم إلغاء نشر المسار',
         archived:  'تم أرشفة المسار',
       }
-      showToast(labels[statusTarget.action])
+      successToast(labels[statusTarget.action])
       setStatusTarget(null)
       load()
-    } catch {
-      showToast('فشل تغيير حالة المسار', 'error')
+    } catch (err) {
+      errorToast(getServerReasonOr(err, 'فشل تغيير حالة المسار'))
     } finally {
       setStatusLoading(false)
     }
@@ -1187,23 +1183,6 @@ export default function LearningPathsManagementPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8" dir="rtl">
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white shadow-xl ${
-              toast.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'
-            }`}
-          >
-            {toast.type === 'success' ? <CheckCircle className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-            {toast.msg}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -1493,7 +1472,7 @@ export default function LearningPathsManagementPage() {
               const wasEdit = Boolean(editPath)
               setShowForm(false)
               setEditPath(null)
-              showToast(
+              successToast(
                 awaitingFinance
                   ? (wasEdit
                       ? 'تم حفظ التعديلات وإرسالها إلى الإدارة المالية للمراجعة'

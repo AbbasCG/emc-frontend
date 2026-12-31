@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
-  Mail, CheckCircle, XCircle, Clock, RefreshCw, ChevronLeft, ChevronRight,
+  Mail, Clock, RefreshCw, ChevronLeft, ChevronRight,
   Search, Filter, X, AlertTriangle, Send, Eye, Copy,
   TrendingUp, Activity, Inbox, ZapOff, Server, BarChart2,
 } from 'lucide-react'
@@ -17,6 +17,8 @@ import {
   type EmailChartPoint,
   type EmailQueueStats,
 } from '@/api/emailAdminApi'
+import { getServerReasonOr } from '@/api/apiErrors'
+import { errorToast, successToast } from '@/lib/toast'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -436,14 +438,8 @@ export default function EmailLogsPage() {
   const [showFilters, setShowFilters] = useState(false)
   const [selected, setSelected]     = useState<EmailLog | null>(null)
   const [retryingId, setRetryingId] = useState<number | null>(null)
-  const [toast, setToast]           = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
   const [chartDays, setChartDays]   = useState(14)
   const searchRef                   = useRef<HTMLInputElement>(null)
-
-  const showToast = (type: 'success' | 'error', msg: string) => {
-    setToast({ type, msg })
-    setTimeout(() => setToast(null), 4000)
-  }
 
   /** Imperative (re)load from an event handler — outside any effect, so flipping to
    *  the loading state synchronously is both allowed and required here. */
@@ -465,7 +461,7 @@ export default function EmailLogsPage() {
       setChart(chartRes)
       setQueue(queueRes)
     } catch {
-      showToast('error', 'فشل تحميل البيانات')
+      errorToast('فشل تحميل البيانات', 'email-logs-load')
     } finally {
       setLoading(false)
     }
@@ -507,7 +503,7 @@ export default function EmailLogsPage() {
         setChart(chartRes)
         setQueue(queueRes)
       } catch {
-        if (alive) showToast('error', 'فشل تحميل البيانات')
+        if (alive) errorToast('فشل تحميل البيانات', 'email-logs-load')
       } finally {
         if (alive) setLoading(false)
       }
@@ -521,10 +517,10 @@ export default function EmailLogsPage() {
     setRetryingId(id)
     try {
       await retryEmailLog(id)
-      showToast('success', 'تمت إعادة جدولة الرسالة بنجاح')
+      successToast('تمت إعادة جدولة الرسالة بنجاح')
       void loadAll(meta.current_page)
-    } catch {
-      showToast('error', 'فشلت إعادة الإرسال. هذا النوع لا يدعم إعادة الإرسال التلقائي.')
+    } catch (err) {
+      errorToast(getServerReasonOr(err, 'فشلت إعادة الإرسال. هذا النوع لا يدعم إعادة الإرسال التلقائي.'))
     } finally {
       setRetryingId(null)
     }
@@ -545,14 +541,6 @@ export default function EmailLogsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50" dir="rtl">
-      {/* Toast */}
-      {toast && (
-        <div className={`fixed top-4 right-1/2 translate-x-1/2 z-[100] flex items-center gap-2 px-5 py-3 rounded-2xl shadow-xl text-sm font-bold text-white ${toast.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'}`}>
-          {toast.type === 'success' ? <CheckCircle className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-          {toast.msg}
-        </div>
-      )}
-
       {/* Detail Drawer */}
       {selected && (
         <DetailDrawer

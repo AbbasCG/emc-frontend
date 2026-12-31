@@ -481,7 +481,7 @@ export async function fetchAttendanceSettings(): Promise<AttendanceSettingsData>
 }
 
 export async function updateAttendanceSettings(data: AttendanceSettingsData): Promise<AttendanceSettingsData> {
-  const res = await apiClient.put<unknown>('/admin/attendance-settings', data)
+  const res = await apiClient.put<unknown>('/admin/attendance-settings', data, { skipErrorToast: true })
   return (res.data as Record<string, unknown>).data as AttendanceSettingsData
 }
 
