@@ -247,6 +247,13 @@ export function normalizeRole(role?: string | null): string | null {
   return ROLE_ALIASES[t] ?? t
 }
 
+const ADMIN_TIER: ReadonlySet<string> = new Set(['admin', 'super_admin', 'tech_admin'])
+
+/** The admin tier, as the server's `User::isAdmin()` reads it (no executive_admin, no operations_manager). */
+export function isAdminTier(role?: string | null): boolean {
+  return ADMIN_TIER.has(normalizeRole(role) ?? '')
+}
+
 /** Roles that no department can confer: a specialised role reported for a department manager is never allowed to resolve to these homes. */
 const PRIVILEGED_ROLES = new Set(['super_admin', 'admin', 'tech_admin', 'executive_admin'])
 
