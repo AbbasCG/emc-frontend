@@ -79,6 +79,8 @@ export default function Partnerships() {
         <div className="mx-auto max-w-7xl">
           <SectionHeader title={t('partnerships.typesTitle')} />
           <motion.div
+            dir="rtl"
+            lang="ar"
             className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
             variants={staggerContainer}
             initial="hidden"

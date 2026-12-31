@@ -130,7 +130,7 @@ export default function About() {
                 {t('about.who.eyebrow')}
               </span>
               <h2 className="emc-title-arc font-display text-3xl font-black tracking-tight text-deepBlue sm:text-4xl">{t('about.who.title')}</h2>
-              <p className="mt-7 text-lg font-medium leading-10 text-slate-600">{aboutPlatformLead.ar}</p>
+              <p dir="rtl" lang="ar" className="mt-7 text-lg font-medium leading-10 text-slate-600">{aboutPlatformLead.ar}</p>
               <p className="mt-5 text-base font-medium leading-8 text-slate-600">
                 {t('about.who.paragraph')}
               </p>

@@ -81,7 +81,7 @@ export function ContactFaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0)
 
   return (
-    <section id="faq" className="scroll-mt-28 px-4 pb-20 sm:px-6 lg:px-8">
+    <section id="faq" dir="rtl" lang="ar" className="scroll-mt-28 px-4 pb-20 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <SectionHeader
           title="الأسئلة الشائعة"
